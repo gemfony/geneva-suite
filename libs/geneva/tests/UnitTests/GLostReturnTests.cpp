@@ -431,7 +431,7 @@ checkpointingEA(std::uint32_t iterations, Fs::path const &cp_dir) {
     // A batch may close with half of it back once its limit has passed. The limit is far above
     // the time an in-process return takes, also on a loaded host, so that only a return the script
     // keeps back makes a batch close early
-    ea->settings().submission.min_returned_share = 0.5;
+    ea->settings().submission.min_evaluated_share = 0.5;
     ea->settings().submission.overdue_factor = 50.;
     ea->push_back(GLostReturnSphere().clone());
     return ea;
@@ -496,7 +496,7 @@ TEST_CASE("an EA whose lost return a copy repairs", "[oa][lostreturn]") {
     {
         GLossyNetwork const network(script, 2);
         auto const ea = checkpointingEA(2, cp_dir);
-        ea->settings().submission.min_returned_share = 1.;
+        ea->settings().submission.min_evaluated_share = 1.;
         ea->settings().submission.max_copies = 1;
         ea->optimize();
         CHECK(script->nLost() == 1);
@@ -559,7 +559,7 @@ TEST_CASE("a swarm takes a start particle that arrives after its iteration", "[o
         swarm.settings().max_iterations = 4;
         swarm.settings().max_stall_iterations = 0;
         swarm.settings().report_interval = 0;
-        swarm.settings().submission.min_returned_share = 0.5;
+        swarm.settings().submission.min_evaluated_share = 0.5;
         swarm.settings().submission.overdue_factor = 50.; // see checkpointingEA()
         auto start = std::make_unique<GLostReturnSphere>();
         start->setParameterValues<double>(std::vector<double>{0.01, 0.01, 0.01});
@@ -706,7 +706,7 @@ TEST_CASE("an EA that waits for a lost return halts at its time limit", "[oa][lo
     {
         GLossyNetwork const network(script);
         auto const ea = checkpointingEA(100, cp_dir);
-        ea->settings().submission.min_returned_share = 1.;
+        ea->settings().submission.min_evaluated_share = 1.;
         ea->settings().submission.max_copies = 0;
         ea->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::seconds(2)};
         ea->settings().checkpoint_interval = 50;

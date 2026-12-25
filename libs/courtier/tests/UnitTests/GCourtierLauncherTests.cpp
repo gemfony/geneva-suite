@@ -731,14 +731,16 @@ using GWebsocketConfig = Gem::Courtier::GWebsocketConsumerConfig;
 
 TEST_CASE("The io thread option of the websocket consumer takes effect", "[launcher][options]") {
     GWebsocketProvider provider;
-    CHECK(parsedConfig<GWebsocketConfig>(provider, {"--n_threads", "7"}).n_threads == 7);
     CHECK(
-        parsedConfig<GWebsocketConfig>(provider, {"--n_threads", "0"}).n_threads == 0
+        parsedConfig<GWebsocketConfig>(provider, {"--n_server_threads", "7"}).n_server_threads == 7
+    );
+    CHECK(
+        parsedConfig<GWebsocketConfig>(provider, {"--n_server_threads", "0"}).n_server_threads == 0
     ); // hardware
     // Without the option the documented default applies, not the number of hardware threads.
     CHECK(
-        parsedConfig<GWebsocketConfig>(provider, {}).n_threads ==
-        Gem::Courtier::CONSUMER_LISTENER_THREADS
+        parsedConfig<GWebsocketConfig>(provider, {}).n_server_threads ==
+        Gem::Courtier::CONSUMER_SERVER_THREADS
     );
 }
 
@@ -799,7 +801,7 @@ TEST_CASE("The websocket consumer's options default to its configuration", "[lau
     CHECK(websocket.port == Gem::Courtier::CONSUMER_DEFAULT_PORT);
     CHECK(websocket.listen_address == defaults.listen_address);
     CHECK(websocket.serialization_mode == defaults.serialization_mode);
-    CHECK(websocket.n_threads == defaults.n_threads);
+    CHECK(websocket.n_server_threads == defaults.n_server_threads);
     CHECK(websocket.ping_interval == defaults.ping_interval);
     CHECK(websocket.verbose_control_frames == defaults.verbose_control_frames);
     CHECK(websocket.client_prefetch_depth == defaults.client_prefetch_depth);
@@ -867,7 +869,7 @@ TEST_CASE(
          "--websocket_port arg (=10000)",
          "--websocket_listen_address arg (=0.0.0.0)",
          "--serialization_mode arg (=BINARY)",
-         "--n_threads arg (=",
+         "--n_server_threads arg (=",
          "--ping_interval arg (=00:00:15)",
          "--prefetch_depth arg (=1)",
          "--parallel_evaluations arg (=1)",

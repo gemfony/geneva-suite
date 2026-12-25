@@ -227,7 +227,7 @@ TEST_CASE(
     }
     SECTION("a share outside ]0, 1]") {
         auto policy = GSubmissionPolicy::population();
-        policy.min_returned_share = 0.;
+        policy.min_evaluated_share = 0.;
         CHECK_THROWS_AS(f.workOn(batch, policy), Gem::Common::GException);
     }
     CHECK(countProcessed(batch) == 0);

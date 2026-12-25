@@ -706,7 +706,10 @@ struct Grouped {
                 setting("base_name", &Grouped::base_name, "The base name"),
                 setting("format", &Grouped::format, "The format")
             ),
-            settingGroup("population", setting("size", &Grouped::size, "The size"))
+            settingGroup(
+                "population",
+                setting("size", &Grouped::size, "The size").formerly("strength")
+            )
         );
     }
     bool operator==(const Grouped &) const = default;
@@ -749,6 +752,13 @@ TEST_CASE("A group holds one or more entries under its key", "[common][settings]
         CHECK(bound.size == 4);
         CHECK(bound.base_name == "cp");
     }
+    SECTION("the key an earlier version wrote in the group is refused with its new name") {
+        writeText(path, R"({ "population": { "strength": { "value": 4 } } })");
+        CHECK_THROWS_WITH(
+            readSettings<Grouped>(path),
+            ContainsSubstring("is called \"population/size\" now")
+        );
+    }
 }
 
 namespace {
@@ -761,7 +771,7 @@ struct Inner {
 
     static auto keys() {
         return std::make_tuple(
-            setting("share", &Inner::share, "The share"),
+            setting("share", &Inner::share, "The share").formerly("portion"),
             setting("after", &Inner::after, "The time (ms; null: none)"),
             setting("mode", &Inner::mode, "The mode")
         );
@@ -816,6 +826,13 @@ TEST_CASE("A member that is a settings struct is a block under its key", "[commo
         CHECK(read.inner.mode == SerializationMode::BINARY);
         writeText(path, R"({ "inner": { "shares": { "value": 0.25 } } })");
         CHECK_THROWS_WITH(readSettings<Blocked>(path), ContainsSubstring("share"));
+    }
+    SECTION("the key an earlier version wrote in the block is refused with its new name") {
+        writeText(path, R"({ "inner": { "portion": { "value": 0.25 } } })");
+        CHECK_THROWS_WITH(
+            readSettings<Blocked>(path),
+            ContainsSubstring("is called \"inner/share\" now")
+        );
     }
     SECTION("on the command line each entry is an option label_key") {
         GParserBuilder gpb;

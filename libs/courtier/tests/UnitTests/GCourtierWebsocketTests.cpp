@@ -123,7 +123,7 @@ Courtier::GBatchOutcome runOverSockets(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
-        .n_threads = 2,
+        .n_server_threads = 2,
     };
     config.client_prefetch_depth = prefetch_depth;
     const auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
@@ -305,7 +305,7 @@ TEST_CASE(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
-        .n_threads = 2,
+        .n_server_threads = 2,
     };
     config.client_prefetch_depth = 3;
     CHECK(mostAtOnce(config) == 1);
@@ -327,7 +327,7 @@ TEST_CASE(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
-        .n_threads = 2,
+        .n_server_threads = 2,
     };
     auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
@@ -460,7 +460,7 @@ TEST_CASE(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
-        .n_threads = 2
+        .n_server_threads = 2
     };
     auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();
@@ -504,7 +504,7 @@ TEST_CASE(
         Courtier::GWebsocketConsumerConfig config{
             .ip = "127.0.0.1",
             .serialization_mode = BIN,
-            .n_threads = 2,
+            .n_server_threads = 2,
         };
         config.client_prefetch_depth = prefetch_depth;
         auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
@@ -632,7 +632,7 @@ TEST_CASE(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
-        .n_threads = 2
+        .n_server_threads = 2
     };
     auto consumer = std::make_shared<Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();

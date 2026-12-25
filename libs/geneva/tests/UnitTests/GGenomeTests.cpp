@@ -2522,7 +2522,7 @@ TEST_CASE(
     std::atomic<bool> finished{false};
     std::jthread driver([&] {
         auto policy = Courtier::GSubmissionPolicy::population();
-        policy.min_returned_share = 0.5;
+        policy.min_evaluated_share = 0.5;
         consumer.processBatch(
             std::span<std::unique_ptr<GGenome>>(batch.data(), batch.size()),
             policy
@@ -2710,7 +2710,7 @@ TEST_CASE(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
-        .n_threads = 2,
+        .n_server_threads = 2,
     };
     config.client_prefetch_depth = 4;
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
@@ -2800,7 +2800,7 @@ TEST_CASE(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
-        .n_threads = 2,
+        .n_server_threads = 2,
     };
     config.client_prefetch_depth = 4;
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
@@ -2888,7 +2888,7 @@ TEST_CASE(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
-        .n_threads = 2,
+        .n_server_threads = 2,
     };
     config.client_prefetch_depth = 4;
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
@@ -3136,7 +3136,7 @@ TEST_CASE(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
-        .n_threads = 2,
+        .n_server_threads = 2,
     };
     config.client_prefetch_depth = 2;
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
@@ -3225,7 +3225,7 @@ TEST_CASE(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
-        .n_threads = 2,
+        .n_server_threads = 2,
     };
     config.client_prefetch_depth = 2;
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
@@ -3342,7 +3342,7 @@ TEST_CASE(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = BIN,
-        .n_threads = 4,
+        .n_server_threads = 4,
     };
     config.client_prefetch_depth = 4;
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
@@ -3635,7 +3635,7 @@ TEST_CASE("The mpi consumer's options default to MPIConsumerConfig", "[genome][m
     );
     const Gem::Courtier::Consumers::MPIConsumerConfig defaults;
     CHECK(config.serialization_mode == defaults.serialization_mode);
-    CHECK(config.n_threads == defaults.n_threads);
+    CHECK(config.n_server_threads == defaults.n_server_threads);
     CHECK(config.client_prefetch_depth == defaults.client_prefetch_depth);
     CHECK(config.client_parallel_evaluations == defaults.client_parallel_evaluations);
     CHECK(config.client_first_contact_limit == defaults.client_first_contact_limit);

@@ -1345,7 +1345,7 @@ TEST_CASE(
 
     auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
     auto in_code = GSubmissionPolicy::population();
-    in_code.min_returned_share = 0.5;
+    in_code.min_evaluated_share = 0.5;
     in_code.overdue_basis = OverdueBasis::MEAN;
     ea->settings().submission = in_code;
 
@@ -1367,14 +1367,14 @@ TEST_CASE(
         boost::json::parse(R"({ "submission": { "max_copies": { "value": 2 } } })")
     );
     CHECK(ea->settings().submission.max_copies == 2);
-    CHECK(ea->settings().submission.min_returned_share == 0.5); // the code's value stays
+    CHECK(ea->settings().submission.min_evaluated_share == 0.5); // the code's value stays
     CHECK(ea->settings().submission.overdue_basis == OverdueBasis::MEAN);
 
     // A policy that does not fit is refused by the settings' check
-    ea->settings().submission.min_returned_share = 1.5;
+    ea->settings().submission.min_evaluated_share = 1.5;
     CHECK_THROWS_WITH(
         ea->settings().check(),
-        Catch::Matchers::ContainsSubstring("min_returned_share")
+        Catch::Matchers::ContainsSubstring("min_evaluated_share")
     );
 }
 

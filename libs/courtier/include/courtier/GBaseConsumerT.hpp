@@ -315,10 +315,10 @@ public:
      * after which no item is due. The callable runs in the submitter's thread; an exception it throws
      * leaves this function.
      *
-     * If the policy lets a batch close early (min_returned_share below 1), a few items must not hold
-     * it: in every round after the first, of retries or of repairs, an overdue item is given up, and
-     * a round for which the consumer has no limit is not begun (laterRoundPolicy_()). An item that no
-     * client has taken yet is not overdue, as in the first round.
+     * If the policy lets a batch close early (min_evaluated_share below 1), a few items must not
+     * hold it: in every round after the first, of retries or of repairs, an overdue item is given
+     * up, and a round for which the consumer has no limit is not begun (laterRoundPolicy_()). An
+     * item that no client has taken yet is not overdue, as in the first round.
      *
      * @param items The batch of (uniquely owned) work items to evaluate, in place
      * @param policy How slow, missing and failed evaluations are treated
@@ -394,7 +394,7 @@ public:
             std::ranges::fill(reports, GSlotReport{});
             this->dispatch_(items, repairs.policy, reports);
             const bool wait_over = policy.wait_end.reached();
-            const std::optional<GSubmissionPolicy> later = policy.min_returned_share < 1.
+            const std::optional<GSubmissionPolicy> later = policy.min_evaluated_share < 1.
                                                              ? this->laterRoundPolicy_(policy)
                                                              : std::optional(policy);
             const bool last_round = wait_over || not later;
@@ -494,7 +494,7 @@ protected:
     /**
      * @brief For a consumer that evaluates in this process: says once, with the first batch, that
      * the time fields of a submission policy (overdue_basis, overdue_factor, overdue_after,
-     * max_copies, on_copies_used_up, min_returned_share) have no effect here -- it waits for every
+     * max_copies, on_copies_used_up, min_evaluated_share) have no effect here -- it waits for every
      * evaluation, since one that runs in this process cannot be left behind
      * @param consumer The name of the consumer, for the line
      */
@@ -503,7 +503,7 @@ protected:
             GEM_LOGGER << "The " << consumer << " consumer evaluates in this process and waits "
                        << "for every evaluation: the time fields of a submission policy" << '\n'
                        << "(overdue_basis, overdue_factor, overdue_after, max_copies, "
-                       << "on_copies_used_up, min_returned_share) have no effect here" << '\n'
+                       << "on_copies_used_up, min_evaluated_share) have no effect here" << '\n'
                        << GEM_LOGGING;
         });
     }

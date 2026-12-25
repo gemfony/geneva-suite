@@ -60,7 +60,7 @@ int main(int argc, char **argv) {
             Gem::Courtier::GWebsocketConsumerConfig{
                 .ip = "127.0.0.1",
                 .serialization_mode = Gem::Common::SerializationMode::BINARY,
-                .n_threads = 2,
+                .n_server_threads = 2,
                 // No keep-alive: the test cuts at the next byte its client sends, which must be
                 // the result, not a pong
                 .ping_interval = {std::chrono::seconds(0)}

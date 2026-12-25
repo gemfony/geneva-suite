@@ -136,7 +136,7 @@ namespace Gem::Courtier {
  *    counts as used. When the copies are used up the consumer waits -- or, by the policy (OnCopiesUsedUp::GIVE_UP, or a time the user
  *    stated, overdue_after, which also replaces the estimate), gives the item up: the batch
  *    returns without it, its slot "given up".
- *  - a batch whose policy allows a min_returned_share below 1 closes when that share is evaluated
+ *  - a batch whose policy allows a min_evaluated_share below 1 closes when that share is evaluated
  *    (an item that reported an error does not count) and every item still open has been handed
  *    out and is overdue, each counted from its own hand-out;
  *    never on the share alone, and never while an item waits for its first client. Its open slots
@@ -929,7 +929,7 @@ protected:
                 const auto limit = overdueLimit_locked(b.policy);
                 if(limit) {
                     // Only a batch that may close early asks when its open items are all overdue
-                    const auto all_overdue_at = b.policy.min_returned_share < 1.
+                    const auto all_overdue_at = b.policy.min_evaluated_share < 1.
                                                   ? allOpenOverdueAt_locked(b, *limit)
                                                   : std::nullopt;
                     if(closes_locked(b, now, all_overdue_at)) {
@@ -1501,7 +1501,7 @@ private:
         ++b.done;
         // The waiting dispatch_ calls re-check their batches: when one is complete, or may close
         // early now that its share is evaluated (before, a result changes nothing for it)
-        if(b.done == b.target || (b.policy.min_returned_share < 1. &&
+        if(b.done == b.target || (b.policy.min_evaluated_share < 1. &&
                                   (b.evaluated >= neededReturns(b) || shareOutOfReach(b)))) {
             b.cv->notify_one();
         }
@@ -1704,7 +1704,7 @@ private:
                 }
             }
             line << "), " << counts.used_up << " with their copies used up";
-            if(b.policy.min_returned_share < 1.) {
+            if(b.policy.min_evaluated_share < 1.) {
                 line << "; " << neededReturns(b) << " evaluated are needed to go on";
             }
         }
@@ -1855,7 +1855,7 @@ private:
     }
 
     /**
-     * @brief The number of evaluated items a batch that may close early needs: min_returned_share
+     * @brief The number of evaluated items a batch that may close early needs: min_evaluated_share
      * of it, rounded down, and at least one (an item that reported an error does not count). Rounded
      * down, so that any batch of two or more may close with one item missing.
      * @param b The batch
@@ -1865,7 +1865,7 @@ private:
         return std::max<std::size_t>(
             1,
             static_cast<std::size_t>(
-                std::floor(b.policy.min_returned_share * static_cast<double>(b.target))
+                std::floor(b.policy.min_evaluated_share * static_cast<double>(b.target))
             )
         );
     }
@@ -1931,7 +1931,7 @@ private:
     ) {
         // A batch whose share is out of reach (errors) closes like one whose share is back: once
         // every open item is overdue -- it never waits for ever
-        if(b.policy.min_returned_share >= 1. ||
+        if(b.policy.min_evaluated_share >= 1. ||
            (b.evaluated < neededReturns(b) && not shareOutOfReach(b))) {
             return false;
         }

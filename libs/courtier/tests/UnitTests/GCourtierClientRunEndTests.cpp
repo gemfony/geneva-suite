@@ -120,7 +120,7 @@ TEST_CASE(
     Gem::Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = Gem::Common::SerializationMode::BINARY,
-        .n_threads = 2,
+        .n_server_threads = 2,
     };
     auto consumer = std::make_shared<Gem::Courtier::GWebsocketConsumerT<GFaultyContainer>>(config);
     consumer->startServer();

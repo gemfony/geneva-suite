@@ -228,7 +228,7 @@ else
         # this run's own. A client that joins before the server listens is not heard; the clients
         # are started once the server waits for them.
         CONNECT=(--mqtt_ip "${BROKER_HOST:-127.0.0.1}" --mqtt_port "$BROKER_PORT"
-                 --mqtt_topic "gem-run-$$-$RANDOM")
+                 --mqtt_topic_prefix "gem-run-$$-$RANDOM")
         "$X" -c "$C" "${CONNECT[@]}" "${GATE[@]}" "$@" > server.log 2>&1 &
         SRV=$!
         for _ in $(seq 1 600); do

@@ -766,14 +766,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | Before | Now |
   |---|---|
   | `--consumer stc`, `--consumer beast` | `--consumer threads`, `--consumer websocket` |
-  | `--n_worker_threads`, `--beast_n_listener_threads`, `--mpi_n_handler_threads` | `--n_threads` |
+  | `--n_worker_threads`, `--beast_n_listener_threads`, `--mpi_n_handler_threads` | `--n_threads` (the evaluating threads of `threads`), `--n_server_threads` (the server threads of the networked consumers) |
   | `--beast_`, `--mqtt_`, `--mpi_` + `ping_interval`, `prefetch_depth`, `parallel_evaluations`, `first_contact_limit`, `reconnect_limit`, `serialization_mode` | the same without prefix: `--ping_interval`, ... |
   | `--beast_ip`, `--beast_port`, `--beast_listen_address`, `--beast_verbose_control_frames` | `--websocket_ip`, `--websocket_port`, `--websocket_listen_address`, `--websocket_verbose_control_frames` |
   | `GNetworkedConsumer.json`: `reclaim_lease_ms`, `give_up_window_ms` | gone; the algorithm's `submission` block (see "Failing clients" below) |
   | an algorithm's `late_return_ttl`, `late_return_cap_factor` | the networked consumer's `late_return_capacity_factor` (late returns no longer age) |
   | `GNetworkedTimeoutConfig`, `applyTimeoutConfig()`, `NETWORKED_CONSUMER_CONFIG_FILE` | `GNetworkedConsumerConfig` (the base of the networked consumers' structs), `applyNetworkedConfig()`, each struct's `CONFIG_FILE` |
   | `GBaseConsumerT::enableLateReturns(cap, ttl_rounds)`, `getLateReturns()` | gone; late returns are kept per submitter by its policy, `getLateReturns(submitter)` |
-  | file keys `nThreads`, `clientPrefetchDepth` | `n_threads`, `prefetch_depth`; a file that holds an old key is refused with the new name |
+  | file keys `nThreads`, `clientPrefetchDepth` | `n_threads` (of a networked consumer `n_server_threads`), `prefetch_depth`; a file that holds an old key is refused, as a rule with the new name |
   | `GPeerSessionT::SessionHooks` `getPayloadItem`, `putPayloadItem`, `failPayloadItem`, `checkServerStopped`, `serverSignOn`, `clientSpoke` | `get_payload_item`, `put_payload_item`, `fail_payload_item`, `check_server_stopped`, `server_sign_on`, `client_spoke` |
   | `GPeerHandlers` `onOpen`, `onMessage`, `onClosed` | `on_open`, `on_message`, `on_closed` |
   | `GPeerClientOptions` `firstContactLimit`, `reconnectLimit`, `prefetchDepth`, `parallelEvaluations`; `GMPIPollTiming` `pauseMin`, `pauseMax` | `first_contact_limit`, `reconnect_limit`, `prefetch_depth`, `parallel_evaluations`; `pause_min`, `pause_max` |
@@ -891,7 +891,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the connection, and the run, go on. Options: `--mpi_asyncReq` is removed --
   `true` is now `--prefetch_depth 2` (the default), `false` is `--prefetch_depth 1`;
   `--parallel_evaluations` (default 1) says how many of the items held are evaluated at once;
-  `--n_threads` is the number of threads the submitter's sessions run on, default 2 (it
+  `--n_server_threads` is the number of threads the submitter's sessions run on, default 2 (it
   was one per hardware thread; 0 still means that), and one more thread polls MPI for every client;
   `--mpi_cleanSessInterval` is removed. In `MPIConsumerConfig`, `useAsyncReq`,
   `masterCleanSessIntervalMSec` and `nHandlerThreadsRecommendation()` are replaced by
@@ -911,7 +911,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   threads that move the bytes. There is no limit on the size of a message. Without the keep-alive
   (an interval of 0) a lost client is not noticed by the transport; its items go out again as
   copies once they are overdue by the submitter's time limit.
-- **The number of threads of the websocket server** is set with `--n_threads`
+- **The number of threads of the websocket server** is set with `--n_server_threads`
   (default 4; 0 means one per hardware thread), as in 1.11; the server runs its sessions on as
   many threads again.
   Development snapshots of the redesign ignored these options and ran one io thread per hardware
@@ -920,7 +920,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The asio consumer is removed; the websocket consumer takes its place.** A program started
   with `--consumer asio` or with an `asio_*` option is refused like one with any unknown consumer
   or option. Use `--consumer websocket` with the same host and port options under their websocket
-  names: `--websocket_ip`, `--websocket_port`, `--serialization_mode`, `--n_threads`
+  names: `--websocket_ip`, `--websocket_port`, `--serialization_mode`, `--n_server_threads`
   and `--prefetch_depth`. Code that built the consumer from `GAsioConsumerConfig` uses
   `GWebsocketConsumerConfig`, whose members are the same but for `maxReconnects`.
   `--asio_maxReconnects` (attempts of one exchange, about 7 s by default) has no counterpart; see
@@ -1014,7 +1014,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   that nothing acts on, and an evaluation runs more than ten times as long as the longest finished
   one, the log says so once per batch and names the setting `overdue_after`. Nothing is given up
   because of it.
-- **A retry or a repair does not hold a batch that may close early.** With `min_returned_share`
+- **A retry or a repair does not hold a batch that may close early.** With `min_evaluated_share`
   below 1, an overdue item is given up in every round after the first. The limit comes from the return
   times there are, also when most of the first round reported errors; without any, no further round is
   begun: a failed item is not retried, and the repair can only fill.
@@ -1062,7 +1062,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   refinement never submits to the process consumer, so there was no mode to select).
 - **An MQTT consumer: `--consumer mqtt`.** Server and clients talk through an MQTT 5 broker
   instead of a port of the server's: `--mqtt_ip` and `--mqtt_port` name the broker (default
-  127.0.0.1:1883), `--mqtt_topic` the prefix of the topics (default `gem`; runs that share a
+  127.0.0.1:1883), `--mqtt_topic_prefix` the prefix of the topics (default `gem`; runs that share a
   broker use different ones). `--prefetch_depth`, `--parallel_evaluations`,
   `--first_contact_limit`, `--reconnect_limit` and `--serialization_mode` work as
   their `websocket` namesakes. Every connection has an MQTT client of its own at both ends: a lost
@@ -1273,6 +1273,17 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 
 ## 7. Renames and small API removals
 
+- **Names that said something wrong about their value have a new one** (since 2.0.0-beta1). A
+  configuration file that holds an old key is refused with the new name; an old command-line option
+  is unknown; a checkpoint of 2.0.0-beta1 does not load. *Migration*: rename the key, the option or
+  the member; the values keep their meaning. Getters, setters and members are called as their key.
+
+  | Before | Now | What it is |
+  |---|---|---|
+  | key, option and member `n_threads` of the websocket, MPI and MQTT consumers; `CONSUMER_LISTENER_THREADS` | `n_server_threads`; `CONSUMER_SERVER_THREADS` | the threads that serve the clients; the consumer `threads` keeps `n_threads`, a client's evaluations are `parallel_evaluations` |
+  | key `min_returned_share` of the block `submission` | `min_evaluated_share` | an item that came back with an error does not count |
+  | key and option `mqtt_topic`, members `GMqttConsumerConfig::topic`, `GMqttOptions::topic` | `mqtt_topic_prefix`, `topic_prefix` | every topic of a run begins with it |
+
 - **The API is frozen for 2.0** (stage 2 of the API freeze, 2026-12-07). The names that the lists in
   `docs/api-surface/` record -- public classes and members, configuration keys and their values,
   command-line options, algorithm mnemonics, the build interface -- are a contract from here on: the
@@ -1289,7 +1300,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   The client settings of the networked consumers' structs (`client_prefetch_depth`,
   `client_parallel_evaluations`, `client_first_contact_limit`, `client_end_grace`) stand in their
   common base `PeerClientConfig`: a designated initializer cannot name them, a program sets them
-  after the struct is made (`config.client_prefetch_depth = 2;`). The MPI consumer's `n_threads` is a
+  after the struct is made (`config.client_prefetch_depth = 2;`). The MPI consumer's `n_server_threads` is a
   `std::size_t` as the others'. `GWebsocketConsumerProviderT` and `GMqttConsumerProviderT` are
   aliases of `GPeerConsumerProviderT`.
 - **Simulated annealing (`GSimulatedAnnealing`, mnemonic `sa`) is gone** (source- and
@@ -2372,7 +2383,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | key `sorting_method` | `sorting_mode` (as the member) |
   | key `maxmode` | `max_mode` (as the member) |
   | the `get` of a property: `getIteration()`, `getNThreads()`, `getPort()`, `getMnemonic()`, `getName()` ... (193 accessors) | the name alone: `iteration()`, `nThreads()`, `port()`, `mnemonic()`, `name()`; a bool property with a setter reads by the setter's word; `get` stays where the call computes, draws, hands over or copies (`getBestGlobalIndividual()`); `getNProducerThreads()`, `setNProducerThreads()` and `GOptimizationDescription::nProducerThreads()` are `nRandomNumberThreads()`, `setNRandomNumberThreads()`, and `GGenome::getPolicy()`, `setPolicy()` are `policy()`, `setPolicy()` (the one policy every candidate shares; the protected reference overloads of `policy()` are gone) |
-  | `MPIConsumerConfig::n_handler_threads` | `n_threads` (as the key, the option and the members of the other consumers) |
+  | `MPIConsumerConfig::n_handler_threads` | `n_server_threads` (as the key, the option and the members of the other networked consumers) |
   | enumeration types in lower case (`sortOrder`, `serializationMode`, `plotKind`, ...), enumerators such as `LOWERISBETTER`, `GEM_BINARY`, `MUPLUSNU_SINGLEEVAL`, `Dim1`, and name table strings such as `scatter`, `graph_2d`, `cuda`, `around_start` | CamelCase types, `UPPER_CASE` enumerators with separated words and without the type's name (`SortOrder::LOWER_IS_BETTER`, `SerializationMode::BINARY`, `SortingMode::MU_PLUS_NU_SINGLE`); the strings of a name table are the C++ names (`SCATTER`, `GRAPH_2D`, `CUDA`, `AROUND_START`); `SortingMode`, `DuplicationScheme` and `UpdateRule` are in `OptimizationAlgorithms`; `consumerType::LAST` is gone |
   | the constants `DEFAULTSIGMA`, `GCONSUMERDEFAULTPORT`, `DEFAULTPOPULATIONSIZE`, ... | a default is the number in its settings struct, a constant with one use is written at its use, the others are `inline constexpr` with separated words and no library letter (`CONSUMER_DEFAULT_PORT`); the general population size is `OA::DEFAULT_POPULATION_SIZE` |
   | `gem_exception`, `GGPUEvaluableI`, `GGPUDeviceBackendI` | `GException`, `GGPUEvaluableIT`, `GGPUDeviceBackendIT` (the headers follow) |

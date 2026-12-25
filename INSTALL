@@ -191,7 +191,7 @@ starts none; --mqtt_ip and --mqtt_port name it (default 127.0.0.1:1883).
    of the server for each client, and the server's own for the joins. The 1024
    open files a broker started by systemd may have suffice for about 500 clients;
    raise its limit for more.
- - Runs that share a broker use different topic prefixes (--mqtt_topic): a
+ - Runs that share a broker use different topic prefixes (--mqtt_topic_prefix): a
    server takes every client that joins under its prefix.
  - A work item or a result travels as one MQTT packet of at most 2,000,000 bytes
    (mosquitto 2.1's default limit, and the fixed limit of every end); a larger

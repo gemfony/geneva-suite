@@ -941,7 +941,7 @@ TEST_CASE("Every algorithm holds its submission policy preset by its kind", "[oa
     CHECK(OA::GAntColonyOptimization().settings().submission == GSubmissionPolicy::allValues());
 
     OA::GNelderMead nm;
-    nm.settings().submission.min_returned_share = 0.5; // without late returns kept
+    nm.settings().submission.min_evaluated_share = 0.5; // without late returns kept
     CHECK_THROWS_WITH(
         nm.settings().check(),
         Catch::Matchers::ContainsSubstring("keep_late_returns")

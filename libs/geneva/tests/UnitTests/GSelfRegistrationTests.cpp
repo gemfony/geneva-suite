@@ -258,7 +258,7 @@ TEST_CASE(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = SerializationMode::BINARY,
-        .n_threads = 2,
+        .n_server_threads = 2,
     };
     auto const consumer = std::make_shared<Courtier::GWebsocketConsumerT<GGenome>>(config);
     consumer->startServer();

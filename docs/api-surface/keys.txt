@@ -21,7 +21,7 @@ GAntColonyOptimization.json: report_interval integer
 GAntColonyOptimization.json: submission.keep_late_returns bool
 GAntColonyOptimization.json: submission.max_copies integer
 GAntColonyOptimization.json: submission.max_failed_retries integer
-GAntColonyOptimization.json: submission.min_returned_share number
+GAntColonyOptimization.json: submission.min_evaluated_share number
 GAntColonyOptimization.json: submission.on_copies_used_up enum WAIT|GIVE_UP
 GAntColonyOptimization.json: submission.overdue_after null
 GAntColonyOptimization.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
@@ -59,7 +59,7 @@ GConjugateGradientDescent.json: step_size number
 GConjugateGradientDescent.json: submission.keep_late_returns bool
 GConjugateGradientDescent.json: submission.max_copies integer
 GConjugateGradientDescent.json: submission.max_failed_retries integer
-GConjugateGradientDescent.json: submission.min_returned_share number
+GConjugateGradientDescent.json: submission.min_evaluated_share number
 GConjugateGradientDescent.json: submission.on_copies_used_up enum WAIT|GIVE_UP
 GConjugateGradientDescent.json: submission.overdue_after null
 GConjugateGradientDescent.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
@@ -95,7 +95,7 @@ GErrorEstimation.json: result_file string
 GErrorEstimation.json: submission.keep_late_returns bool
 GErrorEstimation.json: submission.max_copies integer
 GErrorEstimation.json: submission.max_failed_retries integer
-GErrorEstimation.json: submission.min_returned_share number
+GErrorEstimation.json: submission.min_evaluated_share number
 GErrorEstimation.json: submission.on_copies_used_up enum WAIT|GIVE_UP
 GErrorEstimation.json: submission.overdue_after null
 GErrorEstimation.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
@@ -134,7 +134,7 @@ GEvolutionaryAlgorithm.json: step_control enum SELF_ADAPT|SELF_ADAPT_SCALED|ONE_
 GEvolutionaryAlgorithm.json: submission.keep_late_returns bool
 GEvolutionaryAlgorithm.json: submission.max_copies integer
 GEvolutionaryAlgorithm.json: submission.max_failed_retries integer
-GEvolutionaryAlgorithm.json: submission.min_returned_share number
+GEvolutionaryAlgorithm.json: submission.min_evaluated_share number
 GEvolutionaryAlgorithm.json: submission.on_copies_used_up enum WAIT|GIVE_UP
 GEvolutionaryAlgorithm.json: submission.overdue_after null
 GEvolutionaryAlgorithm.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
@@ -177,7 +177,7 @@ GGeneralizedSimulatedAnnealing.json: report_interval integer
 GGeneralizedSimulatedAnnealing.json: submission.keep_late_returns bool
 GGeneralizedSimulatedAnnealing.json: submission.max_copies integer
 GGeneralizedSimulatedAnnealing.json: submission.max_failed_retries integer
-GGeneralizedSimulatedAnnealing.json: submission.min_returned_share number
+GGeneralizedSimulatedAnnealing.json: submission.min_evaluated_share number
 GGeneralizedSimulatedAnnealing.json: submission.on_copies_used_up enum WAIT|GIVE_UP
 GGeneralizedSimulatedAnnealing.json: submission.overdue_after null
 GGeneralizedSimulatedAnnealing.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
@@ -187,7 +187,7 @@ GGeneralizedSimulatedAnnealing.json: termination_file null
 GMPIConsumer.json: client_end_grace string
 GMPIConsumer.json: first_contact_limit string
 GMPIConsumer.json: late_return_capacity_factor number
-GMPIConsumer.json: n_threads integer
+GMPIConsumer.json: n_server_threads integer
 GMPIConsumer.json: parallel_evaluations integer
 GMPIConsumer.json: ping_interval string
 GMPIConsumer.json: prefetch_depth integer
@@ -197,8 +197,8 @@ GMqttConsumer.json: first_contact_limit string
 GMqttConsumer.json: late_return_capacity_factor number
 GMqttConsumer.json: mqtt_ip string
 GMqttConsumer.json: mqtt_port integer
-GMqttConsumer.json: mqtt_topic string
-GMqttConsumer.json: n_threads integer
+GMqttConsumer.json: mqtt_topic_prefix string
+GMqttConsumer.json: n_server_threads integer
 GMqttConsumer.json: parallel_evaluations integer
 GMqttConsumer.json: ping_interval string
 GMqttConsumer.json: prefetch_depth integer
@@ -231,7 +231,7 @@ GNelderMead.json: sigma number
 GNelderMead.json: submission.keep_late_returns bool
 GNelderMead.json: submission.max_copies integer
 GNelderMead.json: submission.max_failed_retries integer
-GNelderMead.json: submission.min_returned_share number
+GNelderMead.json: submission.min_evaluated_share number
 GNelderMead.json: submission.on_copies_used_up enum WAIT|GIVE_UP
 GNelderMead.json: submission.overdue_after null
 GNelderMead.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
@@ -271,7 +271,7 @@ GParameterScan.json: scan_sigma_absolute bool
 GParameterScan.json: submission.keep_late_returns bool
 GParameterScan.json: submission.max_copies integer
 GParameterScan.json: submission.max_failed_retries integer
-GParameterScan.json: submission.min_returned_share number
+GParameterScan.json: submission.min_evaluated_share number
 GParameterScan.json: submission.on_copies_used_up enum WAIT|GIVE_UP
 GParameterScan.json: submission.overdue_after null
 GParameterScan.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
@@ -306,7 +306,7 @@ GSepCmaEvolutionStrategy.json: report_interval integer
 GSepCmaEvolutionStrategy.json: submission.keep_late_returns bool
 GSepCmaEvolutionStrategy.json: submission.max_copies integer
 GSepCmaEvolutionStrategy.json: submission.max_failed_retries integer
-GSepCmaEvolutionStrategy.json: submission.min_returned_share number
+GSepCmaEvolutionStrategy.json: submission.min_evaluated_share number
 GSepCmaEvolutionStrategy.json: submission.on_copies_used_up enum WAIT|GIVE_UP
 GSepCmaEvolutionStrategy.json: submission.overdue_after null
 GSepCmaEvolutionStrategy.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
@@ -334,7 +334,7 @@ GStandardPSO2011.json: report_interval integer
 GStandardPSO2011.json: submission.keep_late_returns bool
 GStandardPSO2011.json: submission.max_copies integer
 GStandardPSO2011.json: submission.max_failed_retries integer
-GStandardPSO2011.json: submission.min_returned_share number
+GStandardPSO2011.json: submission.min_evaluated_share number
 GStandardPSO2011.json: submission.on_copies_used_up enum WAIT|GIVE_UP
 GStandardPSO2011.json: submission.overdue_after null
 GStandardPSO2011.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
@@ -370,7 +370,7 @@ GSwarmAlgorithm.json: repulsion_threshold integer
 GSwarmAlgorithm.json: submission.keep_late_returns bool
 GSwarmAlgorithm.json: submission.max_copies integer
 GSwarmAlgorithm.json: submission.max_failed_retries integer
-GSwarmAlgorithm.json: submission.min_returned_share number
+GSwarmAlgorithm.json: submission.min_evaluated_share number
 GSwarmAlgorithm.json: submission.on_copies_used_up enum WAIT|GIVE_UP
 GSwarmAlgorithm.json: submission.overdue_after null
 GSwarmAlgorithm.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
@@ -381,7 +381,7 @@ GSwarmAlgorithm.json: velocity_range_percentage number
 GWebsocketConsumer.json: client_end_grace string
 GWebsocketConsumer.json: first_contact_limit string
 GWebsocketConsumer.json: late_return_capacity_factor number
-GWebsocketConsumer.json: n_threads integer
+GWebsocketConsumer.json: n_server_threads integer
 GWebsocketConsumer.json: parallel_evaluations integer
 GWebsocketConsumer.json: ping_interval string
 GWebsocketConsumer.json: prefetch_depth integer

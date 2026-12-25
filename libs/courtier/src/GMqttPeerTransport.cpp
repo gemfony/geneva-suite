@@ -225,10 +225,11 @@ std::chrono::milliseconds limitFor(std::chrono::seconds keep_alive) {
  * used @throws GException if it is empty or holds a wildcard
  */
 GMqttOptions checked(GMqttOptions options) {
-    if(options.topic.empty() || options.topic.find_first_of("+#") != std::string::npos) {
+    if(options.topic_prefix.empty() ||
+       options.topic_prefix.find_first_of("+#") != std::string::npos) {
         throw Gem::Common::GException(
             Gem::Common::GErrorStreamer()
-            << "In " << options.name << ": \"" << options.topic
+            << "In " << options.name << ": \"" << options.topic_prefix
             << "\" cannot be the prefix of the MQTT"
             << " topics (it must not be empty and must hold no wildcard)" << '\n'
         );
@@ -279,8 +280,8 @@ GMqttPeer::GMqttPeer(
   : options_(std::move(options))
   , side_(side)
   , id_(std::move(id))
-  , in_topic_(options_.topic + "/" + id_ + (side_ == GSide::SERVER ? "/up" : "/down"))
-  , out_topic_(options_.topic + "/" + id_ + (side_ == GSide::SERVER ? "/down" : "/up"))
+  , in_topic_(options_.topic_prefix + "/" + id_ + (side_ == GSide::SERVER ? "/up" : "/down"))
+  , out_topic_(options_.topic_prefix + "/" + id_ + (side_ == GSide::SERVER ? "/down" : "/up"))
   , limit_(limitFor(options_.keep_alive))
   , io_(std::move(io))
   , handler_strand_(
@@ -389,7 +390,7 @@ void GMqttPeer::subscribed_(const std::string &error) {
         return;
     }
     link_->client.async_publish<Mqtt::qos_e::at_most_once>(
-        options_.topic + "/join",
+        options_.topic_prefix + "/join",
         id_,
         Mqtt::retain_e::no,
         Mqtt::publish_props{},
@@ -507,7 +508,7 @@ void GMqttPeer::limitExpired_() {
         this->finish_(
             GPeerEnd::SILENT,
             GPeerClose::NORMAL,
-            "no server answered the join on " + options_.topic + "/join within " + limit,
+            "no server answered the join on " + options_.topic_prefix + "/join within " + limit,
             GLetGo::CANCEL
         );
     }
@@ -1108,7 +1109,7 @@ void GMqttListener::connect_() {
     configure(client, options_);
     client.async_run([](error_code) { /* the watch tells what ended it */ });
     client.async_subscribe(
-        subscription(options_.topic + "/join"),
+        subscription(options_.topic_prefix + "/join"),
         Mqtt::subscribe_props{},
         [this, generation](
             error_code ec,
@@ -1216,7 +1217,7 @@ void GMqttListener::joined_(std::string id) {
         return;
     }
     if(not isId(id)) {
-        GEM_LOGGER << "In " << name_ << ": a join on " << options_.topic
+        GEM_LOGGER << "In " << name_ << ": a join on " << options_.topic_prefix
                    << "/join that names no connection was ignored" << '\n'
                    << GEM_WARNING;
         return;
