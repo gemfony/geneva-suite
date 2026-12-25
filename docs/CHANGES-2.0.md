@@ -1738,6 +1738,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   before it were already written, beside the fitness of the old ones.
 - **The header of `GNeuralNetworkIndividual::writeTrainedNetwork()` may be included in several source files** of a
   program; its functions are `inline` now.
+- **`GExternalPostOptimizer` takes the program's best only if it is not worse** than the individual (behaviour
+  change), by the fitness of the first criterion and in the individual's own direction; else the individual stays
+  as it is, with a log line. A program that does not evaluate its start, as `-a ps`, handed back a worse one, which was
+  taken. The comparison is inexact where `config_overrides` changes how the program evaluates.
 - **Every start individual that fits is evaluated** (behaviour change): `ea`, `spso2011`, `acor` and `gsa` drew
   or recombined all slots but those of the start parents, or but the first, before the first evaluation, so that
   start individuals given with `push_back()`, by a content creator or by the algorithm before in a chain
