@@ -384,10 +384,7 @@ void emitMultiplot(
             }
         }
         if(proj != SurfaceProjection::NONE) {
-            auto [z_lo, z_hi] = columnRange(p.columns[2]);
-            if(not(z_hi > z_lo)) {
-                z_hi = z_lo + 1.;
-            }
+            const auto [z_lo, z_hi] = surfaceRange(p.columns[2]);
             z_floor = z_lo;
             const char *where = (proj == SurfaceProjection::FLOOR) ? "b" : "t";
             result << indent << "set pm3d at " << where << (drawsSurface(p) ? "s" : "") << '\n'
