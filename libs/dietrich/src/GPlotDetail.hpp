@@ -46,6 +46,7 @@
 #include "common/GChecks.hpp"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -225,10 +226,18 @@ inline void warnPadOverflow(
  * @brief Emit one numeric column as a bracketed, comma-separated list literal `[v0, v1, ...]` --
  * the shared shape of a Python list and an Octave row vector. It is how std::format writes a range:
  * a floating-point value as the shortest text that reads back as the same value, independent of
- * the locale; a whole number (the values of an integer histogram) without a decimal point.
+ * the locale; a whole number (the values of an integer histogram) without a decimal point, but for
+ * one beyond 64 bits: Python would read it as an integer of its own that numpy has no number type for.
  */
 inline std::string bracketedRow(const std::vector<double> &col) {
-    return std::format("{}", col);
+    std::string out = "[";
+    for(const double v : col) {
+        const std::string text = std::format("{}", v);
+        out += out.size() > 1 ? ", " : "";
+        out += text;
+        out += std::abs(v) >= 0x1p63 and text.find_first_of(".e") == std::string::npos ? ".0" : "";
+    }
+    return out + "]";
 }
 
 /**

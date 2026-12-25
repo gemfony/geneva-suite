@@ -3484,6 +3484,49 @@ TEST_CASE("Octave shows the bin of a 2-d histogram of equal values", "[plotting]
 }
 
 /******************************************************************************/
+TEST_CASE("a semicolon in a title does not become ROOT's axis title", "[plotting]") {
+    // ROOT reads "a;b" as a title and the title of the x axis
+    GPlotSpec spec = specOf(PlotKind::GRAPH_2D, "loss; train #; test");
+    spec.x_label = "steps; all";
+    const Series s{spec, {{0., 0.}, {1., 1.}}};
+    const std::string graph = render({s}, PlotBackend::ROOT);
+    CHECK(graph.contains("graph_0->SetTitle(\"loss#; train #; test\");"));
+    CHECK(graph.contains("GetXaxis()->SetTitle(\"steps; all\");")); // read as it is
+    spec.pad_title = "a;b";
+    CHECK(render({Series{spec, s.rows}}, PlotBackend::ROOT).contains("n->SetTitle(\"a#;b\");"));
+}
+
+TEST_CASE("ROOT gets the letters of Latin-1 as it reads them", "[plotting]") {
+    const std::string macro = render(
+        {Series{
+            specOf(
+                PlotKind::GRAPH_2D,
+                "Gr\xc3\xb6\xc3\x9f"
+                "e 5 \xc2\xb5m"
+            ),
+            {{0., 0.}}
+        }},
+        PlotBackend::ROOT
+    );
+    CHECK(macro.contains(R"("Gr\366\337e 5 \265m")"));
+}
+
+TEST_CASE("a whole number beyond 64 bits is a floating-point number in a script", "[plotting]") {
+    // Python reads 12345678901234567168 as an integer that numpy has no type for
+    const Series large{histogramOf(PlotKind::HIST_1D, 5), {{1.2345678901234567e19}, {-3e19}, {4.}}};
+    CHECK(render({large}, PlotBackend::MATPLOTLIB).contains("[12345678901234567168.0, -3e+19, 4]"));
+}
+
+TEST_CASE("Octave draws the errors in x", "[plotting]") {
+    const std::string octave = render(
+        {Series{specOf(PlotKind::GRAPH_2D_ERR), {{1., 0.5, 7., 0.25}, {2., 0.125, 8., 0.75}}}},
+        PlotBackend::OCTAVE
+    );
+    CHECK(octave.contains("x_ = [1, 2]; dx_ = [0.5, 0.125]; y_ = [7, 8];"));
+    CHECK(octave.contains("plot([x_ - dx_; x_ + dx_], [y_; y_], '-', 'Color', c_);"));
+}
+
+/******************************************************************************/
 // The CSV manifest holds the canvas title and a series' name as JSON strings, so that a reader gets
 // back a name holding a quote, a backslash or text that looks like a key=value pair.
 TEST_CASE("the manifest holds names as JSON strings that a reader gets back", "[plotting]") {
@@ -3609,6 +3652,10 @@ TEST_CASE("the CSV export quotes a column name that holds a comma or a quote", "
         log.plot(PlotBackend::CSV),
         Catch::Matchers::ContainsSubstring("\n\"time, in s\",\"the \"\"y\"\"\"\n1,2\n")
     );
+    // An only column without a name would leave a blank line, which ends a section
+    GPlotSpec unnamed(PlotKind::HIST_1D);
+    unnamed.columns = {""};
+    CHECK(render({Series{unnamed, {{1.}}}}, PlotBackend::CSV).ends_with("\n\"\"\n1\n"));
 }
 
 /******************************************************************************/

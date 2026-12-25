@@ -280,12 +280,17 @@ std::string octPlotCall(const PadSeries &p, PlotKind k, std::optional<std::size_
         }
     } break;
     case PlotKind::GRAPH_2D_ERR: {
-        // Y-error bars only: a single errorbar() carrying BOTH x- and y-error is not
-        // portable across base Octave and MATLAB, so the x-error column is omitted here.
+        // A single errorbar() carrying both x- and y-error is not portable across base Octave and
+        // MATLAB, so the x errors are lines of their own, one per point (a column of each matrix),
+        // without caps.
         call << "h_ = errorbar(" << bracketedRow(cols[0]) << ", " << bracketedRow(cols[2]) << ", "
              << bracketedRow(cols[3]) << ", '" << octaveFormat(style) << "'" << lineWidthArgument(p)
              << octaveColourArguments(style) << ");" << '\n'
-             << "c_ = get(h_, 'Color');" << '\n';
+             << "c_ = get(h_, 'Color');" << '\n'
+             << "x_ = " << bracketedRow(cols[0]) << "; dx_ = " << bracketedRow(cols[1])
+             << "; y_ = " << bracketedRow(cols[2]) << ";" << '\n'
+             << "plot([x_ - dx_; x_ + dx_], [y_; y_], '-', 'Color', c_" << lineWidthArgument(p)
+             << ");" << '\n';
     } break;
     case PlotKind::GRAPH_3D: {
         if(const SurfaceProjection proj = projectionOf(p); proj != SurfaceProjection::NONE) {

@@ -27,14 +27,14 @@ figure_run_generator(result.py)
 file(READ "${WORKDIR}/result.py" _script)
 #    Before the savefig, a probe counts for every axes of the figure the artists that carry data
 #    (lines, collections, patches, images): a backend that draws the frames and titles but drops
-#    the data calls still renders a large PNG without an error. The generator declares 17
+#    the data calls still renders a large PNG without an error. The generator declares 18
 #    pads, and so the figure must hold as many plot axes (a colour bar has an axes of its own,
 #    labelled "<colorbar>", and is not counted), each with data. One pad places its legend
 #    outside its axes, at their right: the probe finds that legend wholly right of them.
 set(_probe [=[
 
 _axes = [_a for _a in fig.get_axes() if _a.get_label() != '<colorbar>']
-assert len(_axes) == 17, 'expected 17 plot axes, found ' + str(len(_axes))
+assert len(_axes) == 18, 'expected 18 plot axes, found ' + str(len(_axes))
 for _i, _ax in enumerate(_axes):
     _artists = len(_ax.lines) + len(_ax.collections) + len(_ax.patches) + len(_ax.images)
     assert _artists > 0, 'axes ' + str(_i) + ' holds no data artist'

@@ -43,6 +43,7 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <format>
 #include <functional>
 #include <ios>
 #include <locale>
@@ -72,13 +73,22 @@ namespace {
  * Escape a user-supplied string for safe inclusion inside a ROOT C-string literal (axis/plot/canvas
  * labels, TF1/TF2 formulae) or a // comment. Without this, a label containing a double quote,
  * backslash or newline would produce a non-compiling macro (or, inside a comment, inject code past
- * the comment). Only the C-string metacharacters are touched, so ROOT TLatex markup (\#frac, \#sqrt,
- * braces) passes through unchanged.
+ * the comment). ROOT TLatex markup (\#frac, \#sqrt, braces) passes through unchanged. ROOT reads a text
+ * as Latin-1, so a letter of UTF-8 that Latin-1 has (an umlaut, an accent, a micro sign) is written as
+ * its Latin-1 byte; for others ROOT has its markup (\#mu, \#rightarrow).
  */
 std::string rootEscape(const std::string &in) {
     std::string out;
     out.reserve(in.size());
-    for(char const c : in) {
+    for(std::size_t i = 0; i < in.size(); ++i) {
+        char const c = in[i];
+        // U+00A0 to U+00FF: the lead byte 0xc2 or 0xc3 holds the upper two bits
+        const auto lead = static_cast<unsigned char>(c);
+        if((lead == 0xc2 or lead == 0xc3) and i + 1 < in.size()) {
+            const unsigned low = static_cast<unsigned char>(in[++i]) & 0x3fU;
+            out += std::format("\\{:03o}", ((lead & 0x3U) << 6U) | low);
+            continue;
+        }
         switch(c) {
         case '\\':
             out += "\\\\";
@@ -98,6 +108,22 @@ std::string rootEscape(const std::string &in) {
             out += c;
             break;
         }
+    }
+    return out;
+}
+
+/******************************************************************************/
+/**
+ * A title of a ROOT object: rootEscape(), with each semicolon as "#;" -- ROOT takes what follows a plain
+ * one as the title of the x axis.
+ *
+ * @param title The title
+ * @return The text for the literal
+ */
+std::string rootTitle(const std::string &title) {
+    std::string out;
+    for(char const c : rootEscape(title)) {
+        out += c == ';' and not out.ends_with('#') ? "#;" : std::string(1, c);
     }
     return out;
 }
@@ -432,7 +458,7 @@ void emitRootPadTitle(std::ostream &s, const std::string &indent, const std::str
       << indent << "   TIter next(gPad->GetListOfPrimitives());" << '\n'
       << indent << "   while(TObject *o = next()) {" << '\n'
       << indent << "      if(TNamed *n = dynamic_cast<TNamed *>(o)) {" << '\n'
-      << indent << "         n->SetTitle(\"" << rootEscape(title) << "\");" << '\n'
+      << indent << "         n->SetTitle(\"" << rootTitle(title) << "\");" << '\n'
       << indent << "         break;" << '\n'
       << indent << "      }" << '\n'
       << indent << "   }" << '\n'
@@ -584,7 +610,7 @@ void emitRootTitle(
     const std::string &label
 ) {
     if(!label.empty()) {
-        s << indent << obj << "->SetTitle(\"" << rootEscape(label) << "\");" << '\n';
+        s << indent << obj << "->SetTitle(\"" << rootTitle(label) << "\");" << '\n';
     }
     else {
         s << indent << obj << "->SetTitle(\" \");" << '\n';

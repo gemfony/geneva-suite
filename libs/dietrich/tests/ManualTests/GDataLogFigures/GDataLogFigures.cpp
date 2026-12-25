@@ -394,7 +394,8 @@ void declareHardCases(GDataLog &log, const std::string &tool) {
 }
 
 /**
- * Two 1-d histograms and two 2-d histograms of values that lie beside one another.
+ * Two 1-d histograms and two 2-d histograms of values that lie beside one another, and one of whole
+ * numbers beyond 64 bits.
  *
  * @param log The log the histograms are declared in
  * @param tool The name of the backend, appended to every label
@@ -404,7 +405,9 @@ void declareOverlaidHistograms(GDataLog &log, const std::string &tool) {
     const SeriesId high = log.overlaySeries(low, specOf(PlotKind::HIST_1D, "high, ten times more"));
     const SeriesId near = log.declareSeries(specOf(PlotKind::HIST_2D, "near, " + tool));
     const SeriesId far = log.overlaySeries(near, specOf(PlotKind::HIST_2D, "far"));
+    const SeriesId large = log.declareSeries(specOf(PlotKind::HIST_1D, "large numbers, " + tool));
     for(int i = 0; i < 300; ++i) {
+        log.append(large, std::vector<double>{1.2345678901234567e19 * (1 + (i % 7))});
         const double x = std::sin(static_cast<double>(i));
         const double y = std::cos(1.3 * static_cast<double>(i));
         if(i % 10 == 0) {
@@ -440,7 +443,7 @@ GDataLog dataLog(const std::string &label) {
 /**
  * Every kind ROOT draws, on one canvas -> result.C.
  */
-// NOLINTNEXTLINE(readability-function-size) -- one figure of 25 pads, declared in their order
+// NOLINTNEXTLINE(readability-function-size) -- one figure of 26 pads, declared in their order
 void writeRootFigure() {
     std::tuple<double, double> const min_max_x(-std::numbers::pi, std::numbers::pi);
     std::tuple<double, double> const min_max_y(-std::numbers::pi, std::numbers::pi);
@@ -668,10 +671,10 @@ void writeDataExports() {
     dataLog("Series data (NPZ)").writeToFile("result_data.npz", PlotBackend::NPZ);
 
     // A CSV export whose names hold a quote, a backslash and text that looks like key=value pairs,
-    // a column name with a comma, and a histogram of seven bins -> result_data_names.csv; the
+    // column names with a comma, a line break or nothing, and a histogram of seven bins -> result_data_names.csv; the
     // render validity test reads them back.
     {
-        GDataLog log(R"(a "canvas" c_x_div=7)", 1, 2);
+        GDataLog log(R"(a "canvas" c_x_div=7)", 1, 4);
         GPlotSpec fit_spec = specOf(PlotKind::GRAPH_2D, R"(fit "A" pad=3 of \5)");
         fit_spec.columns = {"time, in s", "y"};
         fillDataGraph(log, log.declareSeries(fit_spec));
@@ -682,6 +685,17 @@ void writeDataExports() {
         const SeriesId binned = log.declareSeries(binned_spec);
         for(std::size_t i = 0; i < 7; i++) {
             log.append(binned, std::vector<double>{static_cast<double>(i) + 0.5});
+        }
+        // An only column without a name, and a name that holds a line break
+        GPlotSpec unnamed_spec = specOf(PlotKind::HIST_1D, "unnamed");
+        unnamed_spec.columns = {""};
+        const SeriesId unnamed = log.declareSeries(unnamed_spec);
+        GPlotSpec broken_spec = specOf(PlotKind::GRAPH_2D, "broken");
+        broken_spec.columns = {"iteration\nnumber", " "};
+        const SeriesId broken = log.declareSeries(broken_spec);
+        for(int i = 1; i <= 3; ++i) {
+            log.append(unnamed, std::vector<double>{static_cast<double>(i)});
+            log.append(broken, i, 2. * i);
         }
         log.writeToFile("result_data_names.csv", PlotBackend::CSV);
     }

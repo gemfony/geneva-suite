@@ -2671,7 +2671,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   Octave as well (all were red), 1-d histograms in Octave too. An overlay's own ROOT option no longer
   wipes the pad: "same" is added and the "A" of a 2-d graph dropped. Points or a map of one constant
   value are drawn. A value on the upper edge of a histogram's fixed range is counted in the last bin,
-  as by the other backends; ROOT left it out.
+  as by the other backends; ROOT left it out. A semicolon in a title no longer becomes the title of the
+  x axis, and the umlauts and accents of Latin-1 are written as ROOT reads them.
+- **dietrich: smaller repairs of the script backends and the export.** matplotlib draws histograms and
+  4-d graphs of whole numbers beyond 64 bits; Octave draws the errors in x (without caps);
+  `gem_plot_render.py` reads a CSV export whose column names are empty or hold a line break (it lost
+  the first row of a column without a name), and an empty name is written as `""`.
 - **dietrich: the data export is two backends, `PlotBackend::CSV` and `PlotBackend::NPZ`**, in
   place of `PlotBackend::DATA` with `setDataFormat()`. The CSV carries the manifest of the `.npz`
   as its first line (`# manifest.json: {...}`; the `# series` lines are gone) and quotes a column
