@@ -450,7 +450,7 @@ private:
         return std::make_tuple(
             Gem::Common::makeMember("settings_", self.settings_),
             Gem::Common::makeMember("simple_scan_items_", self.simple_scan_items_),
-            Gem::Common::makeMember("scans_performed_", self.scans_performed_),
+            Gem::Common::makeMember("points_evaluated_", self.points_evaluated_),
             Gem::Common::makeMember("cycle_logic_halt_", self.cycle_logic_halt_),
             Gem::Common::makeMember("b_axes_", self.b_axes_),
             Gem::Common::makeMember("i_axes_", self.i_axes_),
@@ -489,8 +489,11 @@ public:
      * setting parameter_options, read at the start of a new run
      */
     std::size_t nSimpleScans() const;
-    /** @brief Retrieves the number of scans performed so far */
-    std::size_t nScansPerformed() const;
+    /**
+     * @brief Retrieves the number of points of the scan evaluated so far, in every mode; a point
+     * whose evaluation gave no result (a gap) counts as well
+     */
+    std::size_t nPointsEvaluated() const;
 
 protected:
     /***************************************************************************/
@@ -617,7 +620,7 @@ private:
      * setting parameter_options (0: the parameters are scanned individually)
      */
     std::size_t simple_scan_items_ = 0;
-    std::size_t scans_performed_ = 0; ///< The random scans of a simple scan performed so far
+    std::size_t points_evaluated_ = 0; ///< The points of the scan evaluated so far, in every mode
 
     /***************************************************************************/
 

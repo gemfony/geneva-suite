@@ -197,7 +197,7 @@
         "default": 1E0,
         "value": 1E0
     },
-    "finite_step": {
+    "first_step": {
         "comment": [
             "The first step of the second differences, in per mill of the allowed",
             "or expected value range of a parameter; each parameter's step is then",
@@ -217,7 +217,7 @@
     "result_file": {
         "comment": [
             "null: none. The JSON file the estimate is written to (its directory is",
-            "created): the parameters, their errors and MINOS bounds, the covariance and",
+            "created): the parameters, their errors and MINOS errors, the covariance and",
             "correlation matrices, the condition number, the evaluations, and whether a",
             "point better than the best individual was found (minimum_not_reached).",
             "Two runs in one directory share the default file: the later replaces it"
@@ -273,10 +273,11 @@
         "value": 36
     },
     "submission": {
-        "min_returned_share": {
+        "min_evaluated_share": {
             "comment": [
-                "The share of a batch that must be back before it may close (1: all), in ]0, 1].",
-                "Below 1 a batch also closes when its time limit has passed AND this share is back"
+                "The share of a batch that must be evaluated before it may close (1: all), in",
+                "]0, 1]; an item that came back with an error does not count. Below 1 a batch also",
+                "closes when its time limit has passed AND this share is evaluated"
             ],
             "default": 1E0,
             "value": 1E0

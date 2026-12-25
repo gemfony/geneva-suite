@@ -235,7 +235,7 @@ std::vector<std::unique_ptr<typename consumer_type::item_type>> runAbandoningFor
     std::jthread worker([&] {
         // The batch may close once every slot but the victims' is back
         auto policy = Courtier::GSubmissionPolicy::population();
-        policy.min_returned_share =
+        policy.min_evaluated_share =
             static_cast<double>(batch.size() - victims.size()) / static_cast<double>(batch.size());
         policy.submitter = submitter;
         policy.content_may_change = content_may_change;
@@ -577,7 +577,7 @@ TEST_CASE(
 ) {
     GSimNetConsumer consumer;
     auto policy = Courtier::GSubmissionPolicy::population();
-    policy.min_returned_share = 0.5;
+    policy.min_evaluated_share = 0.5;
     policy.overdue_factor = 2.;
     seedReturnTimes(consumer, policy, 4, 200ms); // the limit is about 400 ms
 
@@ -737,7 +737,7 @@ TEST_CASE(
 ) {
     GSimNetConsumer consumer;
     auto policy = Courtier::GSubmissionPolicy::population();
-    policy.min_returned_share = 0.5;
+    policy.min_evaluated_share = 0.5;
     policy.overdue_factor = 2.;
     seedReturnTimes(consumer, policy, 2, 100ms); // the limit is about 200 ms
     for(int generation = 0; generation < 3; ++generation) {
@@ -1008,14 +1008,14 @@ TEST_CASE(
     keepLateReturns(consumer, /*capacity_factor*/ 4);
     auto batch = makeBatch(3);
     auto policy = Courtier::GSubmissionPolicy::population();
-    policy.min_returned_share = 2. / 3.;
+    policy.min_evaluated_share = 2. / 3.;
     policy.keep_late_returns = false;
     CHECK_THROWS_WITH(
         consumer.processBatch(std::span<item_ptr>(batch.data(), batch.size()), policy),
         ContainsSubstring("keeps no late returns (keep_late_returns false)")
     );
     CHECK(consumer.retainedOriginalCount() == 0);
-    policy.min_returned_share = 1.;
+    policy.min_evaluated_share = 1.;
     CHECK_NOTHROW(policy.check()); // waiting for all needs no late returns
 }
 
@@ -1860,7 +1860,7 @@ TEST_CASE(
 ) {
     GSimNetConsumer consumer;
     auto policy = Courtier::GSubmissionPolicy::population();
-    policy.min_returned_share = 0.5;
+    policy.min_evaluated_share = 0.5;
     policy.overdue_factor = 2.;
     seedReturnTimes(consumer, policy, 4, 100ms); // the limit is about 200 ms
 
@@ -2028,7 +2028,7 @@ TEST_CASE(
     GSimNetConsumer consumer;
     keepLateReturns(consumer, /*capacity_factor*/ 2);
     auto policy = Courtier::GSubmissionPolicy::population();
-    policy.min_returned_share = 0.67; // two of three
+    policy.min_evaluated_share = 0.67; // two of three
     policy.max_copies = 1;
     policy.overdue_factor = 2.;
     seedReturnTimes(consumer, policy, 3, 50ms); // the limit is about 100 ms

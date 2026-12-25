@@ -29,7 +29,8 @@
 
 /**
  * Tests of the library individuals' settings descriptions: every Config round-trips through its
- * file, and a value that does not fit is refused (check()), never corrected.
+ * file, and a value that does not fit is refused (check()), never corrected. Every configuration
+ * file the tree ships is read by the class that owns it.
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -40,6 +41,7 @@
 #include <fstream>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "common/GCommonHelperFunctions.hpp"
@@ -54,6 +56,8 @@
 #include "geneva/individuals/GMetaOptimizerProgramIndividual.hpp"
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 #include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
+#include "geneva/oa/GAdaptionRules.hpp"
+#include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 
 namespace Individuals = Gem::Geneva::Individuals;
 using Catch::Matchers::ContainsSubstring;
@@ -71,6 +75,75 @@ config_type roundTrip(const std::string &tag, const config_type &config) {
 }
 
 } // namespace
+
+TEST_CASE(
+    "Every configuration file the tree ships is read by the class that owns it",
+    "[settings]"
+) {
+    // Guards against a shipped file that keeps a key that has a new name: it would be read only by
+    // a user. Not here: config-overrides.json, which the build applies to the files the programs
+    // write (GConfigOverlay refuses a key they do not hold), and post-optimization.json, applied by
+    // the tests of its examples.
+    namespace Fs = std::filesystem;
+    namespace OA = Gem::Geneva::OptimizationAlgorithms;
+    // A copy is read, so that nothing can write into the source tree
+    const auto read = []<typename settings_type>(const Fs::path &file, const settings_type &) {
+        const auto copy = scratchPath("shipped.json");
+        Fs::copy_file(file, copy, Fs::copy_options::overwrite_existing);
+        CHECK_NOTHROW(Gem::Common::readSettings<settings_type>(copy));
+        Fs::remove(copy);
+    };
+    const auto read_adaption = [](const Fs::path &file) {
+        const auto root = Gem::Common::parseJsonFile(file).as_object(); // a copy
+        const auto names = [&root](const char *key) {
+            std::vector<std::string> found{""};
+            if(const auto *const entries = root.if_contains(key)) {
+                for(const auto &entry : entries->as_object()) {
+                    found.emplace_back(entry.key());
+                }
+            }
+            return found;
+        };
+        // The entries of the labels and containers are read only when a group is resolved
+        CHECK_NOTHROW([&] {
+            const OA::GAdaptionRules rules(file);
+            for(const auto &label : names("labels")) {
+                for(const auto &container : names("containers")) {
+                    (void)rules.settingsFor("double", label, container);
+                }
+            }
+        }());
+    };
+
+    const Fs::path root = Fs::path(GENEVA_ADAPTION_DIR).parent_path();
+    std::size_t n_files = 0;
+    for(const std::string directory :
+        {"adaption", "project-template", "examples", "benchmarks", "docprograms"}) {
+        for(const auto &entry : Fs::recursive_directory_iterator(root / directory)) {
+            const std::string name = entry.path().filename().string();
+            if(entry.path().extension() != ".json" || name == "config-overrides.json" ||
+               name == "post-optimization.json") {
+                continue;
+            }
+            INFO(entry.path().string());
+            ++n_files;
+            if(directory == "adaption" || name.ends_with("Adaption.json") ||
+               name.ends_with("_adaption.json")) {
+                read_adaption(entry.path());
+            }
+            else if(name == "GEvolutionaryAlgorithm.json") {
+                read(entry.path(), OA::GEvolutionaryAlgorithmSettings{});
+            }
+            else if(name == "GMetaOptimizerProgramIndividual.json") {
+                read(entry.path(), Individuals::GMetaOptimizerProgramIndividual::Config{});
+            }
+            else {
+                FAIL_CHECK("no class is named here that reads this file");
+            }
+        }
+    }
+    CHECK(n_files >= 15);
+}
 
 TEST_CASE("The library individuals' Configs round-trip through their files", "[geneva][settings]") {
     {
@@ -105,13 +178,31 @@ TEST_CASE("The library individuals' Configs round-trip through their files", "[g
     }
     {
         Individuals::GMetaOptimizerProgramIndividual::Config c;
-        c.n_runs_per_optimization = 3;
-        CHECK(roundTrip("program", c).n_runs_per_optimization == 3);
+        c.n_runs_per_candidate = 3;
+        CHECK(roundTrip("program", c).n_runs_per_candidate == 3);
     }
     {
         Individuals::GNeuralNetworkIndividual::Config c;
         c.min_var = -0.25;
         CHECK(roundTrip("network", c).min_var == -0.25);
+    }
+}
+
+TEST_CASE(
+    "The meta-optimizer's program mode refuses a key of an earlier version with its name now",
+    "[geneva][settings]"
+) {
+    const auto path = scratchPath("former-program-key.json");
+    for(const auto &[former, key] :
+        {std::pair<std::string, std::string>{"n_runs_per_optimization", "n_runs_per_candidate"},
+         std::pair<std::string, std::string>{"sub_run_start_time", "sub_run_startup_allowance"}}) {
+        CAPTURE(former);
+        std::ofstream(path) << R"({ ")" << former << R"(": { "value": 1 } })";
+        CHECK_THROWS_WITH(
+            Gem::Common::readSettings<Individuals::GMetaOptimizerProgramIndividual::Config>(path),
+            ContainsSubstring("is called \"" + key + "\" now")
+        );
+        std::filesystem::remove(path);
     }
 }
 

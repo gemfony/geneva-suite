@@ -1607,7 +1607,7 @@ WebsocketRun runOverWebsocket(
     Courtier::GWebsocketConsumerConfig config{
         .ip = "127.0.0.1",
         .serialization_mode = Gem::Common::SerializationMode::BINARY,
-        .n_threads = 2,
+        .n_server_threads = 2,
     };
     config.client_prefetch_depth = 2;
     config.client_parallel_evaluations = 2;

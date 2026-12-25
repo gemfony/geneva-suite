@@ -1376,8 +1376,8 @@ void GHesseError::computeMinos(
     const ProfileContext context =
         profileContext(eval_fn, x_min, ranges, steps, hessian, result.covariance, opts.up, f_min);
 
-    result.minos_low.assign(n, 0.);
-    result.minos_high.assign(n, 0.);
+    result.minos_error_low.assign(n, 0.);
+    result.minos_error_high.assign(n, 0.);
     bool all_crossed = true;
     for(std::size_t j = 0; j < n; ++j) {
         const double sigma = result.parameter_errors[j];
@@ -1391,7 +1391,7 @@ void GHesseError::computeMinos(
                 target
             );
             (high ? result.minos_high_status : result.minos_low_status)[j] = status;
-            (high ? result.minos_high : result.minos_low)[j] = distance;
+            (high ? result.minos_error_high : result.minos_error_low)[j] = distance;
             all_crossed = all_crossed && status == MinosStatus::CROSSED;
         }
     }

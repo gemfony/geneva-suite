@@ -90,7 +90,7 @@ struct GWebsocketConsumerConfig : PeerClientConfig<1> {
      * Server: the number of io threads, and of the threads the sessions run on (they encode and
      * decode the messages); 0: as many as the hardware threads assigned to the process
      */
-    std::size_t n_threads = CONSUMER_LISTENER_THREADS;
+    std::size_t n_server_threads = CONSUMER_SERVER_THREADS;
     /**
      * Both: the silence after which a ping is sent; the connection is closed after twice that
      * time without inbound data (0: off). The server names its value to its clients; on a client
@@ -133,12 +133,12 @@ struct GWebsocketConsumerConfig : PeerClientConfig<1> {
                     "The serialization of the items"
                 ),
                 setting(
-                    "n_threads",
-                    &config_type::n_threads,
+                    "n_server_threads",
+                    &config_type::n_server_threads,
                     "The number of io threads of the server, and of the threads its sessions run "
                     "on (0: as many as the hardware threads assigned to the process)"
                 )
-                    .formerly("nThreads"),
+                    .formerly("n_threads"),
                 setting(
                     "ping_interval",
                     &config_type::ping_interval,

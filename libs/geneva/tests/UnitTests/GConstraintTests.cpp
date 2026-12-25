@@ -272,7 +272,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// isFeasible() and validityLevel() read what the last evaluation stored; checkConstraints() computes
+// isFeasible() and invalidity() read what the last evaluation stored; checkConstraints() computes
 // the level of the current values without storing it; isValid() is "processed and feasible".
 TEST_CASE(
     "feasibility: the stored level against the computed level and a processed valid candidate",
@@ -282,7 +282,7 @@ TEST_CASE(
     point.settings().eval_policy = Gem::Geneva::EvaluationPolicy::SIMPLE;
     point.addConstraint(GSphereConstraint(2.5)); // (5 / 2.5)^2 = 4
     point.process();
-    CHECK(point.validityLevel() == 4.);
+    CHECK(point.invalidity() == 4.);
     CHECK_FALSE(point.isFeasible());
     CHECK_FALSE(point.isValid());
 

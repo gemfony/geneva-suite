@@ -76,8 +76,8 @@ public:
      *        the connection ends; 0 switches this off; on a client the value holds until its
      *        server has named its own in the HELLO), client_first_contact_limit (seconds the client
      *        tries to reach the server before it gives up; 0: no limit) and client_reconnect_limit
-     *        (seconds it tries to reach it again after a lost connection; 0: no limit). n_threads
-     *        is ignored.
+     *        (seconds it tries to reach it again after a lost connection; 0: no limit).
+     *        n_server_threads is ignored.
      */
     explicit GWebsocketClientT(const config_type &config)
       : GPeerClientT<processable_type>(

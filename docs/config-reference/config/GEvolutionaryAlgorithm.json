@@ -177,7 +177,7 @@
     "amalgamation_probability": {
         "comment": [
             "The probability for parent individuals to be \"fused\" together",
-            "rather than \"just\" being created through duplication schemes"
+            "rather than \"just\" being created as a copy of one parent"
         ],
         "default": 0E0,
         "value": 0E0
@@ -198,15 +198,18 @@
             "value": 2
         }
     },
-    "recombination_method": {
+    "parent_choice": {
         "comment": [
-            "The recombination method. Options",
-            "RANDOM: random selection from available parents (the default)",
-            "BY_FITNESS: selection according to the parent's value"
+            "How the parent of a child is chosen that is a copy of one parent. It has no",
+            "influence on a cross-over child, which is made from the best parent and",
+            "another one drawn at random. Options",
+            "RANDOM: every parent is equally likely (the default)",
+            "BY_RANK: the better the rank of a parent, the more likely it is; the",
+            "distance of the values has no influence"
         ],
         "names": [
             "RANDOM",
-            "BY_FITNESS"
+            "BY_RANK"
         ],
         "default": "RANDOM",
         "value": "RANDOM"
@@ -312,10 +315,11 @@
         "value": 9.5E-1
     },
     "submission": {
-        "min_returned_share": {
+        "min_evaluated_share": {
             "comment": [
-                "The share of a batch that must be back before it may close (1: all), in ]0, 1].",
-                "Below 1 a batch also closes when its time limit has passed AND this share is back"
+                "The share of a batch that must be evaluated before it may close (1: all), in",
+                "]0, 1]; an item that came back with an error does not count. Below 1 a batch also",
+                "closes when its time limit has passed AND this share is evaluated"
             ],
             "default": 9E-1,
             "value": 9E-1

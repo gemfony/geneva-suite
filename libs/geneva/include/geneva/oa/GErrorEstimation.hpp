@@ -88,7 +88,7 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
     ErrorEstimationMode mode = ErrorEstimationMode::FULL;
     double error_definition = 1.; ///< The MINUIT error definition UP (1 = chi^2, 0.5 = -logL; > 0)
     /// The first step of the second differences, per mill of each value range (]0, 1000])
-    double finite_step = 0.1;
+    double first_step = 0.1;
     /// The dimension above which FULL and MINOS compute only the diagonal (> 0)
     std::size_t max_full_dimension = 64;
     /// The JSON file the estimate is written to (not set: none)
@@ -133,12 +133,13 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
                     "defining one standard deviation (1 = chi^2, 0.5 = -logL)"
                 ),
                 setting(
-                    "finite_step",
-                    &S::finite_step,
+                    "first_step",
+                    &S::first_step,
                     "The first step of the second differences, in per mill of the allowed\n"
                     "or expected value range of a parameter; each parameter's step is then\n"
                     "adapted until f(x+-h) rises by about 0.01 UP"
-                ),
+                )
+                    .formerly("finite_step"),
                 setting(
                     "max_full_dimension",
                     &S::max_full_dimension,
@@ -149,7 +150,7 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
                     "result_file",
                     &S::result_file,
                     "null: none. The JSON file the estimate is written to (its directory is\n"
-                    "created): the parameters, their errors and MINOS bounds, the covariance and\n"
+                    "created): the parameters, their errors and MINOS errors, the covariance and\n"
                     "correlation matrices, the condition number, the evaluations, and whether a\n"
                     "point better than the best individual was found (minimum_not_reached).\n"
                     "Two runs in one directory share the default file: the later replaces it"
@@ -225,7 +226,7 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
  * counted in the evaluations of the run.
  *
  * The probes are taken in the normalized internal coordinate (each range of width 1, the first step
- * finite_step per mill of it, then adapted per parameter); the result (errorEstimate()) is given in
+ * first_step per mill of it, then adapted per parameter); the result (errorEstimate()) is given in
  * the user's units: the active floating-point parameters (the double ones first, then the float ones)
  * at the centre, their errors, the covariance and the MINOS bounds. It is also written to the log at
  * the end of the run, each error with its kind (profiled or parameter-fixed). No probe leaves the

@@ -409,7 +409,7 @@ not a linter rule.
 
 A property is read by its name, without a `get`, and written by `set` and the same name:
 `nRandomNumberThreads()`, `checkpointFile()`, `numberOfResults()`, `settings()`, and so `iteration()`,
-`nAlgorithms()`, `validityLevel()`; `setShowCanvasLabel()`. A bool property with a setter is read by the
+`nAlgorithms()`, `invalidity()`; `setShowCanvasLabel()`. A bool property with a setter is read by the
 setter's word (`setDrawLines()` / `drawLines()`, `setShowCanvasLabel()` /
 `showCanvasLabel()`); a bool without a setter reads as a statement, as a rule `isX()` or `hasX()`:
 `isValid()`, `hasMonitors()`, `isParent()`. `get` is kept for a
@@ -428,7 +428,7 @@ configuration file as the key:
 
 ```cpp
 // Not this:  sortingMode::MUPLUSNU_SINGLEEVAL, duplicationScheme::RANDOMDUPLICATIONSCHEME
-// but this:  SortingMode::MU_PLUS_NU_SINGLE,   DuplicationScheme::RANDOM
+// but this:  SortingMode::MU_PLUS_NU_SINGLE,   ParentChoice::RANDOM
 ```
 
 An enumerator that a configuration file names is a configuration value: the file spells it exactly as

@@ -97,7 +97,7 @@ constexpr auto gem_enum_names(OnCopiesUsedUp) {
  * recent ones (overdue_basis); before the first results there is no estimate and no limit. An
  * overdue item goes to a free client as a copy, one copy after another, at most max_copies; the
  * first result counts. A batch closes when all its items are back, or, below a
- * min_returned_share of 1, when its time limit has passed and that share is evaluated; the results
+ * min_evaluated_share of 1, when its time limit has passed and that share is evaluated; the results
  * that come later are then kept for the submitter (keep_late_returns, required for such a batch).
  *
  * Three presets cover the producers of an optimization (grid() for one that walks a grid and goes
@@ -120,8 +120,8 @@ constexpr auto gem_enum_names(OnCopiesUsedUp) {
  */
 //! [courtier-submission-policy#2]
 struct GSubmissionPolicy {
-    /// The share of the batch that must be back before it may close (1: all)
-    double min_returned_share = 1.;
+    /// The share of the batch that must be evaluated before it may close (1: all)
+    double min_evaluated_share = 1.;
     /// The figure of the submitter's recent return times an item is compared with
     OverdueBasis overdue_basis = OverdueBasis::LONGEST;
     /// An item is overdue after this times the basis
@@ -182,7 +182,7 @@ struct GSubmissionPolicy {
      */
     static GSubmissionPolicy allValues() {
         return GSubmissionPolicy{
-            .min_returned_share = 1.,
+            .min_evaluated_share = 1.,
             .overdue_basis = OverdueBasis::LONGEST,
             .overdue_factor = 3.,
             .overdue_after = std::nullopt,
@@ -202,13 +202,13 @@ struct GSubmissionPolicy {
      * @brief For a producer that goes on with most of a population (a user such as Geneva's
      * evolutionary algorithm or swarm): the batch closes when everything is back, or when its time
      * limit (overdue_factor times the median recent return time) has passed and
-     * min_returned_share of it is back. No copies are made; results that come later are kept for
-     * the submitter, whose selection decides about them.
+     * min_evaluated_share of it is evaluated. No copies are made; results that come later are kept
+     * for the submitter, whose selection decides about them.
      * @return The preset
      */
     static GSubmissionPolicy population() {
         return GSubmissionPolicy{
-            .min_returned_share = 0.9,
+            .min_evaluated_share = 0.9,
             .overdue_basis = OverdueBasis::MEDIAN,
             .overdue_factor = 3.,
             .overdue_after = std::nullopt,
@@ -248,12 +248,14 @@ struct GSubmissionPolicy {
         using S = GSubmissionPolicy;
         return std::make_tuple(
             setting(
-                "min_returned_share",
-                &S::min_returned_share,
-                "The share of a batch that must be back before it may close (1: all), in ]0, 1].\n"
-                "Below 1 a batch also closes when its time limit has passed AND this share is "
-                "back"
-            ),
+                "min_evaluated_share",
+                &S::min_evaluated_share,
+                "The share of a batch that must be evaluated before it may close (1: all), in\n"
+                "]0, 1]; an item that came back with an error does not count. Below 1 a batch "
+                "also\n"
+                "closes when its time limit has passed AND this share is evaluated"
+            )
+                .formerly("min_returned_share"),
             setting(
                 "overdue_basis",
                 &S::overdue_basis,
@@ -301,15 +303,15 @@ struct GSubmissionPolicy {
 
     /**
      * @brief Refuses values that do not fit -- among them a batch that may close early
-     * (min_returned_share below 1) without keeping the late returns, which would throw away every
+     * (min_evaluated_share below 1) without keeping the late returns, which would throw away every
      * evaluation slower than the others
      * @throws Gem::Common::GException naming the case
      */
     void check() const {
         Gem::Common::checkThat(
-            min_returned_share > 0. && min_returned_share <= 1.,
-            "The submission policy's min_returned_share ",
-            min_returned_share,
+            min_evaluated_share > 0. && min_evaluated_share <= 1.,
+            "The submission policy's min_evaluated_share ",
+            min_evaluated_share,
             " is not in ]0, 1]"
         );
         Gem::Common::checkThat(
@@ -319,10 +321,10 @@ struct GSubmissionPolicy {
             " is not positive"
         );
         Gem::Common::checkThat(
-            min_returned_share >= 1. || keep_late_returns,
+            min_evaluated_share >= 1. || keep_late_returns,
             "The submission policy lets a batch close before all its items are back "
-            "(min_returned_share ",
-            min_returned_share,
+            "(min_evaluated_share ",
+            min_evaluated_share,
             ") but keeps no late returns (keep_late_returns false): an evaluation that is slower "
             "than the others would be lost. Keep late returns, or wait for all (1)"
         );
@@ -334,18 +336,18 @@ struct GSubmissionPolicy {
 
     /**
      * @brief As check(), for a producer that takes no late results: it refuses as well a
-     * min_returned_share below 1, since a batch that closed early would lose the producer's slowest
-     * evaluations
+     * min_evaluated_share below 1, since a batch that closed early would lose the producer's
+     * slowest evaluations
      * @param producer The producer, for the message (a user such as Geneva names the algorithm)
      * @throws Gem::Common::GException naming the case
      */
     void checkWaitsForAll(std::string_view producer) const {
         this->check();
         Gem::Common::checkThat(
-            min_returned_share >= 1.,
+            min_evaluated_share >= 1.,
             producer,
-            " takes no late results: its submission policy's min_returned_share ",
-            min_returned_share,
+            " takes no late results: its submission policy's min_evaluated_share ",
+            min_evaluated_share,
             " must be 1 (it waits for every evaluation)"
         );
     }

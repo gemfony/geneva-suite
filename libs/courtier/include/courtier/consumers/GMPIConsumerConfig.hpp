@@ -77,7 +77,7 @@ struct MPIConsumerConfig : PeerClientConfig<2> {
      * 0: as many as the hardware threads assigned to the process. The poll that receives for every
      * session runs on a thread of its own besides them.
      */
-    std::size_t n_threads = 2;
+    std::size_t n_server_threads = 2;
     /**
      * Server: the keep-alive interval in seconds (0: off). Every rank is sent a sign of life that
      * often; a rank not heard from for more than twice that long is lost, and the job is ended
@@ -96,13 +96,13 @@ struct MPIConsumerConfig : PeerClientConfig<2> {
         return std::tuple_cat(
             std::make_tuple(
                 setting(
-                    "n_threads",
-                    &config_type::n_threads,
+                    "n_server_threads",
+                    &config_type::n_server_threads,
                     "The number of threads the submitter's sessions run on (0: as many as the "
                     "hardware threads assigned to the process); one more thread polls for every "
                     "client"
                 )
-                    .formerly("nThreads"),
+                    .formerly("n_threads"),
                 setting(
                     "serialization_mode",
                     &config_type::serialization_mode,

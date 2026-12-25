@@ -191,7 +191,7 @@
         "default": 1E-3,
         "value": 1E-3
     },
-    "step_size": {
+    "first_step": {
         "comment": [
             "The size of the FIRST step of a descent: the largest change of a parameter",
             "in the first trial, in per mill of its value range. The line search tries",
@@ -201,7 +201,7 @@
         "default": 1E-1,
         "value": 1E-1
     },
-    "gradient_method": {
+    "direction_rule": {
         "comment": [
             "The search-direction rule: CONJUGATE_PR_PLUS = Polak-Ribiere+ conjugate gradient",
             "(the default), STEEPEST_DESCENT = plain steepest descent (the former \"gd\"),",
@@ -222,7 +222,7 @@
     "lbfgs_memory": {
         "comment": [
             "The L-BFGS history size m (number of (s, y) curvature pairs kept per starting",
-            "point); only used when gradient_method = LBFGS. Larger m approximates the inverse",
+            "point); only used when direction_rule = LBFGS. Larger m approximates the inverse",
             "Hessian better at the cost of m*n storage and O(m*n) work per iteration"
         ],
         "default": 10,
@@ -238,10 +238,11 @@
         "value": false
     },
     "submission": {
-        "min_returned_share": {
+        "min_evaluated_share": {
             "comment": [
-                "The share of a batch that must be back before it may close (1: all), in ]0, 1].",
-                "Below 1 a batch also closes when its time limit has passed AND this share is back"
+                "The share of a batch that must be evaluated before it may close (1: all), in",
+                "]0, 1]; an item that came back with an error does not count. Below 1 a batch also",
+                "closes when its time limit has passed AND this share is evaluated"
             ],
             "default": 1E0,
             "value": 1E0

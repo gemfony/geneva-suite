@@ -89,7 +89,7 @@ bool multipliersHold(
 ) {
     GaussConfig<double> cfg;
     cfg.mode = AdaptionMode::ALWAYS;
-    cfg.adaption_threshold = 1; // sigma is adapted at every call
+    cfg.sigma_adaption_interval = 1; // sigma is adapted at every call
     cfg.sigma_sigma = sigma_sigma;
     cfg.min_sigma = std::numeric_limits<double>::min();
     cfg.max_sigma = std::numeric_limits<double>::max();
@@ -137,7 +137,7 @@ void drawDevelopment(
 ) {
     GaussConfig<double> cfg;
     cfg.mode = AdaptionMode::ALWAYS;
-    cfg.adaption_threshold = 1;
+    cfg.sigma_adaption_interval = 1;
     cfg.sigma_sigma = sigma_sigma;
     cfg.min_sigma = 0.;
     cfg.max_sigma = 1.;

@@ -218,9 +218,10 @@
         "default": 7.2E-1,
         "value": 7.2E-1
     },
-    "velocity_range_percentage": {
+    "velocity_range_fraction": {
         "comment": [
-            "Sets the velocity-range percentage"
+            "The largest component of a particle's velocity, as a fraction of the",
+            "parameter's value range, in ]0, 1] (0.15: 15 %)"
         ],
         "default": 1.5E-1,
         "value": 1.5E-1
@@ -255,10 +256,11 @@
         "value": 0
     },
     "submission": {
-        "min_returned_share": {
+        "min_evaluated_share": {
             "comment": [
-                "The share of a batch that must be back before it may close (1: all), in ]0, 1].",
-                "Below 1 a batch also closes when its time limit has passed AND this share is back"
+                "The share of a batch that must be evaluated before it may close (1: all), in",
+                "]0, 1]; an item that came back with an error does not count. Below 1 a batch also",
+                "closes when its time limit has passed AND this share is evaluated"
             ],
             "default": 9E-1,
             "value": 9E-1

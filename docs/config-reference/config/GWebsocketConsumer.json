@@ -36,7 +36,7 @@
         "default": "BINARY",
         "value": "BINARY"
     },
-    "n_threads": {
+    "n_server_threads": {
         "comment": [
             "The number of io threads of the server, and of the threads its sessions run on (0: as many as the hardware threads assigned to the process)"
         ],

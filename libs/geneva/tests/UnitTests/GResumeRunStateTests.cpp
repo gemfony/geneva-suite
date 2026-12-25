@@ -778,14 +778,14 @@ TEST_CASE("A resumed random parameter scan goes on with its count", "[oa][resume
     OA::GParameterScan run;
     run.settings().parameter_options = "s(1000)";
     auto const cp = runToCheckpoint(run);
-    REQUIRE(run.nScansPerformed() > 0);
+    REQUIRE(run.nPointsEvaluated() > 0);
 
     auto const resumed = resumedSetupOf<OA::GParameterScan>(cp);
     Fs::remove_all(cp.parent_path());
-    CHECK(resumed.nScansPerformed() == run.nScansPerformed());
+    CHECK(resumed.nPointsEvaluated() == run.nPointsEvaluated());
 
     // A new run counts from zero
-    CHECK(newSetupOf(run).nScansPerformed() == 0);
+    CHECK(newSetupOf(run).nPointsEvaluated() == 0);
 }
 
 /******************************************************************************/
@@ -941,7 +941,7 @@ TEST_CASE("Every algorithm holds its submission policy preset by its kind", "[oa
     CHECK(OA::GAntColonyOptimization().settings().submission == GSubmissionPolicy::allValues());
 
     OA::GNelderMead nm;
-    nm.settings().submission.min_returned_share = 0.5; // without late returns kept
+    nm.settings().submission.min_evaluated_share = 0.5; // without late returns kept
     CHECK_THROWS_WITH(
         nm.settings().check(),
         Catch::Matchers::ContainsSubstring("keep_late_returns")

@@ -203,7 +203,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `FlipSettings`, whose fields carry the library defaults: `gauss({.sigma = 0.1})`. The positional
   overloads are gone, and `OA::AdaptionDefaults` with them (`defaultAdaptionConfig(genome, gauss,
   flip)` takes the aggregates). The probabilities are spelled out: `adaption_probability`,
-  `adapt_adaption_probability`, `min_adaption_probability`, `max_adaption_probability`; an adaption
+  `adaption_probability_rate`, `min_adaption_probability`, `max_adaption_probability`; an adaption
   file has the same keys. A sigma (and a bi-Gauss delta) is a fraction of the parameter's range.
   *Migration:* `gauss(s, ss, lo, hi, p)` becomes `gauss({.sigma = s, .sigma_sigma = ss,
   .min_sigma = lo, .max_sigma = hi, .adaption_probability = p})`.
@@ -289,9 +289,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   parents, a child's σ in each Gauss group is the mean of the parents' σ in that group,
   clamped to the group's band. Before, the first group's mean was written into every group,
   so a genome with groups of different bands (example cuda-worker) lost its per-group σ.
-- **Example cuda-worker's `start_size` works.** A value >= 0 is the radius every triangle starts
+- **Example cuda-worker's start radius works** (key `start_radius`). A value >= 0 is the radius every triangle starts
   with; the random initialization drew every radius anew, so the key had no effect. Its
-  default is now -1, a random radius in `[min_size, max_size)`, which is what the example
+  default is now -1, a random radius in `[min_radius, max_radius)`, which is what the example
   did before.
 - **Example cuda-worker builds in float only.** The option `GIMAGE_USE_FLOAT` and the double
   kernel are gone: a consumer GPU runs FP64 at a fraction of its FP32 rate, and an 8-bit image
@@ -310,12 +310,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   as the number 5, but refuses it with a message that names the key and what is expected.
 - **Enumerations are written and read by name**: `"sorting_mode": "MU_COMMA_NU_SINGLE"`,
   `"cp_serialization_mode": "JSON"`, `"max_mode": "MINIMIZE"`, and so for every enumeration key
-  (`recombination_method`, `step_control`, `gradient_method`, the error estimation's `mode`, `update_rule`,
+  (`parent_choice`, `step_control`, `direction_rule`, the error estimation's `mode`, `update_rule`,
   `eval_policy`, `parameter_type`, `demo_function`, `transfer_function`, `target_function`,
   `meta_optimization_target`). The number of a value, without quotes,
   is still read, so files of earlier runs work and `--update_configs` rewrites them with names; a
   number in quotes is no name and is refused. A wrong name is refused with the list of names and
-  the nearest one. The comments of these keys name the values. `step_control` and `gradient_method`
+  the nearest one. The comments of these keys name the values. `step_control` and `direction_rule`
   were read as plain integers and cast unchecked, so that a value outside
   the enumeration ran with a mode that does not exist; it is refused now. An enumeration option on
   the command line (`--sorting_scheme`, `--serialization_mode`, ...) takes a name or a number as
@@ -402,22 +402,21 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   The constructors that took a value are gone as well (`GAntColonyOptimization(archive_size)`,
   `GStandardPSO2011(swarm_size)`, `GSwarmAlgorithm(n_neighborhoods, n_members)`,
   `GGeneralizedSimulatedAnnealing(n_chains)`, `GNelderMead(n_simplices)`,
-  `GConjugateGradientDescent(n_starting_points, finite_step, step_size)`): construct the algorithm
+  `GConjugateGradientDescent(n_starting_points, ...)`): construct the algorithm
   with its default constructor and set the member (`alg.settings().archive_size = 20;`) or a whole
   struct (`alg.settings() = s;`). A size they replaced silently when it was too small (an archive or
   swarm below 2, no chain, no neighborhood, fewer than two members) is refused by `check()`.
 - **An individual's own settings are a struct too** (a breaking change): `GGenomeSettings`
-  (`eval_policy`, `steepness`, `barrier`, `max_mode`; members `eval_policy`, `steepness`, `barrier`,
-  `max_mode`) lives in the problem policy an individual shares with its clones, so a change through
+  (`eval_policy`, `sigmoid_scale`, `barrier`, `max_mode`, keys and members alike) lives in the problem policy an individual shares with its clones, so a change through
   one reaches them all; `ind.settings().max_mode = MaxMode::MAXIMIZE;` sets a value (one way: there
   is no `setSettings()`), `ind.checkSettings()` checks the values at once, the start of a run checks
   them anyway.
   `setMaxMode()`/`getMaxMode()`, `setEvaluationPolicy()`, `setSteepness()`, `setBarrier()` and their
-  getters are gone. `check()` refuses a steepness or barrier that is not positive, after the factory
+  getters are gone. `check()` refuses a scale or barrier that is not positive, after the factory
   read the file and at the start of every run.
   The meta-optimizer individual's own keys are `GMetaOptimizerSettings` (`metaSettings()`,
   `setMetaSettings()`, which also sets the number of results the target needs; members
-  `tuning_file`, `n_runs_per_optimization`, `fitness_target`, `mo_target`, `sub_ea_config`,
+  `tuning_file`, `n_runs_per_candidate`, `fitness_target`, `mo_target`, `sub_ea_config`,
   `sub_adaption_config`, `sub_individual_config`); its setters and getters are gone.
 - **The external-evaluation protocol was rewritten** (a breaking change for external
   evaluators; the bundled `evaluator.py` was rewritten to match). The exchange files of an
@@ -457,7 +456,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   integer read as 2), a negative number for an unsigned key (`-1` wrapped around to
   4294967295), and for an enumeration a name or a number that is none of its values (a text for
   `max_mode` read as 0, i.e. minimize). The error names what the value must be.
-- **The environment variable `GEM_CONFIG_BASENAME`** names a directory below which a
+- **The environment variable `GEM_CONFIG_BASE_DIR`** names a directory below which a
   program's configuration files are placed (a relative path is resolved against it, the
   directory is created). `GParserBuilder::writeConfigFile()` follows it too; it wrote to the path
   as given, so the file a program wrote was not the one it then read.
@@ -740,7 +739,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `Gem::Courtier::GWireProtocolT<work_item_type>`; courtier links no Geneva code and knows no Geneva
   vocabulary.
 - **A processed item returns its RESULTS, not a hollowed-out copy of itself.** The ordinary
-  return is an `evaluation` carrying the computed result store plus the validity level --
+  return is an `evaluation` carrying the computed result store plus the invalidity --
   a few hundred bytes whose size does not grow with the individual, its parameters or any
   data the problem definition carries. A worker that genuinely modified the genome answers
   `evaluated_and_modified` with the whole individual instead; the choice is a message type,
@@ -766,14 +765,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | Before | Now |
   |---|---|
   | `--consumer stc`, `--consumer beast` | `--consumer threads`, `--consumer websocket` |
-  | `--n_worker_threads`, `--beast_n_listener_threads`, `--mpi_n_handler_threads` | `--n_threads` |
+  | `--n_worker_threads`, `--beast_n_listener_threads`, `--mpi_n_handler_threads` | `--n_threads` (the evaluating threads of `threads`), `--n_server_threads` (the server threads of the networked consumers) |
   | `--beast_`, `--mqtt_`, `--mpi_` + `ping_interval`, `prefetch_depth`, `parallel_evaluations`, `first_contact_limit`, `reconnect_limit`, `serialization_mode` | the same without prefix: `--ping_interval`, ... |
   | `--beast_ip`, `--beast_port`, `--beast_listen_address`, `--beast_verbose_control_frames` | `--websocket_ip`, `--websocket_port`, `--websocket_listen_address`, `--websocket_verbose_control_frames` |
   | `GNetworkedConsumer.json`: `reclaim_lease_ms`, `give_up_window_ms` | gone; the algorithm's `submission` block (see "Failing clients" below) |
   | an algorithm's `late_return_ttl`, `late_return_cap_factor` | the networked consumer's `late_return_capacity_factor` (late returns no longer age) |
   | `GNetworkedTimeoutConfig`, `applyTimeoutConfig()`, `NETWORKED_CONSUMER_CONFIG_FILE` | `GNetworkedConsumerConfig` (the base of the networked consumers' structs), `applyNetworkedConfig()`, each struct's `CONFIG_FILE` |
   | `GBaseConsumerT::enableLateReturns(cap, ttl_rounds)`, `getLateReturns()` | gone; late returns are kept per submitter by its policy, `getLateReturns(submitter)` |
-  | file keys `nThreads`, `clientPrefetchDepth` | `n_threads`, `prefetch_depth`; a file that holds an old key is refused with the new name |
+  | file keys `nThreads`, `clientPrefetchDepth` | `n_threads` (of a networked consumer `n_server_threads`), `prefetch_depth`; a file that holds an old key is refused, as a rule with the new name |
   | `GPeerSessionT::SessionHooks` `getPayloadItem`, `putPayloadItem`, `failPayloadItem`, `checkServerStopped`, `serverSignOn`, `clientSpoke` | `get_payload_item`, `put_payload_item`, `fail_payload_item`, `check_server_stopped`, `server_sign_on`, `client_spoke` |
   | `GPeerHandlers` `onOpen`, `onMessage`, `onClosed` | `on_open`, `on_message`, `on_closed` |
   | `GPeerClientOptions` `firstContactLimit`, `reconnectLimit`, `prefetchDepth`, `parallelEvaluations`; `GMPIPollTiming` `pauseMin`, `pauseMax` | `first_contact_limit`, `reconnect_limit`, `prefetch_depth`, `parallel_evaluations`; `pause_min`, `pause_max` |
@@ -891,7 +890,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the connection, and the run, go on. Options: `--mpi_asyncReq` is removed --
   `true` is now `--prefetch_depth 2` (the default), `false` is `--prefetch_depth 1`;
   `--parallel_evaluations` (default 1) says how many of the items held are evaluated at once;
-  `--n_threads` is the number of threads the submitter's sessions run on, default 2 (it
+  `--n_server_threads` is the number of threads the submitter's sessions run on, default 2 (it
   was one per hardware thread; 0 still means that), and one more thread polls MPI for every client;
   `--mpi_cleanSessInterval` is removed. In `MPIConsumerConfig`, `useAsyncReq`,
   `masterCleanSessIntervalMSec` and `nHandlerThreadsRecommendation()` are replaced by
@@ -911,7 +910,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   threads that move the bytes. There is no limit on the size of a message. Without the keep-alive
   (an interval of 0) a lost client is not noticed by the transport; its items go out again as
   copies once they are overdue by the submitter's time limit.
-- **The number of threads of the websocket server** is set with `--n_threads`
+- **The number of threads of the websocket server** is set with `--n_server_threads`
   (default 4; 0 means one per hardware thread), as in 1.11; the server runs its sessions on as
   many threads again.
   Development snapshots of the redesign ignored these options and ran one io thread per hardware
@@ -920,7 +919,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The asio consumer is removed; the websocket consumer takes its place.** A program started
   with `--consumer asio` or with an `asio_*` option is refused like one with any unknown consumer
   or option. Use `--consumer websocket` with the same host and port options under their websocket
-  names: `--websocket_ip`, `--websocket_port`, `--serialization_mode`, `--n_threads`
+  names: `--websocket_ip`, `--websocket_port`, `--serialization_mode`, `--n_server_threads`
   and `--prefetch_depth`. Code that built the consumer from `GAsioConsumerConfig` uses
   `GWebsocketConsumerConfig`, whose members are the same but for `maxReconnects`.
   `--asio_maxReconnects` (attempts of one exchange, about 7 s by default) has no counterpart; see
@@ -1014,7 +1013,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   that nothing acts on, and an evaluation runs more than ten times as long as the longest finished
   one, the log says so once per batch and names the setting `overdue_after`. Nothing is given up
   because of it.
-- **A retry or a repair does not hold a batch that may close early.** With `min_returned_share`
+- **A retry or a repair does not hold a batch that may close early.** With `min_evaluated_share`
   below 1, an overdue item is given up in every round after the first. The limit comes from the return
   times there are, also when most of the first round reported errors; without any, no further round is
   begun: a failed item is not retried, and the repair can only fill.
@@ -1062,7 +1061,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   refinement never submits to the process consumer, so there was no mode to select).
 - **An MQTT consumer: `--consumer mqtt`.** Server and clients talk through an MQTT 5 broker
   instead of a port of the server's: `--mqtt_ip` and `--mqtt_port` name the broker (default
-  127.0.0.1:1883), `--mqtt_topic` the prefix of the topics (default `gem`; runs that share a
+  127.0.0.1:1883), `--mqtt_topic_prefix` the prefix of the topics (default `gem`; runs that share a
   broker use different ones). `--prefetch_depth`, `--parallel_evaluations`,
   `--first_contact_limit`, `--reconnect_limit` and `--serialization_mode` work as
   their `websocket` namesakes. Every connection has an MQTT client of its own at both ends: a lost
@@ -1273,6 +1272,35 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 
 ## 7. Renames and small API removals
 
+- **Names that said something wrong about their value have a new one** (since 2.0.0-beta1). A
+  configuration file that holds an old key is refused with the new name; an old command-line option
+  is unknown; a checkpoint of 2.0.0-beta1 does not load. *Migration*: rename the key, the option or
+  the member; the values keep their meaning. Getters, setters and members are called as their key.
+
+  | Before | Now | What it is |
+  |---|---|---|
+  | key, option and member `n_threads` of the websocket, MPI and MQTT consumers; `CONSUMER_LISTENER_THREADS` | `n_server_threads`; `CONSUMER_SERVER_THREADS` | the threads that serve the clients; the consumer `threads` keeps `n_threads`, a client's evaluations are `parallel_evaluations` |
+  | key `min_returned_share` of the block `submission` | `min_evaluated_share` | an item that came back with an error does not count |
+  | key and option `mqtt_topic`, members `GMqttConsumerConfig::topic`, `GMqttOptions::topic` | `mqtt_topic_prefix`, `topic_prefix` | every topic of a run begins with it |
+  | key and member `steepness` of an individual's settings | `sigmoid_scale` | the raw fitness at which half of `barrier` is reached; the larger, the flatter the curve |
+  | `GGenome::validityLevel()`, `setValidityLevel()` | `invalidity()`, `setInvalidity()` | above 1 the individual is invalid; the larger, the further from valid |
+  | key and member `recombination_method` of the algorithms with parents; the type `DuplicationScheme`, its value `BY_FITNESS`; the option `r_scheme` of the examples GMPIConsumer and GDirectEA | `parent_choice`; `ParentChoice`, `BY_RANK`; `parent_choice` | how the parent of a copied child is chosen; without influence on a cross-over |
+  | key and member `adapt_adaption_probability` of an adaptor, `adapt_ad_prob` of the kernels | `adaption_probability_rate`, `ad_prob_rate` | the self-adaption rate of `adaption_probability`, no probability itself |
+  | key and member `adaption_threshold` of an adaptor; `DEFAULT_ADAPTION_THRESHOLD` | `sigma_adaption_interval`; `DEFAULT_SIGMA_ADAPTION_INTERVAL` | sigma adapts itself at every that many changed values |
+  | key and member `velocity_range_percentage` of `swarm` | `velocity_range_fraction` | 0.15 is 15 % of a parameter's range |
+  | key and member `n_informants` of `spso2011` | `n_informed` | the particles each particle informs; the number of its informants is random |
+  | key and member `reannealing_steps` of `gsa` | `reannealing_threshold` | the steps without improvement after which a chain's cooling clock restarts |
+  | keys and members `step_size`, `gradient_method` of `cgd`; the type `GradientMethod` | `first_step`, `direction_rule`; `DirectionRule` | the first step of a descent; the rule of the search direction (the gradient itself: `central_differences`); `finite_step` keeps its name |
+  | `GParameterScan::nScansPerformed()` | `nPointsEvaluated()` | counts the points in every mode; it was 0 but for a scan `s(N)` |
+  | key and member `finite_step` of `errors` | `first_step` | the first step of the second differences; each parameter's step is then adapted |
+  | `minos_low`, `minos_high` in `GHesseErrorResult` and in `errors.json` | `minos_error_low`, `minos_error_high` | the positive distances from the value to the ends of the interval, not the ends |
+  | key and member `n_runs_per_optimization` of the meta-optimization, in process and by programs | `n_runs_per_candidate` | the optimizations made for one candidate |
+  | key and member `sub_run_start_time` of the program mode | `sub_run_startup_allowance` | the seconds a run may take beyond the share of its budget |
+  | keys and members `min_size`, `max_size`, `start_size` of the example cuda-worker (`GImageIndividual.json`) | `min_radius`, `max_radius`, `start_radius` | the radius of a triangle's circumcircle, as before |
+  | the constructor parameter and archive tag `diameter` of `GSphereConstraint` | `radius` | the distance from the origin it always limited |
+  | the environment variable `GEM_CONFIG_BASENAME`, its constant `CONFIG_BASENAME_ENV` | `GEM_CONFIG_BASE_DIR`, `CONFIG_BASE_DIR_ENV` | the directory below which the configuration files are placed; a program refuses to start while the old name is set |
+  | `transformationPolicy` in `GGenome::toJSON()` | `eval_policy` | the name of the setting it holds |
+
 - **The API is frozen for 2.0** (stage 2 of the API freeze, 2026-12-07). The names that the lists in
   `docs/api-surface/` record -- public classes and members, configuration keys and their values,
   command-line options, algorithm mnemonics, the build interface -- are a contract from here on: the
@@ -1289,7 +1317,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   The client settings of the networked consumers' structs (`client_prefetch_depth`,
   `client_parallel_evaluations`, `client_first_contact_limit`, `client_end_grace`) stand in their
   common base `PeerClientConfig`: a designated initializer cannot name them, a program sets them
-  after the struct is made (`config.client_prefetch_depth = 2;`). The MPI consumer's `n_threads` is a
+  after the struct is made (`config.client_prefetch_depth = 2;`). The MPI consumer's `n_server_threads` is a
   `std::size_t` as the others'. `GWebsocketConsumerProviderT` and `GMqttConsumerProviderT` are
   aliases of `GPeerConsumerProviderT`.
 - **Simulated annealing (`GSimulatedAnnealing`, mnemonic `sa`) is gone** (source- and
@@ -1370,7 +1398,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
     `..._SEED_VECTOR_SIZE` and `GENEVA_HAP_FACTORY_QUEUE_PREALLOCATED` are gone: they changed the
     layout of installed classes inside Geneva's own build only. Their values are fixed constants
     in `hap/GHapEnums.hpp` and `common/GCommonEnums.hpp`;
-  - the environment variables `GEM_CONFIG_BASENAME` and `GEM_RUN_TIMEOUT` (`startLocalJobs.sh`);
+  - the environment variables `GEM_CONFIG_BASE_DIR` and `GEM_RUN_TIMEOUT` (`startLocalJobs.sh`);
   - the log files a program writes into its working directory: `GEM-EXCEPTION.log`,
     `GEM-TERMINATION.log`;
   - the file `GEM_COMMIT` at the top of the sources and the container build argument
@@ -1536,7 +1564,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the edge changes nothing.
 - **The steps of the conjugate gradient descent no longer depend on the scale of the function value**
   (behaviour change): a run on `s * f` or with another unit of a parameter and its range takes the same
-  path. `step_size` is what its description says, the largest change of a parameter in the first step in per
+  path. `first_step` is what its description says, the largest change of a parameter in the first step in per
   mill of its range (it was multiplied with the gradient, so that a function with values around 0.03 hardly
   moved); later line searches start from the length that promises the change of the step before, L-BFGS
   from length 1. After a search without a step
@@ -1547,7 +1575,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `alpha_init` is the expected length (it was the largest), `backtrack` is 0.25 (0.5) and `alpha_max`
   is new. On 13 quadratic and Rosenbrock functions of 2 to 30 parameters, Polak-Ribiere+ comes within
   1 % of the range of the minimum after a median of 25 to 2576 evaluations; before, it did not arrive
-  within 200 (n + 5) evaluations on 7 of them. *Migration*: a `step_size` that made up for the scale
+  within 200 (n + 5) evaluations on 7 of them. *Migration*: a first step that made up for the scale
   of a function can go back to the default.
 - **The conjugate gradient descent treats bounds as bounds** (behaviour change): a trial step stops at the
   bound of a parameter (it was folded back into the range, to an unrelated point); a parameter that is
@@ -1745,7 +1773,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   parameter-fixed; the condition number is the eigenvalue ratio with a full Hessian. A maximized
   objective is reported in the user's sign (`maximized`). Its configuration file
   `GErrorEstimation.json` holds `mode` (`DIAGONAL`, `FULL` -- the default --, `MINOS`),
-  `error_definition` (UP), `finite_step` (the first curvature step, 0.1 per mill of the range),
+  `error_definition` (UP), `first_step` (the first curvature step, 0.1 per mill of the range),
   `max_full_dimension` and `result_file` (two runs in one directory share the default file), and two
   options, off by default, that evaluate the objective away from the minimum: `ellipse_check` checks
   the quadratic model at both ends of each principal axis of the error ellipsoid, where it predicts a
@@ -2349,7 +2377,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GOptimizer::operator&(alg)`, `operator&(mnemonic)` | `addAlgorithm(alg)`, `addAlgorithm(mnemonic)` (`go & "ea" & "cgd"` is two calls) |
   | `GOptimizer::setAlgorithmChain({...})`, `getAlgorithmChain()` | one `addAlgorithm(mnemonic)` per entry, in the order of the chain |
   | `GOptimizer::registerFaultInjector(injector)` (a test hook) | `GFaultInjectorRegistry::set(injector)`, `clear()` |
-  | `duplicationScheme::DEFAULTDUPLICATIONSCHEME` (key `recombination_method`) | `DuplicationScheme::RANDOM`, which it meant and which is the default now |
+  | `duplicationScheme::DEFAULTDUPLICATIONSCHEME` (its key is `parent_choice` now) | `ParentChoice::RANDOM`, which it meant and which is the default now |
   | `OA::GAdaptionConfigBase`, `OA::GEAAdaptionConfig` (an empty derived class) | `OA::GAdaptionConfig`, one class |
   | `OA::makeAdaptionConfig<config_type>(genome)` | `OA::makeAdaptionConfig(genome)`, returning a `GAdaptionConfig` |
   | `GGenome::getVarVal<T>(idx)` | `parameterValues<T>()[idx]` (read the vector once for several values) |
@@ -2372,8 +2400,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | key `sorting_method` | `sorting_mode` (as the member) |
   | key `maxmode` | `max_mode` (as the member) |
   | the `get` of a property: `getIteration()`, `getNThreads()`, `getPort()`, `getMnemonic()`, `getName()` ... (193 accessors) | the name alone: `iteration()`, `nThreads()`, `port()`, `mnemonic()`, `name()`; a bool property with a setter reads by the setter's word; `get` stays where the call computes, draws, hands over or copies (`getBestGlobalIndividual()`); `getNProducerThreads()`, `setNProducerThreads()` and `GOptimizationDescription::nProducerThreads()` are `nRandomNumberThreads()`, `setNRandomNumberThreads()`, and `GGenome::getPolicy()`, `setPolicy()` are `policy()`, `setPolicy()` (the one policy every candidate shares; the protected reference overloads of `policy()` are gone) |
-  | `MPIConsumerConfig::n_handler_threads` | `n_threads` (as the key, the option and the members of the other consumers) |
-  | enumeration types in lower case (`sortOrder`, `serializationMode`, `plotKind`, ...), enumerators such as `LOWERISBETTER`, `GEM_BINARY`, `MUPLUSNU_SINGLEEVAL`, `Dim1`, and name table strings such as `scatter`, `graph_2d`, `cuda`, `around_start` | CamelCase types, `UPPER_CASE` enumerators with separated words and without the type's name (`SortOrder::LOWER_IS_BETTER`, `SerializationMode::BINARY`, `SortingMode::MU_PLUS_NU_SINGLE`); the strings of a name table are the C++ names (`SCATTER`, `GRAPH_2D`, `CUDA`, `AROUND_START`); `SortingMode`, `DuplicationScheme` and `UpdateRule` are in `OptimizationAlgorithms`; `consumerType::LAST` is gone |
+  | `MPIConsumerConfig::n_handler_threads` | `n_server_threads` (as the key, the option and the members of the other networked consumers) |
+  | enumeration types in lower case (`sortOrder`, `serializationMode`, `plotKind`, ...), enumerators such as `LOWERISBETTER`, `GEM_BINARY`, `MUPLUSNU_SINGLEEVAL`, `Dim1`, and name table strings such as `scatter`, `graph_2d`, `cuda`, `around_start` | CamelCase types, `UPPER_CASE` enumerators with separated words and without the type's name (`SortOrder::LOWER_IS_BETTER`, `SerializationMode::BINARY`, `SortingMode::MU_PLUS_NU_SINGLE`); the strings of a name table are the C++ names (`SCATTER`, `GRAPH_2D`, `CUDA`, `AROUND_START`); `SortingMode`, `ParentChoice` and `UpdateRule` are in `OptimizationAlgorithms`; `consumerType::LAST` is gone |
   | the constants `DEFAULTSIGMA`, `GCONSUMERDEFAULTPORT`, `DEFAULTPOPULATIONSIZE`, ... | a default is the number in its settings struct, a constant with one use is written at its use, the others are `inline constexpr` with separated words and no library letter (`CONSUMER_DEFAULT_PORT`); the general population size is `OA::DEFAULT_POPULATION_SIZE` |
   | `gem_exception`, `GGPUEvaluableI`, `GGPUDeviceBackendI` | `GException`, `GGPUEvaluableIT`, `GGPUDeviceBackendIT` (the headers follow) |
   | every `class` without a G (test, example and benchmark classes too), class templates without a T, and the names that carried a "frozen public name" marker: `g_error_streamer`, `g_ptr_conversion`, `identity`, `ea_tunable`, weft's `nvp`, `make_nvp`, `access`, hap's `g_normal_distribution` | `GErrorStreamer`, `ptrConversion`, `Identity`, `EaTunable`, `Nvp`, `makeNvp`, `GAccess`, `GNormalDistributionT`; public members of settings structs are snake_case; clang-tidy checks the G, the tests `ClassTemplatesEndInT` and `EnumeratorsNotRepeatingType` the rest |
@@ -2414,7 +2442,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `getFitnessTuple(id)`, `std::get<G_RAW_FITNESS>(...)` | `fitness(criterion)`, a `Gem::Geneva::Fitness{raw, transformed}` (`auto [raw, transformed] = ...` keeps working); `G_RAW_FITNESS` / `G_TRANSFORMED_FITNESS` are gone |
   | `raw_fitness(i)` / `transformed_fitness(i)` / `raw_fitness_vec()` / `transformed_fitness_vec()` | `rawFitness(i)` / `transformedFitness(i)` / `rawFitnesses()` / `transformedFitnesses()` (one index type, `std::size_t`) |
   | `getBestKnownPrimaryFitness()` / `getBestCurrentPrimaryFitness()` and an algorithm's `cycleLogic_()` return `std::tuple<double, double>` | `bestGlobalFitness()` / `bestIterationFitness()` and `cycleLogic_()` return `Fitness` |
-  | `constraintsFulfilled()` / `getValidityLevel()` | `isFeasible()` / `validityLevel()` (what the last evaluation stored) |
+  | `constraintsFulfilled()` / `getValidityLevel()` | `isFeasible()` / `invalidity()` (what the last evaluation stored) |
   | `fulfillsConstraints(double &level)` | `double checkConstraints()` (the level of the current values, not stored; feasible when <= 1) |
   | `isInValid()` | `not isValid()`; `isValid()` means "processed and feasible" |
 
@@ -2668,8 +2696,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   sub-optimization with configuration files generated from a tuning description, and reads the
   best fitness its run records (`record_best_fitness`). Its keys in
   `GMetaOptimizerProgramIndividual.json`: `tuning_file` (the tuning description),
-  `n_runs_per_optimization` (runs per candidate), `max_concurrent_runs` (candidates at once,
-  default 1), `sub_run_start_time` and `sub_run_time_per_iteration` (a run may take the first
+  `n_runs_per_candidate`, `max_concurrent_runs` (candidates at once,
+  default 1), `sub_run_startup_allowance` and `sub_run_time_per_iteration` (a run may take the first
   plus the second times its budget, in seconds; 0 per iteration: no limit), `run_directory`
   (where the runs take place). A knob with `"scale": "log"` is searched as log10 of its value, each
   decade alike. The meta-EA evaluates at most `max_concurrent_runs` umbrellas at once

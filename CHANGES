@@ -29,6 +29,10 @@
 - Conjugate gradient descent takes the same path whatever the scale of the function value, takes
   conjugate steps, needs far fewer evaluations and treats bounds properly. Details:
   docs/CHANGES-2.0.md, section 7.
+- Names that said something wrong about their value have a new one: 20 configuration keys and
+  options, a few public names and the environment variable GEM_CONFIG_BASENAME, now
+  GEM_CONFIG_BASE_DIR. A file with an old key is refused with the new name. The table is in
+  docs/CHANGES-2.0.md, section 7.
 - SPSO 2011 draws its first velocities and its trial points as its specification says, and converges
   in high dimension. Details: docs/CHANGES-2.0.md, section 7.
 - A stop request is a std::stop_source (Gem::Common::stopToken()); SIGHUP and SIGUSR1 reach it

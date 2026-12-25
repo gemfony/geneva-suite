@@ -68,7 +68,7 @@ using namespace Gem::Courtier;
 
 // Default settings
 const std::uint16_t DEFAULT_N_PRODUCER_THREADS = 10;
-const OA::DuplicationScheme DEFAULT_R_SCHEME = OA::DuplicationScheme::BY_FITNESS;
+const OA::ParentChoice DEFAULT_PARENT_CHOICE = OA::ParentChoice::BY_RANK;
 // The parallelization mode selected on the command line: 0 = serial, 1 = multi-threaded
 constexpr std::uint16_t PM_SERIAL = 0;
 constexpr std::uint16_t PM_MULTITHREADED = 1;
@@ -90,10 +90,10 @@ bool parseCommandLine(
     std::uint32_t &max_iterations,
     long &max_minutes,
     std::uint32_t &report_iteration,
-    OA::DuplicationScheme &r_scheme,
+    OA::ParentChoice &parent_choice,
     OA::SortingMode &smode,
     double &ad_prob,
-    std::uint32_t &adaption_threshold,
+    std::uint32_t &sigma_adaption_interval,
     double &sigma,
     Gem::Common::GNumberOrAuto &sigma_sigma,
     double &min_sigma,
@@ -164,11 +164,11 @@ bool parseCommandLine(
         "The number of iterations after which information should be emitted in the super-population"
     );
 
-    gpb.registerCLParameter<OA::DuplicationScheme>(
-        "r_scheme",
-        r_scheme,
-        DEFAULT_R_SCHEME,
-        "The recombination scheme for the super-population"
+    gpb.registerCLParameter<OA::ParentChoice>(
+        "parent_choice",
+        parent_choice,
+        DEFAULT_PARENT_CHOICE,
+        "How the parent of a copied child is chosen (RANDOM or BY_RANK)"
     );
 
     gpb.registerCLParameter<OA::SortingMode>(
@@ -186,10 +186,10 @@ bool parseCommandLine(
     );
 
     gpb.registerCLParameter<std::uint32_t>(
-        "adaption_threshold",
-        adaption_threshold,
-        DEFAULT_ADAPTION_THRESHOLD,
-        "Number of calls to adapt() after which adaption parameters should be modified"
+        "sigma_adaption_interval",
+        sigma_adaption_interval,
+        DEFAULT_SIGMA_ADAPTION_INTERVAL,
+        "Sigma adapts itself at every that many changed values"
     );
 
     gpb.registerCLParameter<double>(
@@ -304,13 +304,13 @@ int main(int argc, char **argv) {
     std::uint32_t max_iterations = 0;
     long max_minutes = 0;
     std::uint32_t report_iteration = 0;
-    OA::DuplicationScheme r_scheme = DEFAULT_R_SCHEME;
+    OA::ParentChoice parent_choice = DEFAULT_PARENT_CHOICE;
     std::size_t par_dim = 0;
     double min_var = NAN;
     double max_var = NAN;
     OA::SortingMode smode = DEFAULT_SORTING_SCHEME;
     Individuals::SolverFunction df = Individuals::SolverFunction::PARABOLA;
-    std::uint32_t adaption_threshold = 0;
+    std::uint32_t sigma_adaption_interval = 0;
     double sigma = NAN;
     Gem::Common::GNumberOrAuto sigma_sigma;
     double min_sigma = NAN;
@@ -329,10 +329,10 @@ int main(int argc, char **argv) {
            max_iterations,
            max_minutes,
            report_iteration,
-           r_scheme,
+           parent_choice,
            smode,
            ad_prob,
-           adaption_threshold,
+           sigma_adaption_interval,
            sigma,
            sigma_sigma,
            min_sigma,
@@ -422,8 +422,8 @@ int main(int argc, char **argv) {
              .min_sigma = min_sigma,
              .max_sigma = max_sigma,
              .adaption_probability = ad_prob,
-             .adapt_adaption_probability = 0.,
-             .adaption_threshold = adaption_threshold}
+             .adaption_probability_rate = 0.,
+             .sigma_adaption_interval = sigma_adaption_interval}
         );
         pop_ptr->setAdaptionConfig(cfg);
     }
@@ -434,7 +434,7 @@ int main(int argc, char **argv) {
     pop_ptr->settings().max_iterations = max_iterations;
     pop_ptr->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::minutes(max_minutes)};
     pop_ptr->settings().report_interval = report_iteration;
-    pop_ptr->settings().recombination_method = r_scheme;
+    pop_ptr->settings().parent_choice = parent_choice;
     pop_ptr->settings().sorting_mode = smode;
 
     // Do the actual optimization

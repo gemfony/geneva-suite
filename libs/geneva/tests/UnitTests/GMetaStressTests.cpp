@@ -119,7 +119,7 @@ std::unique_ptr<candidate_type> startCandidate(
         << std::format(R"({{"recorder": {{"value": {}}}}})", recorder.id());
     bool const maximized = recorder.problem().max_mode == MaxMode::MAXIMIZE;
     std::ofstream("candidate.json") << std::format(
-        R"({{"n_runs_per_optimization": {{"value": {}}}, "fitness_target": {{"value": {}}},
+        R"({{"n_runs_per_candidate": {{"value": {}}}, "fitness_target": {{"value": {}}},
              "meta_optimization_target": {{"value": "{}"}}, "tuning_file": {{"value": "tuning.json"}},
              "sub_individual_config": {{"value": "sub_problem.json"}},
              "sub_ea_config": {{"value": "sub_ea.json"}}}})",

@@ -168,7 +168,7 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  * @par Generational loop
  * With \f$\mu\f$ parents and \f$\lambda\f$ offspring (population size \f$\lambda\f$, @c n_parents
  * \f$=\mu\f$), each generation performs:
- * -# @b Recombination — every child is filled from the parents under the chosen duplication scheme
+ * -# @b Recombination — every child is filled from the parents under the chosen parent choice
  *    (default / random / value-weighted-by-rank); the base scheme copies one parent's whole slot (genome
  *    and its \f$\sigma\f$ scratch) into each child.
  * -# @b Mutation — each child's genome is perturbed coordinate-wise and its per-individual \f$\sigma\f$

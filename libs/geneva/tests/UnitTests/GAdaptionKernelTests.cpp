@@ -123,7 +123,7 @@ TEST_CASE("adaptGaussGroup: sigma self-adapts and stays within its min and max",
     Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
     GaussConfig<double> cfg;
     cfg.mode = AdaptionMode::ALWAYS;
-    cfg.adaption_threshold = 1;
+    cfg.sigma_adaption_interval = 1;
     cfg.min_sigma = 0.01;
     cfg.max_sigma = 2.0;
     cfg.sigma_sigma = 0.8;
@@ -149,8 +149,8 @@ TEST_CASE("adaptGaussGroup: ad_prob self-adapts and stays within its min and max
     Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
     GaussConfig<double> cfg;
     cfg.mode = AdaptionMode::ALWAYS;
-    cfg.adaption_threshold = 1;
-    cfg.adapt_ad_prob = 0.1;
+    cfg.sigma_adaption_interval = 1;
+    cfg.ad_prob_rate = 0.1;
     cfg.min_ad_prob = 0.05;
     cfg.max_ad_prob = 1.0;
     GaussState<double> st;
@@ -272,7 +272,7 @@ TEST_CASE("adaptFlip*Group: ad_prob self-adapts and stays within its min and max
     Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
     FlipConfig cfg;
     cfg.mode = AdaptionMode::ALWAYS;
-    cfg.adapt_ad_prob = 0.1;
+    cfg.ad_prob_rate = 0.1;
     cfg.min_ad_prob = 0.05;
     cfg.max_ad_prob = 1.0;
 
@@ -349,7 +349,7 @@ TEST_CASE(
     // the value one ULP in the direction of the step (not always upwards).
     BiGaussConfig<double> cfg;
     cfg.mode = AdaptionMode::ALWAYS;
-    cfg.adaption_threshold = 0; // the widths stay fixed: no self-adaption
+    cfg.sigma_adaption_interval = 0; // the widths stay fixed: no self-adaption
     BiGaussState<double> st;
     st.sigma1 = 0.1;
     st.delta = 0.5;
@@ -369,7 +369,7 @@ TEST_CASE("adaptBiGaussGroup: sigma1/sigma2/delta self-adapt within their bounds
     Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
     BiGaussConfig<double> cfg;
     cfg.mode = AdaptionMode::ALWAYS;
-    cfg.adaption_threshold = 1;
+    cfg.sigma_adaption_interval = 1;
     cfg.min_sigma1 = 0.01;
     cfg.max_sigma1 = 2.0;
     cfg.min_sigma2 = 0.01;
@@ -500,7 +500,7 @@ TEST_CASE(
     // INT32_MAX would not fit (an undefined conversion) and the addition would overflow.
     GaussConfig<double> cfg;
     cfg.mode = AdaptionMode::ALWAYS;
-    cfg.adaption_threshold = 0; // sigma stays fixed: no self-adaption
+    cfg.sigma_adaption_interval = 0; // sigma stays fixed: no self-adaption
     cfg.adapt_sigma_prob = 0.;
     GaussState<double> st;
     st.sigma = 1.;
@@ -538,7 +538,7 @@ TEST_CASE("adaptGaussIntGroup: sigma self-adapts and stays within its min and ma
     cfg.sigma_sigma = 0.3;
     cfg.min_sigma = 0.01;
     cfg.max_sigma = 3.0;
-    cfg.adaption_threshold = 1;
+    cfg.sigma_adaption_interval = 1;
     GaussState<double> st;
     st.sigma = 0.5;
     bool changed = false;
@@ -558,14 +558,16 @@ TEST_CASE("adaptGaussIntGroup: sigma self-adapts and stays within its min and ma
 /******************************************************************************/
 
 TEST_CASE(
-    "Every Gauss kernel self-adapts its widths on exactly every adaption_threshold-th adaption",
+    "Every Gauss kernel self-adapts its widths on exactly every sigma_adaption_interval-th "
+    "adaption",
     "[kernel]"
 ) {
-    // With adaption_threshold N the widths stay unchanged for N - 1 adaptions, change on the N-th and
-    // the counter starts again. A red means that the widths adapt one adaption too early or too late
-    // (an off-by-one in the trigger) or that the counter is not restarted. The Gauss kernels change
-    // sigma by at least one ULP when it self-adapts, so "changed" is certain; the bi-Gauss kernel
-    // multiplies by exp(N(0, 0.1)), which is exactly 1 with a probability below 1e-15.
+    // With sigma_adaption_interval N the widths stay unchanged for N - 1 adaptions, change on the
+    // N-th and the counter starts again. A red means that the widths adapt one adaption too early
+    // or too late (an off-by-one in the trigger) or that the counter is not restarted. The Gauss
+    // kernels change sigma by at least one ULP when it self-adapts, so "changed" is certain; the
+    // bi-Gauss kernel multiplies by exp(N(0, 0.1)), which is exactly 1 with a probability below
+    // 1e-15.
     constexpr std::uint32_t THRESHOLD = 3;
     constexpr int CYCLES = 4;
     Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
@@ -594,7 +596,7 @@ TEST_CASE(
     SECTION("adaptGaussGroup") {
         GaussConfig<double> cfg;
         cfg.mode = AdaptionMode::ALWAYS;
-        cfg.adaption_threshold = THRESHOLD;
+        cfg.sigma_adaption_interval = THRESHOLD;
         cfg.sigma_sigma = 0.1;
         cfg.min_sigma = 1e-6;
         cfg.max_sigma = 1e6;
@@ -613,7 +615,7 @@ TEST_CASE(
     SECTION("adaptGaussIntGroup") {
         GaussConfig<double> cfg;
         cfg.mode = AdaptionMode::ALWAYS;
-        cfg.adaption_threshold = THRESHOLD;
+        cfg.sigma_adaption_interval = THRESHOLD;
         cfg.sigma_sigma = 0.1;
         cfg.min_sigma = 1e-6;
         cfg.max_sigma = 1e6;
@@ -632,7 +634,7 @@ TEST_CASE(
     SECTION("adaptBiGaussGroup") {
         BiGaussConfig<double> cfg;
         cfg.mode = AdaptionMode::ALWAYS;
-        cfg.adaption_threshold = THRESHOLD;
+        cfg.sigma_adaption_interval = THRESHOLD;
         cfg.sigma_sigma1 = 0.1;
         cfg.sigma_sigma2 = 0.1;
         cfg.sigma_delta = 0.1;

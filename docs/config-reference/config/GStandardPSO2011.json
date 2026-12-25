@@ -181,7 +181,7 @@
         "default": 40,
         "value": 40
     },
-    "n_informants": {
+    "n_informed": {
         "comment": [
             "The number of particles each particle informs (K, default 3)."
         ],
@@ -189,10 +189,11 @@
         "value": 3
     },
     "submission": {
-        "min_returned_share": {
+        "min_evaluated_share": {
             "comment": [
-                "The share of a batch that must be back before it may close (1: all), in ]0, 1].",
-                "Below 1 a batch also closes when its time limit has passed AND this share is back"
+                "The share of a batch that must be evaluated before it may close (1: all), in",
+                "]0, 1]; an item that came back with an error does not count. Below 1 a batch also",
+                "closes when its time limit has passed AND this share is evaluated"
             ],
             "default": 1E0,
             "value": 1E0

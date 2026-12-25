@@ -137,7 +137,7 @@ bool canChange(const adaptor_type &adaptor, const state_type &state) {
     if(adaptor.mode != AdaptionMode::WITH_PROBABILITY) {
         return adaptor.mode == AdaptionMode::ALWAYS;
     }
-    return state.ad_prob != 0 or (adaptor.adapt_ad_prob > 0 and adaptor.min_ad_prob > 0);
+    return state.ad_prob != 0 or (adaptor.ad_prob_rate > 0 and adaptor.min_ad_prob > 0);
 }
 
 /**

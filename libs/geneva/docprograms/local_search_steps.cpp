@@ -262,9 +262,9 @@ RunRecord record(
  * @param method The rule of the search direction @param start The starting point
  * @return The record of the run: the current point after each iteration
  */
-RunRecord descendValley(OA::GradientMethod method, std::span<const double> start) {
+RunRecord descendValley(OA::DirectionRule method, std::span<const double> start) {
     OA::GConjugateGradientDescent oa;
-    oa.settings().gradient_method = method;
+    oa.settings().direction_rule = method;
     oa.settings().max_iterations = 1000;
     oa.settings().quality_threshold = VALLEY_GOAL;
     return record(oa, VALLEY, start, 1, DESCENT_RANGE);
@@ -356,7 +356,7 @@ bool reachedGoal(RunRecord const &run) {
  * the median
  */
 bool compareDescents() {
-    using enum OA::GradientMethod;
+    using enum OA::DirectionRule;
     const auto steepest = descendValley(STEEPEST_DESCENT, VALLEY_START);
     const auto conjugate = descendValley(CONJUGATE_PR_PLUS, VALLEY_START);
 
@@ -466,9 +466,9 @@ bool gradientExample() {
     // The two steps as the algorithm takes them. With n parameters it returns to steepest descent
     // in every n-th iteration; a third parameter, which lies at its minimum and stays there, lets
     // iterations 1 and 2 be the steepest-descent step and the conjugate step of the example.
-    const auto two_steps = [&](OA::GradientMethod method) {
+    const auto two_steps = [&](OA::DirectionRule method) {
         OA::GConjugateGradientDescent oa;
-        oa.settings().gradient_method = method;
+        oa.settings().direction_rule = method;
         oa.settings().max_iterations = 3;
         return record(
             oa,
@@ -478,8 +478,8 @@ bool gradientExample() {
             DESCENT_RANGE
         );
     };
-    const auto run = two_steps(OA::GradientMethod::CONJUGATE_PR_PLUS);
-    const auto steepest = two_steps(OA::GradientMethod::STEEPEST_DESCENT);
+    const auto run = two_steps(OA::DirectionRule::CONJUGATE_PR_PLUS);
+    const auto steepest = two_steps(OA::DirectionRule::STEEPEST_DESCENT);
     if(run.iterations.size() != 3 or steepest.iterations.size() != 3) {
         std::cerr << "local_search_steps: the example did not take three iterations\n";
         return false;

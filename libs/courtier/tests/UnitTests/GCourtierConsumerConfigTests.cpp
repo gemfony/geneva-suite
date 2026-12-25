@@ -211,7 +211,7 @@ TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     CHECK(websocket.ip == "localhost");
     CHECK(websocket.port == 0);
     CHECK(websocket.serialization_mode == Gem::Common::SerializationMode::BINARY);
-    CHECK(websocket.n_threads == Gem::Courtier::CONSUMER_LISTENER_THREADS);
+    CHECK(websocket.n_server_threads == Gem::Courtier::CONSUMER_SERVER_THREADS);
     CHECK(websocket.ping_interval.value == Gem::Courtier::CONSUMER_PING_INTERVAL);
     CHECK_FALSE(websocket.verbose_control_frames);
     CHECK(websocket.client_prefetch_depth == 1);
@@ -222,7 +222,7 @@ TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     const GMqttConsumerConfig mqtt{};
     CHECK(mqtt.ip == "127.0.0.1");
     CHECK(mqtt.port == 1883);
-    CHECK(mqtt.topic == "gem");
+    CHECK(mqtt.topic_prefix == "gem");
     CHECK(mqtt.ping_interval.value == Gem::Courtier::CONSUMER_PING_INTERVAL);
     CHECK(mqtt.client_prefetch_depth == 1);
     CHECK(mqtt.client_parallel_evaluations == 1);
@@ -230,7 +230,7 @@ TEST_CASE("the defaults of the consumer configurations", "[courtier][config]") {
     // The MPI consumer's sessions run on two threads unless told otherwise (one more thread polls),
     // and its client fetches the next item while it evaluates one
     const MPIConsumerConfig mpi{};
-    CHECK(mpi.n_threads == 2);
+    CHECK(mpi.n_server_threads == 2);
     CHECK(mpi.serialization_mode == Gem::Common::SerializationMode::BINARY);
     CHECK(mpi.client_prefetch_depth == 2);
     CHECK(mpi.client_parallel_evaluations == 1);
@@ -292,7 +292,7 @@ TEST_CASE("configOf() gives the defaults for an empty configuration", "[courtier
     const auto defaults = configOf<GWebsocketConsumerConfig>(ConsumerSpec{.mnemonic = "websocket"});
     CHECK(defaults.ip == reference.ip);
     CHECK(defaults.port == reference.port);
-    CHECK(defaults.n_threads == reference.n_threads);
+    CHECK(defaults.n_server_threads == reference.n_server_threads);
     CHECK(defaults.ping_interval == reference.ping_interval);
     CHECK(defaults.client_prefetch_depth == reference.client_prefetch_depth);
 
@@ -439,7 +439,7 @@ TEST_CASE(
     using Catch::Matchers::ContainsSubstring;
     const auto path = Gem::Common::Testing::processScratchPath("gem_former_keys.json");
     for(const auto &[former, key] :
-        {std::pair<std::string, std::string>{"nThreads", "n_threads"},
+        {std::pair<std::string, std::string>{"n_threads", "n_server_threads"},
          std::pair<std::string, std::string>{"clientPrefetchDepth", "prefetch_depth"}}) {
         INFO(former);
         std::filesystem::remove(path);
@@ -450,6 +450,22 @@ TEST_CASE(
                 ContainsSubstring("is called \"" + key + "\" now")
         );
     }
+    std::filesystem::remove(path);
+    std::ofstream(path) << R"({ "n_threads": { "value": 2 } })";
+    CHECK_THROWS_WITH(
+        Gem::Common::readSettings<MPIConsumerConfig>(path),
+        ContainsSubstring("is called \"n_server_threads\" now")
+    );
+    CHECK_THROWS_WITH(
+        Gem::Common::readSettings<GMqttConsumerConfig>(path),
+        ContainsSubstring("is called \"n_server_threads\" now")
+    );
+    std::filesystem::remove(path);
+    std::ofstream(path) << R"({ "mqtt_topic": { "value": "gem" } })";
+    CHECK_THROWS_WITH(
+        Gem::Common::readSettings<GMqttConsumerConfig>(path),
+        ContainsSubstring("is called \"mqtt_topic_prefix\" now")
+    );
     std::filesystem::remove(path);
     std::ofstream(path) << R"({ "nThreads": { "value": 2 } })";
     CHECK_THROWS_WITH(

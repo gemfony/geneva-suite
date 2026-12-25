@@ -452,7 +452,7 @@ TEST_CASE("GSphereConstraint round-trips in BINARY/JSON", "[geneva][serializatio
     using Gem::Common::SerializationMode;
 
     for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
-        // Non-default value (default 1.0): GSphereConstraint::serialize() must store diameter_.
+        // Non-default value (default 1.0): GSphereConstraint::serialize() must store radius_.
         Individuals::GSphereConstraint const original(3.5);
         Individuals::GSphereConstraint restored(2.0);
 
@@ -641,7 +641,7 @@ TEST_CASE(
         a.settings().c_neighborhood = 2.25;
         a.settings().c_global = 3.5;
         a.settings().c_velocity = 0.875;
-        a.settings().velocity_range_percentage = 0.42;
+        a.settings().velocity_range_fraction = 0.42;
         a.settings().update_rule = OA::UpdateRule::LINEAR;
         a.settings().repulsion_threshold = 17;
         a.settings().random_fill_up = false;
@@ -653,7 +653,7 @@ TEST_CASE(
         CHECK(restored.settings().c_neighborhood == 2.25);
         CHECK(restored.settings().c_global == 3.5);
         CHECK(restored.settings().c_velocity == 0.875);
-        CHECK(restored.settings().velocity_range_percentage == 0.42);
+        CHECK(restored.settings().velocity_range_fraction == 0.42);
         CHECK(restored.settings().update_rule == OA::UpdateRule::LINEAR);
         CHECK(restored.settings().repulsion_threshold == 17);
         CHECK(restored.neighborhoodsFilledUpRandomly() == false);
@@ -1173,5 +1173,5 @@ TEST_CASE("geneva's enums: every value has its name", "[geneva][names]") {
     using Meta = Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>;
     auto const p = std::make_unique<Meta>();
     CHECK(p->print(false).contains("Optimization target: \"BEST_FITNESS\""));
-    CHECK(p->toJSON().at("transformationPolicy").as_string() == "SIMPLE");
+    CHECK(p->toJSON().at("eval_policy").as_string() == "SIMPLE");
 }
