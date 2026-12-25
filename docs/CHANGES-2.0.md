@@ -1706,6 +1706,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   adaption file; the meta-EA derived a default instead.
 - **`GOptimizer::optimize()` can be called again after it threw**: the individuals of the broken run stayed in
   the algorithm, which the next run refused.
+- **`setParameterValues()` and `setFpParameterValues()` are all or nothing**: when one value was refused, those
+  before it were already written, beside the fitness of the old ones.
 - **Every start individual that fits is evaluated** (behaviour change): `ea`, `spso2011`, `acor` and `gsa` drew
   or recombined all slots but those of the start parents, or but the first, before the first evaluation, so that
   start individuals given with `push_back()`, by a content creator or by the algorithm before in a chain

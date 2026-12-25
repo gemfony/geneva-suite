@@ -50,6 +50,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <random>
@@ -4543,6 +4544,78 @@ TEST_CASE(
         Genome::checkIndividualFits(Gem::Tests::GFactorySphere(), three, "the individual"),
         ContainsSubstring("the individual is of the class")
     );
+}
+
+/******************************************************************************/
+namespace {
+/** Two doubles, two floats and two integers in [-5, 5], 1 at the start; the sum of their values */
+class GThreeTypes : public Genome::GGenomeT<GThreeTypes> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "GenomeTestsThreeTypes";
+
+    GThreeTypes() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds<double>{.lower = -5., .upper = 5.}).init(1.);
+        b.add<float>(2, Genome::Bounds<float>{.lower = -5.F, .upper = 5.F}).init(1.F);
+        b.add<std::int32_t>(2, Genome::Bounds<std::int32_t>{.lower = -5, .upper = 5}).init(1);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double sum = 0.;
+        for(double const x : this->fpParameterValues()) {
+            sum += x;
+        }
+        for(std::int32_t const x : this->parameterValues<std::int32_t>()) {
+            sum += x;
+        }
+        return {sum};
+    }
+};
+} // namespace
+
+TEST_CASE("a refused write of parameter values changes nothing", "[flat][regression]") {
+    // Guards against an individual that holds the values before the refused one beside its old fitness
+    GThreeTypes p;
+    p.process();
+    double const fitness = p.rawFitness(0);
+    auto const fp_values = p.fpParameterValues();
+    auto const integers = p.parameterValues<std::int32_t>();
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+    auto const check_unchanged = [&] {
+        CHECK(p.fpParameterValues() == fp_values);
+        CHECK(p.parameterValues<std::int32_t>() == integers);
+        CHECK(p.is_processed());
+        CHECK(p.rawFitness(0) == fitness);
+    };
+    CHECK_THROWS(p.setParameterValues<double>(std::vector<double>{3., 7.}));
+    check_unchanged();
+    CHECK_THROWS(p.setParameterValues<double>(std::vector<double>{3., nan}));
+    check_unchanged();
+    CHECK_THROWS(p.setParameterValues<float>(std::vector<float>{3.F, 7.F}));
+    check_unchanged();
+    CHECK_THROWS(p.setParameterValues<std::int32_t>(std::vector<std::int32_t>{3, 6}));
+    check_unchanged();
+    CHECK_THROWS(p.setFpParameterValues(std::vector<double>{3., 7., 2., 2.}));
+    check_unchanged();
+    CHECK_THROWS(p.setFpParameterValues(std::vector<double>{3., 3., 2., 7.})); // a float refused
+    check_unchanged();
+
+    // A write that is taken makes the individual due
+    p.setFpParameterValues(std::vector<double>{3., 3., 2., 2.});
+    CHECK(p.is_due_for_processing());
+    CHECK(p.fpParameterValues() == std::vector<double>{3., 3., 2., 2.});
+}
+
+TEST_CASE("a refused write of internal values leaves the individual due", "[flat][regression]") {
+    // The algorithms' write folds value by value; the fold refuses NaN
+    GThreeTypes p;
+    p.process();
+    double const nan = std::numeric_limits<double>::quiet_NaN();
+    CHECK_THROWS(p.setInternalFpValues(std::vector<double>{0.25, nan, 0., 0.}));
+    CHECK(p.is_due_for_processing());
 }
 
 /******************************************************************************/
