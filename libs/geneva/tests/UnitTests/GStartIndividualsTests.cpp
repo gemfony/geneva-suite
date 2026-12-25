@@ -46,6 +46,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "common/GLogger.hpp"
@@ -286,6 +287,73 @@ TEST_CASE("a start individual given many times is evaluated once", "[oa][start]"
         );
         CHECK(GSeed::timesAt(seedPoint(5)) == 1);
         CHECK(GSeed::points.size() == c.n_first);
+    }
+}
+
+namespace {
+/** A double, a float, an int32 and a bool; an evaluation notes the values */
+class GOfEveryType : public Genome::GGenomeT<GOfEveryType> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "StartIndividualsTestsOfEveryType";
+    using values_type = std::tuple<double, float, std::int32_t, bool>;
+
+    explicit GOfEveryType(values_type const &start = {1., 1.F, 1, false}) {
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Bounds{-5., 5.}).init(std::get<0>(start));
+        b.add<float>(1, Genome::Bounds{-5.F, 5.F}).init(std::get<1>(start));
+        b.add<std::int32_t>(1, Genome::Bounds{-5, 5}).init(std::get<2>(start));
+        b.add<bool>(1).init(std::get<3>(start));
+        this->setGenome(b.build());
+    }
+    [[nodiscard]] values_type values() const {
+        return {
+            this->parameterValues<double>().at(0),
+            this->parameterValues<float>().at(0),
+            this->parameterValues<std::int32_t>().at(0),
+            this->parameterValues<bool>().at(0)
+        };
+    }
+    inline static std::vector<values_type> evaluated; ///< In the order of the evaluations
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        std::scoped_lock const lock(mutex);
+        evaluated.push_back(this->values());
+        return {static_cast<double>(evaluated.size())};
+    }
+
+private:
+    inline static std::mutex mutex;
+};
+} // namespace
+
+TEST_CASE(
+    "start individuals that differ in one parameter of any type are all evaluated",
+    "[oa][start]"
+) {
+    // Guards against a comparison of the double parameters alone, which takes them for repeated ones
+    std::vector<GOfEveryType::values_type> const starts{
+        {1., 1.F, 1, false},
+        {1., 1.F, 1, true},
+        {1., 1.F, 2, false},
+        {1., 2.F, 1, false},
+        {2., 1.F, 1, false}
+    };
+    for(auto const &c : populationCases()) {
+        CAPTURE(c.name);
+        GOfEveryType::evaluated.clear();
+        auto algorithm = c.make();
+        algorithm->settings().max_iterations = 1;
+        algorithm->settings().report_interval = 0;
+        for(auto const &start : starts) {
+            algorithm->push_back(std::make_unique<GOfEveryType>(start));
+        }
+        algorithm->optimize();
+        for(std::size_t k = 0; k < starts.size(); ++k) {
+            CAPTURE(k);
+            CHECK(std::ranges::contains(GOfEveryType::evaluated, starts[k]));
+        }
     }
 }
 
