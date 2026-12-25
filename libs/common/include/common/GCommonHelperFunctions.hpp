@@ -358,7 +358,8 @@ bool backupExistingFile(const std::string &file_name, std::string_view context);
  * temporary file of its own, so several threads or processes may replace one target at the same time:
  * the target then holds the whole content of the writer that renamed last. If @p write throws or the
  * stream fails, the temporary file is removed, @p target is left as it was and the error is passed on
- * (a failed stream as a GException naming @p context). Only a process that is ended while it
+ * (a failed stream as a GException naming @p context). A file that is replaced keeps its permissions;
+ * a target that is a symbolic link is replaced by a file, not followed. Only a process that is ended while it
  * writes leaves its temporary file behind.
  *
  * @param target The file to replace (it need not exist yet; a missing directory is created; a path

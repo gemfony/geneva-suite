@@ -307,7 +307,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   dump moved to JSON as well. Configs use native JSON scalars (numbers, booleans).
 - **A number in quotes is refused.** A number or a boolean is written without quotes,
   `"value": 5`; the reader no longer takes `"value": "5"`, the all-strings form of older files,
-  as the number 5, but refuses it with a message that names the key and what is expected.
+  as the number 5, but refuses it with a message that names the key and what is expected. A text
+  or a path is in turn written in quotes: a version `1.10` without them was read as "1.1E0".
 - **Enumerations are written and read by name**: `"sorting_mode": "MU_COMMA_NU_SINGLE"`,
   `"cp_serialization_mode": "JSON"`, `"max_mode": "MINIMIZE"`, and so for every enumeration key
   (`parent_choice`, `step_control`, `direction_rule`, the error estimation's `mode`, `update_rule`,
@@ -329,7 +330,19 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   nearest known key (`Did you mean "max_stall_iterations"?`), since a misspelled key left its
   default in force with only a warning among the start-up notes. A program started with
   `--ignore_unknown_keys` (or `GParserBuilder::setUnknownKeyIsError(false)` in code) warns and
-  ignores the key; `--update_configs` drops stale keys as before.
+  ignores the key; `--update_configs` drops stale keys as before and names each, those of a group
+  included. The value of a key that has a new name is not dropped but moved to that name (the log
+  says so; the new key counts where a file holds both). A configuration file that is a symbolic link
+  stays one, and an updated file keeps its permissions.
+- **A key that stands twice in one object of a configuration file is refused**, naming the key and
+  the line; the last one used to win without a word. This holds for every file read with
+  `Gem::Common::parseJsonFile()`.
+- **A default that a configuration file cannot hold is refused where the parameter is registered**:
+  an infinite or NaN `double` (a limit that may be absent is a `std::optional`), an empty text of a
+  `std::optional`; a `char` does not compile. The program used to refuse the file it had just written.
+- **A key that a file leaves out takes its default at every read**, also when the same
+  `GParserBuilder` read another file before; and the call-back of a parameter may read another
+  configuration file, which hung.
 - **A time is written as hh:mm:ss, mm:ss or seconds wherever it is configured** (a `GHmsDuration`;
   "600", "10:00" and "00:10:00" are the same): the consumers' ping interval, first-contact limit and
   reconnect limit (members `pingInterval`, `clientFirstContactLimit`, `clientReconnectLimit` are

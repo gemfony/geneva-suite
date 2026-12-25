@@ -219,7 +219,8 @@ public:
     }
     /**
      * @brief The same entry, whose key an earlier version wrote as @p former: a file that still
-     * holds the former key is refused with the new name (GParserBuilder::registerFormerKey())
+     * holds the former key is refused with the new name, and an update of the file moves the value to
+     * the new key (GParserBuilder::registerFormerKey())
      * @param former The key as an earlier version wrote it
      * @return The entry
      */
@@ -1090,11 +1091,22 @@ void mergeGivenSettings(
 template <DescribedSettings settings_type>
 [[nodiscard]] settings_type commandLineDefaults() {
     settings_type defaults{};
-    Detail::forEachSetting(settings_type::keys(), [&defaults](const auto &entry) {
-        if constexpr(requires { entry.commandLineDefault(); }) {
-            if(const auto &value = entry.commandLineDefault()) {
-                defaults.*entry.member() = *value;
-            }
+    const auto apply = [](auto &target, const auto &entry) {
+        if(const auto &value = entry.commandLineDefault()) {
+            target.*entry.member() = *value;
+        }
+    };
+    Detail::forEachSetting(settings_type::keys(), [&defaults, &apply](const auto &entry) {
+        if constexpr(requires { entry.member(); }) {
+            apply(defaults, entry);
+        }
+        else if constexpr(requires { entry.block(); }) {
+            Detail::GSettingAccess::each(entry, [&](const auto &inner) {
+                apply(defaults.*entry.block(), inner);
+            });
+        }
+        else {
+            Detail::GSettingAccess::each(entry, [&](const auto &inner) { apply(defaults, inner); });
         }
     });
     return defaults;

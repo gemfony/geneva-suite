@@ -1210,6 +1210,13 @@ void replaceFileAtomically(
                                  << '\n'
             );
         }
+        // The permissions of the file that is replaced, before the content is in the new one
+        std::error_code ignore_status;
+        auto const replaced = std::filesystem::status(target, ignore_status);
+        if(std::filesystem::is_regular_file(replaced)) {
+            std::error_code ignore;
+            std::filesystem::permissions(tmp_path, replaced.permissions(), ignore);
+        }
         try {
             write(ofs);
         }
