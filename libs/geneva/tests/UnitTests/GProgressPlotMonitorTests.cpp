@@ -979,7 +979,7 @@ public:
 
     GPartialSphere() {
         Genome::GGenomeBuilder b;
-        b.add<double>(2, Genome::Bounds{-5., 5.}).initRange(0.5, 1.5); // the search stays there
+        b.add<double>(2, Genome::Bounds{-5., 5.}).initRange(0.5, 1.5);
         this->setGenome(b.build());
     }
 
@@ -1037,7 +1037,11 @@ TEST_CASE(
         to_origin->allowPostProcessingFor("ea");
         start->registerPostProcessor(std::move(to_origin));
     }
+    // Steps of a fixed, small size: a self-adapting one can grow until the search leaves [-5, 4]
+    OA::GAdaptionConfig small_steps(*start);
+    small_steps.groupDouble(0).gauss({.sigma = 0.01, .sigma_sigma = 0.});
     auto const ea = shortRunFrom(std::move(start));
+    ea->setAdaptionConfig(small_steps);
     auto const monitor = std::make_shared<Gem::Geneva::GProgressPlotMonitor>();
     monitor->setProfileSpec("d(0, -5, 5), d(1, -5, 5)");
     monitor->setLandscapeResolution(10);
