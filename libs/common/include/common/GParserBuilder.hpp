@@ -620,6 +620,31 @@ void cfgWriteEnumNames(boost::json::object &target) {
     }
 }
 
+/******************************************************************************/
+/**
+ * @brief Converts the stored value of a parameter to its on-disk JSON form: a scalar, or the array of
+ * the values of a list (cfgScalarToJson() for each), which may be empty.
+ * @tparam parameter_type The type of a scalar
+ * @tparam stored_type parameter_type itself, or a container of it
+ * @param stored The value or the list of values
+ * @return The JSON value stored under a parameter's "value"/"default" key
+ */
+template <typename parameter_type, typename stored_type>
+boost::json::value cfgToJson(stored_type const &stored) {
+    if constexpr(std::is_same_v<stored_type, parameter_type>) {
+        return cfgScalarToJson(stored);
+    }
+    else {
+        boost::json::array values;
+        values.reserve(stored.size());
+        for(auto const &value : stored) {
+            // The type is named: an element of a std::vector<bool> may be a proxy (libc++)
+            values.emplace_back(cfgScalarToJson<parameter_type>(value));
+        }
+        return values;
+    }
+}
+
 } /* namespace Detail */
 
 /******************************************************************************/
@@ -842,6 +867,29 @@ public:
         return {};
     }
 
+protected:
+    /***************************************************************************/
+    /**
+     * @brief The entry of a parameter in the configuration document: its comment, the names of an
+     * enumeration's values, the default and the value
+     * @tparam parameter_type The type of the parameter, or of an element of a list
+     * @tparam stored_type parameter_type, or a container of it
+     * @param pos The position of the parameter's comment
+     * @param def_val The default
+     * @param value The value
+     * @return The JSON object of the entry
+     */
+    template <typename parameter_type, typename stored_type>
+    [[nodiscard]] boost::json::object
+    entryOf(std::size_t pos, stored_type const &def_val, stored_type const &value) const {
+        boost::json::object entry;
+        Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(pos)));
+        Detail::cfgWriteEnumNames<parameter_type>(entry);
+        entry["default"] = Detail::cfgToJson<parameter_type>(def_val);
+        entry["value"] = Detail::cfgToJson<parameter_type>(value);
+        return entry;
+    }
+
 private:
     /***************************************************************************/
     /**
@@ -955,14 +1003,7 @@ private:
 	  * @param root The root JSON object to which this parameter is added
 	  */
     void save_to(boost::json::object &root) const override {
-        boost::json::object entry;
-
-        Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
-
-        Detail::cfgWriteEnumNames<parameter_type>(entry);
-        entry["default"] = Detail::cfgScalarToJson(def_val_);
-        entry["value"] = Detail::cfgScalarToJson(par_);
-        root[GParsableI::optionName(0)] = std::move(entry);
+        root[GParsableI::optionName(0)] = this->entryOf<parameter_type>(0, def_val_, par_);
     }
 
     /***************************************************************************/
@@ -1150,12 +1191,11 @@ private:
     /** @brief Saves parameter I into @p group @tparam I Its position @param group The group */
     template <std::size_t I>
     void saveOne_(boost::json::object &group) const {
-        boost::json::object entry;
-        Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(I)));
-        Detail::cfgWriteEnumNames<std::tuple_element_t<I, values_type>>(entry);
-        entry["default"] = Detail::cfgScalarToJson(std::get<I>(def_vals_));
-        entry["value"] = Detail::cfgScalarToJson(std::get<I>(pars_));
-        group[GParsableI::optionName(I)] = std::move(entry);
+        group[GParsableI::optionName(I)] = this->entryOf<std::tuple_element_t<I, values_type>>(
+            I,
+            std::get<I>(def_vals_),
+            std::get<I>(pars_)
+        );
     }
 
     /***************************************************************************/
@@ -1280,29 +1320,7 @@ private:
 	  * @param root The JSON object to which data should be saved
 	  */
     void save_to(boost::json::object &root) const override {
-        // An empty default is valid: it denotes a list-valued parameter that is empty unless the user fills
-        // it in (e.g. a set of optional paths). save_to() and load_from() both round-trip it as "[]"; the
-        // two loops below iterate def_val_cnt_ / par_cnt_ independently, so an empty vector is harmless.
-        boost::json::object entry;
-        Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
-
-        boost::json::array default_arr;
-        default_arr.reserve(def_val_cnt_.size());
-        for(auto const &def_val : def_val_cnt_) {
-            // The type is named: an element of a std::vector<bool> may be a proxy (libc++)
-            default_arr.emplace_back(Detail::cfgScalarToJson<parameter_type>(def_val));
-        }
-
-        boost::json::array value_arr;
-        value_arr.reserve(par_cnt_.size());
-        for(auto const &value : par_cnt_) {
-            value_arr.emplace_back(Detail::cfgScalarToJson<parameter_type>(value));
-        }
-
-        Detail::cfgWriteEnumNames<parameter_type>(entry);
-        entry["default"] = std::move(default_arr);
-        entry["value"] = std::move(value_arr);
-        root[GParsableI::optionName(0)] = std::move(entry);
+        root[GParsableI::optionName(0)] = this->entryOf<parameter_type>(0, def_val_cnt_, par_cnt_);
     }
 
     /***************************************************************************/
@@ -1431,25 +1449,7 @@ private:
 	  * @param root The JSON object to which data should be saved
 	  */
     void save_to(boost::json::object &root) const override {
-        boost::json::object entry;
-        Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
-
-        boost::json::array default_arr;
-        default_arr.reserve(def_val_arr_.size());
-        for(auto const &def_val : def_val_arr_) {
-            default_arr.emplace_back(Detail::cfgScalarToJson(def_val));
-        }
-
-        boost::json::array value_arr;
-        value_arr.reserve(par_arr_.size());
-        for(auto const &value : par_arr_) {
-            value_arr.emplace_back(Detail::cfgScalarToJson(value));
-        }
-
-        Detail::cfgWriteEnumNames<parameter_type>(entry);
-        entry["default"] = std::move(default_arr);
-        entry["value"] = std::move(value_arr);
-        root[GParsableI::optionName(0)] = std::move(entry);
+        root[GParsableI::optionName(0)] = this->entryOf<parameter_type>(0, def_val_arr_, par_arr_);
     }
 
     /***************************************************************************/
