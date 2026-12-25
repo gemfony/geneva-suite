@@ -183,16 +183,16 @@ void GMetaOptimizerProgramIndividual::applyConfig(
     GMetaOptimizerProgramIndividual &ind,
     const Config &c
 ) {
-    checkThat(c.n_runs_per_optimization > 0, "n_runs_per_optimization must be at least 1");
+    checkThat(c.n_runs_per_candidate > 0, "n_runs_per_candidate must be at least 1");
     checkThat(c.max_concurrent_runs > 0, "max_concurrent_runs must be at least 1");
     ind.tuning_ = Gem::Common::loadTextDataFromFile(c.tuning_file);
-    ind.n_runs_per_optimization_ = c.n_runs_per_optimization;
+    ind.n_runs_per_candidate_ = c.n_runs_per_candidate;
     ind.max_concurrent_runs_ = c.max_concurrent_runs;
     checkThat(
-        c.sub_run_start_time >= 0. and c.sub_run_time_per_iteration >= 0.,
-        "sub_run_start_time and sub_run_time_per_iteration must not be negative"
+        c.sub_run_startup_allowance >= 0. and c.sub_run_time_per_iteration >= 0.,
+        "sub_run_startup_allowance and sub_run_time_per_iteration must not be negative"
     );
-    ind.sub_run_start_time_ = c.sub_run_start_time;
+    ind.sub_run_startup_allowance_ = c.sub_run_startup_allowance;
     ind.sub_run_time_per_iteration_ = c.sub_run_time_per_iteration;
     ind.run_directory_ = c.run_directory;
 }
@@ -215,14 +215,14 @@ std::size_t GMetaOptimizerProgramIndividual::maxConcurrentEvaluations() const {
  * @return The runs times the budget of the meta-iteration
  */
 double GMetaOptimizerProgramIndividual::iterationCost(std::uint32_t meta_iteration) const {
-    return static_cast<double>(n_runs_per_optimization_) *
+    return static_cast<double>(n_runs_per_candidate_) *
            budgetOf(tuningOf(tuning_)).iterations(meta_iteration);
 }
 
 /******************************************************************************/
 /**
- * The time a run in the meta-iteration may take: sub_run_start_time plus sub_run_time_per_iteration
- * times the budget of the meta-iteration, rounded up to whole seconds.
+ * The time a run in the meta-iteration may take: sub_run_startup_allowance plus
+ * sub_run_time_per_iteration times the budget of the meta-iteration, rounded up to whole seconds.
  *
  * @param meta_iteration The meta-iteration
  * @return The time limit; 0 (none) when sub_run_time_per_iteration is 0
@@ -235,7 +235,7 @@ GMetaOptimizerProgramIndividual::subRunTimeLimit(std::uint32_t meta_iteration) c
     double const budget = budgetOf(tuningOf(tuning_)).iterations(meta_iteration);
     return std::chrono::seconds(
         static_cast<std::int64_t>(
-            std::ceil(sub_run_start_time_ + (sub_run_time_per_iteration_ * budget))
+            std::ceil(sub_run_startup_allowance_ + (sub_run_time_per_iteration_ * budget))
         )
     );
 }
@@ -338,7 +338,7 @@ std::string GMetaOptimizerProgramIndividual::print() const {
 
 /******************************************************************************/
 /**
- * The mean best fitness of n_runs_per_optimization runs of the program, one after the other, each
+ * The mean best fitness of n_runs_per_candidate runs of the program, one after the other, each
  * with the configuration files of this candidate and the budget of its meta-iteration
  * (assignedIteration()).
  *
@@ -364,7 +364,7 @@ std::vector<double> GMetaOptimizerProgramIndividual::evaluate() const {
     spec.limits.time_limit = this->subRunTimeLimit(this->assignedIteration());
 
     std::vector<double> bests;
-    for(std::size_t run = 0; run < n_runs_per_optimization_; ++run) {
+    for(std::size_t run = 0; run < n_runs_per_candidate_; ++run) {
         if(Gem::Common::stopRequested()) {
             OA::throwSubRunInterrupted(class_name);
         }

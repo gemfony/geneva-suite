@@ -289,9 +289,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   parents, a child's σ in each Gauss group is the mean of the parents' σ in that group,
   clamped to the group's band. Before, the first group's mean was written into every group,
   so a genome with groups of different bands (example cuda-worker) lost its per-group σ.
-- **Example cuda-worker's `start_size` works.** A value >= 0 is the radius every triangle starts
+- **Example cuda-worker's start radius works** (key `start_radius`). A value >= 0 is the radius every triangle starts
   with; the random initialization drew every radius anew, so the key had no effect. Its
-  default is now -1, a random radius in `[min_size, max_size)`, which is what the example
+  default is now -1, a random radius in `[min_radius, max_radius)`, which is what the example
   did before.
 - **Example cuda-worker builds in float only.** The option `GIMAGE_USE_FLOAT` and the double
   kernel are gone: a consumer GPU runs FP64 at a fraction of its FP32 rate, and an 8-bit image
@@ -416,7 +416,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   read the file and at the start of every run.
   The meta-optimizer individual's own keys are `GMetaOptimizerSettings` (`metaSettings()`,
   `setMetaSettings()`, which also sets the number of results the target needs; members
-  `tuning_file`, `n_runs_per_optimization`, `fitness_target`, `mo_target`, `sub_ea_config`,
+  `tuning_file`, `n_runs_per_candidate`, `fitness_target`, `mo_target`, `sub_ea_config`,
   `sub_adaption_config`, `sub_individual_config`); its setters and getters are gone.
 - **The external-evaluation protocol was rewritten** (a breaking change for external
   evaluators; the bundled `evaluator.py` was rewritten to match). The exchange files of an
@@ -1294,6 +1294,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GParameterScan::nScansPerformed()` | `nPointsEvaluated()` | counts the points in every mode; it was 0 but for a scan `s(N)` |
   | key and member `finite_step` of `errors` | `first_step` | the first step of the second differences; each parameter's step is then adapted |
   | `minos_low`, `minos_high` in `GHesseErrorResult` and in `errors.json` | `minos_error_low`, `minos_error_high` | the positive distances from the value to the ends of the interval, not the ends |
+  | key and member `n_runs_per_optimization` of the meta-optimization, in process and by programs | `n_runs_per_candidate` | the optimizations made for one candidate |
+  | key and member `sub_run_start_time` of the program mode | `sub_run_startup_allowance` | the seconds a run may take beyond the share of its budget |
+  | keys and members `min_size`, `max_size`, `start_size` of the example cuda-worker (`GImageIndividual.json`) | `min_radius`, `max_radius`, `start_radius` | the radius of a triangle's circumcircle, as before |
+  | the constructor parameter and archive tag `diameter` of `GSphereConstraint` | `radius` | the distance from the origin it always limited |
   | `transformationPolicy` in `GGenome::toJSON()` | `eval_policy` | the name of the setting it holds |
 
 - **The API is frozen for 2.0** (stage 2 of the API freeze, 2026-12-07). The names that the lists in
@@ -2691,8 +2695,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   sub-optimization with configuration files generated from a tuning description, and reads the
   best fitness its run records (`record_best_fitness`). Its keys in
   `GMetaOptimizerProgramIndividual.json`: `tuning_file` (the tuning description),
-  `n_runs_per_optimization` (runs per candidate), `max_concurrent_runs` (candidates at once,
-  default 1), `sub_run_start_time` and `sub_run_time_per_iteration` (a run may take the first
+  `n_runs_per_candidate`, `max_concurrent_runs` (candidates at once,
+  default 1), `sub_run_startup_allowance` and `sub_run_time_per_iteration` (a run may take the first
   plus the second times its budget, in seconds; 0 per iteration: no limit), `run_directory`
   (where the runs take place). A knob with `"scale": "log"` is searched as log10 of its value, each
   decade alike. The meta-EA evaluates at most `max_concurrent_runs` umbrellas at once

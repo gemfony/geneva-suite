@@ -124,7 +124,7 @@ struct GMetaOptimizerSettings {
     /// The tuning description (see GMetaOptimizerIndividualT)
     std::filesystem::path tuning_file = "./config/GMetaOptimizerInProcessTuning.json";
     /// The number of sub-optimizations per evaluation (> 0)
-    std::size_t n_runs_per_optimization = 10;
+    std::size_t n_runs_per_candidate = 10;
     /// The fitness a sub-optimization has to reach, where it stops (the target MIN_SOLVER_CALLS)
     double fitness_target = 0.001;
     /// The target of the meta-optimization; MC_MIN_SOLVER_BEST_FITNESS has two results
@@ -151,10 +151,13 @@ struct GMetaOptimizerSettings {
                 "that are searched, with their ranges"
             ),
             setting(
-                "n_runs_per_optimization",
-                &S::n_runs_per_optimization,
-                "Specifies the number of optimizations performed"
-            ),
+                "n_runs_per_candidate",
+                &S::n_runs_per_candidate,
+                "The number of sub-optimizations made for one candidate; what its fitness is made "
+                "of\n"
+                "says meta_optimization_target"
+            )
+                .formerly("n_runs_per_optimization"),
             setting(
                 "fitness_target",
                 &S::fitness_target,
@@ -194,7 +197,7 @@ struct GMetaOptimizerSettings {
     /** @brief Refuses settings that do not fit: at least one sub-optimization per evaluation */
     void check() const {
         Gem::Common::checkThat(
-            0 != n_runs_per_optimization,
+            0 != n_runs_per_candidate,
             "Requested number of sub-optimizations is 0"
         );
     }
@@ -489,9 +492,9 @@ protected:
                 : Genome::GIndividualFactoryT<ind_type>(meta_settings_.sub_individual_config);
 
         std::vector<SubRun> sub_runs;
-        for(std::size_t opt = 0; opt < meta_settings_.n_runs_per_optimization; opt++) {
+        for(std::size_t opt = 0; opt < meta_settings_.n_runs_per_candidate; opt++) {
             std::cout << "Starting measurement " << opt + 1 << " / "
-                      << meta_settings_.n_runs_per_optimization << '\n';
+                      << meta_settings_.n_runs_per_candidate << '\n';
             sub_runs.push_back(runOneSubOptimization(ea, individuals, ea_keys, rules));
         }
         return assembleEvaluationResult(sub_runs);

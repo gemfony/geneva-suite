@@ -22,7 +22,7 @@
         "GImageIndividual.json": {
             "n_triangles": 300,
             "mutate_alpha_channel": false,
-            "start_size": -1
+            "start_radius": -1
         },
         "GEvolutionaryAlgorithm.json": {
             "checkpoint": { "interval": 0 },
