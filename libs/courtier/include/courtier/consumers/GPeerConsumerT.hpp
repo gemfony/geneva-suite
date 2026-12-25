@@ -200,6 +200,11 @@ public:
         return n_connected_.load();
     }
 
+    /** @brief How many clients the transport can have (GListenerI::maxClients()) @return It */
+    [[nodiscard]] std::optional<std::size_t> maxClients() const override {
+        return listener_->maxClients();
+    }
+
     /**
      * @brief The number of distinct blobs the server has interned for transport (blob
      * send-once). One per distinct shared structure (in a user such as Geneva: a genome layout)

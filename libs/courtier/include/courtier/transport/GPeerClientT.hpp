@@ -136,17 +136,19 @@ struct GPeerClientOptions {
  *    HELLO is the contact with a server; it names the keep-alive interval, which the client hands
  *    to its end (GPeerI::setKeepAlive()).
  *  - OPEN: the client keeps its items in flight -- PULLs without an answer, items held, items
- *    being evaluated -- at the prefetch depth by sending PULLs. Every finished item goes back as a
- *    RESULT, which asks for nothing; a PULL follows it if there is room.
+ *    being evaluated -- at the prefetch depth by sending PULLs, but asks for no more items than it
+ *    may still process (setProcessMax()). Every finished item goes back as a RESULT, which asks for
+ *    nothing; a PULL follows it if there is room.
  *  - PAUSE: after a lost connection, or an attempt that failed, a random pause before the next
  *    attempt; it doubles with every attempt up to CLIENT_RECONNECT_PAUSE_MAX and starts again at
  *    CLIENT_RECONNECT_PAUSE_MIN after a contact.
  *  - ENDING: after a halt condition (a time or an item limit, a close request), the end of the run
  *    (GPeerClose::RUN_ENDED), a message it cannot handle, a HELLO that does not match, or a limit
  *    without a server. The client asks for nothing more and starts no evaluation: what it holds,
- *    and what arrives, is dropped (the server's lease puts it back). Evaluations that run finish;
- *    their RESULT is sent if the connection is open; then the connection is closed and run()
- *    returns.
+ *    and what arrives, is dropped. Evaluations that run finish; their RESULT is sent if the
+ *    connection is open; then the connection is closed and run() returns. The server's lease puts
+ *    the dropped items back when the connection is closed, so not before the running evaluations
+ *    have ended.
  *
  * Delivery, best effort. Messages on one connection are read in order, so a WORK, which answers a
  * PULL, shows that the server has read everything the client sent before that PULL. The client
@@ -189,7 +191,7 @@ struct GPeerClientOptions {
  * connect again (GConnectorI::reconnectable()) gets one attempt and one connection.
  *
  * Messages that cannot be read. A message whose head cannot be read, or whose kind a server does
- * not send, ends the client (GPeerClose::ERROR). A WORK whose payload cannot be read is returned as
+ * not send, ends the client (GPeerClose::ERROR) with a terminal error. A WORK whose payload cannot be read is returned as
  * failed: a RESULT of the ids in its head, without a result; the server sends the client its blobs
  * in full again. An item that cannot be processed or returned, or whose result cannot be encoded or
  * is longer than the transport carries, is returned as failed in the same way.
@@ -630,7 +632,10 @@ private:
                 this->protocolError_(
                     decoded.head_read
                         ? "a frame of a kind a server does not send: " + Gem::Common::enumName(kind)
-                        : decoded.error
+                        : decoded.error +
+                              "\nThe likely cause: the server uses another serialization mode "
+                              "(serialization_mode) than this client, whose mode is " +
+                              Gem::Common::enumName(options_.mode)
                 );
             }
         }
@@ -908,7 +913,7 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief Sends PULLs while fewer items are in flight than the prefetch depth (OPEN only). */
+    /** @brief Sends PULLs while there is room for more items (see the class comment; OPEN only). */
     void refill_() {
         if(state_ != LinkState::OPEN) {
             return;
@@ -917,7 +922,13 @@ private:
             this->beginEnding_(GPeerClose::NORMAL);
             return;
         }
-        while(pending_pulls_ + held_.size() + computing_ < options_.prefetch_depth) {
+        // No more than the client may still process: an item beyond its limit would only wait here
+        // until the client ends, while another client could evaluate it
+        std::size_t most = options_.prefetch_depth;
+        if(this->processMax() > 0) { // halt() has seen that the limit is not reached
+            most = std::min<std::size_t>(most, this->processMax() - this->nProcessed());
+        }
+        while(pending_pulls_ + held_.size() + computing_ < most) {
             unanswered_.push_back(Entry{.bytes = pull_, .pull = true});
             ++pending_pulls_;
             this->send_(unanswered_.back());
@@ -934,13 +945,14 @@ private:
     }
 
     //-------------------------------------------------------------------------
-    /** @brief A message the client cannot handle ends it @param what Why */
+    /** @brief A message the client cannot handle ends it, as a terminal error @param what Why */
     void protocolError_(const std::string &what) {
         GEM_LOGGER << "In " << options_.name
                    << ": a message from the server cannot be handled:" << '\n'
                    << what << '\n'
                    << "The client will shut down." << '\n'
                    << GEM_WARNING;
+        this->flagTerminalError();
         this->beginEnding_(GPeerClose::ERROR);
     }
 

@@ -74,6 +74,17 @@ namespace Detail {
 [[nodiscard]] std::uint64_t lineageSalt() noexcept;
 
 /**
+ * @brief Whether the item with the lineage id @p id was handed out by this process. An id from another
+ * process comes with a client that has outlived its server; the correlation id beside it names
+ * nothing here.
+ * @param id The lineage id of an item or of a returned outcome
+ * @return true if this process made it
+ */
+[[nodiscard]] inline bool fromThisProcess(const SUBMISSION_UUID_TYPE &id) noexcept {
+    return id[0] == lineageSalt();
+}
+
+/**
  * @brief Mints a process-unique 128-bit work-item lineage id: a per-process random salt combined with a
  * monotonic atomic counter. The salt makes ids minted in different runs (or after a checkpoint resume,
  * where the counter restarts at 0) non-colliding with serialized ids from an earlier run; the counter

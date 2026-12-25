@@ -601,7 +601,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
       .optimize = [&](GOptimizer &go) { /* ... */ go.optimize(); return 0; }});
   ```
   and, in the long form for a program that sets something on the launcher (a consumer chosen in
-  code with `setConsumer()`, `addModulePath()`, `registerItemProcessor()` for a client), Geneva's
+  code with `setConsumer()`, which `--consumer` on the command line overrides, also a consumer the
+  program builds itself, `addModulePath()`, `registerItemProcessor()` for a client), Geneva's
   description and the launcher are built in `main()`:
   `GOptimizationDescription geneva; GLauncherT<GGenome> launcher(argc, argv, "./config/GOptimizer.json");
   return launcher.run(geneva, {.produce = [&] { GOptimizer go(geneva); /* ... */ return 0; }});`
@@ -610,7 +611,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   every process (constant problem data, an exit before anything runs). `run()` returns: `--help`
   gives 0, a malformed command line prints the error and the help text and gives 1. With
   `--wait_for_clients N` the submitter waits before producing until its consumer reports N connected
-  clients, and ends with an error after `--client_wait_limit` seconds (600) with fewer. Removed from
+  clients, and ends with an error after `--client_wait_limit` seconds (600) with fewer, or at once
+  where an MPI job has fewer client ranks than that. Removed from
   the driver: the constructor `Go2(argc, argv, config_file, options)`, `clientMode()`,
   `clientRun()`, `setClientMode()`,
   `registerConsumer()`, `consumer()`, `setConsumerName()`, `getConsumerName()`, `addModulePath()`,

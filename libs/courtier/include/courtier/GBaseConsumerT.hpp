@@ -141,6 +141,16 @@ public:
         return 0;
     }
 
+    /**
+     * @brief How many clients can ever be connected to this consumer, where that is fixed from the
+     * start (an MPI job keeps the ranks it was started with). The default: no such number, further
+     * clients may come. From any thread.
+     * @return The number, or std::nullopt if there is none
+     */
+    [[nodiscard]] virtual std::optional<std::size_t> maxClients() const {
+        return std::nullopt;
+    }
+
     /***************************************************************************/
     /**
      * @brief The figures of a submitter's recent return times, as the consumer measures them (from

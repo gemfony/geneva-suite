@@ -73,7 +73,7 @@
 #include "courtier/GBaseConsumerT.hpp"
 #include "courtier/GCommandContainerT.hpp"  // the RESULT frame checkin() consumes
 #include "courtier/GCourtierEnums.hpp"      // CORRELATION_ID_TYPE, DispatchState
-#include "courtier/GProcessable.hpp"        // Detail::lineageSalt (the foreign-return check)
+#include "courtier/GProcessable.hpp"        // Detail::fromThisProcess (the foreign-return check)
 #include "courtier/GReturnTimes.hpp"        // the return times of each submitter
 #include "courtier/GServerSessionLogic.hpp" // GWakeFn, GCheckoutResult
 #include "courtier/GWireProtocolT.hpp"      // the library seam that interprets a return
@@ -704,7 +704,7 @@ protected:
      * @return true if this process handed its item out
      */
     [[nodiscard]] static bool handedOutHere(const GCommandContainerT<processable_type> &frame) {
-        return frame.outcome().submission_uuid[0] == Gem::Courtier::Detail::lineageSalt();
+        return Gem::Courtier::Detail::fromThisProcess(frame.outcome().submission_uuid);
     }
 
     /***************************************************************************/
