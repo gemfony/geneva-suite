@@ -46,6 +46,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <iostream>
 #include <limits>
@@ -1782,4 +1783,107 @@ TEST_CASE("the Pareto modes report the best fitness of the front they archive", 
             );
         }
     }
+}
+
+/******************************************************************************/
+
+namespace {
+/** Doubles, floats and integers on a plateau: every iteration after the first is a stall */
+class GPlateau final : public Genome::GGenomeT<GPlateau> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ModesTestsPlateau";
+
+    GPlateau() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(3, Genome::Bounds<double>{.lower = -5., .upper = 5.});
+        b.add<float>(2, Genome::Bounds<float>{.lower = -5.F, .upper = 5.F});
+        b.add<std::int32_t>(2, Genome::Bounds<std::int32_t>{.lower = -1000, .upper = 1000});
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {1.};
+    }
+};
+
+/** Counts, over the reported iterations, the parents whose step widths are not as expected */
+class GParentSigmas final
+  : public Gem::Common::GReflectiveInterfaceT<GParentSigmas, OA::GMonitorBase> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "ModesTestsParentSigmas";
+
+    int not_global = 0; ///< Floating-point step widths that are not globalSigma()
+    int not_reset_int =
+        0;           ///< int32 step widths of all parents but the best that are not the start value
+    int n_moved = 0; ///< Iterations in which globalSigma() is not the start value
+
+private:
+    void
+    observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        if(when != Gem::Geneva::InfoMode::ITERATION or algorithm.iteration() == 0) {
+            return;
+        }
+        using enum Genome::ChannelTag;
+        auto const &ea = dynamic_cast<OA::GEvolutionaryAlgorithm const &>(algorithm);
+        auto const &config = *ea.adaptionConfig();
+        auto const near = [](double a, double b) { return std::abs(a - b) <= 1e-6 * b; };
+        n_moved += near(ea.globalSigma(), config.doubleGroups().at(0).start_sigma) ? 0 : 1;
+        for(std::size_t p = 0; p < ea.nParents(); ++p) {
+            auto const &scratch = ea.individualAs<Genome::GGenome>(p).scratch();
+            for(auto const channel : {DOUBLE, FLOAT}) {
+                for(double const sigma : OA::readAdaptionSigmas(scratch, config, channel)) {
+                    not_global += near(sigma, ea.globalSigma()) ? 0 : 1;
+                }
+            }
+            for(double const sigma : OA::readAdaptionSigmas(scratch, config, INT32)) {
+                bool const reset = near(sigma, config.int32Groups().at(0).start_sigma);
+                not_reset_int += p == 0 or reset ? 0 : 1;
+            }
+        }
+    }
+};
+} // namespace
+
+GEM_REGISTER_ARCHIVABLE(GParentSigmas) // NOLINT
+
+TEST_CASE("a stall leaves the common step width of ONE_FIFTH and CSA alone", "[oa][ea]") {
+    // Guards against parents that are put back to the start step width while the controller steers
+    // another one, which globalSigma() reports for all
+    auto const mode = GENERATE(OA::StepControl::ONE_FIFTH, OA::StepControl::CSA);
+    std::uint32_t const threshold = GENERATE(0U, 1U);
+    CAPTURE(Gem::Common::enumName(mode), threshold);
+    OA::GEvolutionaryAlgorithm ea;
+    ea.settings().population_size = 20;
+    ea.settings().n_parents = 4;
+    ea.settings().max_iterations = 8;
+    ea.settings().max_stall_iterations = 0;
+    ea.settings().report_interval = 1;
+    ea.settings().step_control = mode;
+    ea.settings().stall_counter_threshold = threshold;
+    ea.push_back(std::make_unique<GPlateau>());
+    auto const sigmas = std::make_shared<GParentSigmas>();
+    ea.registerMonitor(sigmas);
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    ea.optimize();
+    GEM_LOGGER.resetLogTargets();
+
+    CHECK(sigmas->n_moved > 0); // the controller has moved the step width from the start value
+    CHECK(sigmas->not_global == 0);
+    if(threshold != 0) {
+        CHECK(sigmas->not_reset_int == 0); // the integers adapt themselves and are reset
+    }
+    CHECK(
+        log->messagesWith({"stall_counter_threshold", "no effect on the common step width"})
+            .size() == threshold
+    );
 }

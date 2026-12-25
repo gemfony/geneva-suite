@@ -90,7 +90,8 @@ struct GParentChildSettings : GOptimizationAlgorithmSettings {
     std::size_t max_population_size = 0;
     /**
      * The number of iterations without improvement after which the adaption state of the parents,
-     * all but the best, is reset (0: never)
+     * all but the best, is reset (0: never). Where one global step width steers the floating-point
+     * groups (step_control ONE_FIFTH and CSA of the EA), only that of the int32 and bool groups is
      */
     std::uint32_t stall_counter_threshold = 0;
 
@@ -147,7 +148,9 @@ struct GParentChildSettings : GOptimizationAlgorithmSettings {
                     "stall_counter_threshold",
                     &S::stall_counter_threshold,
                     "0: never. The number of iterations without improvement after which\n"
-                    "the adaption state of the parents, all but the best, is reset"
+                    "the adaption state of the parents, all but the best, is reset. Under\n"
+                    "step_control ONE_FIFTH and CSA this holds for int32 and bool parameters\n"
+                    "only: the common step width of the floating-point ones is not reset"
                 )
             )
         );
@@ -334,6 +337,8 @@ private:
     void adjustPopulation_() override;
 
 protected:
+    /** @brief Resets the adaption state of the parents, all but the best; an algorithm may reset less */
+    void actOnStalls_() override;
     /** @brief Performs initialization work before the optimization loop starts */
     void init() override;
     /** @brief Builds the run state of a new run: the adaption state in the slots' scratch */
@@ -476,8 +481,6 @@ private:
      */
     [[nodiscard]] std::size_t configuredPopulationSize_() const override;
 
-    /** @brief Gives individuals an opportunity to update their internal structures */
-    void actOnStalls_() override;
     /** @brief The setting stall_counter_threshold @return It */
     [[nodiscard]] std::uint32_t stallActionThreshold_() const override {
         return settings().stall_counter_threshold;

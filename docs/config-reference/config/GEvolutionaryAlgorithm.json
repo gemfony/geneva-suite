@@ -235,7 +235,9 @@
     "stall_counter_threshold": {
         "comment": [
             "0: never. The number of iterations without improvement after which",
-            "the adaption state of the parents, all but the best, is reset"
+            "the adaption state of the parents, all but the best, is reset. Under",
+            "step_control ONE_FIFTH and CSA this holds for int32 and bool parameters",
+            "only: the common step width of the floating-point ones is not reset"
         ],
         "default": 0,
         "value": 0
