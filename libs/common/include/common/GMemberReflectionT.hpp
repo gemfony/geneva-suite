@@ -556,24 +556,6 @@ void loadOne(
 }
 
 /**
- * @brief Loads each member of the two tuples pairwise (implementation helper).
- * @tparam dst_tuple_type The destination localMembers_() tuple type
- * @tparam src_tuple_type The source localMembers_() tuple type
- * @tparam I The compile-time member indices expanded by the fold
- * @param dst The destination member tuple (written to)
- * @param src The source member tuple (read from)
- * @param seq Index sequence used to expand the pack; its value is unused
- */
-template <typename dst_tuple_type, typename src_tuple_type, std::size_t... I>
-void loadMembersImpl(
-    dst_tuple_type &dst,
-    const src_tuple_type &src,
-    [[maybe_unused]] std::index_sequence<I...> seq
-) {
-    (loadOne(std::get<I>(dst), std::get<I>(src)), ...);
-}
-
-/**
  * @brief Copies each local member from src to dst, member by member.
  * @tparam dst_tuple_type The destination localMembers_() tuple type
  * @tparam src_tuple_type The source localMembers_() tuple type
@@ -586,7 +568,9 @@ void loadMembers(dst_tuple_type dst, src_tuple_type src) {
         std::tuple_size_v<dst_tuple_type> == std::tuple_size_v<src_tuple_type>,
         "loadMembers: localMembers_() arity mismatch"
     );
-    loadMembersImpl(dst, src, std::make_index_sequence<std::tuple_size_v<dst_tuple_type>>{});
+    [&]<std::size_t... I>(std::index_sequence<I...>) {
+        (loadOne(std::get<I>(dst), std::get<I>(src)), ...);
+    }(std::make_index_sequence<std::tuple_size_v<dst_tuple_type>>{});
 }
 
 /******************************************************************************/

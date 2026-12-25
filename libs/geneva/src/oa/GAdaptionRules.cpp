@@ -425,9 +425,6 @@ GAdaptorSettings GAdaptionRules::settingsFor(
     std::string path;
     for(const auto name :
         std::views::split(std::string_view(container), Genome::CONTAINER_PATH_SEPARATOR)) {
-        if(container.empty()) {
-            break;
-        }
         if(not path.empty()) {
             path += Genome::CONTAINER_PATH_SEPARATOR;
         }

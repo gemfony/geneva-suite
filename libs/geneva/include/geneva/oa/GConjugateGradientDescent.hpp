@@ -322,7 +322,7 @@ private:
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
             Gem::Common::makeMember("settings_", self.settings_),
-            Gem::Common::makeMember("n_fp_parms_first_", self.n_fp_parms_first_)
+            Gem::Common::makeMember("n_fp_parms_", self.n_fp_parms_)
         );
     }
 
@@ -494,8 +494,7 @@ private:
     /***************************************************************************/
     // Data
 
-    std::size_t n_fp_parms_first_ =
-        0; ///< The amount of active floating point values per individual
+    std::size_t n_fp_parms_ = 0; ///< The amount of active floating point values per individual
 
     // The per-starting-point conjugate-gradient memory (g_{k-1}, d_{k-1} and the length of
     // that step) lives on the OA scratch of each starting point's central individual slot, as POD blocks

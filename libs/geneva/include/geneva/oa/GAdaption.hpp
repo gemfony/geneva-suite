@@ -345,25 +345,19 @@ inline std::size_t adaptIndividual(
     std::size_t n_adaptions = 0; // of all sweeps
     std::size_t n_invalid_adaptions = 0;
 
-    while(true) {
-        // Make sure at least one modification is performed.
-        while(true) {
-            const std::size_t n_of_sweep = runAdaptionKernels(ind, scratch, cfg, gr);
+    do {
+        // Make sure at least one modification is performed (max_unsuccessful 0: without a limit).
+        // A self-adapted probability may become 0 meanwhile, which ends every chance of a change
+        std::size_t n_of_sweep = 0;
+        do {
+            n_of_sweep = runAdaptionKernels(ind, scratch, cfg, gr);
             n_adaptions += n_of_sweep;
-            if(n_of_sweep > 0) {
-                break;
-            }
-            // A self-adapted probability may have become 0 meanwhile, which ends every chance of a change
-            if((max_unsuccessful > 0 && ++n_adaption_attempts > max_unsuccessful) ||
-               not Detail::anyGroupAdapts(scratch, cfg)) {
-                break;
-            }
         }
-
-        if(ind.checkConstraints() <= 1. || ++n_invalid_adaptions > max_retries) {
-            break;
-        }
+        while(n_of_sweep == 0 &&
+              (max_unsuccessful == 0 || ++n_adaption_attempts <= max_unsuccessful) &&
+              Detail::anyGroupAdapts(scratch, cfg));
     }
+    while(not(ind.checkConstraints() <= 1.) && ++n_invalid_adaptions <= max_retries);
 
     if(n_adaptions > 0) {
         ind.mark_as_due_for_processing();

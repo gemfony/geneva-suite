@@ -360,10 +360,7 @@ mplPlotCall(
             // A surface over the scattered (x, y) points, and the same colour map as filled
             // contours on the floor or ceiling of the box; the z range is pinned to the data so
             // the map lies exactly at its minimum or maximum.
-            auto [z_lo, z_hi] = columnRange(cols[2]);
-            if(not(z_hi > z_lo)) {
-                z_hi = z_lo + 1.; // a flat surface still needs a z range to be drawn in
-            }
+            const auto [z_lo, z_hi] = surfaceRange(cols[2]);
             const double plane = (proj == SurfaceProjection::FLOOR) ? z_lo : z_hi;
             // matplotlib sorts 3-d artists by a computed depth, which puts a map and a path drawn
             // at the same height in arbitrary order; a fixed order is used instead: the map, then

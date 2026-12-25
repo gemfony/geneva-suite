@@ -461,7 +461,8 @@ void GParentChildAlgorithm::recombine() {
 /**
  * @brief Retrieves the adaption range in a given iteration and sorting scheme.
  *
- * @return A tuple holding the half-open [start, end) range of population positions to be adapted (the children made from the parents only)
+ * @return A tuple holding the half-open [start, end) range of population positions to be adapted
+ * (the children made from the parents only)
  */
 std::tuple<std::size_t, std::size_t> GParentChildAlgorithm::adaptionRange() const {
     return std::tuple<std::size_t, std::size_t>{this->firstMadeChild_(), this->size()};

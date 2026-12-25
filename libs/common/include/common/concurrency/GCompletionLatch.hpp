@@ -120,7 +120,8 @@ public:
 
     /**
      * @brief Blocks until completion or @p d elapses.
-     * @param d The maximum time to wait (see waitLimit()). @return true if the latch completed, false on timeout.
+     * @param d The maximum time to wait (see waitLimit()). @return true if the latch completed,
+     * false on timeout.
      */
     template <typename rep_type, typename period_type>
     bool wait_for(const std::chrono::duration<rep_type, period_type> &d) {

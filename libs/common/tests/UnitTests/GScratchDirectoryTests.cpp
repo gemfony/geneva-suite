@@ -30,9 +30,9 @@
 /**
  * @file
  * @brief Tests of the helpers in common/testing: a wait, a captured stream and an awaited child
- * process tell success from failure; GScratchDirectory (common/testing/GScratchDirectory.hpp): the working directory
- * changes into a fresh directory and is restored, the directory is removed, and two guards of one
- * process do not meet.
+ * process tell success from failure; GScratchDirectory (common/testing/GScratchDirectory.hpp): the
+ * working directory changes into a fresh directory and is restored, the directory is removed, and
+ * two guards of one process do not meet.
  */
 
 #include <chrono>

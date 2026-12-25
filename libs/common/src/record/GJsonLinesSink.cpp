@@ -30,14 +30,11 @@
 #include "common/record/GJsonLinesSink.hpp"
 
 // Standard header files go here
-#include <algorithm>
 #include <cmath>
 #include <format>
 #include <fstream>
 #include <string>
 #include <string_view>
-#include <system_error>
-#include <tuple>
 #include <type_traits>
 #include <variant>
 
@@ -46,6 +43,7 @@
 
 // Geneva header files go here
 #include "common/GJsonIO.hpp" // parseJsonString()
+#include "weft/GUtf8.hpp"
 
 namespace Gem::Common::Record {
 
@@ -61,20 +59,13 @@ namespace {
  * @return The JSON string, with its quotes
  */
 std::string jsonText(std::string const &text) {
-    std::string json = boost::json::serialize(boost::json::string_view(text));
+    if(Gem::Weft::isUtf8(text)) {
+        return boost::json::serialize(boost::json::string_view(text));
+    }
     constexpr unsigned char FIRST_NON_ASCII = 0x80;
-    auto const is_ascii = [](unsigned char c) { return c < FIRST_NON_ASCII; };
-    if(std::ranges::all_of(text, is_ascii)) {
-        return json;
-    }
-    std::error_code not_utf8;
-    std::ignore = boost::json::parse(json, not_utf8);
-    if(not not_utf8) {
-        return json;
-    }
     std::string utf8;
     for(unsigned char const c : text) {
-        if(is_ascii(c)) {
+        if(c < FIRST_NON_ASCII) {
             utf8 += static_cast<char>(c);
         }
         else { // the two bytes of U+0080 to U+00FF

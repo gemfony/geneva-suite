@@ -282,7 +282,7 @@ struct GEvolutionaryAlgorithmTestAccess {
         ea.sortMuCommaNuMode();
     }
     static void sortMuNu1Retain(GEvolutionaryAlgorithm &ea) {
-        ea.sortMunu1pretainMode();
+        ea.sortMuCommaNuKeepBestMode();
     }
     static void sortMetropolis(GEvolutionaryAlgorithm &ea) {
         ea.sortMetropolisMode();
@@ -308,7 +308,7 @@ struct GNelderMeadTestAccess {
     static std::array<std::size_t, 3>
     rank(std::vector<double> const &vfit, std::vector<std::uint32_t> const &births) {
         GNelderMead nm;
-        nm.n_fp_parms_first_ = vfit.size() - 1;
+        nm.n_fp_parms_ = vfit.size() - 1;
         nm.vertex_births_ = births;
         auto const r = nm.rankVertices(0, vfit);
         return {r.best, r.worst, r.second_worst};

@@ -389,13 +389,35 @@ auto getMinMax(const std::vector<x_type> &ext_dat) {
     return std::tuple<x_type, x_type>{smallest, largest};
 }
 
+namespace Detail {
+
+/******************************************************************************/
+/**
+ * @brief The least and the greatest value of one component in a vector of tuples.
+ * @tparam INDEX The position of the component in the tuple
+ * @param ext_dat The vector holding the data; not empty
+ * @return A std::tuple {min, max}
+ */
+template <std::size_t INDEX, typename tuple_type>
+auto columnMinMax(const std::vector<tuple_type> &ext_dat) {
+    auto smallest = std::get<INDEX>(ext_dat.front());
+    auto largest = smallest;
+    for(const auto &entry : ext_dat) {
+        smallest = std::min(smallest, std::get<INDEX>(entry));
+        largest = std::max(largest, std::get<INDEX>(entry));
+    }
+    return std::tuple{smallest, largest};
+}
+
+} /* namespace Detail */
+
 /******************************************************************************/
 /**
  * @brief Find the per-component minimum and maximum in a vector of tuples of undefined types.
  *
  * One variadic implementation serves every tuple arity. Each component type must be comparable
- * with the usual operators; every pair is seeded from the first entry and updated with a plain
- * `<`/`>` comparison, so a NaN after the first entry changes nothing. The one entry of a vector of
+ * with `<`; every pair starts with the first entry and is updated with a plain
+ * `<` comparison, so a NaN after the first entry changes nothing. The one entry of a vector of
  * size 1 holds both the minima and the maxima.
  *
  * @tparam tuple_element_type The tuple's component types (any arity >= 1)
@@ -407,33 +429,9 @@ template <typename... tuple_element_type>
 auto getMinMax(const std::vector<std::tuple<tuple_element_type...>> &ext_dat) {
     checkThat(not ext_dat.empty(), "Got an empty vector: it has no minimum and maximum");
 
-    // Seed every {min, max} pair from the first entry: {min_0, max_0, min_1, max_1, ...}
-    auto result = [&]<std::size_t... INDICES>(std::index_sequence<INDICES...>) {
-        return std::tuple_cat([&] {
-            const auto &v = std::get<INDICES>(ext_dat.at(0));
-            return std::tuple<tuple_element_type, tuple_element_type>{v, v};
-        }()...);
+    return [&]<std::size_t... INDICES>(std::index_sequence<INDICES...>) {
+        return std::tuple_cat(Detail::columnMinMax<INDICES>(ext_dat)...);
     }(std::index_sequence_for<tuple_element_type...>{});
-
-    for(std::size_t i = 1; i < ext_dat.size(); i++) {
-        [&]<std::size_t... INDICES>(std::index_sequence<INDICES...>) {
-            (
-                [&] {
-                    const auto &v = std::get<INDICES>(ext_dat.at(i));
-                    auto &mn = std::get<2 * INDICES>(result);
-                    auto &mx = std::get<2 * INDICES + 1>(result);
-                    if(v < mn) {
-                        mn = v;
-                    }
-                    if(v > mx) {
-                        mx = v;
-                    }
-                }(),
-                ...);
-        }(std::index_sequence_for<tuple_element_type...>{});
-    }
-
-    return result;
 }
 
 /******************************************************************************/

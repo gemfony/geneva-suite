@@ -422,7 +422,7 @@ void GType::selectBest_() {
             this->sortMuPlusNuMode();
         }
         else {
-            this->sortMunu1pretainMode();
+            this->sortMuCommaNuKeepBestMode();
         }
     } break;
 
@@ -563,7 +563,7 @@ void GType::initRunState_() {
  */
 void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
     const StepControl sc = settings_.step_control;
-    if(sc == StepControl::ONE_FIFTH or sc == StepControl::CSA) {
+    if(this->globalStepWidth_()) {
         // One global step width replaces the per-group self-adaption of the floating-point groups
         lowerAutomaticMinSigma(cfg);
         const AdaptionRateCounts counts = resolveAutomaticRates(cfg);
@@ -782,9 +782,8 @@ void GType::recombine() {
     if(not settings_.recombine_sigma) {
         return;
     }
-    if(settings_.step_control != StepControl::SELF_ADAPT &&
-       settings_.step_control != StepControl::SELF_ADAPT_SCALED) {
-        return; // the global-sigma modes share one sigma already
+    if(this->globalStepWidth_()) {
+        return; // all individuals share one sigma already
     }
     const auto &cfg = this->adaption_config_.value();
 
@@ -831,7 +830,7 @@ void GType::sortMuCommaNuMode() {
 
 /******************************************************************************/
 
-void GType::sortMunu1pretainMode() {
+void GType::sortMuCommaNuKeepBestMode() {
     // The children best first; tied children keep their order
     std::ranges::stable_sort(
         population().begin() + settings_.n_parents,

@@ -544,12 +544,14 @@ public:
                 setting(
                     "min_var",
                     &Config::min_var,
-                    "The lower boundary of the initialization range for parameters"
+                    "The lower bound of every parameter; of an unbounded one (parameter_type) the "
+                    "lower end of its initialization range"
                 ),
                 setting(
                     "max_var",
                     &Config::max_var,
-                    "The upper boundary of the initialization range for parameters"
+                    "The upper bound of every parameter; of an unbounded one (parameter_type) the "
+                    "upper end of its initialization range"
                 ),
                 setting(
                     "parameter_type",

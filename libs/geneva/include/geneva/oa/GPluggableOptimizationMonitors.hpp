@@ -141,10 +141,11 @@ private:
  * This monitor records the fitness of the best individuals: in every reported iteration, and in the last
  * one of each algorithm, for each of the first n globally best individuals (setNMonitorIndividuals()),
  * its raw primary fitness and that of the individual of the same rank among the iteration's bests. The last
- * one is recorded whatever the report_interval (but 0), so that the last rows hold the result. Its stream (default
- * "best_fitness", setStreamName()) has the columns algorithm, iteration, chain_iteration
- * (GMonitorStream), rank, global_best and iteration_best, one row per rank; there are fewer rows
- * when an algorithm has fewer bests (as a Pareto run may, from iteration to iteration).
+ * one is recorded whatever the report_interval (but 0), so that the last rows hold the result. Its
+ * stream (default "best_fitness", setStreamName()) has the columns algorithm, iteration,
+ * chain_iteration (GMonitorStream), rank, global_best and iteration_best, one row per rank; there
+ * are fewer rows when an algorithm has fewer bests (as a Pareto run may, from iteration to
+ * iteration).
  *
  * Like every recording monitor (GRecordingMonitor) it declares its stream at the first INIT -- in a
  * GOptimizer chain one stream for the whole chain -- and the stream ends with the run (courtier's

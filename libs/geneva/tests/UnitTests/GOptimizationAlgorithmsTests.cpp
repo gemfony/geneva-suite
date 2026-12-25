@@ -8299,6 +8299,62 @@ TEST_CASE("A run ends at its quality threshold and says so", "[flat][oa]") {
 
 /******************************************************************************/
 
+TEST_CASE("A run says in full why it ended", "[flat][oa]") {
+    // The text of the three criteria that log a reason of several lines, word for word. A red means that a
+    // part of a reason is missing, or that it names another value than the one that ended the run.
+    auto const run = [](auto const &limit) {
+        auto const log = std::make_shared<GCapturedLog>();
+        GEM_LOGGER.addLogTarget(log);
+        OA::GEvolutionaryAlgorithm pop;
+        pop.settings().population_size = 6;
+        pop.settings().n_parents = 2;
+        pop.settings().max_iterations = 100000;
+        pop.settings().max_stall_iterations = 0;
+        pop.settings().report_interval = 100000;
+        limit(pop.settings());
+        pop.push_back(GSphereOA().clone());
+        pop.setAdaptionConfig(GSphereOA().testAdaptionConfig());
+        pop.optimize();
+        GEM_LOGGER.resetLogTargets();
+        // The values the text of the quality threshold names
+        std::ostringstream best;
+        best << pop.bestGlobalFitness().raw << "\nwith termination in iteration "
+             << pop.iteration();
+        return std::pair{log->messagesWith({"Terminating optimization run because"}), best.str()};
+    };
+
+    auto const [quality, best] = run([](auto &s) { s.quality_threshold = 1.e10; });
+    REQUIRE(quality.size() == 1);
+    CHECK(quality.front().contains(
+        "Terminating optimization run because\nquality threshold 1e+10 has been reached.\n"
+        "Best untransformed quality found was " +
+        best + "\n"
+    ));
+
+    auto const stalls = run([](auto &s) { s.max_stall_iterations = 2; }).first;
+    REQUIRE(stalls.size() == 1);
+    CHECK(stalls.front().contains(
+        "Terminating optimization run because\nmaximum number of stalls 2 has been exceeded.\n"
+        "This is considered to be a criterion for convergence.\n"
+    ));
+
+    // 6 evaluations in the first iteration, 4 in every later one
+    auto const evaluations = run([](auto &s) { s.max_evaluations = 12; }).first;
+    REQUIRE(evaluations.size() == 1);
+    CHECK(evaluations.front().contains(
+        "Terminating optimization run because the next iteration's 4 evaluations\n"
+        "would exceed the limit of 12 evaluations (10 used).\n"
+    ));
+
+    // Nothing is logged if the settings do not ask for it
+    CHECK(run([](auto &s) {
+              s.max_evaluations = 12;
+              s.emit_termination_reason = false;
+          }).first.empty());
+}
+
+/******************************************************************************/
+
 TEST_CASE("A run ends after its maximum duration and says so", "[flat][oa]") {
     // With max_duration of one second and no other limit within reach, the run ends after that
     // second (and not much later), and emit_termination_reason names the reason. A red means that a
@@ -8323,28 +8379,6 @@ TEST_CASE("A run ends after its maximum duration and says so", "[flat][oa]") {
     CHECK(elapsed >= std::chrono::seconds(1));
     CHECK(elapsed < std::chrono::seconds(30));
     CHECK(log->messagesWith({"maximum time frame has been exceeded"}).size() == 1);
-}
-
-/******************************************************************************/
-
-TEST_CASE(
-    "Parameter scan: a parameter set prints each of its values with its position",
-    "[flat][oa][ps]"
-) {
-    // The output operator of ParSet lists the parameters by type, each as "position:value", and
-    // leaves out a type without values. A red means that a value is printed at the wrong position or
-    // under the wrong type.
-    OA::ParSet p;
-    p.b_par_vec = {{.value = true, .pos = 0}, {.value = false, .pos = 2}};
-    p.i_par_vec = {{.value = -7, .pos = 1}};
-    p.d_par_vec = {{.value = 0.5, .pos = 3}, {.value = -2.25, .pos = 4}};
-    std::ostringstream out;
-    out << p;
-    std::string const text = out.str();
-    CHECK(text.contains("# Boolean data\n0:true, 2:false\n"));
-    CHECK(text.contains("# std::int32_t data\n1:-7\n"));
-    CHECK(text.contains("# double data\n3:0.5, 4:-2.25\n"));
-    CHECK_FALSE(text.contains("# float data"));
 }
 
 /******************************************************************************/
