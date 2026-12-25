@@ -357,7 +357,7 @@ void GGeneralizedSimulatedAnnealing::proposeMoves() {
  * chain: a downhill proposal is always accepted; an uphill proposal is accepted with probability
  * P_qa(delta_e, T_qa(t)). On acceptance the proposal is loaded into the current slot (carrying its
  * already known fitness with it). The chain's cooling clock then advances; a chain that has not improved
- * its own best energy for settings_.reannealing_steps steps has its clock reset toward T_qv(1).
+ * its own best energy for settings_.reannealing_threshold steps has its clock reset toward T_qv(1).
  */
 void GGeneralizedSimulatedAnnealing::applyAcceptance() {
     for(std::size_t c = 0; c < settings_.n_chains; ++c) {
@@ -406,7 +406,8 @@ void GGeneralizedSimulatedAnnealing::applyAcceptance() {
         ++chain_step_[c];
 
         // Reannealing: restart the cooling clock if the chain has stalled.
-        if(settings_.reannealing_steps > 0 && chain_stall_[c] >= settings_.reannealing_steps) {
+        if(settings_.reannealing_threshold > 0 &&
+           chain_stall_[c] >= settings_.reannealing_threshold) {
             chain_step_[c] = 1;
             chain_stall_[c] = 0;
         }

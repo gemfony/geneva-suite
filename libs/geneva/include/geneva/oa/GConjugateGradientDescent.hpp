@@ -62,7 +62,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * direction with the two-loop recursion over the last m (s,y) pairs.
  */
 //! [algo-gd-gradient-method-enum]
-enum class GradientMethod : std::uint8_t {
+enum class DirectionRule : std::uint8_t {
     CONJUGATE_PR_PLUS = 0, ///< Polak-Ribiere+ nonlinear CG with restarts (the default)
     STEEPEST_DESCENT = 1,  ///< Plain steepest descent (beta == 0)
     CONJUGATE_FR = 2,      ///< Fletcher-Reeves (beta = g.g / g_prev.g_prev)
@@ -75,14 +75,14 @@ enum class GradientMethod : std::uint8_t {
 /**
  * @brief The names of the search-direction rules, as a configuration file holds them
  */
-constexpr auto gem_enum_names(GradientMethod) {
-    return std::to_array<std::pair<GradientMethod, std::string_view>>(
-        {{GradientMethod::CONJUGATE_PR_PLUS, "CONJUGATE_PR_PLUS"},
-         {GradientMethod::STEEPEST_DESCENT, "STEEPEST_DESCENT"},
-         {GradientMethod::CONJUGATE_FR, "CONJUGATE_FR"},
-         {GradientMethod::CONJUGATE_HS, "CONJUGATE_HS"},
-         {GradientMethod::CONJUGATE_DY, "CONJUGATE_DY"},
-         {GradientMethod::LBFGS, "LBFGS"}}
+constexpr auto gem_enum_names(DirectionRule) {
+    return std::to_array<std::pair<DirectionRule, std::string_view>>(
+        {{DirectionRule::CONJUGATE_PR_PLUS, "CONJUGATE_PR_PLUS"},
+         {DirectionRule::STEEPEST_DESCENT, "STEEPEST_DESCENT"},
+         {DirectionRule::CONJUGATE_FR, "CONJUGATE_FR"},
+         {DirectionRule::CONJUGATE_HS, "CONJUGATE_HS"},
+         {DirectionRule::CONJUGATE_DY, "CONJUGATE_DY"},
+         {DirectionRule::LBFGS, "LBFGS"}}
     );
 }
 
@@ -103,9 +103,9 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
      * The size of the first step of a descent: the largest change of a parameter, in per mill of its
      * value range (in ]0, 1000])
      */
-    double step_size = 0.1;
+    double first_step = 0.1;
     /// The search-direction rule (STEEPEST_DESCENT: steepest descent)
-    GradientMethod gradient_method = GradientMethod::CONJUGATE_PR_PLUS;
+    DirectionRule direction_rule = DirectionRule::CONJUGATE_PR_PLUS;
     /// The L-BFGS history size m (LBFGS only; > 0)
     std::size_t lbfgs_memory = 10;
     bool central_differences = false; ///< O(h^2) central differences instead of O(h) forward ones
@@ -136,29 +136,31 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
                     "the function to exceed its noise, if it has any"
                 ),
                 setting(
-                    "step_size",
-                    &S::step_size,
+                    "first_step",
+                    &S::first_step,
                     "The size of the FIRST step of a descent: the largest change of a parameter\n"
                     "in the first trial, in per mill of its value range. The line search tries\n"
                     "longer and shorter steps, and later steps start from the length of the step\n"
                     "before (L-BFGS: from length 1). It is used again after a step that failed"
-                ),
+                )
+                    .formerly("step_size"),
                 setting(
-                    "gradient_method",
-                    &S::gradient_method,
+                    "direction_rule",
+                    &S::direction_rule,
                     "The search-direction rule: CONJUGATE_PR_PLUS = Polak-Ribiere+ conjugate "
                     "gradient\n"
                     "(the default), STEEPEST_DESCENT = plain steepest descent (the former "
                     "\"gd\"),\n"
                     "CONJUGATE_FR = Fletcher-Reeves, CONJUGATE_HS = Hestenes-Stiefel+,\n"
                     "CONJUGATE_DY = Dai-Yuan, LBFGS = L-BFGS (limited-memory quasi-Newton)"
-                ),
+                )
+                    .formerly("gradient_method"),
                 setting(
                     "lbfgs_memory",
                     &S::lbfgs_memory,
                     "The L-BFGS history size m (number of (s, y) curvature pairs kept per "
                     "starting\n"
-                    "point); only used when gradient_method = LBFGS. Larger m approximates the "
+                    "point); only used when direction_rule = LBFGS. Larger m approximates the "
                     "inverse\n"
                     "Hessian better at the cost of m*n storage and O(m*n) work per iteration"
                 ),
@@ -235,7 +237,7 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  * \f[
  *   \mathbf{d}_k = -\mathbf{g}_k + \beta_k\,\mathbf{d}_{k-1},\qquad \mathbf{d}_0 = -\mathbf{g}_0,
  * \f]
- * where \f$ \beta_k \f$ selects the method (the setting gradient_method). With
+ * where \f$ \beta_k \f$ selects the rule (the setting direction_rule). With
  * \f$ \mathbf{y}_k=\mathbf{g}_k-\mathbf{g}_{k-1} \f$ the supported variants are
  * \f[
  *   \beta^{\mathrm{SD}}=0,\quad
@@ -252,9 +254,10 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  * \f$ |\mathbf{g}_k^{\!\top}\mathbf{g}_{k-1}| / \lVert\mathbf{g}_k\rVert^2 \ge 0.1 \f$.
  *
  * @par L-BFGS option
- * With gradient_method LBFGS the direction is the quasi-Newton step \f$ \mathbf{d}_k=-H_k\mathbf{g}_k \f$,
- * where the inverse-Hessian approximation \f$ H_k \f$ is defined implicitly by the last \f$ m \f$ curvature
- * pairs \f$ (\mathbf{s}_i,\mathbf{y}_i) \f$ with \f$ \mathbf{s}_i=\mathbf{x}_i-\mathbf{x}_{i-1} \f$ and
+ * With direction_rule LBFGS the direction is the quasi-Newton step \f$
+ * \mathbf{d}_k=-H_k\mathbf{g}_k \f$, where the inverse-Hessian approximation \f$ H_k \f$ is defined
+ * implicitly by the last \f$ m \f$ curvature pairs \f$ (\mathbf{s}_i,\mathbf{y}_i) \f$ with \f$
+ * \mathbf{s}_i=\mathbf{x}_i-\mathbf{x}_{i-1} \f$ and
  * \f$ \mathbf{y}_i=\mathbf{g}_i-\mathbf{g}_{i-1} \f$. It is recovered by the two-loop recursion (Nocedal)
  * without ever forming \f$ H_k \f$, using the initial scaling
  * \f$ \gamma = (\mathbf{s}^{\!\top}\mathbf{y})/(\mathbf{y}^{\!\top}\mathbf{y}) \f$ from the newest pair
@@ -271,8 +274,8 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  * several trial lengths at once, as one batch through the algorithm's consumer, takes the lowest
  * trial and refines it once. The lengths are tried around an expected one. In the first iteration,
  * and after a search without a step, that is the length whose largest change of a parameter is
- * step_size per mill of its range; later it is the length that promises the same first-order change
- * as the step before, \f$ \lambda_{k-1}\,\mathbf{g}_{k-1}^{\!\top}\mathbf{d}_{k-1} /
+ * first_step per mill of its range; later it is the length that promises the same first-order
+ * change as the step before, \f$ \lambda_{k-1}\,\mathbf{g}_{k-1}^{\!\top}\mathbf{d}_{k-1} /
  * \mathbf{g}_k^{\!\top}\mathbf{d}_k \f$, and 1 for an L-BFGS direction built from curvature pairs.
  * The path of a descent therefore depends neither on the scale of the function value nor on the unit
  * of a parameter whose range is scaled with it. A starting point for which no trial step decreases the

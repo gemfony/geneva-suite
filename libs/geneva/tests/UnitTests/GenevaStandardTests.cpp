@@ -641,7 +641,7 @@ TEST_CASE(
         a.settings().c_neighborhood = 2.25;
         a.settings().c_global = 3.5;
         a.settings().c_velocity = 0.875;
-        a.settings().velocity_range_percentage = 0.42;
+        a.settings().velocity_range_fraction = 0.42;
         a.settings().update_rule = OA::UpdateRule::LINEAR;
         a.settings().repulsion_threshold = 17;
         a.settings().random_fill_up = false;
@@ -653,7 +653,7 @@ TEST_CASE(
         CHECK(restored.settings().c_neighborhood == 2.25);
         CHECK(restored.settings().c_global == 3.5);
         CHECK(restored.settings().c_velocity == 0.875);
-        CHECK(restored.settings().velocity_range_percentage == 0.42);
+        CHECK(restored.settings().velocity_range_fraction == 0.42);
         CHECK(restored.settings().update_rule == OA::UpdateRule::LINEAR);
         CHECK(restored.settings().repulsion_threshold == 17);
         CHECK(restored.neighborhoodsFilledUpRandomly() == false);

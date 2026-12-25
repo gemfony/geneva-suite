@@ -94,7 +94,7 @@ void changeOwn(OA::GAntColonyOptimizationSettings &s) {
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GConjugateGradientDescentSettings &s) {
-    s.gradient_method = OA::GradientMethod::LBFGS;
+    s.direction_rule = OA::DirectionRule::LBFGS;
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GErrorEstimationSettings &s) {
@@ -123,7 +123,7 @@ void changeOwn(OA::GSepCmaEvolutionStrategySettings &s) {
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GStandardPSO2011Settings &s) {
-    s.n_informants = 4;
+    s.n_informed = 4;
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GSwarmAlgorithmSettings &s) {
@@ -405,7 +405,11 @@ TEST_CASE(
             [](S &s) { s.finite_step = 1001.; },
             "finite_step is 1001; it must lie in ]0, 1000]"
         );
-        refused(S{}, [](S &s) { s.step_size = -1.; }, "step_size is -1; it must lie in ]0, 1000]");
+        refused(
+            S{},
+            [](S &s) { s.first_step = -1.; },
+            "first_step is -1; it must lie in ]0, 1000]"
+        );
         refused(S{}, [](S &s) { s.lbfgs_memory = 0; }, "lbfgs_memory is 0; it must be at least 1");
     }
     SECTION("error estimation") {
@@ -515,15 +519,15 @@ TEST_CASE(
     }
     SECTION("particle swarm 2011") {
         using S = OA::GStandardPSO2011Settings;
-        refused(S{}, [](S &s) { s.n_informants = 0; }, "n_informants is 0; it must be at least 1");
+        refused(S{}, [](S &s) { s.n_informed = 0; }, "n_informed is 0; it must be at least 1");
     }
     SECTION("swarm") {
         using S = OA::GSwarmAlgorithmSettings;
         refused(S{}, [](S &s) { s.n_neighborhoods = 0; }, "neighborhoods.count is 0; it must be");
         refused(
             S{},
-            [](S &s) { s.velocity_range_percentage = 0.; },
-            "velocity_range_percentage is 0; it must lie in ]0, 1]"
+            [](S &s) { s.velocity_range_fraction = 0.; },
+            "velocity_range_fraction is 0; it must lie in ]0, 1]"
         );
     }
     SECTION("the checkpoint directory of the base names a file") {
@@ -575,6 +579,26 @@ TEST_CASE("A key of an earlier version is refused with its name now", "[oa][sett
     formerKeyRefused<OA::GEvolutionaryAlgorithmSettings>(
         R"("submission": { "min_returned_share": { "value": 0.5 } })",
         "submission/min_evaluated_share"
+    );
+    formerKeyRefused<OA::GSwarmAlgorithmSettings>(
+        R"("velocity_range_percentage": { "value": 0.2 })",
+        "velocity_range_fraction"
+    );
+    formerKeyRefused<OA::GStandardPSO2011Settings>(
+        R"("n_informants": { "value": 4 })",
+        "n_informed"
+    );
+    formerKeyRefused<OA::GGeneralizedSimulatedAnnealingSettings>(
+        R"("reannealing_steps": { "value": 4 })",
+        "reannealing_threshold"
+    );
+    formerKeyRefused<OA::GConjugateGradientDescentSettings>(
+        R"("step_size": { "value": 0.2 })",
+        "first_step"
+    );
+    formerKeyRefused<OA::GConjugateGradientDescentSettings>(
+        R"("gradient_method": { "value": "LBFGS" })",
+        "direction_rule"
     );
 }
 

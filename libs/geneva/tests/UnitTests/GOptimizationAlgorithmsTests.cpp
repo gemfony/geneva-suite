@@ -3080,7 +3080,7 @@ private:
 GEM_REGISTER_ARCHIVABLE(GSwarmPositionMonitor) // NOLINT
 
 TEST_CASE("Swarm: no particle moves farther than the velocity cap in one iteration", "[flat][oa]") {
-    // velocity_range_percentage caps every component of a particle's velocity, in both directions,
+    // velocity_range_fraction caps every component of a particle's velocity, in both directions,
     // at that fraction of the normalized unit interval; the fold of a bounded parameter can only
     // shorten a step. So every particle of an iteration lies within the cap, in every coordinate,
     // of some particle of the iteration before (its own earlier position). The attraction to the
@@ -3091,7 +3091,7 @@ TEST_CASE("Swarm: no particle moves farther than the velocity cap in one iterati
     auto const pop = std::make_unique<OA::GSwarmAlgorithm>();
     pop->settings().n_neighborhoods = 2;
     pop->settings().n_neighborhood_members = 4;
-    pop->settings().velocity_range_percentage = CAP;
+    pop->settings().velocity_range_fraction = CAP;
     pop->settings().max_iterations = 6;
     pop->settings().report_interval = 1;
     pop->registerMonitor(std::make_shared<GSwarmPositionMonitor>());
@@ -3242,7 +3242,7 @@ cgdOnEllipsoid(setup_type const &setup, std::uint32_t iterations) {
 TEST_CASE("Conjugate gradient descent: the settings choose the variant that runs", "[flat][oa]") {
     // The descent is deterministic, so the variants are told apart by what they do on the
     // ellipsoid. A red means that a setting is read but has no effect.
-    using gm = OA::GradientMethod;
+    using gm = OA::DirectionRule;
     using S = OA::GConjugateGradientDescentSettings;
     constexpr std::uint32_t ITERATIONS = 4;
 
@@ -3253,15 +3253,15 @@ TEST_CASE("Conjugate gradient descent: the settings choose the variant that runs
 
     // L-BFGS takes a path other than the conjugate gradients
     auto const conjugate =
-        cgdOnEllipsoid([](S &s) { s.gradient_method = gm::CONJUGATE_PR_PLUS; }, ITERATIONS);
+        cgdOnEllipsoid([](S &s) { s.direction_rule = gm::CONJUGATE_PR_PLUS; }, ITERATIONS);
     auto const quasi_newton =
-        cgdOnEllipsoid([](S &s) { s.gradient_method = gm::LBFGS; }, ITERATIONS);
+        cgdOnEllipsoid([](S &s) { s.direction_rule = gm::LBFGS; }, ITERATIONS);
     CHECK(conjugate.first != quasi_newton.first);
 
     // The history of L-BFGS: one pair against ten pairs
     auto const lbfgs = [](std::size_t m) {
         return [m](S &s) {
-            s.gradient_method = gm::LBFGS;
+            s.direction_rule = gm::LBFGS;
             s.lbfgs_memory = m;
         };
     };
@@ -3274,13 +3274,13 @@ TEST_CASE("Conjugate gradient descent: the settings choose the variant that runs
 
 namespace {
 /// Every rule of the search direction
-constexpr std::array ALL_GRADIENT_METHODS{
-    OA::GradientMethod::CONJUGATE_PR_PLUS,
-    OA::GradientMethod::STEEPEST_DESCENT,
-    OA::GradientMethod::CONJUGATE_FR,
-    OA::GradientMethod::CONJUGATE_HS,
-    OA::GradientMethod::CONJUGATE_DY,
-    OA::GradientMethod::LBFGS
+constexpr std::array ALL_DIRECTION_RULES{
+    OA::DirectionRule::CONJUGATE_PR_PLUS,
+    OA::DirectionRule::STEEPEST_DESCENT,
+    OA::DirectionRule::CONJUGATE_FR,
+    OA::DirectionRule::CONJUGATE_HS,
+    OA::DirectionRule::CONJUGATE_DY,
+    OA::DirectionRule::LBFGS
 };
 
 /// The curvatures of the quadratic function of GScaledFunction
@@ -3367,9 +3367,9 @@ bool const g_scaled_function_registrant =
  * @return The algorithm, without an individual
  */
 std::shared_ptr<OA::GConjugateGradientDescent>
-descentWith(OA::GradientMethod method, std::uint32_t iterations) {
+descentWith(OA::DirectionRule method, std::uint32_t iterations) {
     auto cgd = std::make_shared<OA::GConjugateGradientDescent>();
-    cgd->settings().gradient_method = method;
+    cgd->settings().direction_rule = method;
     cgd->settings().max_iterations = iterations;
     cgd->settings().max_stall_iterations = 0;
     cgd->settings().report_interval = 0;
@@ -3383,7 +3383,7 @@ descentWith(OA::GradientMethod method, std::uint32_t iterations) {
  * @return The point, each parameter as a fraction of its range, 0 in the middle
  */
 std::vector<double>
-descendScaled(GScaledFunction const &problem, OA::GradientMethod method, std::uint32_t iterations) {
+descendScaled(GScaledFunction const &problem, OA::DirectionRule method, std::uint32_t iterations) {
     auto const cgd = descentWith(method, iterations);
     cgd->push_back(problem.clone());
     cgd->optimize();
@@ -3406,7 +3406,7 @@ TEST_CASE("CGD takes the same path in other units of the value and the parameter
     auto const scale = GENERATE(0x1p-30, 0x1p-10, 0x1p10, 0x1p30);
     constexpr double UNIT = 0x1p-5;
     constexpr std::uint32_t ITERATIONS = 12;
-    for(auto const method : ALL_GRADIENT_METHODS) {
+    for(auto const method : ALL_DIRECTION_RULES) {
         for(bool const rosenbrock : {false, true}) {
             CAPTURE(scale, static_cast<int>(method), rosenbrock);
             auto const end = descendScaled(GScaledFunction(rosenbrock), method, ITERATIONS);
@@ -3437,7 +3437,7 @@ TEST_CASE("CGD takes the same path in other units of the value and the parameter
 TEST_CASE("CGD reaches the minimum of a function with small values", "[oa][cgd]") {
     // The values are around 0.04 at the start and the gradient is as small: a step whose length
     // followed the gradient would hardly leave it
-    for(auto const method : ALL_GRADIENT_METHODS) {
+    for(auto const method : ALL_DIRECTION_RULES) {
         CAPTURE(static_cast<int>(method));
         auto const end = descendScaled(GScaledFunction(false, 1e-3), method, 60);
         CHECK(largestDifference(end, {0., 0., 0.}) < 1e-3);
@@ -3447,7 +3447,7 @@ TEST_CASE("CGD reaches the minimum of a function with small values", "[oa][cgd]"
 TEST_CASE("CGD takes conjugate steps on a quadratic function", "[oa][cgd]") {
     // Three parameters: steepest descent in iterations 0 and 3, conjugate directions in between. With
     // exact searches three steps reach the minimum; steepest descent is far from it by then.
-    using gm = OA::GradientMethod;
+    using gm = OA::DirectionRule;
     std::vector<double> const minimum{0., 0., 0.};
     double const steepest =
         largestDifference(descendScaled(GScaledFunction(false), gm::STEEPEST_DESCENT, 7), minimum);
@@ -3464,7 +3464,7 @@ TEST_CASE("L-BFGS keeps more pairs than the function has parameters", "[oa][cgd]
     // Two parameters: a history dropped every second iteration would never hold more than one pair,
     // so that its size would make no difference
     auto const end = [](std::size_t memory) {
-        auto const cgd = descentWith(OA::GradientMethod::LBFGS, 10);
+        auto const cgd = descentWith(OA::DirectionRule::LBFGS, 10);
         cgd->settings().lbfgs_memory = memory;
         cgd->push_back(GScaledFunction(true).clone());
         cgd->optimize();
@@ -3545,7 +3545,7 @@ double product(std::vector<double> const &a, std::vector<double> const &b) {
  * @return The starting point after the last iteration: the middle of the points evaluated last,
  * itself and its difference quotients
  */
-std::vector<double> descendRecorded(OA::GradientMethod method, std::uint32_t iterations) {
+std::vector<double> descendRecorded(OA::DirectionRule method, std::uint32_t iterations) {
     interrupted_points.clear();
     auto const cgd = descentWith(method, iterations);
     cgd->settings().central_differences = true;
@@ -3566,7 +3566,7 @@ std::vector<double> descendRecorded(OA::GradientMethod method, std::uint32_t ite
  * @param method The rule of the search direction @param iteration The iteration, at least 2
  * @return Its start
  */
-SearchStart searchOf(OA::GradientMethod method, std::uint32_t iteration) {
+SearchStart searchOf(OA::DirectionRule method, std::uint32_t iteration) {
     interruption = {0, 0};
     SearchStart start;
     start.previous = descendRecorded(method, iteration - 1);
@@ -3601,7 +3601,7 @@ void checkStep(
 
 TEST_CASE("CGD predicts the length of a step from the step before", "[oa][cgd]") {
     // alpha_1 (g_1 . d_1) / (g_2 . d_2), here with the negative gradients as directions
-    auto const s = searchOf(OA::GradientMethod::STEEPEST_DESCENT, 2);
+    auto const s = searchOf(OA::DirectionRule::STEEPEST_DESCENT, 2);
     auto const g_before = gradientOf(s.previous);
     auto step = gradientOf(s.point);
     double const length_before = (s.previous[0] - s.point[0]) / g_before[0];
@@ -3614,7 +3614,7 @@ TEST_CASE("CGD predicts the length of a step from the step before", "[oa][cgd]")
 
 TEST_CASE("L-BFGS tries the length 1 first", "[oa][cgd]") {
     // One step taken, one pair (s, y): the direction is -H g with H from the two-loop recursion
-    auto const s = searchOf(OA::GradientMethod::LBFGS, 2);
+    auto const s = searchOf(OA::DirectionRule::LBFGS, 2);
     auto const g = gradientOf(s.point);
     auto y = g;
     std::vector<double> ds(3);
@@ -3637,7 +3637,7 @@ TEST_CASE("L-BFGS tries the length 1 first", "[oa][cgd]") {
 }
 
 TEST_CASE("the conjugate directions begin anew every n-th iteration", "[oa][cgd]") {
-    using gm = OA::GradientMethod;
+    using gm = OA::DirectionRule;
     // Whether the trials of an iteration lie along the negative gradient
     auto const along_gradient = [](gm method, std::uint32_t iteration) {
         auto const s = searchOf(method, iteration);
@@ -3660,7 +3660,7 @@ TEST_CASE("CGD begins anew after a search without a step", "[oa][cgd]") {
     // The search of iteration 3 finds only huge values. Iteration 4 then tries the first length of a
     // descent along the negative gradient and does not go on from the directions before: L-BFGS would
     // repeat the same search for ever.
-    for(auto const method : ALL_GRADIENT_METHODS) {
+    for(auto const method : ALL_DIRECTION_RULES) {
         CAPTURE(static_cast<int>(method));
         interruption = {0, 0};
         auto const before = descendRecorded(method, 3);
@@ -3685,7 +3685,7 @@ TEST_CASE("CGD begins anew after a search without a step", "[oa][cgd]") {
             }
         }
         std::ranges::sort(sizes, std::greater<>{});
-        double const first = OA::GConjugateGradientDescentSettings{}.step_size / 1000.;
+        double const first = OA::GConjugateGradientDescentSettings{}.first_step / 1000.;
         CHECK(sizes[0] == Catch::Approx(4. * first));
         CHECK(sizes[1] == Catch::Approx(first));
         CHECK(sizes[3] == Catch::Approx(first / 16.));
@@ -3699,7 +3699,7 @@ TEST_CASE("A resumed CGD takes the path of an uninterrupted one", "[oa][cgd][res
         GENERATE(Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON);
     constexpr std::uint32_t STOP = 5;
     constexpr std::uint32_t END = 9;
-    for(auto const method : ALL_GRADIENT_METHODS) {
+    for(auto const method : ALL_DIRECTION_RULES) {
         CAPTURE(static_cast<int>(method), mode);
         std::filesystem::path const dir =
             Gem::Common::Testing::processScratchPath("cgd-same-path-checkpoints");
@@ -3734,12 +3734,12 @@ TEST_CASE("A resumed CGD takes the path of an uninterrupted one", "[oa][cgd][res
 
 TEST_CASE("Conjugate gradient descent: every beta formula converges", "[flat][oa]") {
     // A machinery check: each conjugate variant runs and descends from f = 45 below 10.
-    using gm = OA::GradientMethod;
+    using gm = OA::DirectionRule;
     for(gm const method :
         {gm::CONJUGATE_PR_PLUS, gm::CONJUGATE_FR, gm::CONJUGATE_HS, gm::CONJUGATE_DY}) {
         auto const pop = std::make_unique<OA::GConjugateGradientDescent>();
         pop->settings().n_starting_points = 1;
-        pop->settings().gradient_method = method;
+        pop->settings().direction_rule = method;
         pop->settings().max_iterations = 500;
         pop->settings().report_interval = 100000;
         pop->push_back(GSphereWideOA().clone());
@@ -3788,7 +3788,7 @@ TEST_CASE("Conjugate gradient descent: L-BFGS converges", "[flat][oa]") {
          static_cast<std::size_t>(10)}) { // small and default history sizes
         auto const pop = std::make_unique<OA::GConjugateGradientDescent>();
         pop->settings().n_starting_points = 1;
-        pop->settings().gradient_method = OA::GradientMethod::LBFGS;
+        pop->settings().direction_rule = OA::DirectionRule::LBFGS;
         pop->settings().lbfgs_memory = m;
         pop->settings().max_iterations = 500;
         pop->settings().report_interval = 100000;
@@ -4431,6 +4431,35 @@ TEST_CASE(
 
 /******************************************************************************/
 
+TEST_CASE("Parameter scan counts the points it evaluated in every mode", "[flat][oa][ps]") {
+    // Guards against a scan that counts only the points of a simple scan "s(N)": after a grid, or a
+    // scan of a parameter at random, the count was 0
+    std::size_t evaluated = 0;
+    const auto count = [&evaluated](const std::string &spec) {
+        {
+            std::scoped_lock const lock(g_scan_probe_mutex);
+            g_scan_pair_samples.clear();
+        }
+        OA::GParameterScan scan;
+        scan.settings().parameter_options = spec;
+        scan.settings().population_size = 5; // the last batch is not full
+        scan.settings().max_iterations = 100000;
+        scan.settings().max_stall_iterations = 0;
+        scan.settings().report_interval = 100000;
+        scan.push_back(GScanPairProbe().clone());
+        scan.optimize();
+        std::scoped_lock const lock(g_scan_probe_mutex);
+        evaluated = g_scan_pair_samples.size();
+        return scan.nPointsEvaluated();
+    };
+    CHECK(count("d(0, 0., 1., 4), d(1, 0., 1., 3)") == 12);
+    CHECK(evaluated == 12);
+    CHECK(count("s(7)") == 7);
+    CHECK(evaluated == 7);
+}
+
+/******************************************************************************/
+
 TEST_CASE("Parameter scan simple-scan evaluates exactly N random items", "[flat][oa][ps]") {
     // The counter is incremented before the population-full break, and the population is trimmed to
     // its size (no un-initialized clone kept). A simple scan "s(k)" must evaluate exactly k random
@@ -4450,7 +4479,7 @@ TEST_CASE("Parameter scan simple-scan evaluates exactly N random items", "[flat]
     pop->push_back(GScanPairProbe().clone());
     pop->optimize();
 
-    CHECK(pop->nScansPerformed() == K); // exact count, not k-1
+    CHECK(pop->nPointsEvaluated() == K); // exact count, not k-1
 
     std::scoped_lock const lock(g_scan_probe_mutex);
     CHECK(g_scan_pair_samples.size() == K); // exactly k items evaluated, no stale extra
@@ -7523,11 +7552,11 @@ TEST_CASE("a resumed run goes on with the evaluations of its checkpoint", "[oa]"
 /******************************************************************************/
 
 TEST_CASE(
-    "A configuration file refuses step_control and gradient_method outside their enumerations",
+    "A configuration file refuses step_control and direction_rule outside their enumerations",
     "[oa][config]"
 ) {
     // Each is read as a name or a number of its enumeration and refused otherwise. Guards against
-    // a number cast to the enumeration unchecked: "gradient_method": 7 would select a search
+    // a number cast to the enumeration unchecked: "direction_rule": 7 would select a search
     // direction that does not exist
     auto const load = [](auto &algorithm, std::string const &text) {
         Gem::Common::GParserBuilder gpb;
@@ -7536,8 +7565,8 @@ TEST_CASE(
     };
     OA::GConjugateGradientDescent cgd;
     CHECK_THROWS_WITH(
-        load(cgd, R"({ "gradient_method": { "value": 7 } })"),
-        Catch::Matchers::ContainsSubstring(R"("gradient_method")")
+        load(cgd, R"({ "direction_rule": { "value": 7 } })"),
+        Catch::Matchers::ContainsSubstring(R"("direction_rule")")
     );
     OA::GEvolutionaryAlgorithm ea;
     CHECK_THROWS_WITH(
@@ -7545,8 +7574,8 @@ TEST_CASE(
         Catch::Matchers::ContainsSubstring(R"("step_control")")
     );
 
-    load(cgd, R"({ "gradient_method": { "value": "LBFGS" } })");
-    CHECK(cgd.settings().gradient_method == OA::GradientMethod::LBFGS);
+    load(cgd, R"({ "direction_rule": { "value": "LBFGS" } })");
+    CHECK(cgd.settings().direction_rule == OA::DirectionRule::LBFGS);
     load(ea, R"({ "step_control": { "value": "CSA" } })");
     CHECK(ea.settings().step_control == OA::StepControl::CSA);
     load(ea, R"({ "step_control": { "value": 0 } })"); // a number: the numeric form

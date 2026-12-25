@@ -310,12 +310,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   as the number 5, but refuses it with a message that names the key and what is expected.
 - **Enumerations are written and read by name**: `"sorting_mode": "MU_COMMA_NU_SINGLE"`,
   `"cp_serialization_mode": "JSON"`, `"max_mode": "MINIMIZE"`, and so for every enumeration key
-  (`parent_choice`, `step_control`, `gradient_method`, the error estimation's `mode`, `update_rule`,
+  (`parent_choice`, `step_control`, `direction_rule`, the error estimation's `mode`, `update_rule`,
   `eval_policy`, `parameter_type`, `demo_function`, `transfer_function`, `target_function`,
   `meta_optimization_target`). The number of a value, without quotes,
   is still read, so files of earlier runs work and `--update_configs` rewrites them with names; a
   number in quotes is no name and is refused. A wrong name is refused with the list of names and
-  the nearest one. The comments of these keys name the values. `step_control` and `gradient_method`
+  the nearest one. The comments of these keys name the values. `step_control` and `direction_rule`
   were read as plain integers and cast unchecked, so that a value outside
   the enumeration ran with a mode that does not exist; it is refused now. An enumeration option on
   the command line (`--sorting_scheme`, `--serialization_mode`, ...) takes a name or a number as
@@ -402,7 +402,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   The constructors that took a value are gone as well (`GAntColonyOptimization(archive_size)`,
   `GStandardPSO2011(swarm_size)`, `GSwarmAlgorithm(n_neighborhoods, n_members)`,
   `GGeneralizedSimulatedAnnealing(n_chains)`, `GNelderMead(n_simplices)`,
-  `GConjugateGradientDescent(n_starting_points, finite_step, step_size)`): construct the algorithm
+  `GConjugateGradientDescent(n_starting_points, ...)`): construct the algorithm
   with its default constructor and set the member (`alg.settings().archive_size = 20;`) or a whole
   struct (`alg.settings() = s;`). A size they replaced silently when it was too small (an archive or
   swarm below 2, no chain, no neighborhood, fewer than two members) is refused by `check()`.
@@ -1287,6 +1287,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | key and member `recombination_method` of the algorithms with parents; the type `DuplicationScheme`, its value `BY_FITNESS`; the option `r_scheme` of the examples GMPIConsumer and GDirectEA | `parent_choice`; `ParentChoice`, `BY_RANK`; `parent_choice` | how the parent of a copied child is chosen; without influence on a cross-over |
   | key and member `adapt_adaption_probability` of an adaptor, `adapt_ad_prob` of the kernels | `adaption_probability_rate`, `ad_prob_rate` | the self-adaption rate of `adaption_probability`, no probability itself |
   | key and member `adaption_threshold` of an adaptor; `DEFAULT_ADAPTION_THRESHOLD` | `sigma_adaption_interval`; `DEFAULT_SIGMA_ADAPTION_INTERVAL` | sigma adapts itself at every that many changed values |
+  | key and member `velocity_range_percentage` of `swarm` | `velocity_range_fraction` | 0.15 is 15 % of a parameter's range |
+  | key and member `n_informants` of `spso2011` | `n_informed` | the particles each particle informs; the number of its informants is random |
+  | key and member `reannealing_steps` of `gsa` | `reannealing_threshold` | the steps without improvement after which a chain's cooling clock restarts |
+  | keys and members `step_size`, `gradient_method` of `cgd`; the type `GradientMethod` | `first_step`, `direction_rule`; `DirectionRule` | the first step of a descent; the rule of the search direction (the gradient itself: `central_differences`); `finite_step` keeps its name |
+  | `GParameterScan::nScansPerformed()` | `nPointsEvaluated()` | counts the points in every mode; it was 0 but for a scan `s(N)` |
   | `transformationPolicy` in `GGenome::toJSON()` | `eval_policy` | the name of the setting it holds |
 
 - **The API is frozen for 2.0** (stage 2 of the API freeze, 2026-12-07). The names that the lists in
@@ -1552,7 +1557,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the edge changes nothing.
 - **The steps of the conjugate gradient descent no longer depend on the scale of the function value**
   (behaviour change): a run on `s * f` or with another unit of a parameter and its range takes the same
-  path. `step_size` is what its description says, the largest change of a parameter in the first step in per
+  path. `first_step` is what its description says, the largest change of a parameter in the first step in per
   mill of its range (it was multiplied with the gradient, so that a function with values around 0.03 hardly
   moved); later line searches start from the length that promises the change of the step before, L-BFGS
   from length 1. After a search without a step
@@ -1563,7 +1568,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `alpha_init` is the expected length (it was the largest), `backtrack` is 0.25 (0.5) and `alpha_max`
   is new. On 13 quadratic and Rosenbrock functions of 2 to 30 parameters, Polak-Ribiere+ comes within
   1 % of the range of the minimum after a median of 25 to 2576 evaluations; before, it did not arrive
-  within 200 (n + 5) evaluations on 7 of them. *Migration*: a `step_size` that made up for the scale
+  within 200 (n + 5) evaluations on 7 of them. *Migration*: a first step that made up for the scale
   of a function can go back to the default.
 - **The conjugate gradient descent treats bounds as bounds** (behaviour change): a trial step stops at the
   bound of a parameter (it was folded back into the range, to an unrelated point); a parameter that is

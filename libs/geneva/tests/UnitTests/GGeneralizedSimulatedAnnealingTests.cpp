@@ -289,7 +289,7 @@ TEST_CASE(
         pop->settings().n_chains = 24;
         pop->settings().max_iterations = 12000;
         pop->settings().max_stall_iterations = 0; // run the full budget
-        pop->settings().reannealing_steps =
+        pop->settings().reannealing_threshold =
             400; // periodically re-open the cooling clock to escape local optima
         pop->settings().report_interval = 100000;
         pop->push_back(GRastriginGSAT<5>().clone());
@@ -326,7 +326,7 @@ TEST_CASE("Generalized Simulated Annealing parameter validation", "[oa][gsa-shor
     gsa->settings().qv = 2.0;
     gsa->settings().qa = -3.0;
     gsa->settings().t0 = 5.0;
-    gsa->settings().reannealing_steps = 50;
+    gsa->settings().reannealing_threshold = 50;
     gsa->settings().cooling_timescale = 250.;
     CHECK_NOTHROW(gsa->checkSettings());
     gsa->settings().qv = 1.0; // the limits of classical simulated annealing
@@ -513,11 +513,11 @@ TEST_CASE(
     "Generalized Simulated Annealing restarts the geometric schedule of a reannealed chain",
     "[oa][gsa-short]"
 ) {
-    // A chain that does not improve for reannealing_steps steps goes back to step 1, so the GEOMETRIC
-    // schedule restarts at T(1), as the Tsallis schedule does.
+    // A chain that does not improve for reannealing_threshold steps goes back to step 1, so the
+    // GEOMETRIC schedule restarts at T(1), as the Tsallis schedule does.
     GSteppedGSA gsa;
     gsa.settings().cooling = OA::CoolingSchedule::GEOMETRIC;
-    gsa.settings().reannealing_steps = 1;
+    gsa.settings().reannealing_threshold = 1;
     GSAAccess::prepare(gsa, 1., 1);
     gsa.place(OA::GSA_CURRENT, 0.25, 0.);
     gsa.place(OA::GSA_PROPOSAL, 0.5, 0.);

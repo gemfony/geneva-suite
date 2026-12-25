@@ -88,7 +88,8 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 inline constexpr std::size_t DEFAULT_POPULATION_SIZE = 100;
 
 // Re-export the shared numeric enum stream operators (see GCommonEnums.hpp) into
-// this namespace, so that argument-dependent lookup finds them for the algorithm-specific enums (e.g. the CGD GradientMethod).
+// this namespace, so that argument-dependent lookup finds them for the algorithm-specific enums
+// (e.g. the CGD DirectionRule).
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 

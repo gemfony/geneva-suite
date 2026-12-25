@@ -39,9 +39,10 @@ GConjugateGradientDescent.json: checkpoint.directory string
 GConjugateGradientDescent.json: checkpoint.format enum BINARY|JSON
 GConjugateGradientDescent.json: checkpoint.interval integer
 GConjugateGradientDescent.json: checkpoint.overwrite bool
+GConjugateGradientDescent.json: direction_rule enum CONJUGATE_PR_PLUS|STEEPEST_DESCENT|CONJUGATE_FR|CONJUGATE_HS|CONJUGATE_DY|LBFGS
 GConjugateGradientDescent.json: emit_termination_reason bool
 GConjugateGradientDescent.json: finite_step number
-GConjugateGradientDescent.json: gradient_method enum CONJUGATE_PR_PLUS|STEEPEST_DESCENT|CONJUGATE_FR|CONJUGATE_HS|CONJUGATE_DY|LBFGS
+GConjugateGradientDescent.json: first_step number
 GConjugateGradientDescent.json: lbfgs_memory integer
 GConjugateGradientDescent.json: max_duration string
 GConjugateGradientDescent.json: max_evaluations integer
@@ -55,7 +56,6 @@ GConjugateGradientDescent.json: n_starting_points integer
 GConjugateGradientDescent.json: on_unresolved enum END_ALGORITHM|END_RUN
 GConjugateGradientDescent.json: quality_threshold null
 GConjugateGradientDescent.json: report_interval integer
-GConjugateGradientDescent.json: step_size number
 GConjugateGradientDescent.json: submission.keep_late_returns bool
 GConjugateGradientDescent.json: submission.max_copies integer
 GConjugateGradientDescent.json: submission.max_failed_retries integer
@@ -172,7 +172,7 @@ GGeneralizedSimulatedAnnealing.json: on_unresolved enum END_ALGORITHM|END_RUN
 GGeneralizedSimulatedAnnealing.json: qa number
 GGeneralizedSimulatedAnnealing.json: quality_threshold null
 GGeneralizedSimulatedAnnealing.json: qv number
-GGeneralizedSimulatedAnnealing.json: reannealing_steps integer
+GGeneralizedSimulatedAnnealing.json: reannealing_threshold integer
 GGeneralizedSimulatedAnnealing.json: report_interval integer
 GGeneralizedSimulatedAnnealing.json: submission.keep_late_returns bool
 GGeneralizedSimulatedAnnealing.json: submission.max_copies integer
@@ -326,7 +326,7 @@ GStandardPSO2011.json: max_stall_iterations integer
 GStandardPSO2011.json: min_duration string
 GStandardPSO2011.json: min_iterations integer
 GStandardPSO2011.json: n_adaption_threads integer
-GStandardPSO2011.json: n_informants integer
+GStandardPSO2011.json: n_informed integer
 GStandardPSO2011.json: n_record_best_individuals integer
 GStandardPSO2011.json: on_unresolved enum END_ALGORITHM|END_RUN
 GStandardPSO2011.json: quality_threshold null
@@ -377,7 +377,7 @@ GSwarmAlgorithm.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
 GSwarmAlgorithm.json: submission.overdue_factor number
 GSwarmAlgorithm.json: termination_file null
 GSwarmAlgorithm.json: update_rule enum LINEAR|CLASSIC
-GSwarmAlgorithm.json: velocity_range_percentage number
+GSwarmAlgorithm.json: velocity_range_fraction number
 GWebsocketConsumer.json: client_end_grace string
 GWebsocketConsumer.json: first_contact_limit string
 GWebsocketConsumer.json: late_return_capacity_factor number

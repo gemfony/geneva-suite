@@ -138,7 +138,7 @@ GParameterScan::GParameterScan(const GParameterScan &cp)
 void GParameterScan::resetToOptimizationStart_() {
     this->resetParameterObjects();
     cycle_logic_halt_ = false;
-    scans_performed_ = 0;
+    points_evaluated_ = 0;
     GOptimizationAlgorithmBase::resetToOptimizationStart_();
 }
 
@@ -213,7 +213,7 @@ std::optional<std::uint64_t> GParameterScan::nextIterationEvaluations_() const {
         });
     }
     else {
-        left = simple_scan_items_ > scans_performed_ ? simple_scan_items_ - scans_performed_ : 0;
+        left = simple_scan_items_ > points_evaluated_ ? simple_scan_items_ - points_evaluated_ : 0;
     }
     return std::min<std::uint64_t>(this->configuredPopulationSize(), left);
 }
@@ -236,13 +236,14 @@ void GParameterScan::fillPopulation_() {
     }
     for(std::size_t ind_pos = 0; ind_pos < this->configuredPopulationSize(); ++ind_pos) {
         bool last = false;
+        ++points_evaluated_;
         if(0 == simple_scan_items_) {
             this->writeCurrentPoint_(*population().at(ind_pos));
             last = not this->switchToNextParameterSet();
         }
         else {
             population().at(ind_pos)->randomInit(ActivityMode::ADAPTED);
-            last = ++scans_performed_ >= simple_scan_items_;
+            last = points_evaluated_ >= simple_scan_items_;
         }
         if(last) {
             cycle_logic_halt_ = true;
@@ -615,12 +616,12 @@ std::size_t GParameterScan::nSimpleScans() const {
 
 /******************************************************************************/
 /**
- * @brief Retrieves the number of simple scans performed so far.
+ * @brief Retrieves the number of points of the scan evaluated so far, in every mode.
  *
- * @return The count of simple scans completed in the current optimization run
+ * @return The count of points of the current optimization run, those without a result included
  */
-std::size_t GParameterScan::nScansPerformed() const {
-    return scans_performed_;
+std::size_t GParameterScan::nPointsEvaluated() const {
+    return points_evaluated_;
 }
 
 /******************************************************************************/
@@ -636,7 +637,7 @@ void GParameterScan::init() {
 
 /******************************************************************************/
 /**
- * @brief Builds the run state of a new run: no random scans have been performed yet, and the last point
+ * @brief Builds the run state of a new run: no point has been evaluated yet, and the last point
  * is still to come. A resumed run goes on with the count and the mark of the end of its checkpoint, so
  * that a scan that has ended is not repeated; the position of a grid scan lives in the parameter objects,
  * which the checkpoint carries.
@@ -644,7 +645,7 @@ void GParameterScan::init() {
 void GParameterScan::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
     this->buildScanParameters_();
-    scans_performed_ = 0;
+    points_evaluated_ = 0;
     cycle_logic_halt_ = false;
 }
 

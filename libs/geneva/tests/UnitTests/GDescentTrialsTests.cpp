@@ -178,13 +178,13 @@ bool const g_bests_recorder_registrant =
 
 /** One way to descend */
 struct Descent {
-    OA::GradientMethod method;
+    OA::DirectionRule method;
     bool central;
 };
 
 /** @brief Every way to descend that the cases run @return A generator of them */
 auto everyDescent() {
-    using gm = OA::GradientMethod;
+    using gm = OA::DirectionRule;
     return GENERATE(
         Descent{gm::STEEPEST_DESCENT, false},
         Descent{gm::STEEPEST_DESCENT, true},
@@ -220,7 +220,7 @@ std::unique_ptr<OA::GConjugateGradientDescent>
 descentOf(Descent const &descent, std::uint32_t iterations, bool with_noise) {
     resetCounts(with_noise);
     auto cgd = std::make_unique<OA::GConjugateGradientDescent>();
-    cgd->settings().gradient_method = descent.method;
+    cgd->settings().direction_rule = descent.method;
     cgd->settings().central_differences = descent.central;
     cgd->settings().max_iterations = iterations;
     cgd->settings().max_stall_iterations = 0;
@@ -365,7 +365,7 @@ TEST_CASE("what counts for the best does not change the path of CGD", "[oa][cgd]
         std::size_t evaluations;
         double sum;
     };
-    using gm = OA::GradientMethod;
+    using gm = OA::DirectionRule;
     for(auto const &recorded : std::to_array<Recorded>(
             {{{gm::STEEPEST_DESCENT, false}, false, 46, 64.9120094215},
              {{gm::STEEPEST_DESCENT, false}, true, 50, 24.8501199877},

@@ -992,11 +992,11 @@ Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public r
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable DirectionRule direction_rule = DirectionRule::CONJUGATE_PR_PLUS
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues()
-Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable GradientMethod gradient_method = GradientMethod::CONJUGATE_PR_PLUS
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable bool central_differences = false
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable double finite_step = 0.001
-Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable double step_size = 0.1
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable double first_step = 0.1
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable std::size_t lbfgs_memory = 10
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable std::size_t n_starting_points = 1
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public void check() const
@@ -1080,7 +1080,7 @@ Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: pub
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable double qv = 2.62
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable double t0 = 0.
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable std::size_t n_chains = 4
-Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable std::uint32_t reannealing_steps = 0
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public variable std::uint32_t reannealing_threshold = 0
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GGroupConfigHandleT: public GGroupConfigHandleT& adaptionMode(Gem::Geneva::AdaptionMode)
 Gem::Geneva::OptimizationAlgorithms::GGroupConfigHandleT: public GGroupConfigHandleT& biGauss(const BiGaussSettings&)
@@ -1474,7 +1474,7 @@ Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public static aut
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public variable Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues()
-Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public variable std::size_t n_informants = 3
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public variable std::size_t n_informed = 3
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public variable std::size_t swarm_size = 40
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GSwarmAlgorithm>
@@ -1512,7 +1512,7 @@ Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable do
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable double c_neighborhood = 1.49
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable double c_personal = 1.49
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable double c_velocity = 0.72
-Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable double velocity_range_percentage = 0.15
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable double velocity_range_fraction = 0.15
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable std::size_t n_neighborhood_members = 10
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable std::size_t n_neighborhoods = DEFAULT_N_NEIGHBORHOODS
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable std::uint32_t repulsion_threshold = 0

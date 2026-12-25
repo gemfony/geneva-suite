@@ -76,7 +76,7 @@ constexpr Gem::Geneva::Genome::AuxKey AUX_KEY_SWARM_VELOCITY = 8;
 /******************************************************************************/
 /**
  * Refuses settings that do not fit: the base's, no neighborhood, fewer than two members in a
- * neighborhood and a velocity-range percentage outside ]0, 1].
+ * neighborhood and a velocity-range fraction outside ]0, 1].
  */
 void GSwarmAlgorithmSettings::check() const {
     GOptimizationAlgorithmSettings::check();
@@ -93,9 +93,9 @@ void GSwarmAlgorithmSettings::check() const {
         "; it must be at least 2"
     );
     checkThat(
-        velocity_range_percentage > 0. && velocity_range_percentage <= 1.,
-        "velocity_range_percentage is ",
-        velocity_range_percentage,
+        velocity_range_fraction > 0. && velocity_range_fraction <= 1.,
+        "velocity_range_fraction is ",
+        velocity_range_fraction,
         "; it must lie in ]0, 1]"
     );
     submission.check();
@@ -381,8 +381,8 @@ void GSwarmAlgorithm::updatePositions() {
                 vel[i] = GOptimizationAlgorithmBase::uniform_real_distribution_(
                     gr_,
                     std::uniform_real_distribution<double>::param_type(
-                        -settings_.velocity_range_percentage,
-                        settings_.velocity_range_percentage
+                        -settings_.velocity_range_fraction,
+                        settings_.velocity_range_fraction
                     )
                 );
             }
@@ -554,13 +554,13 @@ void GSwarmAlgorithm::pruneVelocity(std::vector<double> &vel_vec) const {
     // The velocity cap is a single dimensionless fraction of the normalized unit interval, the same
     // for every parameter. If a component exceeds the cap, the whole velocity vector is scaled down
     // uniformly so that its largest component sits exactly at the cap (preserving its direction).
-    const double vel_max = settings_.velocity_range_percentage;
-    double max_percentage = 1.;
+    const double vel_max = settings_.velocity_range_fraction;
+    double overshoot = 1.;
     for(double const v : vel_vec) {
-        max_percentage = std::max(max_percentage, std::abs(v) / vel_max);
+        overshoot = std::max(overshoot, std::abs(v) / vel_max);
     }
     for(double &v : vel_vec) {
-        v /= max_percentage;
+        v /= overshoot;
     }
 }
 //! [swarm-prune-velocity]

@@ -181,7 +181,7 @@
         "default": 40,
         "value": 40
     },
-    "n_informants": {
+    "n_informed": {
         "comment": [
             "The number of particles each particle informs (K, default 3)."
         ],
