@@ -369,6 +369,8 @@ private:
      * algorithms of the chain, the last algorithm's bests after it (see size())
      */
     std::vector<std::shared_ptr<Genome::GGenome>> seeds_;
+    /// How many of them the last run left here: its bests, which nobody gave for the next run
+    std::size_t n_left_by_run_ = 0;
 
     /// transient: the algorithms of the last run's chain that ended early (earlyEnds())
     std::vector<GEarlyEnd> early_ends_;

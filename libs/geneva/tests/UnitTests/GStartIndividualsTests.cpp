@@ -61,6 +61,7 @@
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GNelderMead.hpp"
+#include "geneva/oa/GParameterScan.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
@@ -317,26 +318,40 @@ TEST_CASE("a start individual without a value ends an EA only as a parent", "[oa
 
 /******************************************************************************/
 namespace {
-/**
- * @brief Runs a chain with four seeds and returns the warnings about them
- * @param algorithms The chain @return The warnings
- */
-std::vector<std::string>
-warningsOf(std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>> const &algorithms) {
+/** @brief The warnings about unused start individuals while something runs @param run It @return They */
+std::vector<std::string> warningsWhile(std::function<void()> const &run) {
     auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
     const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
-    Gem::Geneva::GOptimizer go;
+    run();
+    return log->messagesWith({", but the algorithm"});
+}
+
+/**
+ * @brief Gives a GOptimizer a chain of short algorithms and seeds
+ * @param go The GOptimizer @param algorithms The chain @param n_seeds The number of seeds
+ */
+void setUp(
+    Gem::Geneva::GOptimizer &go,
+    std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>> const &algorithms,
+    std::size_t n_seeds
+) {
     for(auto const &algorithm : algorithms) {
         algorithm->settings().max_iterations = 2;
         algorithm->settings().report_interval = 0;
         go.addAlgorithm(algorithm);
     }
-    for(std::size_t k = 0; k < 4; ++k) {
+    for(std::size_t k = 0; k < n_seeds; ++k) {
         go.push_back(std::make_shared<GSeed>(seedPoint(k)));
     }
-    go.optimize();
-    return log->messagesWith({"start individuals were given"});
+}
+
+/** @brief The warnings of the run of a chain with four seeds @param algorithms It @return They */
+std::vector<std::string>
+warningsOf(std::vector<std::shared_ptr<OA::GOptimizationAlgorithmBase>> const &algorithms) {
+    Gem::Geneva::GOptimizer go;
+    setUp(go, algorithms, 4);
+    return warningsWhile([&go] { go.optimize(); });
 }
 } // namespace
 
@@ -346,27 +361,48 @@ TEST_CASE(
 ) {
     using Catch::Matchers::ContainsSubstring;
     GSeed::reset();
-    auto const cgd = warningsOf({std::make_shared<OA::GConjugateGradientDescent>()});
-    REQUIRE(cgd.size() == 1);
-    CHECK_THAT(
-        cgd[0],
-        ContainsSubstring(
-            "4 start individuals were given, but the algorithm cgd starts from 1 (setting "
-            "n_starting_points): the first is used, the others are not evaluated."
-        )
+    auto const one_warning = [](std::shared_ptr<OA::GOptimizationAlgorithmBase> const &algorithm,
+                                std::string const &text) {
+        auto const warnings = warningsOf({algorithm});
+        REQUIRE(warnings.size() == 1);
+        CHECK_THAT(warnings[0], ContainsSubstring("The run has 4 start individuals"));
+        CHECK_THAT(warnings[0], ContainsSubstring(text));
+    };
+    one_warning(
+        std::make_shared<OA::GConjugateGradientDescent>(),
+        "the algorithm cgd uses 1 of them (setting n_starting_points)."
     );
     auto nm = std::make_shared<OA::GNelderMead>();
     nm->settings().n_simplices = 2;
-    auto const of_nm = warningsOf({nm});
-    REQUIRE(of_nm.size() == 1);
-    CHECK_THAT(of_nm[0], ContainsSubstring("(setting n_simplices): the first 2 are used"));
-    auto const sepcma = warningsOf({std::make_shared<OA::GSepCmaEvolutionStrategy>()});
-    REQUIRE(sepcma.size() == 1);
-    CHECK_THAT(sepcma[0], ContainsSubstring("starts from 1: the first is used"));
+    one_warning(nm, "nm uses 2 of them (setting n_simplices).");
+    one_warning(std::make_shared<OA::GSepCmaEvolutionStrategy>(), "sepcma uses 1 of them.");
+    auto const scan = std::make_shared<OA::GParameterScan>();
+    scan->settings().population_size = 4;
+    one_warning(scan, "ps uses 1 of them.");
 
     // They fit, or a later algorithm of the chain gets more than it uses
     CHECK(warningsOf({std::make_shared<OA::GEvolutionaryAlgorithm>()}).empty());
     nm = std::make_shared<OA::GNelderMead>();
     nm->settings().n_simplices = 4;
     CHECK(warningsOf({nm, std::make_shared<OA::GConjugateGradientDescent>()}).empty());
+}
+
+TEST_CASE(
+    "the bests of the run before are no start individuals of the user's",
+    "[optimizer][start]"
+) {
+    GSeed::reset();
+    Gem::Geneva::GOptimizer go;
+    setUp(go, {std::make_shared<OA::GConjugateGradientDescent>()}, 1);
+    CHECK(warningsWhile([&go] { go.optimize(); }).empty());
+    REQUIRE(go.size() > 1);
+    CHECK(warningsWhile([&go] { go.optimize(); }).empty());
+    // One given beside them is not used, which is worth a word
+    go.push_back(std::make_shared<GSeed>(seedPoint(9)));
+    CHECK(warningsWhile([&go] { go.optimize(); }).size() == 1);
+    // A cleared GOptimizer starts anew
+    go.clear();
+    go.push_back(std::make_shared<GSeed>(seedPoint(1)));
+    go.push_back(std::make_shared<GSeed>(seedPoint(2)));
+    CHECK(warningsWhile([&go] { go.optimize(); }).size() == 1);
 }

@@ -217,6 +217,7 @@ bool GOptimizer::empty() const noexcept {
  */
 void GOptimizer::clear() noexcept {
     seeds_.clear();
+    n_left_by_run_ = 0;
 }
 
 /******************************************************************************/
@@ -553,8 +554,8 @@ std::uint32_t GOptimizer::prepareInitialPopulation() {
         start->mark_as_due_for_processing();
         seeds_.insert(seeds_.begin(), std::move(start));
     }
-    else {
-        this->warnOfUnusedSeeds_();
+    this->warnOfUnusedSeeds_();
+    if(not start_individual_file_) {
         this->fillPopulationFromContentCreator();
     }
     this->checkIndividualRegistered();
@@ -626,22 +627,23 @@ void GOptimizer::validateCheckpointFitsFirstAlgorithm() const {
 
 /******************************************************************************/
 /**
- * @brief Warns if the first algorithm starts from fewer individuals than were given with push_back() or
- * read from a file. Those of a content creator, which come later, and those an algorithm of a chain hands
- * on are as many as the algorithm before them made; that some of them are left out is normal.
+ * @brief Warns if individuals were given for this run, with push_back() or --start_individual, and the first
+ * algorithm uses fewer than there are. That some are left out is normal for those of a content creator,
+ * which come later, for those an algorithm of a chain hands on, and for the bests of the run before.
  */
 void GOptimizer::warnOfUnusedSeeds_() const {
     auto const used = algorithms_cnt_.at(0)->startIndividualsUsed();
-    if(seeds_.size() <= used.n) {
+    if(seeds_.size() <= used.n or seeds_.size() <= n_left_by_run_) {
         return;
     }
-    GEM_LOGGER << seeds_.size() << " start individuals were given, but the algorithm "
-               << algorithms_cnt_.at(0)->algorithmMnemonic() << " starts from " << used.n
-               << (used.setting.empty() ? "" : " (setting " + used.setting + ")") << ": "
-               << (used.n == 1 ? "the first is used"
-                               : "the first " + std::to_string(used.n) + " are used")
-               << ", the others are not evaluated." << '\n'
-               << GEM_WARNING;
+    GEM_LOGGER
+        << "The run has " << seeds_.size() << " start individuals, but the algorithm "
+        << algorithms_cnt_.at(0)->algorithmMnemonic() << " uses " << used.n << " of them"
+        << (used.setting.empty() ? "" : " (setting " + used.setting + ")")
+        << ". It takes the best of those that are evaluated already first, then the others in "
+           "their order."
+        << '\n'
+        << GEM_WARNING;
 }
 
 /******************************************************************************/
@@ -774,6 +776,7 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
             break;
         }
     }
+    n_left_by_run_ = seeds_.size();
 }
 
 /******************************************************************************/
