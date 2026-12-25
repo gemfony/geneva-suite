@@ -27,8 +27,9 @@ their public interfaces; none of their source code is shipped with Geneva.
 
 * Boost (Boost Software License 1.0, https://www.boost.org): the compiled
   components json and program_options (every program) and process (the common
-  library), and the header-only Asio, Beast and MQTT5 (the networked consumers)
-  and DLL (the module loader).
+  library), and the header-only Asio, Beast and MQTT5 (the networked consumers),
+  DLL (the module loader) and Locale (the check whether a text is UTF-8), and small
+  headers of Any, Core, CRC and System.
 * An MPI implementation, such as Open MPI, for the optional mpi consumer.
 * The NVIDIA CUDA Toolkit, under NVIDIA's license terms, for the optional CUDA
   parts: NVRTC and the driver library (loaded at run time) for the CUDA backend
