@@ -99,7 +99,7 @@ GParameterScan::GParameterScan(const GParameterScan &cp)
  */
 void GParameterScan::resetToOptimizationStart_() {
     this->resetParameterObjects();
-    cycle_logic_halt_ = false;
+    scan_complete_ = false;
     points_evaluated_ = 0;
     GOptimizationAlgorithmBase::resetToOptimizationStart_();
 }
@@ -123,7 +123,7 @@ Fitness GParameterScan::cycleLogic_() {
     // After the last batch the scan waits once more, up to one time limit, for the values of its
     // gaps, and reports those still missing.
     auto late_returns = this->getOldWorkItems();
-    if(cycle_logic_halt_ && late_returns.size() < n_open_gaps_) {
+    if(scan_complete_ && late_returns.size() < n_open_gaps_) {
         for(auto &late : this->awaitOldWorkItems_(n_open_gaps_ - late_returns.size())) {
             late_returns.push_back(std::move(late));
         }
@@ -135,7 +135,7 @@ Fitness GParameterScan::cycleLogic_() {
         late->setPersonality(this->makePersonalityTraits());
         population().push_back(std::move(late));
     }
-    if(cycle_logic_halt_ && n_open_gaps_ > 0) {
+    if(scan_complete_ && n_open_gaps_ > 0) {
         GEM_LOGGER << "The parameter scan ends with " << n_open_gaps_
                    << " point(s) without a result: they are gaps in its results" << '\n'
                    << GEM_WARNING;
@@ -147,7 +147,7 @@ Fitness GParameterScan::cycleLogic_() {
             double const worst = population().front()->worstCase();
             // The best known fitness is part of a checkpoint: a resumed scan knows by it that a
             // point had a value before
-            if(cycle_logic_halt_ && not this->evaluatedAnything() &&
+            if(scan_complete_ && not this->evaluatedAnything() &&
                this->bestGlobalFitness().transformed == worst) {
                 endEarly_(
                     "No point of the parameter scan could be evaluated. The last ones:\n" +
@@ -175,7 +175,7 @@ Fitness GParameterScan::cycleLogic_() {
  * @return The number of evaluations of the next iteration
  */
 std::optional<std::uint64_t> GParameterScan::nextIterationEvaluations_() const {
-    if(cycle_logic_halt_) {
+    if(scan_complete_) {
         return 0;
     }
     std::uint64_t left = 0;
@@ -229,7 +229,7 @@ void GParameterScan::fillPopulation_() {
             last = points_evaluated_ >= simple_scan_items_;
         }
         if(last) {
-            cycle_logic_halt_ = true;
+            scan_complete_ = true;
             this->resetParameterObjects();
             population().resize(ind_pos + 1);
             return;
@@ -314,7 +314,7 @@ bool GParameterScan::switchToNextParameterSet() {
  * @return true if the scan has exhausted all parameter sets and should terminate, false otherwise
  */
 bool GParameterScan::customHalt_() const {
-    return cycle_logic_halt_;
+    return scan_complete_;
 }
 
 /******************************************************************************/
@@ -698,7 +698,7 @@ void GParameterScan::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
     this->buildScanParameters_();
     points_evaluated_ = 0;
-    cycle_logic_halt_ = false;
+    scan_complete_ = false;
 }
 
 /******************************************************************************/

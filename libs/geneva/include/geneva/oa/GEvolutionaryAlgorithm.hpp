@@ -583,7 +583,7 @@ private:
 
     void sortMuPlusNuMode();
     void sortMuCommaNuMode();
-    void sortMunu1pretainMode();
+    void sortMuCommaNuKeepBestMode();
     void sortMuPlusNuParetoMode();
     void sortMuCommaNuParetoMode();
     /** @brief The Metropolis replacement of METROPOLIS_SINGLE; cools the temperature afterwards */

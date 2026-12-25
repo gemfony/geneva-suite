@@ -445,14 +445,17 @@ private:
         return std::make_tuple(
             Gem::Common::makeCloneableContainerMember("population_", self.population_),
             Gem::Common::makeMember("iteration_", self.iteration_),
-            Gem::Common::makeMember("offset_", self.offset_),
+            Gem::Common::makeMember("start_iteration_", self.start_iteration_),
             Gem::Common::makeMember("chain_offset_", self.chain_offset_),
             Gem::Common::makeMember("n_evaluations_", self.n_evaluations_),
             Gem::Common::makeMember(
                 "best_global_individuals_pq_",
                 self.best_global_individuals_pq_
             ),
-            Gem::Common::makeMember("default_population_size_", self.default_population_size_),
+            Gem::Common::makeMember(
+                "configured_population_size_",
+                self.configured_population_size_
+            ),
             Gem::Common::makeMember(
                 "best_known_primary_fitness_",
                 self.best_known_primary_fitness_
@@ -1247,7 +1250,7 @@ protected:
     /**
      * @brief Sets the configured size of the population (of an algorithm whose size follows from the genome).
      */
-    void setConfiguredPopulationSize(std::size_t def_pop_size);
+    void setConfiguredPopulationSize(std::size_t configured_population_size);
 
     // NB: protected, as a derived function may fall back to this function, cmp EA in non-pareto mode
     /**
@@ -1476,7 +1479,7 @@ private:
      * @return The nominal size of the population
      */
     [[nodiscard]] virtual std::size_t configuredPopulationSize_() const {
-        return default_population_size_;
+        return configured_population_size_;
     }
 
     /**
@@ -1630,8 +1633,8 @@ private:
     std::vector<std::unique_ptr<Genome::GGenome>>
         population_;              ///< The individuals of the run (population())
     std::uint32_t iteration_ = 0; ///< The current iteration
-    std::uint32_t offset_ =
-        DEFAULT_OFFSET; ///< An iteration offset which can be used, if the optimization starts from a checkpoint file
+    /// The iteration this run starts with: after 0 where it goes on from a checkpoint (startIteration())
+    std::uint32_t start_iteration_ = DEFAULT_OFFSET;
     std::uint32_t chain_offset_ = 0;  ///< The iterations of a chain before it (chainOffset())
     std::uint64_t n_evaluations_ = 0; ///< The evaluations this run has requested so far
 
@@ -1654,7 +1657,7 @@ private:
      * The nominal size of the population of an algorithm whose size follows from the genome, set
      * by its run (see configuredPopulationSize_())
      */
-    std::size_t default_population_size_ = DEFAULT_POPULATION_SIZE;
+    std::size_t configured_population_size_ = DEFAULT_POPULATION_SIZE;
     Fitness best_known_primary_fitness_;   ///< The best primary fitness found so far
     Fitness best_current_primary_fitness_; ///< The best primary fitness of the current iteration
 

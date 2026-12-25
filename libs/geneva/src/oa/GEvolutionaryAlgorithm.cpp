@@ -422,7 +422,7 @@ void GType::selectBest_() {
             this->sortMuPlusNuMode();
         }
         else {
-            this->sortMunu1pretainMode();
+            this->sortMuCommaNuKeepBestMode();
         }
     } break;
 
@@ -830,7 +830,7 @@ void GType::sortMuCommaNuMode() {
 
 /******************************************************************************/
 
-void GType::sortMunu1pretainMode() {
+void GType::sortMuCommaNuKeepBestMode() {
     // The children best first; tied children keep their order
     std::ranges::stable_sort(
         population().begin() + settings_.n_parents,

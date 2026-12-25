@@ -237,7 +237,7 @@ GOptimizationAlgorithmBase::GOptimizationAlgorithmBase(const GOptimizationAlgori
     // A copied algorithm starts a NEW run: its iteration offset reverts to the default
     // instead of inheriting a chaining offset from the source. It is set after loadMembers, which
     // copies the source's offset, so it cannot move into the initializer list.
-    offset_ = DEFAULT_OFFSET; // NOLINT(cppcoreguidelines-prefer-member-initializer)
+    start_iteration_ = DEFAULT_OFFSET; // NOLINT(cppcoreguidelines-prefer-member-initializer)
 }
 
 /******************************************************************************/
@@ -688,8 +688,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // Reset the generation counter
     iteration_ = offset;
 
-    // Set the iteration offset
-    offset_ = offset;
+    // The iteration this run starts with
+    start_iteration_ = offset;
 
     // A job resumed from a checkpoint goes on with a run that is past its first iteration
     continues_run_ = resumed_from_checkpoint_;
@@ -1253,7 +1253,7 @@ std::uint32_t GOptimizationAlgorithmBase::getIteration_() const {
  *   algorithms of a GOptimizer chain start at 0, see chainOffset())
  */
 std::uint32_t GOptimizationAlgorithmBase::startIteration() const {
-    return offset_;
+    return start_iteration_;
 }
 
 /******************************************************************************/
@@ -1422,7 +1422,7 @@ void GOptimizationAlgorithmBase::addCleanStoredBests(
  * @return A boolean indicating whether this is the first iteration of the run
  */
 bool GOptimizationAlgorithmBase::inFirstIteration() const {
-    return iteration_ == offset_ && not continues_run_;
+    return iteration_ == start_iteration_ && not continues_run_;
 }
 
 /******************************************************************************/
@@ -1812,14 +1812,14 @@ bool GOptimizationAlgorithmBase::haltMidIteration_(
                    << "the state before it" << '\n'
                    << GEM_LOGGING;
         const std::uint32_t interrupted = iteration_;
-        const std::uint32_t offset = offset_;
+        const std::uint32_t start_iteration = start_iteration_;
         broken_off = std::exchange(population_, {});
         // The state before the iteration is a copy: its monitors are clones, and it starts anew. The
         // registered monitors go on, taken out so that the load does not write into them
         auto monitors = std::exchange(pluggable_monitors_cnt_, {});
         this->load(*before_iteration);
         pluggable_monitors_cnt_ = std::move(monitors);
-        offset_ = offset;
+        start_iteration_ = start_iteration;
         iteration_ = interrupted; // one past the last iteration that ran
         halted_ = true;
         return false;
@@ -2269,10 +2269,12 @@ void GOptimizationAlgorithmBase::setIndividualPersonalities() {
 /**
  * Sets the configured size of the population
  *
- * @param def_pop_size The desired size of the population
+ * @param configured_population_size The desired size of the population
  */
-void GOptimizationAlgorithmBase::setConfiguredPopulationSize(std::size_t def_pop_size) {
-    default_population_size_ = def_pop_size;
+void GOptimizationAlgorithmBase::setConfiguredPopulationSize(
+    std::size_t configured_population_size
+) {
+    configured_population_size_ = configured_population_size;
 }
 
 /******************************************************************************/

@@ -698,7 +698,7 @@ TEST_CASE(
 
 // OA::GParameterScan serializes, loads and compares through a single localMembers_() declaration
 // (the plain members) plus a manual tail (the scan-parameter vectors, whose element type lacks the
-// Gemfony common interface, and the load-only transient cycle_logic_halt_). This test sets several
+// Gemfony common interface, and the load-only transient scan_complete_). This test sets several
 // of the plain members to NON-DEFAULT values and verifies they survive a
 // wire round-trip AND an in-memory load() (clone path).
 TEST_CASE(

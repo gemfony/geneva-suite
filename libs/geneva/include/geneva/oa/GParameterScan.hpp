@@ -418,7 +418,7 @@ private:
             Gem::Common::makeMember("settings_", self.settings_),
             Gem::Common::makeMember("simple_scan_items_", self.simple_scan_items_),
             Gem::Common::makeMember("points_evaluated_", self.points_evaluated_),
-            Gem::Common::makeMember("cycle_logic_halt_", self.cycle_logic_halt_),
+            Gem::Common::makeMember("scan_complete_", self.scan_complete_),
             Gem::Common::makeMember("b_axes_", self.b_axes_),
             Gem::Common::makeMember("i_axes_", self.i_axes_),
             Gem::Common::makeMember("f_axes_", self.f_axes_),
@@ -583,7 +583,7 @@ private:
     }
 
     /// Whether the scan has visited its last point (run state: initRunState_() clears it for a new run)
-    bool cycle_logic_halt_ = false;
+    bool scan_complete_ = false;
     /// transient: the points of this run without a result so far (gaps that a late value may fill)
     std::size_t n_open_gaps_ = 0;
 
