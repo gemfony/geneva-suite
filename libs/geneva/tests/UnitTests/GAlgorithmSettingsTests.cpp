@@ -414,11 +414,7 @@ TEST_CASE(
     }
     SECTION("error estimation") {
         using S = OA::GErrorEstimationSettings;
-        refused(
-            S{},
-            [](S &s) { s.finite_step = 0.; },
-            "finite_step is 0; it must lie in ]0, 1000]"
-        );
+        refused(S{}, [](S &s) { s.first_step = 0.; }, "first_step is 0; it must lie in ]0, 1000]");
         refused(
             S{},
             [](S &s) { s.error_definition = 0.; },
@@ -599,6 +595,10 @@ TEST_CASE("A key of an earlier version is refused with its name now", "[oa][sett
     formerKeyRefused<OA::GConjugateGradientDescentSettings>(
         R"("gradient_method": { "value": "LBFGS" })",
         "direction_rule"
+    );
+    formerKeyRefused<OA::GErrorEstimationSettings>(
+        R"("finite_step": { "value": 0.2 })",
+        "first_step"
     );
 }
 

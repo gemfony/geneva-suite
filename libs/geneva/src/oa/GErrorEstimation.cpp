@@ -196,9 +196,9 @@ void GErrorEstimationSettings::check() const {
     GOptimizationAlgorithmSettings::check();
     submission.check();
     checkThat(
-        finite_step > 0. && finite_step <= 1000.,
-        "finite_step is ",
-        finite_step,
+        first_step > 0. && first_step <= 1000.,
+        "first_step is ",
+        first_step,
         "; it must lie in ]0, 1000]"
     );
     checkThat(error_definition > 0., "error_definition is ", error_definition, "; it must be > 0");
@@ -401,7 +401,7 @@ std::optional<std::uint64_t> GErrorEstimation::nextIterationEvaluations_() const
  * to the result file.
  *
  * The probes are taken in the normalized internal coordinate, in which each parameter's range has
- * width 1, so that one first step (finite_step per mill) fits all of them and the MINOS profiles
+ * width 1, so that one first step (first_step per mill) fits all of them and the MINOS profiles
  * descend on a well-scaled objective; no probe leaves the range of its parameter.
  *
  * The objective is the raw value of the main criterion, negated for a maximized one: what the user's
@@ -425,7 +425,7 @@ Fitness GErrorEstimation::cycleLogic_() {
     /// Thrown when a probe violates a constraint and has no raw value
     struct GConstraintReached : std::exception {};
     const std::vector<double> x_internal = centre_ind.internalFpValues(ActivityMode::ADAPTED);
-    const std::vector<double> steps(x_internal.size(), settings_.finite_step / 1000.);
+    const std::vector<double> steps(x_internal.size(), settings_.first_step / 1000.);
     GHesseErrorResult estimate;
     try {
         estimate = GHesseError::estimate(
@@ -495,9 +495,9 @@ void GErrorEstimation::toUserUnits_(GHesseErrorResult &estimate, const Genome::G
             estimate.covariance[i][j] *= scale[i] * scale[j];
         }
     }
-    for(std::size_t j = 0; j < estimate.minos_low.size(); ++j) {
-        estimate.minos_low[j] *= scale[j];
-        estimate.minos_high[j] *= scale[j];
+    for(std::size_t j = 0; j < estimate.minos_error_low.size(); ++j) {
+        estimate.minos_error_low[j] *= scale[j];
+        estimate.minos_error_high[j] *= scale[j];
     }
     for(std::size_t j = 0; j < estimate.better_point.size(); ++j) {
         estimate.better_point[j] = at_zero[j] + (estimate.better_point[j] * scale[j]);
@@ -561,8 +561,8 @@ void GErrorEstimation::logEstimate_() const {
         if(j < e.minos_low_status.size() && e.minos_low_status[j] != MinosStatus::NOT_COMPUTED) {
             text += std::format(
                 ", MINOS {} {}",
-                minos_side(e.minos_low_status[j], e.minos_low[j], '-'),
-                minos_side(e.minos_high_status[j], e.minos_high[j], '+')
+                minos_side(e.minos_low_status[j], e.minos_error_low[j], '-'),
+                minos_side(e.minos_high_status[j], e.minos_error_high[j], '+')
             );
         }
         text += '\n';
@@ -734,8 +734,8 @@ void GErrorEstimation::writeResultFile_() const {
         {"condition_number", number(e.condition_number)},
         {"condition_number_of", conditionMeaning(e)},
         {"minos_valid", e.minos_valid},
-        {"minos_low", array(e.minos_low)},
-        {"minos_high", array(e.minos_high)},
+        {"minos_error_low", array(e.minos_error_low)},
+        {"minos_error_high", array(e.minos_error_high)},
         {"minos_low_status", statuses(e.minos_low_status)},
         {"minos_high_status", statuses(e.minos_high_status)},
         {"n_evaluations", e.n_evaluations},

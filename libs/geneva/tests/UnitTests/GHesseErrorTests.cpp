@@ -165,11 +165,13 @@ TEST_CASE(
 
     REQUIRE(r.valid);
     REQUIRE(r.minos_valid);
-    CHECK(std::abs(r.minos_low[0] - std::sqrt(2. / a)) < 3.e-2);
-    CHECK(std::abs(r.minos_high[0] - std::sqrt(2. / a)) < 3.e-2);
-    CHECK(std::abs(r.minos_low[1] - std::sqrt(2. / b)) < 3.e-2);
-    CHECK(std::abs(r.minos_high[1] - std::sqrt(2. / b)) < 3.e-2);
-    CHECK(std::abs(r.minos_low[0] - r.minos_high[0]) < 1.e-2); // symmetric for a quadratic
+    CHECK(std::abs(r.minos_error_low[0] - std::sqrt(2. / a)) < 3.e-2);
+    CHECK(std::abs(r.minos_error_high[0] - std::sqrt(2. / a)) < 3.e-2);
+    CHECK(std::abs(r.minos_error_low[1] - std::sqrt(2. / b)) < 3.e-2);
+    CHECK(std::abs(r.minos_error_high[1] - std::sqrt(2. / b)) < 3.e-2);
+    CHECK(
+        std::abs(r.minos_error_low[0] - r.minos_error_high[0]) < 1.e-2
+    ); // symmetric for a quadratic
 }
 
 TEST_CASE(
@@ -196,9 +198,9 @@ TEST_CASE(
     REQUIRE(r.valid);
     REQUIRE(r.minos_valid);
     const double profiled = std::sqrt(8. / 3.);
-    CHECK(std::abs(r.minos_high[0] - profiled) < 4.e-2);
-    CHECK(std::abs(r.minos_low[0] - profiled) < 4.e-2);
-    CHECK(r.minos_high[0] > std::sqrt(2.)); // strictly above the parameter-fixed error
+    CHECK(std::abs(r.minos_error_high[0] - profiled) < 4.e-2);
+    CHECK(std::abs(r.minos_error_low[0] - profiled) < 4.e-2);
+    CHECK(r.minos_error_high[0] > std::sqrt(2.)); // strictly above the parameter-fixed error
 }
 
 TEST_CASE(
@@ -223,9 +225,9 @@ TEST_CASE(
 
     REQUIRE(r.valid);
     REQUIRE(r.minos_valid);
-    CHECK(r.minos_low[0] > r.minos_high[0] + 0.2); // clearly asymmetric
-    CHECK(std::abs(r.minos_high[0] - 1.263) < 2.e-2);
-    CHECK(std::abs(r.minos_low[0] - 1.757) < 2.e-2);
+    CHECK(r.minos_error_low[0] > r.minos_error_high[0] + 0.2); // clearly asymmetric
+    CHECK(std::abs(r.minos_error_high[0] - 1.263) < 2.e-2);
+    CHECK(std::abs(r.minos_error_low[0] - 1.757) < 2.e-2);
 }
 
 TEST_CASE(
@@ -254,9 +256,11 @@ TEST_CASE(
 
     REQUIRE(r.valid); // positive curvature at the minimum -> a symmetric error exists
     CHECK(r.parameter_errors[0] > 0.);
-    CHECK_FALSE(r.minos_valid);  // ... but the UP crossing is unbracketable -> MINOS is not usable
-    CHECK(r.minos_low[0] == 0.); // a failed side is left at the 0 sentinel, not a fabricated bound
-    CHECK(r.minos_high[0] == 0.);
+    CHECK_FALSE(r.minos_valid); // ... but the UP crossing is unbracketable -> MINOS is not usable
+    CHECK(
+        r.minos_error_low[0] == 0.
+    ); // a failed side is left at the 0 sentinel, not a fabricated bound
+    CHECK(r.minos_error_high[0] == 0.);
 }
 
 /******************************************************************************/
@@ -345,9 +349,9 @@ TEST_CASE(
     REQUIRE(m.valid);
     CHECK_FALSE(m.at_bound[0]);
     CHECK(m.minos_low_status[0] == MinosStatus::AT_LIMIT);
-    CHECK(std::abs(m.minos_low[0] - 0.5) < 1e-12);
+    CHECK(std::abs(m.minos_error_low[0] - 0.5) < 1e-12);
     CHECK(m.minos_high_status[0] == MinosStatus::CROSSED);
-    CHECK(std::abs(m.minos_high[0] - 1.) < 1e-6);
+    CHECK(std::abs(m.minos_error_high[0] - 1.) < 1e-6);
     CHECK_FALSE(m.minos_valid);
 }
 
@@ -378,8 +382,8 @@ TEST_CASE(
     REQUIRE(r.minos_valid);
     for(std::size_t j = 0; j < 2; ++j) {
         CAPTURE(j);
-        CHECK(std::abs(r.minos_low[j] - 1.) < 1e-6);
-        CHECK(std::abs(r.minos_high[j] - 1.) < 1e-6);
+        CHECK(std::abs(r.minos_error_low[j] - 1.) < 1e-6);
+        CHECK(std::abs(r.minos_error_high[j] - 1.) < 1e-6);
     }
 }
 
@@ -513,10 +517,10 @@ TEST_CASE(
     CHECK(r.minos_low_status[1] == MinosStatus::CROSSED);
     CHECK(r.minos_high_status[1] == MinosStatus::CROSSED);
     REQUIRE(r.minos_valid);
-    CHECK(std::abs(r.minos_low[0] - ref_a[0]) < 1e-5 * r.parameter_errors[0]);
-    CHECK(std::abs(r.minos_high[0] - ref_a[1]) < 1e-5 * r.parameter_errors[0]);
-    CHECK(std::abs(r.minos_low[1] - ref_b[0]) < 1e-5 * r.parameter_errors[1]);
-    CHECK(std::abs(r.minos_high[1] - ref_b[1]) < 1e-5 * r.parameter_errors[1]);
+    CHECK(std::abs(r.minos_error_low[0] - ref_a[0]) < 1e-5 * r.parameter_errors[0]);
+    CHECK(std::abs(r.minos_error_high[0] - ref_a[1]) < 1e-5 * r.parameter_errors[0]);
+    CHECK(std::abs(r.minos_error_low[1] - ref_b[0]) < 1e-5 * r.parameter_errors[1]);
+    CHECK(std::abs(r.minos_error_high[1] - ref_b[1]) < 1e-5 * r.parameter_errors[1]);
 }
 
 /******************************************************************************/
@@ -1043,8 +1047,8 @@ TEST_CASE("GHesseError: MINOS bounds of a parameter known to many digits", "[gen
             opts
         );
         REQUIRE(r.minos_valid);
-        CHECK(std::abs(r.minos_low[0] / sigma - 1.) < 1e-4);
-        CHECK(std::abs(r.minos_high[0] / sigma - 1.) < 1e-4);
+        CHECK(std::abs(r.minos_error_low[0] / sigma - 1.) < 1e-4);
+        CHECK(std::abs(r.minos_error_high[0] / sigma - 1.) < 1e-4);
     }
 }
 
@@ -1163,8 +1167,8 @@ TEST_CASE("GHesseError: a profile without a free parameter needs no inverse", "[
         CHECK(r.minos_valid);
         CHECK(r.minos_low_status.at(0) == MinosStatus::CROSSED);
         CHECK(r.minos_high_status.at(0) == MinosStatus::CROSSED);
-        CHECK(std::abs((r.minos_low.at(0) / 1e-151) - 1.) < 1e-6);
-        CHECK(std::abs((r.minos_high.at(0) / 1e-151) - 1.) < 1e-6);
+        CHECK(std::abs((r.minos_error_low.at(0) / 1e-151) - 1.) < 1e-6);
+        CHECK(std::abs((r.minos_error_high.at(0) / 1e-151) - 1.) < 1e-6);
     }
     SECTION("the contour of the only two parameters") {
         opts.contour_pairs = {{0, 1}};

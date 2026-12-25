@@ -613,15 +613,23 @@ void checkExtremesAreMinos(
     REQUIRE(e.minos_valid);
     const auto [low0, high0] = std::ranges::minmax(c.first_values);
     const auto [low1, high1] = std::ranges::minmax(c.second_values);
-    CAPTURE(low0, high0, low1, high1, e.minos_low, e.minos_high);
+    CAPTURE(low0, high0, low1, high1, e.minos_error_low, e.minos_error_high);
     CHECK(
-        std::abs(high0 - (e.parameters[0] + e.minos_high[0])) < tolerance * e.parameter_errors[0]
+        std::abs(high0 - (e.parameters[0] + e.minos_error_high[0])) <
+        tolerance * e.parameter_errors[0]
     );
-    CHECK(std::abs(low0 - (e.parameters[0] - e.minos_low[0])) < tolerance * e.parameter_errors[0]);
     CHECK(
-        std::abs(high1 - (e.parameters[1] + e.minos_high[1])) < tolerance * e.parameter_errors[1]
+        std::abs(low0 - (e.parameters[0] - e.minos_error_low[0])) <
+        tolerance * e.parameter_errors[0]
     );
-    CHECK(std::abs(low1 - (e.parameters[1] - e.minos_low[1])) < tolerance * e.parameter_errors[1]);
+    CHECK(
+        std::abs(high1 - (e.parameters[1] + e.minos_error_high[1])) <
+        tolerance * e.parameter_errors[1]
+    );
+    CHECK(
+        std::abs(low1 - (e.parameters[1] - e.minos_error_low[1])) <
+        tolerance * e.parameter_errors[1]
+    );
 }
 
 /******************************************************************************/
@@ -823,12 +831,20 @@ TEST_CASE(
         const double level_c = e.f_min + 0.5;
         const double low = tau_c - lifetimeCrossing(level_c, tau_c, 0.1);
         const double high = lifetimeCrossing(level_c, tau_c, 20.) - tau_c;
-        CAPTURE(tau_c, e.minos_low[0], low, e.minos_high[0], high, exact_low, exact_high);
-        CHECK(std::abs(e.minos_low[0] / low - 1.) < 1e-6);
-        CHECK(std::abs(e.minos_high[0] / high - 1.) < 1e-6);
-        CHECK(std::abs(e.minos_low[0] - exact_low) < MINIMUM_BAND * hesse);
-        CHECK(std::abs(e.minos_high[0] - exact_high) < MINIMUM_BAND * hesse);
-        CHECK(e.minos_high[0] > e.minos_low[0] * 1.1);
+        CAPTURE(
+            tau_c,
+            e.minos_error_low[0],
+            low,
+            e.minos_error_high[0],
+            high,
+            exact_low,
+            exact_high
+        );
+        CHECK(std::abs(e.minos_error_low[0] / low - 1.) < 1e-6);
+        CHECK(std::abs(e.minos_error_high[0] / high - 1.) < 1e-6);
+        CHECK(std::abs(e.minos_error_low[0] - exact_low) < MINIMUM_BAND * hesse);
+        CHECK(std::abs(e.minos_error_high[0] - exact_high) < MINIMUM_BAND * hesse);
+        CHECK(e.minos_error_high[0] > e.minos_error_low[0] * 1.1);
         checkNearMinimum(e, {mean}, {hesse}, MINIMUM_BAND);
         CHECK(std::abs(e.parameter_errors[0] / hesse - 1.) < 1e-2);
     }
@@ -861,10 +877,12 @@ TEST_CASE(
             const double reach = std::sqrt(covariance[j][j] * (excess + 1.));
             const double sigma = std::sqrt(covariance[j][j]);
             CHECK(
-                std::abs(e.minos_high[j] - (solution[j] + reach - e.parameters[j])) < 1e-6 * sigma
+                std::abs(e.minos_error_high[j] - (solution[j] + reach - e.parameters[j])) <
+                1e-6 * sigma
             );
             CHECK(
-                std::abs(e.minos_low[j] - (e.parameters[j] - (solution[j] - reach))) < 1e-6 * sigma
+                std::abs(e.minos_error_low[j] - (e.parameters[j] - (solution[j] - reach))) <
+                1e-6 * sigma
             );
         }
     }

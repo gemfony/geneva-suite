@@ -937,7 +937,7 @@ randomSettings(engine_type &engine, std::string const &mnemonic, StressProblem c
         auto const mode = one_of({"DIAGONAL", "FULL", "MINOS"});
         s.set("mode", mode);
         s.set("error_definition", magnitude(-6., 6.));
-        s.set("finite_step", magnitude(-6., 3.));
+        s.set("first_step", magnitude(-6., 3.));
         s.set("ellipse_check", flag());
         auto const n_fp = std::ranges::count_if(problem.parameters, [](StressParameter const &p) {
             return p.type <= NumberType::FLOAT and not p.fixed;

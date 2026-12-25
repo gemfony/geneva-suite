@@ -295,27 +295,28 @@ int main() {
     //! [errors-2d-ellipse]
 
     //! [errors-2d-minos]
-    // The MINOS intervals: from the best fit down by minos_low and up by minos_high, along an axis
-    log.append(minos_a_id, a - e.minos_low[0], tau);
-    log.append(minos_a_id, a + e.minos_high[0], tau);
-    log.append(minos_tau_id, a, tau - e.minos_low[1]);
-    log.append(minos_tau_id, a, tau + e.minos_high[1]);
+    // The MINOS intervals: from the best fit down by minos_error_low and up by minos_error_high,
+    // along an axis
+    log.append(minos_a_id, a - e.minos_error_low[0], tau);
+    log.append(minos_a_id, a + e.minos_error_high[0], tau);
+    log.append(minos_tau_id, a, tau - e.minos_error_low[1]);
+    log.append(minos_tau_id, a, tau + e.minos_error_high[1]);
     //! [errors-2d-minos]
 
     log.writeToFile("parameter-errors-2d.C", PlotBackend::ROOT);
 
-    std::cout << "parameter_errors_2d: A = " << a << " -" << e.minos_low[0] << " +"
-              << e.minos_high[0] << " (HESSE " << sa << "), tau = " << tau << " -" << e.minos_low[1]
-              << " +" << e.minos_high[1] << " (HESSE " << st << "), correlation " << v01 / (sa * st)
-              << '\n'
+    std::cout << "parameter_errors_2d: A = " << a << " -" << e.minos_error_low[0] << " +"
+              << e.minos_error_high[0] << " (HESSE " << sa << "), tau = " << tau << " -"
+              << e.minos_error_low[1] << " +" << e.minos_error_high[1] << " (HESSE " << st
+              << "), correlation " << v01 / (sa * st) << '\n'
               << "parameter_errors_2d: wrote parameter-errors-2d.C\n";
 
     // The MINOS bounds of A are the extremes of the true contour along A (the profile of A reaches
     // UP where the contour is tangent to a line of constant A); its points lie every five degrees of
     // the ellipse, so they find its extremes to about a thousandth of an error.
     const auto [contour_min_a, contour_max_a] = std::ranges::minmax(contour.first_values);
-    const bool high_ok = std::abs(contour_max_a - (a + e.minos_high[0])) < 0.01 * sa;
-    const bool low_ok = std::abs(contour_min_a - (a - e.minos_low[0])) < 0.01 * sa;
+    const bool high_ok = std::abs(contour_max_a - (a + e.minos_error_high[0])) < 0.01 * sa;
+    const bool low_ok = std::abs(contour_min_a - (a - e.minos_error_low[0])) < 0.01 * sa;
     if(not high_ok || not low_ok) {
         std::cerr
             << "parameter_errors_2d: the MINOS bounds of A are not the extremes of the contour ("

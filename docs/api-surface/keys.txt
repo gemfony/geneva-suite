@@ -77,7 +77,7 @@ GErrorEstimation.json: ellipse_check bool
 GErrorEstimation.json: ellipse_tolerance number
 GErrorEstimation.json: emit_termination_reason bool
 GErrorEstimation.json: error_definition number
-GErrorEstimation.json: finite_step number
+GErrorEstimation.json: first_step number
 GErrorEstimation.json: max_duration string
 GErrorEstimation.json: max_evaluations integer
 GErrorEstimation.json: max_full_dimension integer

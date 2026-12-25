@@ -1292,6 +1292,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | key and member `reannealing_steps` of `gsa` | `reannealing_threshold` | the steps without improvement after which a chain's cooling clock restarts |
   | keys and members `step_size`, `gradient_method` of `cgd`; the type `GradientMethod` | `first_step`, `direction_rule`; `DirectionRule` | the first step of a descent; the rule of the search direction (the gradient itself: `central_differences`); `finite_step` keeps its name |
   | `GParameterScan::nScansPerformed()` | `nPointsEvaluated()` | counts the points in every mode; it was 0 but for a scan `s(N)` |
+  | key and member `finite_step` of `errors` | `first_step` | the first step of the second differences; each parameter's step is then adapted |
+  | `minos_low`, `minos_high` in `GHesseErrorResult` and in `errors.json` | `minos_error_low`, `minos_error_high` | the positive distances from the value to the ends of the interval, not the ends |
   | `transformationPolicy` in `GGenome::toJSON()` | `eval_policy` | the name of the setting it holds |
 
 - **The API is frozen for 2.0** (stage 2 of the API freeze, 2026-12-07). The names that the lists in
@@ -1766,7 +1768,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   parameter-fixed; the condition number is the eigenvalue ratio with a full Hessian. A maximized
   objective is reported in the user's sign (`maximized`). Its configuration file
   `GErrorEstimation.json` holds `mode` (`DIAGONAL`, `FULL` -- the default --, `MINOS`),
-  `error_definition` (UP), `finite_step` (the first curvature step, 0.1 per mill of the range),
+  `error_definition` (UP), `first_step` (the first curvature step, 0.1 per mill of the range),
   `max_full_dimension` and `result_file` (two runs in one directory share the default file), and two
   options, off by default, that evaluate the objective away from the minimum: `ellipse_check` checks
   the quadratic model at both ends of each principal axis of the error ellipsoid, where it predicts a

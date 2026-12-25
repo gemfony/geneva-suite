@@ -197,7 +197,7 @@
         "default": 1E0,
         "value": 1E0
     },
-    "finite_step": {
+    "first_step": {
         "comment": [
             "The first step of the second differences, in per mill of the allowed",
             "or expected value range of a parameter; each parameter's step is then",
@@ -217,7 +217,7 @@
     "result_file": {
         "comment": [
             "null: none. The JSON file the estimate is written to (its directory is",
-            "created): the parameters, their errors and MINOS bounds, the covariance and",
+            "created): the parameters, their errors and MINOS errors, the covariance and",
             "correlation matrices, the condition number, the evaluations, and whether a",
             "point better than the best individual was found (minimum_not_reached).",
             "Two runs in one directory share the default file: the later replaces it"
