@@ -1681,6 +1681,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   *Migration*: 0 leaves `lambda` and `mu` automatic; set `max_population_size` where the population is to grow.
 - **An adaption with the probability 0 returns** where `max_unsuccessful_adaptions` is 0 (no limit): it repeated
   without end. The individual is left as it is.
+- **An individual that an adaption changed is always evaluated**: where a constraint refused the change and the
+  repetitions changed nothing up to `max_unsuccessful_adaptions`, a child kept the fitness of its parent for
+  its new values. The number of adaptions counts all repetitions.
 - **sep-CMA-ES evaluates its start individual** (behaviour change): in the first iteration, beside the `lambda`
   offspring, as the other algorithms do. It counts for the best individuals, `quality_threshold` and
   `max_evaluations`, and takes no part in the update of the distribution.

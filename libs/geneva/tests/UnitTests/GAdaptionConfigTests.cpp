@@ -43,13 +43,16 @@
 #include <ranges>
 #include <string_view>
 #include <thread>
+#include <tuple>
 #include <type_traits>
 #include <variant>
 #include <vector>
 
 #include "common/GExceptions.hpp"
+#include "common/GReflectiveInterfaceT.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "geneva/GOptimizationEnums.hpp"
+#include "geneva/genome/GConstraint.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
@@ -58,6 +61,7 @@
 #include "geneva/oa/GAdaptionRules.hpp"
 #include "hap/GRandomT.hpp"
 #include "oa/GAdaptionConfigInternals.hpp" // library-private: what an algorithm does with its configuration
+#include "weft/GArchivePolymorphic.hpp"
 
 #include "GAdaptionFiles.hpp"
 
@@ -970,6 +974,55 @@ GAuxiliaryStore startState(OA::GAdaptionConfig const &cfg) {
 }
 } // namespace
 
+namespace {
+/** Refuses every value of the first double parameter but 1 */
+class GOnlyOne final : public Gem::Common::GReflectiveInterfaceT<GOnlyOne, Genome::GConstraint> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "AdaptionTestsOnlyOne";
+
+protected:
+    double check_(Genome::GGenome const *individual) const override {
+        return std::abs(individual->parameterValues<double>().at(0) - 1.) > 1e-9 ? 2. : 0.;
+    }
+};
+} // namespace
+
+GEM_REGISTER_ARCHIVABLE(GOnlyOne) // NOLINT
+
+TEST_CASE("an individual that an adaption changed is due for evaluation", "[flat][adaptcfg]") {
+    // A sweep changes the value, the constraint refuses it, and the sweeps after it change nothing up to
+    // the limit. Guards against a count of the last sweep alone, with which the individual kept the fitness
+    // of its former value.
+    using Kind = GOneGroupIndividual::Kind;
+    GOneGroupIndividual ind(Kind::DOUBLE);
+    ind.addConstraint(GOnlyOne());
+    OA::GAdaptionConfig cfg(ind);
+    cfg.groupDouble(0).gauss({.adaption_probability = 0.1});
+    cfg.setMaxUnsuccessfulAdaptions(1);
+    std::size_t n_changed = 0;
+    std::size_t n_wrong = 0;
+    for(std::size_t run = 0; run < 500; ++run) {
+        GOneGroupIndividual child = ind;
+        child.process();
+        REQUIRE_FALSE(child.is_due_for_processing());
+        auto scratch = startState(cfg);
+        std::size_t const n = OA::adaptIndividual(child, scratch, cfg);
+        bool const changed = child.parameterValues<double>() != ind.parameterValues<double>();
+        n_changed += changed ? 1 : 0;
+        n_wrong += changed != (n > 0) or changed != child.is_due_for_processing() ? 1 : 0;
+        CHECK(scratch.nAdaptions() == n);
+    }
+    CHECK(n_changed > 0);
+    CHECK(n_wrong == 0);
+}
+
+/******************************************************************************/
 TEST_CASE("an adaption with the probability 0 and without a limit returns", "[flat][adaptcfg]") {
     // Guards against the adaption repeating without end sweeps none of which can change a value
     using Kind = GOneGroupIndividual::Kind;
