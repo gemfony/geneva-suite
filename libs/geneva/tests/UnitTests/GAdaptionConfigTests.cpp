@@ -1169,3 +1169,38 @@ TEST_CASE(
         );
     }
 }
+
+/******************************************************************************/
+TEST_CASE(
+    "the adaption files Geneva ships leave the default of min_sigma to the step control",
+    "[adaptcfg]"
+) {
+    // Guards against the number of the default written out: it would hold the step width under ONE_FIFTH and
+    // CSA at 0.001 for everybody who starts from the file. A number of its own is a decision and stays.
+    namespace Fs = std::filesystem;
+    Fs::path const adaption = GENEVA_ADAPTION_DIR;
+    std::vector<Fs::path> files{adaption.parent_path() / "project-template/GStarterAdaption.json"};
+    for(auto const &directory : {adaption, adaption.parent_path() / "examples"}) {
+        for(auto const &entry : Fs::recursive_directory_iterator(directory)) {
+            std::string const name = entry.path().filename().string();
+            if(entry.path().extension() == ".json" and
+               (directory == adaption or name.ends_with("Adaption.json"))) {
+                files.push_back(entry.path());
+            }
+        }
+    }
+    CHECK(files.size() >= 9);
+    std::size_t n_automatic = 0;
+    for(auto const &file : files) {
+        CAPTURE(file);
+        OA::GAdaptionRules const rules(file);
+        for(std::string const type : {"double", "float", "int32"}) {
+            auto const settings = rules.settingsFor(type, "", "");
+            if(auto const *const gauss = std::get_if<OA::GaussSettings>(&settings)) {
+                CHECK(gauss->min_sigma != OA::DEFAULT_MIN_SIGMA);
+                n_automatic += type == "double" and gauss->min_sigma.isAutomatic() ? 1 : 0;
+            }
+        }
+    }
+    CHECK(n_automatic >= 7);
+}
