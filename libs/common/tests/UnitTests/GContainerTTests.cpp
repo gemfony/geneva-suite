@@ -2301,3 +2301,46 @@ TEST_CASE("GContainerT: the remaining public functions", "[GContainerT]") {
         );
     }
 }
+
+/******************************************************************************/
+// Empty slots, as resize_empty() makes them, and the comparison of handles
+
+TEST_CASE("GContainerT: empty slots are copied as empty slots", "[GContainerT][empty-slot]") {
+    SECTION("shared pointers") {
+        GConcretePtrVec c;
+        c.push_back_noclone(std::make_shared<TestDerived>(1, 2));
+        c.resize_empty(3);
+        std::vector<std::shared_ptr<TestBase>> copy{std::make_shared<TestBase>(9)};
+        c.getDataCopy(copy);
+        REQUIRE(copy.size() == 3);
+        REQUIRE(copy[0] != nullptr);
+        CHECK(copy[0] != c[0]);
+        CHECK(*copy[0] == *c[0]);
+        CHECK(copy[1] == nullptr);
+        CHECK(copy[2] == nullptr);
+        CHECK(c.clone_at(0)->val == 1);
+        CHECK_THROWS_AS(c.clone_at(1), Gem::Common::GException);
+    }
+    SECTION("unique pointers") {
+        GConcreteUniquePtrVec c;
+        c.resize_empty(1);
+        std::vector<std::unique_ptr<TestBase>> copy;
+        c.getDataCopy(copy);
+        REQUIRE(copy.size() == 1);
+        CHECK(copy[0] == nullptr);
+        CHECK_THROWS_AS(c.clone_at(0), Gem::Common::GException);
+    }
+}
+
+namespace {
+/** Whether two objects of a type are ordered by <=> */
+template <typename T>
+concept Ordered = requires(const T &a) { a <=> a; };
+} // namespace
+
+// Ordered by addresses, a copy of a container would not be equal to it
+TEST_CASE("GContainerT: only containers of values are ordered", "[GContainerT][compare]") {
+    STATIC_REQUIRE(Ordered<GConcreteValueVec>);
+    STATIC_REQUIRE_FALSE(Ordered<GConcretePtrVec>);
+    STATIC_REQUIRE_FALSE(Ordered<GConcreteUniquePtrVec>);
+}

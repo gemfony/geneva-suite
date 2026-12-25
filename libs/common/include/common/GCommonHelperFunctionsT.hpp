@@ -836,7 +836,8 @@ decltype(auto) getMapItem(map_type &&m, const std::string &key) {
 /******************************************************************************/
 /**
  * @brief Adds an operator== to every object with a Gemfony-common interface; the language
- * rewrites x != y to not(x == y).
+ * rewrites x != y to not(x == y). An object equals itself, and two objects of different dynamic
+ * types are not equal, whatever they hold.
  *
  * @tparam gemfony_common_type The compared type (must satisfy CommonInterface)
  * @param x The left-hand operand
@@ -846,6 +847,13 @@ decltype(auto) getMapItem(map_type &&m, const std::string &key) {
 template <class gemfony_common_type>
     requires Gem::Common::CommonInterface<gemfony_common_type>
 bool operator==(const gemfony_common_type &x, const gemfony_common_type &y) {
+    // Both are settled here: compare() refuses one object, and converts y to the type of x
+    if(&x == &y) {
+        return true;
+    }
+    if(typeid(x) != typeid(y)) {
+        return false;
+    }
     try {
         x.compare(y, Gem::Common::Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
         return true;

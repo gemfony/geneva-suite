@@ -676,8 +676,9 @@ void compare(
 /******************************************************************************/
 /**
  * This function checks whether two smart pointers (std::shared_ptr or std::unique_ptr) to types
- * compared through their own compare() member meet a given expectation. Two pointers that both hold an object are compared through the
- * compare() of these objects; two empty pointers are equal; an empty and a full pointer differ.
+ * compared through their own compare() member meet a given expectation. Two pointers to one object and
+ * two empty pointers are equal; an empty and a full pointer differ, and so do pointers to objects of
+ * different dynamic types; all others are compared through the compare() of their objects.
  *
  * @tparam pointer_type The smart pointer type (see GemPointer)
  * @param x The first parameter to be compared (may be empty)
@@ -697,20 +698,28 @@ void compare(
     Gem::Common::Expectation e,
     double limit = Gem::Common::CE_DEF_SIMILARITY_DIFFERENCE
 ) {
-    if(x && y) {
-        compare(*x, *y, x_name, y_name, e, limit);
+    bool const same = x.get() == y.get(); // one object, or both empty
+    if(x && y && not same) {
+        auto const &x_object = *x;
+        auto const &y_object = *y;
+        if(typeid(x_object) == typeid(y_object)) {
+            compare(x_object, y_object, x_name, y_name, e, limit);
+            return;
+        }
+    }
+
+    bool const inequality_expected = Gem::Common::Expectation::INEQUALITY == e;
+    if(same != inequality_expected) {
         return;
     }
 
-    bool const both_empty = not x && not y;
-    bool const inequality_expected = Gem::Common::Expectation::INEQUALITY == e;
-    if(both_empty != inequality_expected) {
-        return; // Two empty pointers are equal, an empty and a full one differ
-    }
-
     std::ostringstream error;
-    if(both_empty) {
-        error << "Both smart pointers are empty and are thus considered equal." << '\n';
+    if(same) {
+        error << "Both smart pointers " << (x ? "hold the same object" : "are empty")
+              << " and are thus considered equal." << '\n';
+    }
+    else if(x && y) {
+        error << x_name << " and " << y_name << " hold objects of different types." << '\n';
     }
     else {
         error << "Smart pointer " << x_name << (x ? " holds" : " doesn't hold") << " content while "

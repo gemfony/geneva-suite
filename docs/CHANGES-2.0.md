@@ -2562,6 +2562,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | `GGenome::setSettings(s)` | `ind.settings() = s;` and `ind.checkSettings()` |
   | an algorithm's `setSettings(s)` (EA, GSA, ACO, CGD, NM, PS, sepCMA, PSO, swarm) | `alg.settings() = s;` and `alg.checkSettings()` |
   | `std::string` / `std::optional<std::string>` for `cp_directory`, `termination_file`, `GOptimizationDescription::checkpointFile()`, and the files and directories of `GDelayIndividual`, `GLineFitIndividual` and `GMetaOptimizerProgramIndividual` | `std::filesystem::path` / `std::optional<std::filesystem::path>`; a settings struct, a configuration file and the command line take a path as its text, blanks included |
+- **An object equals itself, and objects of different classes are not equal.** `x == x`, two containers
+  that share an element, and `count()` or `find()` of an element of the container threw; objects of
+  two classes compared through their common base threw in a debug build and read foreign memory in a
+  release build. This holds for `==` and for the comparison of smart pointers and containers of them;
+  `compare()` called on an object with itself still throws, to find a test that does so. A container of
+  smart pointers has no `<=>` any more: it ordered the addresses, so that a copy differed from its
+  original (`compare_base()` compares the objects).
+- **`getDataCopy()` of a container copies an empty slot as an empty slot, `clone_at()` refuses one**;
+  both crashed.
 - **An object with one owner is passed as `std::unique_ptr`, one that is only looked at as a plain
   pointer** (source-breaking; a line that is forgotten does not compile, apart from two forms).
   A `std::shared_ptr` that is initialized directly from a function that now gives a plain pointer,
