@@ -719,20 +719,6 @@ std::tuple<double, double> rangeHolding(const std::vector<double> &column, std::
     return {lo, hi + ((hi - lo) / static_cast<double>(std::max<std::size_t>(n_bins, 1)))};
 }
 
-/**
- * Refuses a histogram without data whose range is to come from its data.
- *
- * @param s A histogram
- */
-void requireData(const RootSeries &s) {
-    Gem::Common::checkThat(
-        pointsOf(s) > 0,
-        "Cannot determine the data range of the empty histogram \"",
-        s.spec.name,
-        "\"; give it a range or data"
-    );
-}
-
 /******************************************************************************/
 /**
  * The name of the object in the macro whose look the legend sample of a series copies: the graph,
@@ -754,8 +740,8 @@ std::string legendObjectOf(const RootSeries &s) {
         return (curveOf(s) ? "legend_graph_" : "graph_") + suffix;
     case PlotKind::GRAPH_4D:
         // A 4-d graph draws one marker per point, the best one larger and blue; an ordinary point
-        // is the sample, unless only the best one is drawn.
-        return "pm3d_" + suffix + (s.spec.n_best.value_or(0) == 1 ? "_0" : "_1");
+        // is the sample, unless there is only the best one.
+        return "pm3d_" + suffix + (pointsOf(s) == 1 ? "_0" : "_1");
     case PlotKind::HIST_1D:
         return "histD" + suffix;
     case PlotKind::HIST_1I:
@@ -793,9 +779,12 @@ std::string drawOptionOf(const RootSeries &s) {
         if(not own.empty()) {
             return own;
         }
-        // Markers, and a line through them for a curve, as the series' draw style says.
+        // Markers, and a line through them for a curve, as the series' draw style says. ROOT draws
+        // no axes for a graph of neither (a pad without a point to draw), so its markers are drawn,
+        // in white (graph2DLook()).
         const GDrawStyle style = s.series->style;
-        const std::string d_a = std::string(style.markers ? "P" : "") + (style.line ? "L" : "");
+        const std::string d_a =
+            std::string(style.markers or not style.line ? "P" : "") + (style.line ? "L" : "");
         return s.secondary ? d_a + ",same" : "A" + d_a;
     }
     case PlotKind::GRAPH_3D:
@@ -930,6 +919,10 @@ void graph2DLook(
     // that of its place.
     const GDrawStyle style = s.series->style;
     emitRootSeriesColour(out, indent, graph, style, placeOf(s));
+    if(s.spec.drawing_args.empty() and not(style.markers or style.line)) {
+        out << indent << graph << "->SetMarkerColor(" << std::to_underlying(Color::WHITE) << ");"
+            << '\n';
+    }
     if(s.spec.line_width.has_value()) {
         out << indent << graph << "->SetLineWidth(" << *s.spec.line_width << ");" << '\n';
     }
@@ -1055,11 +1048,6 @@ std::string projectedSurface(
         "drawing arguments \"",
         s.spec.drawing_args,
         "\""
-    );
-    Gem::Common::checkThat(
-        pointsOf(s) >= 3,
-        "a surface needs at least three points, got ",
-        pointsOf(s)
     );
 
     const auto [z_min, z_max] = z_range;
@@ -1301,7 +1289,7 @@ graph3DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
 /**
  * A 4-d graph: a marker per point in a 3-d frame, sized by the point's w value. The points are taken
  * in the order of their w (an index permutation; the columns stay put), the best one first, larger
- * and blue; with n_best only that many are drawn.
+ * and blue.
  *
  * @param s A 4-d graph
  * @param pad The series of its pad (the frame of the primary holds the points of its overlays)
@@ -1320,19 +1308,15 @@ graph4DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
         std::make_tuple(DEFAULT_MIN_MARKER_SIZE, DEFAULT_MAX_MARKER_SIZE)
     );
     const bool small_w_large_marker = s.spec.small_w_large_marker.value_or(true);
-    const std::size_t n_best = s.spec.n_best.value_or(0);
     const std::string suffix = suffixOf(s);
 
-    Gem::Common::checkThat(data_size >= 2, "Got vector of invalid size ", data_size);
-    // The w-ordered index permutation, so that the n best are the first
+    // The w-ordered index permutation, the best first
     std::vector<std::size_t> order =
         std::views::iota(0uz, data_size) | std::ranges::to<std::vector<std::size_t>>();
     std::ranges::sort(order, [&w_col, small_w_large_marker](std::size_t a, std::size_t b) {
         return small_w_large_marker ? w_col[a] < w_col[b] : w_col[a] > w_col[b];
     });
-    const auto [w_min_it, w_max_it] = std::ranges::minmax_element(w_col);
-    const double w_min = *w_min_it;
-    const double w_max = *w_max_it;
+    const auto [w_min, w_max] = s.series->w_range.value_or(columnRange(w_col));
 
     GClassicStream out;
 
@@ -1411,9 +1395,6 @@ graph4DFooter(const RootSeries &s, const std::vector<RootSeries> &pad, const std
             << '\n';
 
         pos++;
-        if(n_best > 0 and pos >= n_best) {
-            break;
-        }
     }
     out << '\n';
     return out.str();
@@ -1440,7 +1421,6 @@ std::string histogramHeader(const RootSeries &s, const std::string &indent) {
         if(fixed.has_value()) {
             return *fixed;
         }
-        requireData(s);
         return rangeHolding(s.columns[column], n_bins);
     };
     if(s.spec.kind == PlotKind::HIST_2D) {

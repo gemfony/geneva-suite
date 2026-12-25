@@ -437,6 +437,25 @@ mplPlotCall(
     return call.str();
 }
 
+/**
+ * @brief The statements that take from the arrays of an export, which hold every row, the points of best
+ * w of each 4-d graph that asks for them (GPlotSpec::n_best), the best first, as drawable() does
+ */
+std::string mplBestRows(const PlotDocument &document) {
+    GClassicStream out;
+    for(const PlotPad &pad : document.pads) {
+        for(const PadSeries &p : pad.series) {
+            if(p.place.has_value() and p.spec.n_best.has_value()) {
+                const std::string array = std::format(R"(_data["series_{}"])", *p.place);
+                out << array << " = " << array << "[numpy.argsort("
+                    << (p.spec.small_w_large_marker.value_or(true) ? "" : "-") << array
+                    << "[:, 3], kind=\"stable\")[:" << *p.spec.n_best << "]]" << '\n';
+            }
+        }
+    }
+    return out.str();
+}
+
 } // anonymous namespace
 
 /******************************************************************************/
@@ -488,6 +507,7 @@ std::string emitMatplotlib(const PlotDocument &document, ScriptData data) {
                << "_data = {k: v[numpy.isfinite(v).all(axis=1)] for k, v in _data.items()"
                   " if k.startswith(\"series_\")}"
                << '\n';
+        result << mplBestRows(document);
     }
     result << "import matplotlib" << '\n'
            << "matplotlib.use(\"Agg\")" << '\n'

@@ -2653,6 +2653,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`drawStyleOf()`): a 2-d scatter plot as markers alone, an error-bar curve with its line, a 3-d
   curve as a line through markers. An integer histogram holds whole numbers (a fraction cut off)
   and refuses a value beyond 32 bits.
+- **dietrich: one series without points no longer costs the figure** (behaviour change). A series with
+  too few rows for its kind -- none, none above 0 on a logarithmic axis, or for a surface no three
+  that form a triangle -- is left out with a warning, and a pad left without a series is an empty
+  frame that says "no point to draw", in every backend. ROOT refused such a plot, and gnuplot,
+  matplotlib and Octave could lose the pads beside it. `n_best` of a 4-d graph is followed by every
+  backend, not by ROOT alone; a 4-d graph of one point is drawn. A range or size that is NaN or
+  infinite, a range that runs backwards and a negative marker size are refused, naming the setting;
+  a marker of size 0 is not drawn, only its label. A byte of a label that is no UTF-8 is shown as
+  "?", with a warning. `GPlotSink` counts the bins of a histogram by the finite values.
 - **dietrich: the data export is two backends, `PlotBackend::CSV` and `PlotBackend::NPZ`**, in
   place of `PlotBackend::DATA` with `setDataFormat()`. The CSV carries the manifest of the `.npz`
   as its first line (`# manifest.json: {...}`; the `# series` lines are gone) and quotes a column

@@ -45,6 +45,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace Gem::Dietrich {
@@ -64,6 +65,11 @@ struct PadSeries {
      * series that is no data (the frame of a pad without any)
      */
     std::optional<std::size_t> place;
+    /**
+     * the lowest and highest w of all points of a 4-d graph of which only the best are drawn
+     * (GPlotSpec::n_best): the scale of its markers; none for any other series
+     */
+    std::optional<std::pair<double, double>> w_range;
 };
 
 /******************************************************************************/
@@ -114,8 +120,9 @@ struct PlotDocument {
 [[nodiscard]] PlotDocument documentOf(const GDataLog &log);
 
 /**
- * @brief A document without the rows and markers that hold NaN or infinity, as a figure is drawn
- * from it; a warning names each series that loses some.
+ * @brief What a figure draws of a document: no rows and markers that hold NaN or infinity, of a 4-d
+ * graph only the points of best w it asks for (GPlotSpec::n_best), and no series with too few rows
+ * for its kind; a warning names each series that loses something, but for n_best.
  *
  * No plotting program draws such a point, and most fail on it: its number is no literal of a ROOT
  * macro or a Python script, a range or a triangulation that holds it is refused, and ROOT paints lines
@@ -123,8 +130,9 @@ struct PlotDocument {
  *
  * @param document The document
  * @return The document of the points that can be drawn; a line joins the neighbours of one left out. A
- *         series left with too few rows for its kind is left out as a whole, and a pad left without
- *         a series is an empty frame that says so
+ *         series with too few rows for its kind (none, for a 2-d graph none with a place on a
+ *         logarithmic axis, for a surface no three that form a triangle) is left out as a whole, whether it lost them or never had them, and a pad left
+ *         without a series is an empty frame that says so, or shows the pad's markers
  */
 [[nodiscard]] PlotDocument drawable(PlotDocument document);
 

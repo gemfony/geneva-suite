@@ -39,6 +39,7 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <memory>
 #include <regex>
 #include <string>
@@ -189,6 +190,28 @@ TEST_CASE(
     REQUIRE(std::regex_search(macro, m, th1d));
     CHECK(std::stod(m[2].str()) <= 1.);
     CHECK(std::stod(m[3].str()) > 7.);
+}
+
+TEST_CASE("a NaN in a column does not cost a histogram its bins", "[dietrich][record]") {
+    GRecordScratch const dir("gem_plot_sink_tests", "hist_nan");
+    GDataLog layout("Values", 1, 1);
+    GPlotSpec hist(PlotKind::HIST_1D);
+    hist.columns = {"n"};
+    layout.declareSeries(hist);
+    {
+        auto s = recorder().stream<double>(
+            "values",
+            {"n"},
+            WithTime::NONE,
+            GStreamOptions{.sinks = sinkList(std::make_unique<GPlotSink>(layout))}
+        );
+        for(double const v : {std::numeric_limits<double>::quiet_NaN(), 1., 2., 3., 4., 5.}) {
+            s.append(v);
+        }
+        s.close();
+    }
+    const std::string macro = Gem::Common::loadTextDataFromFile(dir / "values.C");
+    CHECK(macro.contains(R"("histD_0",5, 1, )")); // one bin per distinct value
 }
 
 TEST_CASE(

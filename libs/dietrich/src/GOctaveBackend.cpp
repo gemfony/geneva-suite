@@ -197,7 +197,8 @@ std::string_view octaveLineStyle(LineStyle line_style) {
 
 /**
  * @brief Octave's line specification of a style: its line in its style ("-", "--", ...) with "o"
- * for markers, or "o" alone (also for a style of neither, which drawStyleOf() never gives)
+ * for markers, or "o" alone (also for a style of neither, whose markers octaveColourArguments()
+ * switches off)
  */
 std::string octaveFormat(const GDrawStyle &style) {
     if(style.line) {
@@ -209,10 +210,11 @@ std::string octaveFormat(const GDrawStyle &style) {
 /**
  * @brief The arguments of a series' colours of its own: the line's colour (or, without a line, the
  * markers') as the series' 'Color', and the markers' outline where it differs from the line's;
- * empty for a series drawn in the colour Octave gives it
+ * empty for a series drawn in the colour Octave gives it. A series of neither line nor markers (a pad
+ * without a point to draw) gets no marker.
  */
 std::string octaveColourArguments(const GDrawStyle &style) {
-    std::string args;
+    std::string args = style.line or style.markers ? "" : ", 'Marker', 'none'";
     if(const auto colour = style.line ? style.line_colour : style.marker_colour;
        colour.has_value()) {
         args += ", 'Color', " + octaveColour(*colour);
