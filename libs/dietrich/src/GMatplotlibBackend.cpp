@@ -303,7 +303,8 @@ std::string mplLegend(const PlotPad &plot_pad, bool three_d) {
  * @brief Emit the matplotlib plotting call(s) for ONE series into the named Axes `ax`. The data are
  * written as inline Python list literals; `ax` is a 2-d Axes for a 2-d graph or a histogram, a 3-d Axes
  * for a 3-d or 4-d graph. `fig` is the figure name (used for the colour bar of GRAPH_4D and HIST_2D). All statements are emitted at
- * column 0 -- Python is whitespace-sensitive, so no indentation is applied.
+ * column 0 -- Python is whitespace-sensitive, so no indentation is applied. @p place is the series'
+ * place in a pad that holds several: 3-d points, which are red otherwise, then have its colour.
  */
 std::string
 // NOLINTNEXTLINE(readability-function-size) -- one switch over the plot kinds, each case the call that draws it
@@ -312,7 +313,8 @@ mplPlotCall(
     PlotKind k,
     const std::string &ax,
     const std::string &fig,
-    std::optional<std::size_t> exported
+    std::optional<std::size_t> exported,
+    std::optional<std::size_t> place
 ) {
     GClassicStream call;
     const std::string label = backslashEscape(p.spec.name);
@@ -398,10 +400,13 @@ mplPlotCall(
                      << ".get_zlim()[0], s=2, c=\"0.6\", zorder=1)" << '\n';
             }
             // Points (red, as ROOT draws them), a line through them, or a line alone.
+            const std::string colour =
+                style.line
+                    ? std::string{}
+                    : std::format(R"(, color="{}")", placeColour(place.value_or(1)).script.hex);
             call << "_a = " << ax << ".plot(" << column(0) << ", " << column(1) << ", " << column(2)
-                 << mplLineAndMarker(style) << (style.markers ? ", markersize=3" : "")
-                 << (style.line ? "" : ", color=\"red\"") << lineWidthArgument(p) << ", label=\""
-                 << label << "\", zorder=2)" << '\n'
+                 << mplLineAndMarker(style) << (style.markers ? ", markersize=3" : "") << colour
+                 << lineWidthArgument(p) << ", label=\"" << label << "\", zorder=2)" << '\n'
                  << "_c = _a[0].get_color()" << '\n';
         }
     } break;
@@ -435,6 +440,25 @@ mplPlotCall(
         break; // refused by scriptKindOf()
     }
     return call.str();
+}
+
+/**
+ * @brief The statements that take from the arrays of an export, which hold every row, the points of best
+ * w of each 4-d graph that asks for them (GPlotSpec::n_best), the best first, as drawable() does
+ */
+std::string mplBestRows(const PlotDocument &document) {
+    GClassicStream out;
+    for(const PlotPad &pad : document.pads) {
+        for(const PadSeries &p : pad.series) {
+            if(p.place.has_value() and p.spec.n_best.has_value()) {
+                const std::string array = std::format(R"(_data["series_{}"])", *p.place);
+                out << array << " = " << array << "[numpy.argsort("
+                    << (p.spec.small_w_large_marker.value_or(true) ? "" : "-") << array
+                    << "[:, 3], kind=\"stable\")[:" << *p.spec.n_best << "]]" << '\n';
+            }
+        }
+    }
+    return out.str();
 }
 
 } // anonymous namespace
@@ -488,6 +512,7 @@ std::string emitMatplotlib(const PlotDocument &document, ScriptData data) {
                << "_data = {k: v[numpy.isfinite(v).all(axis=1)] for k, v in _data.items()"
                   " if k.startswith(\"series_\")}"
                << '\n';
+        result << mplBestRows(document);
     }
     result << "import matplotlib" << '\n'
            << "matplotlib.use(\"Agg\")" << '\n'
@@ -546,12 +571,18 @@ std::string emitMatplotlib(const PlotDocument &document, ScriptData data) {
 
         // The primary series, then its overlays on the same Axes; the colour
         // each series is drawn in is kept for its legend sample.
-        result << "_colours = []" << '\n'
-               << mplPlotCall(p, k, "ax", "fig", exported(p)) << "_colours.append(_c)" << '\n';
-        for(const auto &sp : plot_pad.series | std::views::drop(1)) {
-            result
-                << mplPlotCall(sp, scriptKindOf(sp, MATPLOTLIB_BACKEND), "ax", "fig", exported(sp))
-                << "_colours.append(_c)" << '\n';
+        result << "_colours = []" << '\n';
+        const bool shared = plot_pad.series.size() > 1;
+        for(const auto &[pos, sp] : Gem::Common::enumerate(plot_pad.series)) {
+            const auto place = shared ? std::optional(static_cast<std::size_t>(pos)) : std::nullopt;
+            result << mplPlotCall(sp, k, "ax", "fig", exported(sp), place) << "_colours.append(_c)"
+                   << '\n';
+        }
+        if(shared and k == PlotKind::HIST_2D) {
+            // hist2d() sets the axes to the range of its own data: the last one's would remain
+            const PadRange range = rangeOf(plot_pad);
+            result << "ax.set_xlim(" << range.x.first << ", " << range.x.second << ")" << '\n'
+                   << "ax.set_ylim(" << range.y.first << ", " << range.y.second << ")" << '\n';
         }
         result << mplMarkers(plot_pad, three_d);
         result << mplLegend(plot_pad, three_d);

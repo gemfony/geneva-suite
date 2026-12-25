@@ -42,9 +42,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace Gem::Dietrich {
@@ -64,6 +66,11 @@ struct PadSeries {
      * series that is no data (the frame of a pad without any)
      */
     std::optional<std::size_t> place;
+    /**
+     * the lowest and highest w of all points of a 4-d graph of which only the best are drawn
+     * (GPlotSpec::n_best): the scale of its markers; none for any other series
+     */
+    std::optional<std::pair<double, double>> w_range;
 };
 
 /******************************************************************************/
@@ -78,6 +85,60 @@ struct PlotPad {
         return series.front();
     }
 };
+
+/******************************************************************************/
+/**
+ * What a pad has to show along its axes, so that all of its series and markers lie in one frame. An
+ * axis without anything to show has an empty span (infinity, -infinity).
+ */
+struct PadRange {
+    /** the lowest and the highest value along an axis */
+    using Span = std::pair<double, double>;
+    static constexpr Span NOTHING{
+        std::numeric_limits<double>::infinity(),
+        -std::numeric_limits<double>::infinity()
+    };
+    Span x = NOTHING; ///< along x
+    Span y = NOTHING; ///< along y (a 1-d histogram: its bin contents)
+    Span z = NOTHING; ///< along z, of 3-d and 4-d graphs
+    /** whether a logarithmic axis leaves out a value at or below 0 */
+    bool leaves_out = false;
+
+    bool operator==(const PadRange &) const = default;
+};
+
+/**
+ * @brief The range of a pad: the points of its graphs with their error bars, the bins of its
+ * histograms and, of a 1-d histogram, their contents from 0, the ranges of its functions (the values
+ * of a 1-d function are not known here: its plotting program computes them), and its markers; on a
+ * logarithmic axis of a 2-d pad nothing at or below 0. An axis on which everything lies at one value
+ * gets a span around it.
+ *
+ * @param pad The pad
+ * @param whole false: of its primary series alone, without markers
+ * @return The range
+ */
+[[nodiscard]] PadRange rangeOf(const PlotPad &pad, bool whole = true);
+
+/**
+ * @brief The span itself, or one around its value if it is empty
+ * @param span The lowest and the highest value
+ * @param log Whether the axis is logarithmic
+ * @return A span whose upper end lies above its lower end, in a distance a plotting program can draw
+ */
+[[nodiscard]] PadRange::Span opened(PadRange::Span span, bool log = false);
+
+/**
+ * @brief The range of a histogram's axis as ROOT needs it: its fixed range, or that of its data from the
+ * smallest value to one bin width above the largest, since ROOT's upper edge is exclusive -- a range
+ * that ended at the largest value would put every entry equal to it into the overflow bin, which is
+ * not drawn. One value alone gets a range around it (opened()).
+ *
+ * @param s The histogram, with data
+ * @param y Whether the y axis of a 2-d histogram is asked for
+ * @return The lower and the upper edge
+ */
+[[nodiscard]] PadRange::Span binnedRange(const PadSeries &s, bool y = false);
 
 /******************************************************************************/
 /** @brief The indentation of a ROOT macro's or gnuplot script's lines */
@@ -114,8 +175,9 @@ struct PlotDocument {
 [[nodiscard]] PlotDocument documentOf(const GDataLog &log);
 
 /**
- * @brief A document without the rows and markers that hold NaN or infinity, as a figure is drawn
- * from it; a warning names each series that loses some.
+ * @brief What a figure draws of a document: no rows and markers that hold NaN or infinity, of a 4-d
+ * graph only the points of best w it asks for (GPlotSpec::n_best), and no series with too few rows
+ * for its kind; a warning names each series that loses something, but for n_best.
  *
  * No plotting program draws such a point, and most fail on it: its number is no literal of a ROOT
  * macro or a Python script, a range or a triangulation that holds it is refused, and ROOT paints lines
@@ -123,8 +185,9 @@ struct PlotDocument {
  *
  * @param document The document
  * @return The document of the points that can be drawn; a line joins the neighbours of one left out. A
- *         series left with too few rows for its kind is left out as a whole, and a pad left without
- *         a series is an empty frame that says so
+ *         series with too few rows for its kind (none, for a 2-d graph none with a place on a
+ *         logarithmic axis, for a surface no three that form a triangle) is left out as a whole, whether it lost them or never had them, and a pad left
+ *         without a series is an empty frame that says so, or shows the pad's markers
  */
 [[nodiscard]] PlotDocument drawable(PlotDocument document);
 

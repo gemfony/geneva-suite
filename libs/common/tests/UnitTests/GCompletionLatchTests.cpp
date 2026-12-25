@@ -197,3 +197,12 @@ TEST_CASE("GCompletionLatch: a count_down beyond the armed count is refused", "[
     CHECK_THROWS_AS(never_armed.count_down(), Gem::Common::GException);
     CHECK(never_armed.remaining() == 0);
 }
+
+TEST_CASE("GCompletionLatch: the longest limit waits for the completion", "[common][latch]") {
+    auto const latch = std::make_shared<GCompletionLatch>(1);
+    std::jthread const worker([latch] {
+        std::this_thread::sleep_for(50ms);
+        latch->count_down();
+    });
+    CHECK(latch->wait_for(std::chrono::hours::max()));
+}

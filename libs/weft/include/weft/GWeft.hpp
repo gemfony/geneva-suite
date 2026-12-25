@@ -52,14 +52,15 @@
  *     @ref Gem::Weft::GJsonIArchive);
  *   - numbers in little-endian byte order for any binary format
  *     (@ref Gem::Weft::appendLittleEndian, @ref Gem::Weft::readLittleEndian);
+ *   - whether a text is valid UTF-8 (@ref Gem::Weft::isUtf8, @ref Gem::Weft::forEachUtf8);
  *   - pointers to a polymorphic hierarchy, archived as the dynamic type of the object
  *     through the registry of its hierarchy (@ref Gem::Weft::GPolymorphicRegistryT,
  *     @ref GEM_REGISTER_ARCHIVABLE);
  *   - its own tiny error facility (@ref Gem::Weft::GWeftException).
  *
  * Weft depends on nothing beyond the C++23 standard library, Boost.JSON for the
- * JSON codec and Boost.Core (header-only) for the readable type names in the
- * registry's messages, so it can be reused outside Geneva. This umbrella
+ * JSON codec, Boost.Core (header-only) for the readable type names in the
+ * registry's messages and Boost.Locale's header for UTF-8, so it can be reused outside Geneva. This umbrella
  * header pulls in the whole public surface.
  */
 
@@ -71,6 +72,7 @@
 #include "weft/GJsonArchive.hpp"
 #include "weft/GPolymorphicRegistryT.hpp"
 #include "weft/GTemplateInstance.hpp"
+#include "weft/GUtf8.hpp"
 #include "weft/GWeftError.hpp"
 
 namespace Gem::Weft {
@@ -80,8 +82,9 @@ namespace Gem::Weft {
  * @brief Returns the Weft library version as a human-readable string, a view of a
  * string literal (valid for the whole run of the program).
  *
- * The library's sources are this function and the hexadecimal text of a @c long
- * @c double for a standard library without an exact @c std::to_chars; the codecs
+ * The library's sources are this function, the hexadecimal text of a @c long
+ * @c double for a standard library without an exact @c std::to_chars, and the JSON
+ * form of a text that is no UTF-8; the codecs
  * and the registry are header-only templates.
  */
 [[nodiscard]] std::string_view version();

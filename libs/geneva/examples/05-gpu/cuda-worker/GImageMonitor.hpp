@@ -195,7 +195,7 @@ public:
 private:
     /**
      * @brief Waits for the end of the task at @p position and reports the exception it ended with, if
-     * any. The task leaves the list first: a report that fails (a log target may throw) leaves no
+     * any. The task leaves the list first: a report that fails (out of memory, say) leaves no
      * collected task behind.
      */
     void collect(std::size_t position) {

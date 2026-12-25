@@ -46,6 +46,7 @@
 
 // Geneva headers go here
 #include "common/concurrency/GQueueCommon.hpp" // for the MPMCQueue concept (documentation/checking)
+#include "common/concurrency/GWaitLimit.hpp"
 
 namespace Gem::Common::Concurrency {
 
@@ -241,7 +242,7 @@ public:
      * @tparam rep_type The std::chrono::duration tick representation of the timeout
      * @tparam period_type The std::chrono::duration period of the timeout
      * @param item The item to add (forwarded into a ring slot)
-     * @param timeout Maximum time to wait for a free slot
+     * @param timeout Maximum time to wait for a free slot (see waitLimit())
      * @return true if the item was added, false on timeout or close
      */
     template <typename U, typename rep_type, typename period_type>
@@ -251,7 +252,7 @@ public:
         if(closed_.load(std::memory_order_acquire)) {
             return false;
         }
-        if(not free_.try_acquire_for(timeout)) {
+        if(not free_.try_acquire_for(waitLimit(timeout))) {
             return false; // timed out with no space
         }
         return store_at_tail_(std::forward<U>(item));
@@ -289,13 +290,13 @@ public:
      *
      * @tparam rep_type The std::chrono::duration tick representation of the timeout
      * @tparam period_type The std::chrono::duration period of the timeout
-     * @param timeout Maximum time to wait for an item
+     * @param timeout Maximum time to wait for an item (see waitLimit())
      * @return The head item, or std::nullopt on timeout or closed-and-empty
      */
     template <typename rep_type, typename period_type>
     [[nodiscard]] std::optional<T>
     pop_wait(std::chrono::duration<rep_type, period_type> const &timeout) {
-        if(items_.try_acquire_for(timeout)) {
+        if(items_.try_acquire_for(waitLimit(timeout))) {
             return take_after_permit_();
         }
         return std::nullopt; // timed out with no item
@@ -414,7 +415,8 @@ private:
      * @brief Moves out and destroys the head item. Precondition: the caller has already acquired one
      *  items_ permit. Until close() a permit stands for a live item at the head (permits == live
      *  items); after it, a permit may be the one close() released, and when no item is left the
-     *  permit is passed on to the next waiting consumer and the queue reports its end.
+     *  permit is passed on to the next waiting consumer and the queue reports its end. An item whose
+     *  move throws stays at the head for the next pop, as in the deque backend.
      * @return The moved-out head item, or std::nullopt if the queue is closed and empty
      */
     [[nodiscard]] std::optional<T> take_after_permit_() {
@@ -427,7 +429,13 @@ private:
             }
             // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access): the slot's element is managed by hand
             T &slot = ring_[head_].value;
-            result.emplace(std::move(slot));
+            try {
+                result.emplace(std::move(slot));
+            }
+            catch(...) {
+                items_.release(); // the item stays at the head, and its permit with it
+                throw;
+            }
             // NOLINTNEXTLINE(bugprone-use-after-move): the moved-from element is destroyed, as it must be
             slot.~T();
             head_ = next_index(head_);

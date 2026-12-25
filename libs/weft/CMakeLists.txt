@@ -30,7 +30,7 @@
 # Orchestrator for Weft, the standalone serialization engine and foundation layer
 # of the Geneva library collection. Weft depends on nothing from Geneva (common
 # depends on Weft, not the other way round); externally it links only Boost.JSON
-# (Boost.Core and Boost.System it uses header-only), so it can be reused in other
+# (Boost.Core, Boost.Locale's utf.hpp and Boost.System it uses header-only), so it can be reused in other
 # projects.
 #
 # Layout:
@@ -43,9 +43,11 @@
 #     GPolymorphicRegistryT.hpp          the registry of the polymorphic types of a hierarchy
 #     GArchivePolymorphic.hpp            archiving pointers to a hierarchy, GEM_REGISTER_ARCHIVABLE
 #     GTemplateInstance.hpp              whether a type is a specialization of a class template
+#     GUtf8.hpp                          whether a text is valid UTF-8
 #     GWeftError.hpp                     dependency-free error facility
 #   weft/src/GWeft.cpp                 the library version
-#   weft/src/GJsonArchive.cpp          a long double as hex text (no exact std::to_chars)
+#   weft/src/GJsonArchive.cpp          a long double as hex text (no exact std::to_chars), a text
+#                                      that is no UTF-8
 #   weft/tests/                        UnitTests (Catch2) and CompileFail checks
 #   weft/examples/                     standalone usage examples, each also a test
 #

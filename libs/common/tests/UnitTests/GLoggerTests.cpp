@@ -790,3 +790,39 @@ TEST_CASE("GLogger::toStdOut / toStdErr write the message unchanged", "[common][
     CHECK(out == "to standard output\n");
     CHECK(err == "to standard error\n");
 }
+
+// ---------------------------------------------------------------------------
+// A target that throws: its message goes to std::cerr, the other targets get theirs, and the caller of
+// the logger notices nothing (in a pool's worker the exception would end the process)
+
+namespace {
+/** A target that cannot write */
+class GThrowingTarget : public GBaseLogTarget {
+public:
+    void
+    log(std::string const & /*message*/,
+        LogType /*severity*/,
+        std::string const & /*source*/) const override {
+        throw std::runtime_error("the disk is full");
+    }
+};
+} // namespace
+
+TEST_CASE("GLogger: a target that throws disturbs neither caller nor targets", "[common][logger]") {
+    GCapturedStream const err(std::cerr);
+    GLogger logger;
+    SECTION("a registered target") {
+        auto const after = std::make_shared<GCapturedLog>();
+        logger.addLogTarget(std::make_shared<GThrowingTarget>());
+        logger.addLogTarget(after);
+        CHECK_NOTHROW(logger.log("the message", LogType::ERROR_REPORT));
+        CHECK_NOTHROW(logger.logWithSource("another", "module", LogType::LOGGING));
+        CHECK(after->messages() == std::vector<std::string>{"the message", "[module] another"});
+    }
+    SECTION("the default target") {
+        logger.setDefaultLogTarget(std::make_shared<GThrowingTarget>());
+        CHECK_NOTHROW(logger.log("the message", LogType::LOGGING));
+    }
+    CHECK(err.text().contains("the disk is full"));
+    CHECK(err.text().contains("the message"));
+}

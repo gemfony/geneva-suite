@@ -46,6 +46,7 @@
 #include "common/GChecks.hpp"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -225,10 +226,18 @@ inline void warnPadOverflow(
  * @brief Emit one numeric column as a bracketed, comma-separated list literal `[v0, v1, ...]` --
  * the shared shape of a Python list and an Octave row vector. It is how std::format writes a range:
  * a floating-point value as the shortest text that reads back as the same value, independent of
- * the locale; a whole number (the values of an integer histogram) without a decimal point.
+ * the locale; a whole number (the values of an integer histogram) without a decimal point, but for
+ * one beyond 64 bits: Python would read it as an integer of its own that numpy has no number type for.
  */
 inline std::string bracketedRow(const std::vector<double> &col) {
-    return std::format("{}", col);
+    std::string out = "[";
+    for(const double v : col) {
+        const std::string text = std::format("{}", v);
+        out += out.size() > 1 ? ", " : "";
+        out += text;
+        out += std::abs(v) >= 0x1p63 and text.find_first_of(".e") == std::string::npos ? ".0" : "";
+    }
+    return out + "]";
 }
 
 /**
@@ -341,6 +350,34 @@ inline ScriptColour scriptColour(Color c) {
         return {.hex = "#6600cc", .rgb = {.4, 0., .8}};
     }
     return {.hex = "#000000", .rgb = {0., 0., 0.}};
+}
+
+/** @brief The colour of a place in a pad, for ROOT and for the script backends */
+struct PlaceColour {
+    int root = 0;          ///< ROOT's colour index
+    ScriptColour script{}; ///< the same colour for the script backends
+};
+
+/**
+ * @brief The colour of the n-th series of a pad that holds several: the primary series is series 0, its
+ * overlays follow. ROOT draws every series of a kind in one colour unless it is told otherwise; the
+ * script backends use it for what their programs draw in one colour (3-d points, Octave's histograms).
+ *
+ * @param place The position of the series in its pad
+ * @return The colour
+ */
+inline const PlaceColour &placeColour(std::size_t place) {
+    static constexpr std::array<PlaceColour, 8> COLOURS{{
+        {.root = 4, .script = {.hex = "#0000ff", .rgb = {0., 0., 1.}}},
+        {.root = 2, .script = {.hex = "#ff0000", .rgb = {1., 0., 0.}}},
+        {.root = 8, .script = {.hex = "#59d354", .rgb = {.35, .83, .33}}},
+        {.root = 6, .script = {.hex = "#ff00ff", .rgb = {1., 0., 1.}}},
+        {.root = 7, .script = {.hex = "#00ffff", .rgb = {0., 1., 1.}}},
+        {.root = 9, .script = {.hex = "#5954d8", .rgb = {.35, .33, .85}}},
+        {.root = 28, .script = {.hex = "#876656", .rgb = {.53, .4, .34}}},
+        {.root = 1, .script = {.hex = "#000000", .rgb = {0., 0., 0.}}},
+    }};
+    return COLOURS.at(place % COLOURS.size());
 }
 
 /**

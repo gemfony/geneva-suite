@@ -52,7 +52,8 @@ namespace Gem::Common::Record {
  * object per row, its members the columns in column order, so the types are kept: integers and
  * floating-point values as numbers (a floating-point value in the shortest form that reads back as
  * the same value; one that is not finite as null, since JSON has no such numbers), a bool as true
- * or false, a text as a string, a time stamp as a string in ISO 8601, in UTC.
+ * or false, a text as a string (one that is not UTF-8 is taken as Latin-1, since JSON is UTF-8), a
+ * time stamp as a string in ISO 8601, in UTC.
  */
 class GJsonLinesSink final : public GFileSink {
 protected:

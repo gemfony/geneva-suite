@@ -45,6 +45,9 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-EnumNameTableUsesNameTwice SOURCE Enu
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-FileEnumWithoutNames SOURCE FileEnumWithoutNames.cpp
 	LIBRARIES ${COMMON_LIBNAME}
 	EXPECT "written by name: give it a name table.*read by name: give it a name table|read by name: give it a name table.*written by name: give it a name table")
+GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-FileParameterOfChar SOURCE FileParameterOfChar.cpp
+	LIBRARIES ${COMMON_LIBNAME}
+	EXPECT "A char cannot be a parameter of a configuration file")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-PriorityQueueBestIsReadOnly SOURCE PriorityQueueBestIsReadOnly.cpp
 	LIBRARIES ${COMMON_LIBNAME}
 	EXPECT "setValue.* has type 'const GItem'|const GItem.* argument discards qualifiers")

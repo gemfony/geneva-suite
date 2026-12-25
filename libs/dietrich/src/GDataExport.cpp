@@ -144,9 +144,13 @@ std::string emitCsv(const std::vector<DataSeries> &series, const boost::json::ob
         }
         first = false;
 
-        // Column-name header row, each name quoted where RFC 4180 needs it.
-        out << (s.spec.columns | std::views::transform(Gem::Common::Record::csvField) |
-                std::views::join_with(',') | std::ranges::to<std::string>())
+        // Column-name header row, each name quoted where RFC 4180 needs it, and an empty one: the
+        // only column's would leave a blank line, which ends a section.
+        const auto header = [](const std::string &name) {
+            return name.empty() ? std::string(R"("")") : Gem::Common::Record::csvField(name);
+        };
+        out << (s.spec.columns | std::views::transform(header) | std::views::join_with(',') |
+                std::ranges::to<std::string>())
             << '\n';
 
         // Data rows, at full precision; a whole number (an integer histogram's) without a point.

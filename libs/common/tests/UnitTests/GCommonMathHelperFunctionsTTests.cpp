@@ -1129,3 +1129,32 @@ TEST_CASE("evenlySpaced: fewer than two values are refused", "[common][math][eve
     CHECK_THROWS_AS(Gem::Common::evenlySpaced<double>(1, 0., 1.), Gem::Common::GException);
     CHECK_THROWS_AS(Gem::Common::evenlySpaced<double>(0, 0., 1.), Gem::Common::GException);
 }
+
+TEST_CASE("evenlySpaced: 64-bit integers keep both ends and the interval", "[common][math]") {
+    using Gem::Common::evenlySpaced;
+    using Gem::Common::evenlySpacedAt;
+    using signed_limits = std::numeric_limits<std::int64_t>;
+    constexpr auto U_MAX = std::numeric_limits<std::uint64_t>::max();
+    auto const whole = evenlySpaced<std::int64_t>(5, signed_limits::min(), signed_limits::max());
+    CHECK(whole.front() == signed_limits::min());
+    CHECK(whole[2] == 0);
+    CHECK(whole.back() == signed_limits::max());
+    CHECK(std::ranges::is_sorted(whole));
+    CHECK(
+        evenlySpaced<std::uint64_t>(3, 0, U_MAX) ==
+        std::vector<std::uint64_t>{0, std::uint64_t{1} << 63U, U_MAX}
+    );
+    CHECK(
+        evenlySpaced<std::uint64_t>(3, U_MAX, 0) ==
+        std::vector<std::uint64_t>{U_MAX, std::uint64_t{1} << 63U, 0}
+    );
+
+    // Beyond 2^53 a double cannot hold the ends: no value may lie outside of them
+    constexpr std::int64_t LOWER = 9'007'199'254'740'993; // 2^53 + 1
+    for(std::int64_t const value : evenlySpaced<std::int64_t>(9, LOWER, LOWER + 2)) {
+        CHECK(value >= LOWER);
+        CHECK(value <= LOWER + 2);
+    }
+    CHECK(evenlySpacedAt<std::int64_t>(9, LOWER, LOWER + 2, 0) == LOWER);
+    CHECK(evenlySpacedAt<std::int64_t>(9, LOWER, LOWER + 2, 8) == LOWER + 2);
+}

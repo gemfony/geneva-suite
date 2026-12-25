@@ -37,6 +37,7 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <array>
@@ -1908,6 +1909,50 @@ TEST_CASE(
 
     GCommandLine with_value({"--client=true"});
     CHECK_THROWS_AS(gpb.parseCommandLine(with_value.argc(), with_value.argv()), GCommandLineError);
+}
+
+// A word that belongs to no option must not be skipped: the run would go on with other settings than
+// those typed (a flag given "false" would be set)
+TEST_CASE(
+    "GParserBuilder::parseCommandLine: a word that belongs to no option is refused",
+    "[common][parser-builder]"
+) {
+    struct Case {
+        std::vector<std::string> words;
+        std::string word;  // the word the message names
+        std::string place; // the option before it
+    };
+    auto const c = GENERATE(
+        Case{{"--client", "false"}, "\"false\"", "after --client"},
+        Case{{"--pop", "500", "600"}, "\"600\"", "after --pop"},
+        Case{{"--start", "1", "2", "3"}, "\"2\"", "after --start"},
+        Case{{"pop=500"}, "\"pop=500\"", ""},
+        Case{{"--pop=7", "--", "--client"}, "\"--client\"", "after --pop"}
+    );
+    CAPTURE(c.words);
+
+    GParserBuilder gpb;
+    bool client = false;
+    int pop = 0;
+    std::vector<double> start;
+    gpb.registerCLFlag("client", client, "run as a client");
+    gpb.registerCLParameter<int>("pop", pop, 100, "the size of the population");
+    gpb.registerCLRepeatableParameter("start", start, "a start value");
+
+    GCommandLine args(c.words);
+    // The early parse, for which options are missing, goes on ignoring such words
+    CHECK_NOTHROW(gpb.parseKnownOptions(args.argc(), args.argv()));
+    try {
+        gpb.parseCommandLine(args.argc(), args.argv());
+        FAIL("the command line was accepted");
+    }
+    catch(GCommandLineError const &e) {
+        std::string const what = e.what();
+        CAPTURE(what);
+        CHECK(what.contains(c.word));
+        CHECK(what.contains(c.place));
+        CHECK(e.usage().contains("--pop"));
+    }
 }
 
 TEST_CASE(

@@ -28,11 +28,15 @@
  ********************************************************************************/
 
 #include "weft/GJsonArchive.hpp"
+#include "weft/GUtf8.hpp"
 
 // Standard headers go here
+#include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <format>
 #include <ios>
 #include <limits>
 #include <locale>
@@ -192,6 +196,63 @@ bool Detail::longDoubleFromHex(std::string_view text, long double &v) {
     }
     v = negative ? -value : value;
     return true;
+}
+
+/******************************************************************************/
+/**
+ * A text that is no UTF-8 as a text that is, readable for a person (GJsonArchive.hpp): its characters
+ * stay, each byte that belongs to none becomes "\\x" and two hexadecimal digits, each backslash two.
+ *
+ * @param text The text
+ * @return The escaped text; none if @p text is UTF-8 and needs none of this
+ */
+std::optional<std::string> Detail::escapeNotUtf8(std::string_view text) {
+    if(isUtf8(text)) {
+        return std::nullopt;
+    }
+    std::string escaped;
+    forEachUtf8(text, [&escaped](std::string_view piece, bool valid) {
+        if(valid) {
+            escaped.append(piece == "\\" ? "\\\\" : piece);
+        }
+        else {
+            escaped += std::format("\\x{:02x}", static_cast<unsigned char>(piece.front()));
+        }
+    });
+    return escaped;
+}
+
+/******************************************************************************/
+/**
+ * Reads a text back from what escapeNotUtf8() made of it.
+ *
+ * @param escaped The escaped text
+ * @return The text; none if a backslash begins neither of the two forms
+ */
+std::optional<std::string> Detail::unescapeNotUtf8(std::string_view escaped) {
+    std::string text;
+    while(not escaped.empty()) {
+        const std::size_t plain = std::min(escaped.find('\\'), escaped.size());
+        text.append(escaped.substr(0, plain));
+        escaped.remove_prefix(plain);
+        if(escaped.starts_with("\\\\")) {
+            text += '\\';
+            escaped.remove_prefix(2);
+        }
+        else if(escaped.starts_with("\\x") && escaped.size() >= 4) {
+            unsigned char byte = 0;
+            const char *const end = escaped.data() + 4;
+            if(const auto r = std::from_chars(escaped.data() + 2, end, byte, 16); r.ptr != end) {
+                return std::nullopt;
+            }
+            text += static_cast<char>(byte);
+            escaped.remove_prefix(4);
+        }
+        else if(not escaped.empty()) {
+            return std::nullopt;
+        }
+    }
+    return text;
 }
 
 /******************************************************************************/

@@ -423,3 +423,17 @@ TEST_CASE(
     CHECK(s.get("a").value().value == 2);
     CHECK(s.get("b").value().value == 3);
 }
+
+TEST_CASE(
+    "GThreadSafeKeyedStoreT: waitUntilEmpty waits with the longest limit",
+    "[common][keyed-store][concurrency]"
+) {
+    using namespace std::chrono_literals;
+    Store s;
+    s.set("a", 1);
+    std::jthread const remover([&s] {
+        std::this_thread::sleep_for(50ms);
+        s.clear();
+    });
+    CHECK(s.waitUntilEmpty(std::chrono::hours::max()));
+}

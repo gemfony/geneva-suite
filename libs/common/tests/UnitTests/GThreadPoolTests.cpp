@@ -832,3 +832,39 @@ TEST_CASE(
     CHECK(on_waiting_thread);
     CHECK(std::ranges::is_sorted(open_seen, std::ranges::greater{}));
 }
+
+/******************************************************************************/
+// The elements work on items and per_item of the caller, which are gone once the call has returned
+
+TEST_CASE(
+    "GThreadPool blocking_for_each: an exception of while_waiting waits for the elements that run",
+    "[common][thread-pool]"
+) {
+    GThreadPool pool(2);
+    std::vector<int> items(20);
+    std::atomic<int> begun{0};
+    std::atomic<int> ended{0};
+    int calls = 0;
+    CHECK_THROWS_AS(
+        pool.blocking_for_each(
+            std::span<int>(items),
+            [&](int &) {
+                begun.fetch_add(1);
+                std::this_thread::sleep_for(50ms);
+                ended.fetch_add(1);
+            },
+            [&calls](std::size_t) {
+                if(++calls == 2) {
+                    throw std::runtime_error("the report fails");
+                }
+                return 20ms;
+            }
+        ),
+        std::runtime_error
+    );
+    int const begun_then = begun.load();
+    CHECK(ended.load() == begun_then);
+    CHECK(begun_then < 20);
+    pool.wait();
+    CHECK(begun.load() == begun_then); // no further element was begun
+}
