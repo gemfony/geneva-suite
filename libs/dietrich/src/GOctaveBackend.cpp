@@ -335,10 +335,14 @@ std::string octPlotCall(const PadSeries &p, PlotKind k, std::optional<std::size_
                         "'MarkerSize', 4);"
                      << '\n';
             }
-            // Points (red, as ROOT draws them), a line through them, or a line alone.
+            // Points (in their own colour or that of their place, as ROOT draws them), a line through
+            // them, or a line alone.
+            std::string colour = octaveColourArguments(style);
+            if(colour.empty() and not style.line) {
+                colour = ", 'Color', " + place_colour(place.value_or(1));
+            }
             call << "h_ = plot3(" << bracketedRow(cols[0]) << ", " << bracketedRow(cols[1]) << ", "
-                 << bracketedRow(cols[2]) << ", '" << octaveFormat(style) << "'"
-                 << (style.line ? std::string{} : ", 'Color', " + place_colour(place.value_or(1)))
+                 << bracketedRow(cols[2]) << ", '" << octaveFormat(style) << "'" << colour
                  << (style.markers ? ", 'MarkerSize', 3" : "") << lineWidthArgument(p) << ");"
                  << '\n'
                  << "c_ = get(h_, 'Color');"

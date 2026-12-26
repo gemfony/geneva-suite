@@ -1176,9 +1176,11 @@ std::string graph3DCurve(
     }
     // The legend's sample of a curve: the graph's markers and the poly-line's line, in an
     // object of its own that is never drawn, so that the drawn objects stay as they are.
-    out << '\n'
-        << indent << lines << "->SetLineWidth(3);" << '\n'
-        << indent << lines << "->Draw();" << '\n'
+    out << '\n' << indent << lines << "->SetLineWidth(3);" << '\n';
+    if(const auto colour = s.series->style.line_colour; colour.has_value()) {
+        out << indent << lines << "->SetLineColor(" << std::to_underlying(*colour) << ");" << '\n';
+    }
+    out << indent << lines << "->Draw();" << '\n'
         << indent << "TGraph *" << sample << " = new TGraph();" << '\n'
         << indent << sample << "->SetMarkerStyle(" << graph << "->GetMarkerStyle());" << '\n'
         << indent << sample << "->SetMarkerSize(" << graph << "->GetMarkerSize());" << '\n'
@@ -1201,6 +1203,7 @@ std::string graph3DFooter(const RootSeries &s, const std::string &indent) {
     const std::string graph = "graph_" + suffixOf(s);
     const std::size_t n = pointsOf(s);
     const bool shadow = s.spec.floor_shadow.value_or(false);
+    const std::optional<Color> marker_colour = s.series->style.marker_colour;
     // Every TGraph2D is born with the name "Graph2D" and filed under it in the current directory: a
     // second one in the macro would replace the first there (ROOT warns of a leak). A name of its
     // own avoids that.
@@ -1209,7 +1212,9 @@ std::string graph3DFooter(const RootSeries &s, const std::string &indent) {
         << indent << graph << "->SetName(\"" << graph << "\");" << '\n'
         << indent << graph << "->SetMarkerStyle(20);" << '\n'
         << indent << graph << "->SetMarkerSize(1);" << '\n'
-        << indent << graph << "->SetMarkerColor(" << placeColour(placeOf(s).value_or(1)).root
+        << indent << graph << "->SetMarkerColor("
+        << (marker_colour.has_value() ? std::to_underlying(*marker_colour)
+                                      : placeColour(placeOf(s).value_or(1)).root)
         << ");" << '\n';
     // The grid a surface, colour map or contour is interpolated onto (ROOT's default: 40 x 40).
     if(s.spec.n_bins_x.has_value()) {

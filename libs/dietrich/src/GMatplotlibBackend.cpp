@@ -396,11 +396,12 @@ mplPlotCall(
                 call << ax << ".scatter(" << column(0) << ", " << column(1) << ", zs=" << ax
                      << ".get_zlim()[0], s=2, c=\"0.6\", zorder=1)" << '\n';
             }
-            // Points (red, as ROOT draws them), a line through them, or a line alone.
-            const std::string colour =
-                style.line
-                    ? std::string{}
-                    : std::format(R"(, color="{}")", placeColour(place.value_or(1)).script.hex);
+            // Points (in their own colour or that of their place, as ROOT draws them), a line through
+            // them, or a line alone.
+            std::string colour = mplColourArguments(style);
+            if(colour.empty() and not style.line) {
+                colour = std::format(R"(, color="{}")", placeColour(place.value_or(1)).script.hex);
+            }
             call << "_a = " << ax << ".plot(" << column(0) << ", " << column(1) << ", " << column(2)
                  << mplLineAndMarker(style) << (style.markers ? ", markersize=3" : "") << colour
                  << lineWidthArgument(p) << ", label=\"" << label << "\", zorder=2)" << '\n'

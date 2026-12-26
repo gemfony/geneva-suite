@@ -236,12 +236,13 @@ struct GPlotSpec {
     std::optional<LineStyle> line_style;
 
     /**
-     * 2-d graphs and 1-d functions: the colour of the line and of the error bars (absent: the colour
-     * of the series' place in its pad, as the backend gives it)
+     * Graphs and 1-d functions: the colour of the line and of the error bars (absent: the colour of
+     * the series' place in its pad, as the backend gives it; ROOT draws the line of a 3-d graph in
+     * black then). A 3-d graph drawn as a surface or a colour map takes its colours from that map
      */
     std::optional<Color> line_colour;
 
-    /// 2-d graphs and 1-d functions: the colour of the markers (absent: line_colour, if that is set)
+    /// Graphs and 1-d functions: the colour of the markers (absent: line_colour, if that is set)
     std::optional<Color> marker_colour;
 
     std::optional<bool>
@@ -580,7 +581,8 @@ struct GDrawStyle {
     if(style.line and two_d_line) {
         style.line_style = spec.line_style.value_or(LineStyle::STRAIGHT);
     }
-    if(two_d_line) {
+    // A surface or a colour map takes its colours from the map
+    if(two_d_line or (spec.kind == PlotKind::GRAPH_3D and not style.colour_map)) {
         style.line_colour = spec.line_colour;
         style.marker_colour =
             spec.marker_colour.has_value() ? spec.marker_colour : spec.line_colour;

@@ -451,6 +451,7 @@ bool runShowcase(Showcase const &s) {
     GPlotSpec path(PlotKind::GRAPH_3D);
     path.plot_mode = GraphPlotMode::CURVE; // a line through the points, in the box's frame
     path.name = "best position known so far";
+    path.line_colour = Color::BLACK; // its markers too: no colour of the map is as dark
     path.columns = {"x", "y", "z"};
     const auto path_id = log.overlaySeries(landscape_id, path);
     //! [dietrich-projection#2]

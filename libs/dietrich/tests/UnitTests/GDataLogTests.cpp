@@ -3141,17 +3141,51 @@ TEST_CASE("A colour of a series' own reaches every backend and the legend", "[pl
         CHECK(drawStyleOf(pad(true).front().spec).marker_colour == Color::ORANGE);
     }
 
-    SECTION("a kind without a 2-d line refuses the colours, naming them") {
+    SECTION("a 3-d path takes its colours in every backend") {
+        GPlotSpec path = specOf(PlotKind::GRAPH_3D);
+        path.name = "path";
+        path.plot_mode = GraphPlotMode::CURVE;
+        const auto drawn = [&path](PlotBackend backend) {
+            const std::vector<std::vector<double>> rows{{1., 2., 3.}, {2., 3., 4.}, {3., 5., 4.}};
+            GPlotSpec cloud = specOf(PlotKind::GRAPH_3D);
+            cloud.name = "cloud";
+            return render({Series{cloud, rows}, Series{path, rows}}, backend);
+        };
+        // Without colours of its own: ROOT's black line, the markers in the colour of its place
+        const std::string plain = drawn(PlotBackend::ROOT);
+        CHECK(plain.contains("lines_graph__0_0->SetLineWidth(3);\n"));
+        CHECK_FALSE(plain.contains("lines_graph__0_0->SetLineColor"));
+
+        path.line_colour = Color::BLACK; // the markers follow the line
+        const std::string root = drawn(PlotBackend::ROOT);
+        CHECK(root.contains("lines_graph__0_0->SetLineColor(1);\n"));
+        CHECK(root.contains("graph__0_0->SetMarkerColor(1);\n"));
+        CHECK_FALSE(root.contains("graph__0->SetMarkerColor(1);\n"));
+
+        path.line_colour = Color::BROWN;
+        path.marker_colour = Color::VIOLET;
+        const std::string both = drawn(PlotBackend::ROOT);
+        CHECK(both.contains("lines_graph__0_0->SetLineColor(803);\n"));
+        CHECK(both.contains("graph__0_0->SetMarkerColor(882);\n"));
+        // The legend's sample is copied from the drawn objects
+        CHECK(both.contains("SetLineColor(lines_graph__0_0->GetLineColor());"));
+
+        CHECK(drawn(PlotBackend::GNUPLOT).contains("linecolor rgb"));
+        CHECK(drawn(PlotBackend::MATPLOTLIB).contains(R"(markerfacecolor="#6600cc")"));
+        CHECK(drawn(PlotBackend::OCTAVE).contains("'MarkerEdgeColor', [0.4 0 0.8]"));
+    }
+
+    SECTION("a kind without a line of its own refuses the colours, naming them") {
         GPlotSpec histogram = histogramOf(PlotKind::HIST_1D, 4);
         histogram.line_colour = Color::RED;
         CHECK_THROWS_WITH(
             render({Series{histogram, {{1.}, {2.}}}}, PlotBackend::ROOT),
             Catch::Matchers::ContainsSubstring("\"line_colour\"")
         );
-        GPlotSpec points = specOf(PlotKind::GRAPH_3D);
+        GPlotSpec points = specOf(PlotKind::GRAPH_4D);
         points.marker_colour = Color::RED;
         CHECK_THROWS_WITH(
-            render({Series{points, {{1., 2., 3.}, {2., 3., 4.}}}}, PlotBackend::ROOT),
+            render({Series{points, {{1., 2., 3., 4.}, {2., 3., 4., 5.}}}}, PlotBackend::ROOT),
             Catch::Matchers::ContainsSubstring("\"marker_colour\"")
         );
     }
