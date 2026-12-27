@@ -1,15 +1,16 @@
 Credits
 -------
 
-Many people have helped Geneva with code, ports, suggestions, bug reports and joint
+Numerous people have helped Geneva with code, ports, suggestions, bug reports and joint
 projects. We thank them warmly:
 
-  Prof. Dr. Matthias Lutz and Dr. Kilian Schwarz (GSI Darmstadt) and Johannes H. Weber,
-  for the collaboration on large optimizations in theoretical particle physics;
+  Prof. Dr. Matthias Lutz, Dr. Kilian Schwarz, Jonas Wessner and Johannes H. Weber have
+  collaborated closely with us on the deployment of Geneva for large optimizations in
+  theoretical particle physics.
 
-  Dr. Ariel Garcia; Dr. Sven Gabriel; Alexander Müller (Friedrich-Alexander-Universität
-  Erlangen-Nürnberg); Lisa Schätzle; Mathias Michel (Mainz University); Dominik Rödel and
-  Felix Zürker (then Tenneco Clean Air Europe); and Jonas Wessner.
+  Dr. Ariel Garcia, Dr. Sven Gabriel, Alexander Müller, Lisa Schätzle, Mathias Michel,
+  Dominik Rödel and Felix Zürker have been part of the Geneva team or have contributed
+  use cases and suggestions.
 
 Our thanks also go to everyone whose feedback and use of Geneva have helped it mature
 over the years.
