@@ -1,19 +1,23 @@
 Third-party software
 --------------------
 
-This file names the software of others that Geneva contains or uses. Part 1 lists what
+This file names third-party software that Geneva contains or uses. Part 1 lists what
 is distributed as part of Geneva. Part 2 lists what is not distributed with Geneva and
-must be installed separately. The licenses of both apply when Geneva is used with them.
+must be installed separately. The licenses of both must be considered when Geneva is
+used with them.
 
 
 1. Distributed as part of Geneva
 --------------------------------
 
 * xoshiro256++ 1.0, by David Blackman and Sebastiano Vigna, and splitmix64, by
-  Sebastiano Vigna (https://prng.di.unimi.it). Their authors have dedicated both to the
-  public domain. The few lines that compute the next number follow the authors' C code
-  almost word for word; the classes around them and the versions for AVX2 and NEON were
-  written for Geneva and are under the Apache License 2.0:
+  Sebastiano Vigna. The authors state at the top of each file that they have dedicated
+  it to the public domain (last viewed 2026-12-27):
+  https://prng.di.unimi.it/xoshiro256plusplus.c
+  https://prng.di.unimi.it/splitmix64.c
+  The few lines that compute the next number follow the authors' C code almost word for
+  word; the classes around them and the versions for AVX2 and NEON were written for
+  Geneva and are under the Apache License 2.0:
   libs/hap/include/hap/GXoshiro256pp.hpp and libs/hap/src/GXoshiro256ppSIMD.hpp.
 
 
