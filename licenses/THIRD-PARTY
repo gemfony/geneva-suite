@@ -1,0 +1,55 @@
+Third-party software
+--------------------
+
+This file names third-party software that Geneva contains or uses. Part 1 lists what
+is distributed as part of Geneva. Part 2 lists what is not distributed with Geneva and
+must be installed separately. The licenses of both must be considered when Geneva is
+used with them.
+
+
+1. Distributed as part of Geneva
+--------------------------------
+
+* xoshiro256++ 1.0, by David Blackman and Sebastiano Vigna, and splitmix64, by
+  Sebastiano Vigna. The authors state at the top of each file that they have dedicated
+  it to the public domain (last viewed 2026-12-27):
+  https://prng.di.unimi.it/xoshiro256plusplus.c
+  https://prng.di.unimi.it/splitmix64.c
+  The few lines that compute the next number follow the authors' C code almost word for
+  word; the classes around them and the versions for AVX2 and NEON were written for
+  Geneva and are under the Apache License 2.0:
+  libs/hap/include/hap/GXoshiro256pp.hpp and libs/hap/src/GXoshiro256ppSIMD.hpp.
+
+
+2. Not distributed with Geneva, to be installed separately
+----------------------------------------------------------
+
+Geneva calls these through their public interfaces. The file INSTALL names the versions.
+
+Always needed (summary dated 2026-12-27):
+
+* Boost (Boost Software License 1.0, https://www.boost.org).
+  Compiled components:
+    json                 used by all Geneva libraries but hap
+    program_options      used by the library common, to read the command line
+    process              used by the library common, to start external programs
+  Header-only libraries:
+    Asio, Beast, MQTT5   used by the library courtier, for its networked consumers;
+                         common uses Asio as well
+    DLL                  used by common and courtier, to load modules and the CUDA driver
+    Locale               used by the library weft, to check whether a text is UTF-8
+    Any, Config, Core,   small headers, each used by one or more of the libraries
+    CRC, System
+
+Needed only for optional parts:
+
+* The NVIDIA CUDA Toolkit, proprietary software under NVIDIA's license terms, for the
+  parts that use a GPU: NVRTC and the driver library (loaded at run time) for the CUDA
+  backend of the batch consumer, and the CUDA runtime and cuRAND (its Philox4x32-10
+  generator) for random numbers from the GPU. A build without CUDA needs none of it.
+* An MPI implementation, such as Open MPI (under its own license), for the mpi consumer.
+* libpng (PNG Reference Library License), for the example cuda-worker.
+* Catch2 (Boost Software License 1.0, https://github.com/catchorg/Catch2), for the tests.
+
+The plotting library writes scripts for ROOT, gnuplot, matplotlib and Octave. Geneva does
+not contain these programs and is built without them.

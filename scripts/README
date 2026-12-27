@@ -14,7 +14,8 @@ refuse to configure inside it):
      mkdir -p ~/build/geneva-clang && cd ~/build/geneva-clang
      cp <sources>/scripts/genevaConfig.gcfg . && edit it
      <sources>/scripts/build.sh genevaConfig.gcfg --clean -y --build
-2. Before each commit, with one compiler in Debug mode:
+2. Before a larger commit, with one compiler in Debug mode (a small one needs
+   only the check that fits it, DEVELOPMENT-INVARIANTS.md, Invariant 26):
      <sources>/scripts/gate.sh ~/build/geneva-clang
    Commit only when it says "gate: GREEN".
 3. Before a merge, with a build directory for every supported compiler (and,
@@ -77,7 +78,8 @@ genevaConfig.gcfg
    is generated from this file (see build.sh above).
 
 gate.sh
-   The check before a commit (DEVELOPMENT-INVARIANTS.md, Invariant 26).
+   The full check of one build directory: before a larger commit, and part of
+   the check before a merge (DEVELOPMENT-INVARIANTS.md, Invariant 26).
    Usage: <sources>/scripts/gate.sh <build-dir> [<ctest-argument> ...]
    The build directory must have been configured by build.sh from the source
    tree this gate.sh belongs to. In this order it
@@ -113,7 +115,7 @@ gate.sh
    Environment: GEM_JOBS=<n> parallel jobs for the build, ctest and clang-tidy
    (default: all cores). GEM_GATE_TESTS_ONLY=1 skips both builds and tidy; verify.sh uses it for
    its repeated runs, right after a whole gate of the same directory -- never
-   use it as a gate before a commit.
+   use it as a gate.
    Never configures, cleans or removes anything; writes only <build-dir>/gate/
    and what the build and the tests write into the build directory (the tests
    first remove the configuration files earlier runs wrote there,

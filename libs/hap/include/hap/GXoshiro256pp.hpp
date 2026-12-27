@@ -33,15 +33,18 @@
  *
  * xoshiro256++ 1.0 by David Blackman and Sebastiano Vigna (2019), state-of-the-
  * art for non-cryptographic Monte-Carlo work: 256-bit state, passes BigCrush,
- * ~no failures. The reference implementation is released into the PUBLIC DOMAIN
- * (CC0): http://prng.di.unimi.it/xoshiro256plusplus.c . This file is an
- * independent C++ re-implementation of that algorithm (no vendored code),
- * wrapped as a std::uniform_random_bit_generator so it can be dropped in as
- * Hap's G_CPU_BASE_GENERATOR. Seeding expands a single 64-bit seed via
- * splitmix64 (http://prng.di.unimi.it/splitmix64.c , also CC0).
+ * ~no failures. The authors state at the top of their C code that they have
+ * dedicated it to the public domain:
+ * https://prng.di.unimi.it/xoshiro256plusplus.c (last viewed 2026-12-27). The
+ * lines that compute the next number follow it almost word for word; the class
+ * around them, a std::uniform_random_bit_generator that serves as Hap's
+ * G_CPU_BASE_GENERATOR, was written for Geneva. Seeding expands a single 64-bit
+ * seed via splitmix64, which its author has dedicated to the public domain
+ * as well: https://prng.di.unimi.it/splitmix64.c (last viewed 2026-12-27).
  *
  * This file is part of the Geneva library collection. Apache License 2.0
  * applies to this wrapper. See the NOTICE file in the top-level directory.
+ * The file licenses/THIRD-PARTY names what comes from others.
  *
  ********************************************************************************/
 

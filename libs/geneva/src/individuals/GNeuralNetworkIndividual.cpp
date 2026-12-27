@@ -866,43 +866,29 @@ std::vector<double> GNeuralNetworkIndividual::networkOutput(
         " input nodes"
     );
 
-    // The input layer (layer 0): two weights per input node (multiplier + bias).
+    // The input layer (layer 0): two weights per input node (multiplier + bias)
     std::vector<double> prev_results;
-    std::size_t n_layer_nodes = n_d[0];
-    double node_result = 0;
-    const std::vector<double> &input_weights = layers[0];
-    for(std::size_t node_counter = 0; node_counter < n_layer_nodes; node_counter++) {
-        node_result = (input[node_counter] * input_weights[2 * node_counter]) -
-                      input_weights[(2 * node_counter) + 1];
-        node_result = transfer(node_result);
-        prev_results.push_back(node_result);
+    for(std::size_t node = 0; node < n_d[0]; ++node) {
+        const auto weights = std::span(layers[0]).subspan(2 * node, 2);
+        prev_results.push_back(transfer((input[node] * weights[0]) - weights[1]));
     }
 
-    // All other layers: one weight per previous-layer node plus a bias, per node.
-    for(std::size_t layer_counter = 1; layer_counter < n_d.size(); layer_counter++) {
+    // All other layers: per node one weight per node of the layer before, then the bias
+    for(std::size_t layer = 1; layer < n_d.size(); ++layer) {
+        const std::size_t n_weights = n_d[layer - 1] + 1;
         std::vector<double> current_results;
-        n_layer_nodes = n_d[layer_counter];
-        std::size_t const n_prev_layer_nodes = n_d[layer_counter - 1];
-        const std::vector<double> &w = layers[layer_counter];
-
-        for(std::size_t node_counter = 0; node_counter < n_layer_nodes; node_counter++) {
-            // Loop over all nodes of the previous layer
-            node_result = 0.;
-            for(std::size_t prev_node_counter = 0; prev_node_counter < n_prev_layer_nodes;
-                prev_node_counter++) {
-                node_result += prev_results.at(prev_node_counter) *
-                               w[(node_counter * (n_prev_layer_nodes + 1)) + prev_node_counter];
+        for(std::size_t node = 0; node < n_d[layer]; ++node) {
+            const auto weights = std::span(layers[layer]).subspan(node * n_weights, n_weights);
+            double node_result = 0.;
+            for(auto const &[value, weight] : std::views::zip(prev_results, weights)) {
+                node_result += value * weight;
             }
-            node_result -= w[(node_counter * (n_prev_layer_nodes + 1)) + n_prev_layer_nodes];
-            node_result = transfer(node_result);
-            current_results.push_back(node_result);
+            current_results.push_back(transfer(node_result - weights.back()));
         }
-
-        prev_results = current_results;
+        prev_results = std::move(current_results);
     }
 
-    // At this point prev_results contains the output values of the output layer
-    return prev_results;
+    return prev_results; // the values of the output layer
 }
 
 /******************************************************************************/

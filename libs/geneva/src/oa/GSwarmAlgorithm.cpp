@@ -177,15 +177,13 @@ std::size_t GSwarmAlgorithm::getFirstNIPos(std::size_t neighborhood) const {
 
 /******************************************************************************/
 /**
- * Helper function that helps to determine the end of a neighborhood. "NI" stands
- * for NeighborhoodIndividual. "neighborhood" is assumed to be a counter, starting at 0, with a maximum
- * value of (nNeighborhoods_-1). The position returned is that right after the last individual, as is common
- * in C++ .
+ * The end of a neighborhood in the population: the position right behind its last individual, as is common
+ * in C++. The neighborhoods are counted from 0.
  *
- * @param neighborhood The id of the neighborhood for which the id of the last individual should be calculated
+ * @param neighborhood The id of the neighborhood
  * @return The position (index in the population) one past the last individual of the given neighborhood
  */
-std::size_t GSwarmAlgorithm::getLastNIPos(std::size_t neighborhood) const {
+std::size_t GSwarmAlgorithm::endOfNeighborhood_(std::size_t neighborhood) const {
     checkThat(
         neighborhood < settings_.n_neighborhoods,
         "no neighborhood ",
@@ -760,7 +758,7 @@ void GSwarmAlgorithm::sortNeighborhoodsAndUpdateBests(MaxMode mode) {
     for(std::size_t n = 0; n < settings_.n_neighborhoods; n++) {
         // identify the first and last id of the individuals in the current neighborhood
         std::size_t const first_counter = getFirstNIPos(n);
-        std::size_t const last_counter = getLastNIPos(n);
+        std::size_t const last_counter = endOfNeighborhood_(n);
 
         // The neighborhood best first; tied particles keep their order
         std::ranges::stable_sort(

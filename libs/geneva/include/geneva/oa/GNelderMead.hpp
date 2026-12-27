@@ -241,7 +241,7 @@ private:
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
             Gem::Common::makeMember("settings_", self.settings_),
-            Gem::Common::makeMember("n_fp_parms_first_", self.n_fp_parms_first_),
+            Gem::Common::makeMember("n_fp_parms_", self.n_fp_parms_),
             Gem::Common::makeMember("trials_pending_", self.trials_pending_),
             Gem::Common::makeMember("vertex_births_", self.vertex_births_)
         );
@@ -393,8 +393,7 @@ private:
     /***************************************************************************/
     // Data
 
-    std::size_t n_fp_parms_first_ =
-        0; ///< The amount of active floating point values per individual
+    std::size_t n_fp_parms_ = 0; ///< The amount of active floating point values per individual
 
     /**
      * Per simplex: whether its trial slots hold trial points proposed in the previous iteration

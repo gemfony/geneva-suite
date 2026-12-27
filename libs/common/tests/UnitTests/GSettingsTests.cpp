@@ -1553,3 +1553,65 @@ TEST_CASE("commandLineDefaults() knows the entries of groups and blocks", "[comm
     CHECK(defaults.unchanged == 1);
     CHECK(defaults.block.depth == 8);
 }
+
+/******************************************************************************/
+// The command line changes a choice that is already made (mergeGivenSettings()): what it gives is
+// taken over, everything else of the choice stays. An entry of a group or a block that were left
+// out would be ignored without a word.
+
+TEST_CASE("A group's and a block's given entries are merged into a choice", "[common][settings]") {
+    SECTION("a group") {
+        GParserBuilder gpb;
+        Grouped bound;
+        registerCLSettings(gpb, bound);
+        GCommandLine argv({"--base_name", "given", "--size", "4"});
+        (void)gpb.parseCommandLine(argv.argc(), argv.argv());
+        Grouped chosen{
+            .interval = 7,
+            .base_name = "chosen",
+            .format = SerializationMode::JSON,
+            .size = 3
+        };
+        mergeGivenSettings(gpb, bound, chosen);
+        CHECK(
+            chosen == Grouped{
+                          .interval = 7,
+                          .base_name = "given",
+                          .format = SerializationMode::JSON,
+                          .size = 4
+                      }
+        );
+    }
+    SECTION("a block, whose options carry its label, under a prefix of its owner") {
+        GParserBuilder gpb;
+        Blocked bound;
+        registerCLSettings(gpb, bound, "x_");
+        GCommandLine argv({"--x_inner_share", "0.75", "--x_inner_after", "20"});
+        (void)gpb.parseCommandLine(argv.argc(), argv.argv());
+        Blocked chosen{
+            .level = 9,
+            .inner = {
+                .share = 0.1,
+                .after = std::chrono::milliseconds(5),
+                .mode = SerializationMode::BINARY
+            }
+        };
+        Blocked expected = chosen;
+        expected.inner.share = 0.75;
+        expected.inner.after = std::chrono::milliseconds(20);
+        mergeGivenSettings(gpb, bound, chosen, "x_");
+        CHECK(chosen == expected);
+    }
+}
+
+// A user's class may hold a GNumberOrAuto as a plain member of its archive
+TEST_CASE("A number or auto survives an archive", "[common][settings]") {
+    for(const auto mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
+        for(const GNumberOrAuto &value : {AUTOMATIC, GNumberOrAuto(0.), GNumberOrAuto(-0.1)}) {
+            // The target holds the other kind of value
+            GNumberOrAuto read = value.isAutomatic() ? GNumberOrAuto(1.) : AUTOMATIC;
+            archiveFromString("value", read, archiveToString("value", value, mode), mode);
+            CHECK(read == value);
+        }
+    }
+}

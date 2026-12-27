@@ -231,6 +231,13 @@ public:
     ~GConcretePtrVec() override = default;
 };
 
+class GConcretePtrDeque
+  : public Gem::Common::GPtrContainerT<TestBase, std::deque<std::shared_ptr<TestBase>>> {
+public:
+    GConcretePtrDeque() = default;
+    ~GConcretePtrDeque() override = default;
+};
+
 // Concrete GUniquePtrContainerT subclass for the unique-container tests. The explicit
 // (defaulted) special members keep the container movable -- declaring the destructor would
 // otherwise suppress the implicit move operations.
@@ -2343,4 +2350,37 @@ TEST_CASE("GContainerT: only containers of values are ordered", "[GContainerT][c
     STATIC_REQUIRE(Ordered<GConcreteValueVec>);
     STATIC_REQUIRE_FALSE(Ordered<GConcretePtrVec>);
     STATIC_REQUIRE_FALSE(Ordered<GConcreteUniquePtrVec>);
+}
+
+/******************************************************************************/
+// The calls of the std containers' interface that take an item by reference and leave the
+// caller's as it is, and the reverse iteration of a constant container.
+TEST_CASE("GContainerT: items given by reference and reverse iteration", "[GContainerT]") {
+    SECTION("values") {
+        GConcreteValueDeque values;
+        const int one = 1;
+        const int two = 2;
+        const int three = 3;
+        values.push_front(three);
+        values.push_front(one);
+        const auto at = values.insert(values.cbegin() + 1, two);
+        CHECK(*at == 2);
+        const auto &constant = values;
+        CHECK(std::vector<int>(constant.begin(), constant.end()) == std::vector<int>{1, 2, 3});
+        CHECK(std::vector<int>(constant.rbegin(), constant.rend()) == std::vector<int>{3, 2, 1});
+    }
+    SECTION("shared pointers: the container holds the caller's object") {
+        GConcretePtrDeque items;
+        const auto one = std::make_shared<TestBase>(1);
+        const auto two = std::make_shared<TestBase>(2);
+        const auto three = std::make_shared<TestBase>(3);
+        items.push_front(three);
+        items.push_front(one);
+        const auto at = items.insert(items.cbegin() + 1, two);
+        CHECK(*at == two);
+        using Pointers = std::vector<std::shared_ptr<TestBase>>;
+        const auto &constant = items;
+        CHECK(Pointers(constant.begin(), constant.end()) == Pointers{one, two, three});
+        CHECK(Pointers(constant.rbegin(), constant.rend()) == Pointers{three, two, one});
+    }
 }

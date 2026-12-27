@@ -107,7 +107,8 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
                     "SELF_ADAPT_SCALED: as SELF_ADAPT, an automatic sigma_sigma is the\n"
                     "   dimension-scaled tau = c/sqrt(2n) [default]\n"
                     "ONE_FIFTH: Rechenberg 1/5 success rule on a single global sigma\n"
-                    "CSA: cumulative step-size adaptation on a single global sigma\n"
+                    "CSA: as ONE_FIFTH, but sigma follows a success rate accumulated over the\n"
+                    "   iterations (not the path of the mean, as the CSA of sepcma does)\n"
                     "A sigma_sigma given as a number is used as written by the two\n"
                     "SELF_ADAPT modes, ONE_FIFTH and CSA do not use it and refuse bi-Gauss groups"
                 ),
@@ -166,8 +167,8 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  * \c SELF_ADAPT mode; the other controllers are opt-in improvements.
  *
  * @par Generational loop
- * With \f$\mu\f$ parents and \f$\lambda\f$ offspring (population size \f$\lambda\f$, @c n_parents
- * \f$=\mu\f$), each generation performs:
+ * With \f$\mu\f$ parents and \f$\lambda\f$ offspring (the population holds both: its size is
+ * \f$\mu+\lambda\f$, @c n_parents is \f$\mu\f$), each generation performs:
  * -# @b Recombination — every child is filled from the parents under the chosen parent choice
  *    (default / random / value-weighted-by-rank); the base scheme copies one parent's whole slot (genome
  *    and its \f$\sigma\f$ scratch) into each child.
@@ -320,9 +321,9 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  *   with \f$\sigma\f$ clamped, as under @b ONE_FIFTH, to \f$[\sigma_{\min},\sigma_{\max}]\f$, where
  *   \f$\sigma_{\max}\f$ is the authored per-group @c max_sigma (in the normalized model \f$\sigma\f$ is a
  *   fraction of the parameter range, so the config's ceiling is the meaningful bound) and \f$\sigma_{\min}\f$
- *   the largest @c min_sigma given for a group, \f$10^{-12}\f$ if none is given. (The scalar analogue of the vector evolution-path
- *   step control of Hansen & Ostermeier 2001 — the same principle used at covariance level 0 in
- *   GSepCmaEvolutionStrategy.)
+ *   the largest @c min_sigma given for a group, \f$10^{-12}\f$ if none is given. (The scalar
+ *   analogue of the vector evolution-path step control of Hansen & Ostermeier 2001 — the same
+ *   principle used at covariance level 0 in GSepCmaEvolutionStrategy.)
  *
  * @par The stall action
  * After @c stall_counter_threshold iterations without improvement the adaption state of the parents, all
@@ -583,7 +584,7 @@ private:
 
     void sortMuPlusNuMode();
     void sortMuCommaNuMode();
-    void sortMunu1pretainMode();
+    void sortMuCommaNuKeepBestMode();
     void sortMuPlusNuParetoMode();
     void sortMuCommaNuParetoMode();
     /** @brief The Metropolis replacement of METROPOLIS_SINGLE; cools the temperature afterwards */

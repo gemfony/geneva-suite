@@ -89,7 +89,8 @@ gem_courtier_test(GCommandContainerSerializationTests S  GCommandContainerSerial
 gem_courtier_test(GProcessingStatusTests    S  GProcessingStatusTests.cpp)
 gem_courtier_test(GCourtierPolicyTests      S  GCourtierPolicyTests.cpp)
 gem_courtier_test(GCourtierRepairTests      S  GCourtierRepairTests.cpp GSimNetTestSupport.hpp)
-gem_courtier_test(GCourtierConsumerConfigTests S  GCourtierConsumerConfigTests.cpp)
+gem_courtier_test(GCourtierConsumerConfigTests S  GCourtierConsumerConfigTests.cpp
+	GLateCapacityTestSupport.hpp GLateReturnTestSupport.hpp)
 gem_courtier_test(GCourtierTimeoutTests     L  SPEC "~[stoprequest]" GCourtierTimeoutTests.cpp GSimNetTestSupport.hpp)
 # The case that ends in a stop request of its process
 gem_courtier_test_entry(GCourtierNoClientLeftTests GCourtierTimeoutTests S "[stoprequest]")
@@ -410,6 +411,24 @@ ADD_TEST(NAME GCourtierClientEndGrace_program-off-child
 			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 SET_TESTS_PROPERTIES(GCourtierClientEndGrace_program-off-child PROPERTIES LABELS "courtier")
 GEM_TEST_SIZE(GCourtierClientEndGrace_program-off-child M)
+# So does one that ignores SIGTERM: it is killed when its grace is over
+ADD_TEST(NAME GCourtierClientEndGrace_program-stubborn-child
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=program-stubborn-child"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=whose results are not needed any more still run;the external program ended with the client"
+			-DLIMIT=90
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientEndGrace_program-stubborn-child PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientEndGrace_program-stubborn-child M)
+# A program that has ended is not waited for when the process leaves, and no further one starts
+ADD_TEST(NAME GCourtierProgramFinished
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=program-finished"
+			-DEXPECT_EXIT=zero "-DEXPECT=nothing was waited for;no further program started" -DLIMIT=30
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierProgramFinished PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierProgramFinished S)
 ADD_TEST(NAME GCourtierClientEndGrace_function-lost
 		COMMAND ${CMAKE_COMMAND}
 			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function-lost"
@@ -492,6 +511,17 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 	gem_courtier_mpi_scenario(GCourtierMpiStopEvaluatingTest 3 stop-evaluating)
 	gem_courtier_mpi_scenario(GCourtierMpiStopLateRankTest 3 stop-late-rank --late_ms=3000)
 	gem_courtier_mpi_scenario(GCourtierMpiStopClientLeftTest 3 stop-client-left --leave_after=20)
+	# A client whose evaluation never ends leaves its process after its end grace. It finalizes MPI
+	# first: the job ends with the exit code 0, instead of being ended by the launcher as failed.
+	GEM_ADD_MPI_TEST(NAME GCourtierMpiStopHangingTest TIMEOUT 60
+			COMMAND ${CMAKE_COMMAND}
+				"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};2;${MPIEXEC_PREFLAGS};$<TARGET_FILE:GCourtierMpiExerciser>;--scenario=stop-hanging;${MPIEXEC_POSTFLAGS}"
+				-DEXPECT_EXIT=zero
+				"-DEXPECT=OK: stop-hanging;whose results are not needed any more still run"
+				-DLIMIT=40
+				-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+	SET_TESTS_PROPERTIES(GCourtierMpiStopHangingTest PROPERTIES LABELS "courtier" PROCESSORS 2)
+	GEM_TEST_SIZE(GCourtierMpiStopHangingTest M)
 
 	# The binding of the MPI transport's calls to MPI (GMPICalls, courtier's MPI library) on two ranks:
 	# messages of three tags and lengths arrive in order, every send completes, a send is given up.

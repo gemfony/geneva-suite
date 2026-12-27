@@ -32,6 +32,7 @@
 // Standard headers go here
 #include <algorithm>
 #include <exception>
+#include <ranges>
 #include <thread>
 #include <tuple>
 #include <utility>
@@ -537,17 +538,11 @@ void GMPIPollCore::reap_() {
         return;
     }
     // A completed send is NONE now. Moving a shared_ptr does not move the bytes it points to.
-    std::size_t kept = 0;
-    for(std::size_t i = 0; i < requests_.size(); ++i) {
-        if(requests_[i] == GMPIRequest::NONE) {
-            continue;
-        }
-        if(kept != i) {
-            requests_[kept] = requests_[i];
-            buffers_[kept] = std::move(buffers_[i]);
-        }
-        ++kept;
-    }
+    const auto completed =
+        std::ranges::remove_if(std::views::zip(requests_, buffers_), [](auto const &send) {
+            return std::get<0>(send) == GMPIRequest::NONE;
+        });
+    const std::size_t kept = requests_.size() - completed.size();
     requests_.resize(kept);
     buffers_.resize(kept);
 }

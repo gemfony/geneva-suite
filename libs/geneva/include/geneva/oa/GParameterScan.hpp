@@ -203,47 +203,14 @@ struct ScanAxis {
 
 /******************************************************************************/
 /**
- * @brief A single scanned parameter value together with its position in its value channel.
- *
- * @tparam T The parameter value type (bool, std::int32_t, float, double)
- */
-template <typename T>
-struct SingleParameter {
-    T value{};          ///< The parameter value to be written into the individual
-    std::size_t pos{0}; ///< The parameter's position within its value channel
-};
-
-// Convenience aliases for the value/position descriptor of a single scanned parameter
-using singleBPar = SingleParameter<bool>;
-using singleInt32Par = SingleParameter<std::int32_t>;
-using singleFPar = SingleParameter<float>;
-using singleDPar = SingleParameter<double>;
-
-/******************************************************************************/
-/**
- * This struct holds the entire data to be updated inside of an individual
- */
-struct ParSet {
-    std::vector<singleBPar> b_par_vec;
-    std::vector<singleInt32Par> i_par_vec;
-    std::vector<singleFPar> f_par_vec;
-    std::vector<singleDPar> d_par_vec;
-};
-
-/******************************************************************************/
-/** @brief A simple output operator for ParSet object, mostly meant for debugging */
-std::ostream &operator<<(std::ostream &os, const ParSet &p_s);
-
-/******************************************************************************/
-/**
  * @brief The settings of the parameter scan: the base's, the population size and what is scanned how.
  * A parameter scan needs no stall iterations: its maximum is DEFAULT_MAX_PAR_SCAN_STALL_IT.
  */
 struct GParameterScanSettings : GOptimizationAlgorithmSettings {
     std::size_t population_size = DEFAULT_POPULATION_SIZE; ///< The size of the population
     /**
-     * The parameters to be scanned, e.g. "d(0, -10., 10., 100)" (a double at position 0, from -10
-     * to 10 in 100 steps), or "s(1000)" for 1000 random scans of all parameters. Empty: every active
+     * The parameters to be scanned, e.g. "d(0, -10., 10., 100)" (a double at position 0, 100
+     * points from -10 to 10), or "s(1000)" for 1000 random scans of all parameters. Empty: every active
      * parameter within its bounds (see GParameterScan, "Scan without a specification")
      */
     std::string parameter_options;
@@ -284,8 +251,9 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
                     "parameter_options",
                     &S::parameter_options,
                     "The parameters to be scanned, a comma-separated list of entries such as\n"
-                    "\"d(0, -10., 10., 100)\" (the double at position 0, from -10 to 10 in 100\n"
-                    "steps). The single entry \"s(1000)\" scans all parameters randomly, with\n"
+                    "\"d(0, -10., 10., 100)\" (the double at position 0, 100 points from -10 to\n"
+                    "10, inclusive). The single entry \"s(1000)\" scans all parameters randomly, "
+                    "with\n"
                     "up to 1000 individuals. Empty: every active parameter within its bounds\n"
                     "(without bounds: its initialization range), 10000 points if scan_mode\n"
                     "draws them, otherwise the full grid: 100 points per floating-point\n"
@@ -451,7 +419,7 @@ private:
             Gem::Common::makeMember("settings_", self.settings_),
             Gem::Common::makeMember("simple_scan_items_", self.simple_scan_items_),
             Gem::Common::makeMember("points_evaluated_", self.points_evaluated_),
-            Gem::Common::makeMember("cycle_logic_halt_", self.cycle_logic_halt_),
+            Gem::Common::makeMember("scan_complete_", self.scan_complete_),
             Gem::Common::makeMember("b_axes_", self.b_axes_),
             Gem::Common::makeMember("i_axes_", self.i_axes_),
             Gem::Common::makeMember("f_axes_", self.f_axes_),
@@ -616,7 +584,7 @@ private:
     }
 
     /// Whether the scan has visited its last point (run state: initRunState_() clears it for a new run)
-    bool cycle_logic_halt_ = false;
+    bool scan_complete_ = false;
     /// transient: the points of this run without a result so far (gaps that a late value may fill)
     std::size_t n_open_gaps_ = 0;
 

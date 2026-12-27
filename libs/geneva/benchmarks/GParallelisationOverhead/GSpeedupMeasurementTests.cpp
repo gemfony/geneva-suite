@@ -42,8 +42,10 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <optional>
+#include <string>
 #include <tuple>
 
 // Geneva header files go here
@@ -113,6 +115,28 @@ TEST_CASE(
         Gem::Geneva::SpeedupMeasurement::measureSerialLine(shortSchedule(), delayIndividual),
         Catch::Matchers::ContainsSubstring("ran on 2 threads")
     );
+}
+
+TEST_CASE("GSpeedupMeasurement: the stored reference is read back or refused", "[speedup]") {
+    using Gem::Geneva::SpeedupMeasurement::readReferenceLine;
+    const std::string file = "stored-reference.txt";
+    std::filesystem::remove(file);
+    CHECK_THROWS_WITH(
+        readReferenceLine(file),
+        Catch::Matchers::ContainsSubstring("no serial reference in \"" + file)
+    );
+    const Gem::Geneva::SpeedupMeasurement::Line line{0.1, 0.002, 1. / 3., 0.04};
+    Gem::Geneva::SpeedupMeasurement::writeReferenceLine(file, line);
+    CHECK(readReferenceLine(file) == line);
+    // A decimal comma, a number too few and one too many are no reference
+    for(const char *content :
+        {"0.1 0.002 0.3 0,04\n", "0.1 0.002 0.3\n", "0.1 0.002 0.3 0.04 1\n"}) {
+        std::ofstream(file) << content;
+        CHECK_THROWS_WITH(
+            readReferenceLine(file),
+            Catch::Matchers::ContainsSubstring("no serial reference in \"" + file)
+        );
+    }
 }
 
 // Guards against run times of runs that a criterion ended by chance after different numbers of

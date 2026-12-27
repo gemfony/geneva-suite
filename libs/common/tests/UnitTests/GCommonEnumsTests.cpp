@@ -47,6 +47,7 @@
 #include <utility>
 
 #include "common/GCommonEnums.hpp"
+#include "common/GWaitEnd.hpp"
 #include "common/record/GRecordTypes.hpp"
 #include "common/testing/GStandardTests.hpp"
 
@@ -90,6 +91,16 @@ TEST_CASE("enum stream operators: every value round-trips as its number", "[comm
 // ---------------------------------------------------------------------------
 // The names of the enums (gem_enum_names()): every name is pinned, since files, scripts and the
 // manual quote them, and each name leads back to its value.
+
+TEST_CASE("enum names: each has the spelling of its enumerator", "[common][enums][names]") {
+    using Gem::Common::Testing::checkEnumNamesAreSpellings;
+    checkEnumNamesAreSpellings<SerializationMode>();
+    checkEnumNamesAreSpellings<LogType>();
+    checkEnumNamesAreSpellings<Expectation>();
+    checkEnumNamesAreSpellings<SortOrder>();
+    checkEnumNamesAreSpellings<WaitEndCause>();
+    checkEnumNamesAreSpellings<Record::ColumnType>();
+}
 
 TEST_CASE("enum names: common's enums", "[common][enums][names]") {
     checkEnumNames<SerializationMode>(

@@ -55,7 +55,6 @@
 #include <limits>
 #include <map>
 #include <optional>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -106,19 +105,14 @@ SpeedupSeries readTable(const std::string &file_name) {
     SpeedupSeries table;
     std::string line;
     while(std::getline(in, line)) {
-        std::istringstream fields(line);
-        std::string first;
-        if(not(fields >> first) or first.starts_with('#')) {
+        const std::string row = Gem::Common::trimWhitespace(line);
+        if(row.empty() or row.starts_with('#')) {
             continue;
         }
-        const std::optional<double> time = Gem::Common::parseWhole<double>(first);
-        double serial = 0.;
-        double serial_error = 0.;
-        double parallel = 0.;
-        double parallel_error = 0.;
-        SpeedupPoint point{.runs = 1};
-        if(not time or not(fields >> serial >> serial_error >> parallel >> parallel_error >>
-                           point.speedup >> point.error)) {
+        // The evaluation time; the serial and the parallel run time, and the speed-up, each with
+        // its error
+        const auto fields = Gem::Common::parseNumbers<double>(row);
+        if(not fields or fields->size() != 7) {
             throw std::runtime_error(
                 std::format(
                     "GSpeedupFigure: \"{}\" has a line that is not a row of a speed-up table: "
@@ -128,7 +122,7 @@ SpeedupSeries readTable(const std::string &file_name) {
                 )
             );
         }
-        table[*time] = point;
+        table[fields->front()] = {.speedup = (*fields)[5], .error = (*fields)[6], .runs = 1};
     }
     if(table.empty()) {
         throw std::runtime_error("GSpeedupFigure: \"" + file_name + "\" holds no speed-up");

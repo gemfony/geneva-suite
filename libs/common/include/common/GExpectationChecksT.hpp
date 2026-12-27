@@ -998,29 +998,6 @@ void compareOne(
 }
 
 /**
- * @brief Compares two tuples of member descriptors element-by-element via a fold over an index sequence.
- *
- * @tparam a_tuple_type The tuple type of the first set of member descriptors
- * @tparam b_tuple_type The tuple type of the second set of member descriptors
- * @tparam I The compile-time index pack enumerating the tuple elements to compare
- * @param a The first tuple of member descriptors
- * @param b The second tuple of member descriptors
- * @param token The token holding the expectation and accumulating the per-member comparison results
- *
- * @note The trailing std::index_sequence<I...> argument only carries the indices I... that
- *       drive the comparison fold; it has no runtime value.
- */
-template <typename a_tuple_type, typename b_tuple_type, std::size_t... I>
-void compareMembersImpl(
-    const a_tuple_type &a,
-    const b_tuple_type &b,
-    GToken &token,
-    [[maybe_unused]] std::index_sequence<I...> indices
-) {
-    (compareOne(std::get<I>(a), std::get<I>(b), token), ...);
-}
-
-/**
  * @brief Compares each local member pairwise, recording results in the token.
  *
  * @tparam a_tuple_type The tuple type of the first object's local member descriptors
@@ -1035,7 +1012,9 @@ void compareMembers(a_tuple_type a, b_tuple_type b, GToken &token) {
         std::tuple_size_v<a_tuple_type> == std::tuple_size_v<b_tuple_type>,
         "compareMembers: localMembers_() arity mismatch"
     );
-    compareMembersImpl(a, b, token, std::make_index_sequence<std::tuple_size_v<a_tuple_type>>{});
+    [&]<std::size_t... I>(std::index_sequence<I...>) {
+        (compareOne(std::get<I>(a), std::get<I>(b), token), ...);
+    }(std::make_index_sequence<std::tuple_size_v<a_tuple_type>>{});
 }
 
 /******************************************************************************/

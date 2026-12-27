@@ -3141,17 +3141,51 @@ TEST_CASE("A colour of a series' own reaches every backend and the legend", "[pl
         CHECK(drawStyleOf(pad(true).front().spec).marker_colour == Color::ORANGE);
     }
 
-    SECTION("a kind without a 2-d line refuses the colours, naming them") {
+    SECTION("a 3-d path takes its colours in every backend") {
+        GPlotSpec path = specOf(PlotKind::GRAPH_3D);
+        path.name = "path";
+        path.plot_mode = GraphPlotMode::CURVE;
+        const auto drawn = [&path](PlotBackend backend) {
+            const std::vector<std::vector<double>> rows{{1., 2., 3.}, {2., 3., 4.}, {3., 5., 4.}};
+            GPlotSpec cloud = specOf(PlotKind::GRAPH_3D);
+            cloud.name = "cloud";
+            return render({Series{cloud, rows}, Series{path, rows}}, backend);
+        };
+        // Without colours of its own: ROOT's black line, the markers in the colour of its place
+        const std::string plain = drawn(PlotBackend::ROOT);
+        CHECK(plain.contains("lines_graph__0_0->SetLineWidth(3);\n"));
+        CHECK_FALSE(plain.contains("lines_graph__0_0->SetLineColor"));
+
+        path.line_colour = Color::BLACK; // the markers follow the line
+        const std::string root = drawn(PlotBackend::ROOT);
+        CHECK(root.contains("lines_graph__0_0->SetLineColor(1);\n"));
+        CHECK(root.contains("graph__0_0->SetMarkerColor(1);\n"));
+        CHECK_FALSE(root.contains("graph__0->SetMarkerColor(1);\n"));
+
+        path.line_colour = Color::BROWN;
+        path.marker_colour = Color::VIOLET;
+        const std::string both = drawn(PlotBackend::ROOT);
+        CHECK(both.contains("lines_graph__0_0->SetLineColor(803);\n"));
+        CHECK(both.contains("graph__0_0->SetMarkerColor(882);\n"));
+        // The legend's sample is copied from the drawn objects
+        CHECK(both.contains("SetLineColor(lines_graph__0_0->GetLineColor());"));
+
+        CHECK(drawn(PlotBackend::GNUPLOT).contains("linecolor rgb"));
+        CHECK(drawn(PlotBackend::MATPLOTLIB).contains(R"(markerfacecolor="#6600cc")"));
+        CHECK(drawn(PlotBackend::OCTAVE).contains("'MarkerEdgeColor', [0.4 0 0.8]"));
+    }
+
+    SECTION("a kind without a line of its own refuses the colours, naming them") {
         GPlotSpec histogram = histogramOf(PlotKind::HIST_1D, 4);
         histogram.line_colour = Color::RED;
         CHECK_THROWS_WITH(
             render({Series{histogram, {{1.}, {2.}}}}, PlotBackend::ROOT),
             Catch::Matchers::ContainsSubstring("\"line_colour\"")
         );
-        GPlotSpec points = specOf(PlotKind::GRAPH_3D);
+        GPlotSpec points = specOf(PlotKind::GRAPH_4D);
         points.marker_colour = Color::RED;
         CHECK_THROWS_WITH(
-            render({Series{points, {{1., 2., 3.}, {2., 3., 4.}}}}, PlotBackend::ROOT),
+            render({Series{points, {{1., 2., 3., 4.}, {2., 3., 4., 5.}}}}, PlotBackend::ROOT),
             Catch::Matchers::ContainsSubstring("\"marker_colour\"")
         );
     }
@@ -4125,4 +4159,136 @@ TEST_CASE("a data export the matplotlib backend cannot draw carries no script", 
     CHECK(npz.contains("'shape': (0, 0)"));
     CHECK_FALSE(manifest.contains("matplotlib"));
     CHECK(textOf(manifest.at("matplotlib_refused")).contains("does not support"));
+}
+
+/******************************************************************************/
+// Whole scripts, compared with stored ones that were read line by line: a histogram with an exchanged
+// range or bin count, or a pad drawn into another one's place, still makes a script that runs.
+TEST_CASE("the ROOT script of the three kinds of histogram", "[plotting][stored]") {
+    GPlotSpec widths = histogramOf(PlotKind::HIST_1D, 4, std::make_tuple(0., 2.));
+    widths.name = "widths";
+    widths.x_label = "width";
+    widths.y_label = "count";
+    GPlotSpec numbers = histogramOf(PlotKind::HIST_1I, 3, std::make_tuple(0., 3.));
+    numbers.name = "numbers";
+    GPlotSpec pairs = histogramOf(PlotKind::HIST_2D, 2, std::make_tuple(0., 1.));
+    pairs.name = "pairs";
+    pairs.x_label = "left";
+    pairs.y_label = "right";
+    pairs.n_bins_y = 5;
+    pairs.range_y = std::make_tuple(-1., 1.5);
+    const std::vector<std::vector<Series>> pads{
+        {Series{widths, {{0.5}, {1.25}}}},
+        {Series{numbers, {{1.}}}},
+        {Series{pairs, {{0.25, 0.75}}}}
+    };
+    const std::string script = logOf("hists", 1, 3, pads).plot(PlotBackend::ROOT);
+    CHECK(script.contains("graphPad->Divide(1,3);"));
+    // What follows the canvas: the declarations, the data and the pads
+    const auto start = script.find("   //===================  Header Section");
+    REQUIRE(start != std::string::npos);
+    CHECK(
+        script.substr(start) == R"root(   //===================  Header Section ====================
+
+   // Header data for the primary series
+   TH1D *histD_0 = new TH1D("histD_0", "histD_0",4, 0, 2);
+
+
+   // Header data for the primary series
+   TH1I *histI_1 = new TH1I("histI_1", "histI_1",3, 0, 3);
+
+
+   // Header data for the primary series
+   TH2D *hist2D_2 = new TH2D("hist2D_2", "hist2D_2",2, 0, 1,5, -1, 1.5);
+
+
+   //===================  Data Section ======================
+
+   // Body data for the primary series
+   histD_0->Fill(0.50000000000000000);
+   histD_0->Fill(1.2500000000000000);
+
+
+   // Body data for the primary series
+   histI_1->Fill(1);
+
+
+   // Body data for the primary series
+   hist2D_2->Fill(0.25000000000000000, 0.75000000000000000);
+
+
+   //===================  Plot Section ======================
+
+   graphPad->cd(1);
+   // Footer data for the primary series
+   histD_0->SetTitle("widths");
+   histD_0->GetXaxis()->SetTitle("width");
+   histD_0->GetYaxis()->SetTitle("count");
+   histD_0->Draw("");
+
+
+   graphPad->cd(2);
+   // Footer data for the primary series
+   histI_1->SetTitle("numbers");
+   histI_1->GetXaxis()->SetTitle("");
+   histI_1->GetYaxis()->SetTitle("");
+   histI_1->Draw("");
+
+
+   graphPad->cd(3);
+   // Footer data for the primary series
+   hist2D_2->SetTitle("pairs");
+   hist2D_2->GetXaxis()->SetTitle("left");
+   hist2D_2->GetYaxis()->SetTitle("right");
+   hist2D_2->Draw("");
+
+
+   graphPad->cd();
+   cc->cd();
+}
+)root"
+    );
+}
+
+TEST_CASE("the gnuplot script of two pads", "[plotting][stored]") {
+    GPlotSpec course = specOf(PlotKind::GRAPH_2D, "course");
+    course.x_label = "step";
+    course.y_label = "value";
+    GPlotSpec path = specOf(PlotKind::GRAPH_3D, "path");
+    path.x_label = "x";
+    path.y_label = "y";
+    path.z_label = "z";
+    const std::vector<std::vector<Series>> pads{
+        {Series{course, {{1., 2.}, {3., 4.5}}}},
+        {Series{path, {{1., 2., 3.}, {4., 5., 6.}}}}
+    };
+    const std::string script = logOf("graphs", 2, 1, pads).plot(PlotBackend::GNUPLOT);
+    CHECK(script == R"plot($D0 << EOD
+1 2
+3 4.5
+EOD
+$D1 << EOD
+1 2 3
+4 5 6
+EOD
+
+set multiplot layout 1,2 title "graphs"
+
+   set xlabel "step"
+   set ylabel "value"
+   set title "course"
+   unset key
+   plot $D0 with linespoints notitle
+
+   set key default
+   set xlabel "x"
+   set ylabel "y"
+   set zlabel "z"
+   set title "path"
+   unset key
+   splot $D1 with points pointtype 7 notitle
+
+   set key default
+unset multiplot
+)plot");
 }

@@ -115,7 +115,7 @@ inline constexpr std::uint32_t DEFAULT_OFFSET = 0;
 /******************************************************************************/
 
 /**
- * The default maximum number of iterations without improvement for paramneter
+ * The default maximum number of iterations without improvement for parameter
  * scans. As the algorithm has been instructed to scan an entire range, the
  * value is set to 0 (i.e. it is disabled).
  */
@@ -218,7 +218,7 @@ namespace OptimizationAlgorithms {
 
 /**
  * The selection mode in EA populations. MU_PLUS_NU_SINGLE means that new parents are selected from old
- * parents and their children. MUCOMMNU means that new parents are selected from children only.
+ * parents and their children. MU_COMMA_NU_SINGLE means that new parents are selected from children only.
  * MU_COMMA_NU_KEEP_BEST_SINGLE means that the best parent of the last generation will also become a new parent
  * (unless a child at least as good was found). All other parents are selected from children only.
  * Of a parent and a child of equal fitness the child survives, in this mode and in MU_PLUS_NU_SINGLE.
@@ -279,7 +279,7 @@ constexpr auto gem_enum_names(AdaptionMode) {
 /******************************************************************************/
 
 inline constexpr std::size_t DEFAULT_N_NEIGHBORHOODS =
-    5; ///< The default size of each neighborhood in swarm algorithms
+    5; ///< The default number of neighborhoods in swarm algorithms
 
 /******************************************************************************/
 namespace OptimizationAlgorithms {

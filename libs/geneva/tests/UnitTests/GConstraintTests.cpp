@@ -35,6 +35,8 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 #include "common/GExceptions.hpp"
@@ -46,6 +48,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/genome/GProblemPolicy.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
 
 namespace Genome = Gem::Geneva::Genome;
@@ -351,5 +354,57 @@ TEST_CASE("a constraint level of NaN is the worst invalid level", "[constraint]"
             ind.process();
             CHECK(ind.transformedFitness() == ind.worstCase());
         }
+    }
+}
+
+/******************************************************************************/
+// A copied policy has constraints of its own: two genomes that shared one would check each other's
+TEST_CASE("a problem policy is copied with its settings and its constraints", "[constraint]") {
+    GConstraintPoint const point; // norm 5
+    Genome::GProblemPolicy original;
+    original.settings().sigmoid_scale = 12.;
+    original.settings().max_mode = Gem::Geneva::MaxMode::MAXIMIZE;
+    original.addConstraint(GSphereConstraint(2.5));
+    double const invalidity = original.checkConstraints(point);
+    REQUIRE(invalidity == 4.);
+
+    Genome::GProblemPolicy const copy(original);
+    Genome::GProblemPolicy assigned;
+    assigned.addConstraint(GDoubleSumConstraint(1.)); // replaced
+    assigned = original;
+    auto const &itself = assigned;
+    assigned = itself;
+    for(auto const *const policy : {&copy, &std::as_const(assigned)}) {
+        CHECK(policy->settings() == original.settings());
+        CHECK(policy->checkConstraints(point) == invalidity);
+    }
+
+    // The original changes, the copies do not
+    original.clearConstraints();
+    original.settings().sigmoid_scale = 13.;
+    CHECK(original.checkConstraints(point) == 0.);
+    for(auto const *const policy : {&copy, &std::as_const(assigned)}) {
+        CHECK(policy->hasConstraint());
+        CHECK(policy->checkConstraints(point) == invalidity);
+        CHECK(policy->settings().sigmoid_scale == 12.);
+    }
+}
+
+/******************************************************************************/
+TEST_CASE("the worst and the best case follow the direction of the problem", "[constraint]") {
+    using Gem::Geneva::MaxMode;
+    constexpr double LOWEST = std::numeric_limits<double>::lowest();
+    constexpr double HIGHEST = std::numeric_limits<double>::max();
+    for(auto const &[mode, worst, best] :
+        {std::tuple{MaxMode::MINIMIZE, HIGHEST, LOWEST},
+         std::tuple{MaxMode::MAXIMIZE, LOWEST, HIGHEST}}) {
+        Genome::GProblemPolicy policy;
+        policy.settings().max_mode = mode;
+        CHECK(policy.worstCase() == worst);
+        CHECK(policy.bestCase() == best);
+        GConstraintPoint point;
+        point.settings().max_mode = mode;
+        CHECK(point.worstCase() == worst);
+        CHECK(point.bestCase() == best);
     }
 }

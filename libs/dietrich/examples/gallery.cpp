@@ -107,7 +107,10 @@ int main() {
     h2.range_y = std::make_tuple(-4., 4.);
     const auto h2id = log.declareSeries(h2);
     for(int i = 0; i < 30000; ++i) {
-        log.append(h2id, nd(rng), nd(rng));
+        // Drawn one after the other: in which order the arguments of a call are evaluated is up to the compiler
+        const double x = nd(rng);
+        const double y = nd(rng);
+        log.append(h2id, x, y);
     }
 
     // Pads 5 and 6: the 2-d Gaussian's columns counted one at a time, its two marginals.

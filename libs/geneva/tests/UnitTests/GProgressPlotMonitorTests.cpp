@@ -50,6 +50,7 @@
 #include <fstream>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -59,8 +60,11 @@
 
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GExceptions.hpp"
+#include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/record/GRecorder.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GRecordScratch.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
@@ -1111,3 +1115,108 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+
+/******************************************************************************/
+
+namespace {
+/** @brief The fields of a CSV line, none of which holds a comma */
+std::vector<std::string> fieldsOf(std::string const &line) {
+    return Gem::Common::splitFields(line, ",");
+}
+} // namespace
+
+TEST_CASE("GNAdaptionsMonitor records how many values were adapted", "[monitor][oa]") {
+    // With the adaption probability 1 every adaption changes each of the three values once
+    GRecordScratch const dir("geneva_monitor_tests", "nadaptions_number");
+    auto const monitor = std::make_shared<Gem::Geneva::GNAdaptionsMonitor>();
+    monitor->setMonitorBestOnly(false);
+    runUnder(monitor);
+    const auto rows = linesOf(dir / "n_adaptions.csv");
+    const auto header = fieldsOf(rows.at(0));
+    const auto column =
+        static_cast<std::size_t>(std::ranges::find(header, "n_adaptions") - header.begin());
+    REQUIRE(column < header.size());
+    std::size_t n_adapted = 0;
+    for(std::string const &row : rows | std::views::drop(1)) {
+        // 0: an individual that no adaption has touched (the start)
+        std::string const n = fieldsOf(row).at(column);
+        CHECK((n == "3" || n == "0"));
+        n_adapted += n == "3" ? 1 : 0;
+    }
+    // The eight children of each iteration after the first
+    CHECK(n_adapted >= 3UZ * 8);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GStandardMonitor logs the start and each iteration and the end of a run",
+    "[monitor][oa]"
+) {
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    Gem::Common::GScopeExitT const restore([] { GEM_LOGGER.resetLogTargets(); });
+
+    OA::GEvolutionaryAlgorithm ea;
+    ea.settings().population_size = 6;
+    ea.settings().n_parents = 2;
+    ea.settings().max_iterations = 2;
+    ea.settings().report_interval = 1;
+    ea.settings().emit_termination_reason = false;
+    ea.registerMonitor(std::make_shared<Gem::Geneva::GStandardMonitor>());
+    auto const numbers = std::make_shared<Gem::Geneva::GFitnessMonitor>();
+    GRecordScratch const dir("geneva_monitor_tests", "standard");
+    ea.registerMonitor(numbers);
+    ea.push_back(std::make_unique<GSphere3>());
+    ea.optimize();
+    recorder().closeAll();
+
+    CHECK(log->messagesWith({"Starting an optimization run", ea.algorithmName()}).size() == 1);
+    CHECK(log->messagesWith({"End of optimization reached", ea.algorithmName()}).size() == 1);
+    // The values of each iteration are those another monitor records: the best of the iteration
+    // first, then the best of the run
+    const auto rows = linesOf(dir / "best_fitness.csv");
+    REQUIRE(rows.size() == 1 + 2);
+    CHECK(fieldsOf(rows[0]).at(4) == "global_best");
+    CHECK(fieldsOf(rows[0]).at(5) == "iteration_best");
+    for(std::size_t iteration = 0; iteration < 2; ++iteration) {
+        const auto fields = fieldsOf(rows[iteration + 1]);
+        const std::string best = std::format("{:g}", std::stod(fields.at(4)));
+        const std::string current = std::format("{:g}", std::stod(fields.at(5)));
+        CHECK(
+            log->messagesWith({std::format(
+                                  "{}: ({}, {}) // best past: ({}, {})",
+                                  iteration,
+                                  current,
+                                  current,
+                                  best,
+                                  best
+                              )})
+                .size() == 1
+        );
+    }
+    CHECK(log->messagesWith({"// best past:"}).size() == 2);
+}
+
+/******************************************************************************/
+
+TEST_CASE("GAllSolutionsMonitor shows the validity only if it is asked to", "[monitor][oa]") {
+    for(bool const shown : {false, true}) {
+        CAPTURE(shown);
+        GRecordScratch const dir("geneva_monitor_tests", "validity");
+        auto const monitor = std::make_shared<Gem::Geneva::GAllSolutionsMonitor>();
+        monitor->setShowValidity(shown);
+        runUnder(monitor);
+        const auto rows = linesOf(dir / "all_solutions.csv");
+        REQUIRE(rows.size() > 1);
+        const auto header = fieldsOf(rows.at(0));
+        const auto valid = std::ranges::find(header, "valid");
+        CHECK((valid != header.end()) == shown);
+        if(shown) { // a problem without constraints: every solution is valid
+            const auto column = static_cast<std::size_t>(valid - header.begin());
+            CHECK(std::ranges::all_of(rows | std::views::drop(1), [column](auto const &row) {
+                return fieldsOf(row).at(column) == "true";
+            }));
+        }
+    }
+}

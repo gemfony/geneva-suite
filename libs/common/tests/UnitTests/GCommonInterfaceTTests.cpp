@@ -37,6 +37,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <atomic>
 #include <concepts>
 #include <cstddef>
 #include <cstdlib>
@@ -47,7 +48,10 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <tuple>
 #include <type_traits>
+#include <vector>
 
 #include "common/GArchiveNamed.hpp"     // archiveNamed (named-member emitter)
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
@@ -57,6 +61,8 @@
 #include "common/GConfigurableI.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
+#include "common/GMemberReflectionT.hpp"
+#include "common/GReflectiveInterfaceT.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "weft/testing/GAllocationHook.hpp"
@@ -121,8 +127,48 @@ private:
     int v_{0};
 };
 
+// A class with a member of each kind localMembers_() can hold, apart from a base object
+class GAllKinds : public GReflectiveInterfaceT<GAllKinds, GCommonInterfaceT<GAllKinds>> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        return std::make_tuple(
+            makeMember("plain_", self.plain),
+            makeCloneableMember("cloneable_", self.cloneable),
+            makeCloneableContainerMember("container_", self.container),
+            makeAtomicMember("atomic_", self.atomic),
+            makeLoadOnlyMember("load_only_", self.load_only),
+            makeTransientMember("transient_", self.transient),
+            makeUncomparedMember("uncompared_", self.uncompared),
+            makeUncomparedCloneableMember("uncompared_cloneable_", self.uncompared_cloneable)
+        );
+    }
+
+public:
+    static constexpr std::string_view class_name = "GAllKinds";
+
+    int plain = 0;
+    std::shared_ptr<GTestObj> cloneable;
+    std::vector<std::shared_ptr<GTestObj>> container;
+    std::atomic<bool> atomic{false};
+    int load_only = 0;
+    int transient = 0;
+    int uncompared = 0;
+    std::shared_ptr<GTestObj> uncompared_cloneable;
+
+    GAllKinds() = default;
+    GAllKinds(const GAllKinds &cp)
+      : GReflectiveInterfaceT(cp) {
+        load_(&cp);
+    }
+    ~GAllKinds() override = default;
+    GAllKinds &operator=(const GAllKinds &) = delete;
+};
+
 } // namespace
 
+GEM_REGISTER_ARCHIVABLE(GAllKinds)
 GEM_REGISTER_ARCHIVABLE(GTestObj) // polymorphic-root dispatch for the BINARY / JSON toString path
 
 // ---------------------------------------------------------------------------
@@ -408,4 +454,116 @@ TEST_CASE("GCommonInterfaceT::report: returns non-empty JSON", "[common][interfa
     auto const r = a.report();
     CHECK_FALSE(r.empty());
     CHECK(r.contains("v_"));
+}
+
+// ---------------------------------------------------------------------------
+// The kinds of member of localMembers_(): each is changed alone, and load(), both archives and
+// compare() must treat it as its kind says. A kind that lost its member in a copy or an archive
+// would lose it for every class that uses it.
+
+namespace {
+
+/** One kind of member: how to change it, how to see the change, and what its kind promises */
+struct MemberKind {
+    const char *name;
+    void (*change)(GAllKinds &);
+    bool (*changed)(const GAllKinds &);
+    bool archived;
+    bool compared;
+};
+
+/** @brief @param p A pointer to an object @return Whether it holds the object with the value 5 */
+bool holdsFive(const std::shared_ptr<GTestObj> &p) {
+    return p != nullptr && p->v() == 5;
+}
+
+/** @return Every kind of member */
+const std::vector<MemberKind> &memberKinds() {
+    static const std::vector<MemberKind> KINDS{
+        {"plain",
+         [](GAllKinds &k) { k.plain = 5; },
+         [](const GAllKinds &k) { return k.plain == 5; },
+         true,
+         true},
+        {"cloneable",
+         [](GAllKinds &k) { k.cloneable = std::make_shared<GTestObj>(5); },
+         [](const GAllKinds &k) { return holdsFive(k.cloneable); },
+         true,
+         true},
+        {"container of cloneable",
+         [](GAllKinds &k) { k.container.push_back(std::make_shared<GTestObj>(5)); },
+         [](const GAllKinds &k) { return k.container.size() == 1 && holdsFive(k.container[0]); },
+         true,
+         true},
+        {"atomic",
+         [](GAllKinds &k) { k.atomic = true; },
+         [](const GAllKinds &k) { return k.atomic.load(); },
+         true,
+         true},
+        {"load only",
+         [](GAllKinds &k) { k.load_only = 5; },
+         [](const GAllKinds &k) { return k.load_only == 5; },
+         false,
+         false},
+        {"transient",
+         [](GAllKinds &k) { k.transient = 5; },
+         [](const GAllKinds &k) { return k.transient == 5; },
+         false,
+         true},
+        {"uncompared",
+         [](GAllKinds &k) { k.uncompared = 5; },
+         [](const GAllKinds &k) { return k.uncompared == 5; },
+         true,
+         false},
+        {"uncompared cloneable",
+         [](GAllKinds &k) { k.uncompared_cloneable = std::make_shared<GTestObj>(5); },
+         [](const GAllKinds &k) { return holdsFive(k.uncompared_cloneable); },
+         true,
+         false},
+    };
+    return KINDS;
+}
+
+} // namespace
+
+TEST_CASE(
+    "Each kind of member is loaded and archived and compared as it says",
+    "[common][interface]"
+) {
+    for(const MemberKind &kind : memberKinds()) {
+        INFO("Kind of member: " << kind.name);
+        const GAllKinds fresh;
+        GAllKinds original;
+        kind.change(original);
+        REQUIRE(kind.changed(original));
+        CHECK((original == fresh) == not kind.compared);
+
+        GAllKinds loaded;
+        loaded.load(original);
+        CHECK(kind.changed(loaded));
+        CHECK(loaded == original);
+        CHECK(kind.changed(*original.clone<GAllKinds>()));
+
+        for(const auto mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
+            GAllKinds restored;
+            restored.fromString(original.toString(mode), mode);
+            CHECK(kind.changed(restored) == kind.archived);
+        }
+
+        // The other way round: an object that holds another value takes the original's
+        loaded.load(fresh);
+        CHECK_FALSE(kind.changed(loaded));
+    }
+}
+
+TEST_CASE("The pointers of cloneable members are not shared by a load", "[common][interface]") {
+    GAllKinds original;
+    for(const MemberKind &kind : memberKinds()) {
+        kind.change(original);
+    }
+    GAllKinds loaded;
+    loaded.load(original);
+    CHECK(loaded.cloneable != original.cloneable);
+    CHECK(loaded.container.at(0) != original.container.at(0));
+    CHECK(loaded.uncompared_cloneable != original.uncompared_cloneable);
 }

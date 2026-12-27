@@ -360,10 +360,7 @@ mplPlotCall(
             // A surface over the scattered (x, y) points, and the same colour map as filled
             // contours on the floor or ceiling of the box; the z range is pinned to the data so
             // the map lies exactly at its minimum or maximum.
-            auto [z_lo, z_hi] = columnRange(cols[2]);
-            if(not(z_hi > z_lo)) {
-                z_hi = z_lo + 1.; // a flat surface still needs a z range to be drawn in
-            }
+            const auto [z_lo, z_hi] = surfaceRange(cols[2]);
             const double plane = (proj == SurfaceProjection::FLOOR) ? z_lo : z_hi;
             // matplotlib sorts 3-d artists by a computed depth, which puts a map and a path drawn
             // at the same height in arbitrary order; a fixed order is used instead: the map, then
@@ -399,11 +396,12 @@ mplPlotCall(
                 call << ax << ".scatter(" << column(0) << ", " << column(1) << ", zs=" << ax
                      << ".get_zlim()[0], s=2, c=\"0.6\", zorder=1)" << '\n';
             }
-            // Points (red, as ROOT draws them), a line through them, or a line alone.
-            const std::string colour =
-                style.line
-                    ? std::string{}
-                    : std::format(R"(, color="{}")", placeColour(place.value_or(1)).script.hex);
+            // Points (in their own colour or that of their place, as ROOT draws them), a line through
+            // them, or a line alone.
+            std::string colour = mplColourArguments(style);
+            if(colour.empty() and not style.line) {
+                colour = std::format(R"(, color="{}")", placeColour(place.value_or(1)).script.hex);
+            }
             call << "_a = " << ax << ".plot(" << column(0) << ", " << column(1) << ", " << column(2)
                  << mplLineAndMarker(style) << (style.markers ? ", markersize=3" : "") << colour
                  << lineWidthArgument(p) << ", label=\"" << label << "\", zorder=2)" << '\n'

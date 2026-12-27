@@ -100,7 +100,7 @@
         },
         "base_name": {
             "comment": [
-                "The significant part of a checkpoint's file name"
+                "The end of a checkpoint's file name, behind the algorithm, the iteration and the fitness: checkpoint-<algorithm>-<iteration>-<fitness>-<base_name>"
             ],
             "default": "geneva.cp",
             "value": "geneva.cp"
@@ -186,8 +186,8 @@
     "parameter_options": {
         "comment": [
             "The parameters to be scanned, a comma-separated list of entries such as",
-            "\"d(0, -10., 10., 100)\" (the double at position 0, from -10 to 10 in 100",
-            "steps). The single entry \"s(1000)\" scans all parameters randomly, with",
+            "\"d(0, -10., 10., 100)\" (the double at position 0, 100 points from -10 to",
+            "10, inclusive). The single entry \"s(1000)\" scans all parameters randomly, with",
             "up to 1000 individuals. Empty: every active parameter within its bounds",
             "(without bounds: its initialization range), 10000 points if scan_mode",
             "draws them, otherwise the full grid: 100 points per floating-point",

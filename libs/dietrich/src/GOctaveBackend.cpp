@@ -229,7 +229,8 @@ std::string octaveColourArguments(const GDrawStyle &style) {
 /**
  * @brief The start of a linspace() call for a histogram's bin edges along one axis: over the
  * fixed range when the histogram has one, else from the smallest to the largest of its samples, or
- * around them if they are all equal (opened()); the caller appends the number of edges and the closing parenthesis.
+ * around them if they are all equal (opened()); the caller appends the number of edges and the
+ * closing parenthesis.
  */
 std::string octaveEdges(
     const std::optional<std::tuple<double, double>> &range,
@@ -297,10 +298,7 @@ std::string octPlotCall(const PadSeries &p, PlotKind k, std::optional<std::size_
             // A triangulated surface over the scattered (x, y) points, and the same colour map
             // as a flat triangulation at the floor or ceiling of the box (coloured by z); the z
             // range is pinned to the data so the map lies exactly at its minimum or maximum.
-            auto [z_lo, z_hi] = columnRange(cols[2]);
-            if(not(z_hi > z_lo)) {
-                z_hi = z_lo + 1.; // a flat surface still needs a z range to be drawn in
-            }
+            const auto [z_lo, z_hi] = surfaceRange(cols[2]);
             const double plane = (proj == SurfaceProjection::FLOOR) ? z_lo : z_hi;
             call << "x_ = " << bracketedRow(cols[0]) << ";" << '\n'
                  << "y_ = " << bracketedRow(cols[1]) << ";" << '\n'
@@ -337,10 +335,14 @@ std::string octPlotCall(const PadSeries &p, PlotKind k, std::optional<std::size_
                         "'MarkerSize', 4);"
                      << '\n';
             }
-            // Points (red, as ROOT draws them), a line through them, or a line alone.
+            // Points (in their own colour or that of their place, as ROOT draws them), a line through
+            // them, or a line alone.
+            std::string colour = octaveColourArguments(style);
+            if(colour.empty() and not style.line) {
+                colour = ", 'Color', " + place_colour(place.value_or(1));
+            }
             call << "h_ = plot3(" << bracketedRow(cols[0]) << ", " << bracketedRow(cols[1]) << ", "
-                 << bracketedRow(cols[2]) << ", '" << octaveFormat(style) << "'"
-                 << (style.line ? std::string{} : ", 'Color', " + place_colour(place.value_or(1)))
+                 << bracketedRow(cols[2]) << ", '" << octaveFormat(style) << "'" << colour
                  << (style.markers ? ", 'MarkerSize', 3" : "") << lineWidthArgument(p) << ");"
                  << '\n'
                  << "c_ = get(h_, 'Color');"

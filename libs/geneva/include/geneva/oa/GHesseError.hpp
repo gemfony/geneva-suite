@@ -236,7 +236,10 @@ struct GHesseErrorResult {
     double up = 1.;
     /** @brief The point the estimate was made at (the minimum handed to estimate()). */
     std::vector<double> parameters;
-    /** @brief The objective at that point. */
+    /**
+     * @brief The objective at that point; in the result of a maximization the largest value found, and
+     * with minimum_not_reached not yet the best one
+     */
     double f_min = 0.;
     /**
      * @brief Per-parameter one-sigma errors. With full_covariance these are the profiled errors

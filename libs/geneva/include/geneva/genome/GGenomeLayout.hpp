@@ -380,7 +380,7 @@ struct GroupSpec {
 template <typename T>
 struct ChannelLayout {
     std::vector<T>
-        lower; ///< per value: lower bound (fold ceiling if folding; unused as a constraint otherwise)
+        lower; ///< per value: lower bound (fold floor if folding; unused as a constraint otherwise)
     std::vector<T>
         upper; ///< per value: upper bound (fold ceiling if folding; unused as a constraint otherwise)
     std::vector<T>

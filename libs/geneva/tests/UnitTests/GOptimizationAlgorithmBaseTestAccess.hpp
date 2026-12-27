@@ -53,6 +53,9 @@ struct GOptimizationAlgorithmBaseTestAccess {
     static void setIteration(GOptimizationAlgorithmBase &alg, std::uint32_t iteration) {
         alg.iteration_ = iteration;
     }
+    static void setHalted(GOptimizationAlgorithmBase &alg, bool halted) {
+        alg.halted_ = halted;
+    }
     static void setStallCounter(GOptimizationAlgorithmBase &alg, std::uint32_t stalls) {
         alg.stall_counter_ = stalls;
     }
@@ -77,10 +80,6 @@ struct GOptimizationAlgorithmBaseTestAccess {
     static std::optional<std::uint64_t>
     baseNextIterationEvaluations(GOptimizationAlgorithmBase const &alg) {
         return alg.GOptimizationAlgorithmBase::nextIterationEvaluations_();
-    }
-    /** @return The items of an iteration as the base of @p alg counts them, whatever @p alg overrides */
-    static std::size_t baseNProcessableItems(GOptimizationAlgorithmBase const &alg) {
-        return alg.GOptimizationAlgorithmBase::getNProcessableItems_();
     }
     /** Runs the action of the base of @p alg on a stall, whatever @p alg overrides */
     static void baseActOnStalls(GOptimizationAlgorithmBase &alg) {

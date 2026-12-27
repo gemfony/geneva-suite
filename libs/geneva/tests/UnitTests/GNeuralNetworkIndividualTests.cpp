@@ -42,6 +42,8 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <array>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -55,6 +57,7 @@
 
 #include "GNeuralNetworkTestData.hpp"
 #include "common/GCommonHelperFunctions.hpp"
+#include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "dietrich/plotting/GDataLog.hpp"
@@ -364,4 +367,129 @@ TEST_CASE("A transfer function that is none of the functions is refused", "[indi
         ind.outputPlot(),
         Catch::Matchers::ContainsSubstring("Got invalid transfer function")
     );
+}
+
+/******************************************************************************/
+// The output of a network and its error on the training data, against the formula written out for
+// the network of the tests' data (two inputs, three nodes in the hidden layer, one output). The
+// header a user takes home and the figure compute the same output: the three must agree.
+namespace {
+
+/**
+ * @brief The output of a 2-3-1 network, node by node
+ * @param w The weights in the order of the genome: per input its factor and threshold, per further
+ * node its factors and its threshold
+ * @param t_f The transfer function @param x The first input @param y The second input
+ * @return The output
+ */
+double
+outputByHand(const std::vector<double> &w, Individuals::TransferFunction t_f, double x, double y) {
+    const auto f = [t_f](double value) {
+        return t_f == Individuals::TransferFunction::SIGMOID ? 1. / (1. + std::exp(-value))
+                                                             : std::exp(-value * value);
+    };
+    const double in0 = f((x * w[0]) - w[1]);
+    const double in1 = f((y * w[2]) - w[3]);
+    const double hidden0 = f((in0 * w[4]) + (in1 * w[5]) - w[6]);
+    const double hidden1 = f((in0 * w[7]) + (in1 * w[8]) - w[9]);
+    const double hidden2 = f((in0 * w[10]) + (in1 * w[11]) - w[12]);
+    return f((hidden0 * w[13]) + (hidden1 * w[14]) + (hidden2 * w[15]) - w[16]);
+}
+
+} // namespace
+
+TEST_CASE("The output and the error of a network follow the formula", "[individuals][nn]") {
+    using Individuals::TransferFunction;
+    // Seventeen different weights, so that no two can be exchanged unseen
+    const std::vector<double> weights{
+        1.5,
+        -0.2,
+        0.7,
+        0.4,
+        -1.1,
+        0.9,
+        0.3,
+        2.0,
+        -0.6,
+        0.1,
+        0.8,
+        -1.4,
+        0.5,
+        1.2,
+        -0.7,
+        1.7,
+        0.25
+    };
+    const auto dir = Gem::Common::Testing::scratchDirectory("geneva-nn-output");
+    for(const auto t_f : {TransferFunction::SIGMOID, TransferFunction::RBF}) {
+        INFO("Transfer function: " << Gem::Common::enumName(t_f));
+        GNeuralNetworkIndividual ind = makeIndividual();
+        GNeuralNetworkIndividual::applyConfig(ind, {.t_f = t_f});
+        CHECK(ind.transferFunction() == t_f);
+        ind.setParameterValues<double>(weights, Gem::Geneva::ActivityMode::ALL);
+
+        // The error: the sum of the squared differences over the training data
+        const auto data = Individuals::nnTrainingDataStore();
+        REQUIRE(data->nTrainingSets() >= 2);
+        double expected = 0.;
+        for(std::size_t i = 0; i < data->nTrainingSets(); ++i) {
+            const auto *const set = data->trainingSet(i);
+            REQUIRE(set != nullptr);
+            const double difference =
+                outputByHand(weights, t_f, set->input[0], set->input[1]) - set->output[0];
+            expected += difference * difference;
+        }
+        ind.process();
+        CHECK(ind.rawFitness(0) == Catch::Approx(expected).epsilon(1e-12));
+
+        // The figure: a grid of outputs
+        std::size_t n_points = 0;
+        for(const auto &series : Individuals::Testing::seriesOf(ind.outputPlot())) {
+            if(series.rows.empty() || series.rows.front().size() != 3 ||
+               series.rows.size() <= data->nTrainingSets()) {
+                continue; // the training data are drawn as well
+            }
+            for(const auto &row : series.rows) {
+                CHECK(
+                    row[2] ==
+                    Catch::Approx(outputByHand(weights, t_f, row[0], row[1])).epsilon(1e-6)
+                );
+                ++n_points;
+            }
+        }
+        CHECK(n_points > 0);
+
+        // The header, in a program of its own
+        ind.writeTrainedNetwork((dir / "trainedNetwork.hpp").string());
+        std::ofstream(dir / "main.cpp")
+            << "#include \"trainedNetwork.hpp\"\n#include <cstdio>\n"
+            << "int main() {\n"
+            << "    for(double x : {-1.5, 0.3}) {\n"
+            << "        std::vector<double> out;\n"
+            << "        if(!Gem::NeuralNetwork::network({x, 0.8}, out) || out.size() != 1) {\n"
+            << "            return 1;\n"
+            << "        }\n"
+            << "        std::printf(\"%.17g\\n\", out[0]);\n"
+            << "    }\n"
+            << "}\n";
+        const std::string command = std::string("cd \"") + dir.string() + "\" && \"" +
+                                    GENEVA_TEST_CXX_COMPILER +
+                                    "\" -std=c++17 main.cpp -o main > log.txt 2>&1 && ./main > "
+                                    "values.txt";
+        // NOLINTNEXTLINE(bugprone-command-processor,concurrency-mt-unsafe): the build's own compiler, called while no other thread of the test runs
+        const int status = std::system(command.c_str());
+        INFO(Gem::Common::loadTextDataFromFile(dir / "log.txt"));
+        REQUIRE(status == 0);
+        const auto values = Gem::Common::parseNumbers<double>(
+            Gem::Common::loadTextDataFromFile(dir / "values.txt")
+        );
+        REQUIRE((values.has_value() && values.value().size() == 2));
+        CHECK(
+            values.value()[0] == Catch::Approx(outputByHand(weights, t_f, -1.5, 0.8)).epsilon(1e-14)
+        );
+        CHECK(
+            values.value()[1] == Catch::Approx(outputByHand(weights, t_f, 0.3, 0.8)).epsilon(1e-14)
+        );
+    }
+    std::filesystem::remove_all(dir);
 }

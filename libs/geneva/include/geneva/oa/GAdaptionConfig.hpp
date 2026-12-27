@@ -108,8 +108,10 @@ using Gem::Common::AUTOMATIC;
  *                       every Gauss group's state each generation. A bi-Gauss group is refused. O(1)
  *                       controller state. The global sigma does not fall below the largest min_sigma of
  *                       these groups; one left automatic is 1e-12 (GLOBAL_MIN_SIGMA) here.
- * - CSA               : a single GLOBAL sigma driven by cumulative step-size adaptation (an evolution
- *                       path p_sigma), otherwise as ONE_FIFTH. O(n) controller state.
+ * - CSA               : a single GLOBAL sigma driven by the success rate accumulated over the iterations
+ *                       (p_sigma, one number), otherwise as ONE_FIFTH. It is not the published method
+ *                       of this name, which accumulates the steps of the mean (that is in sepcma).
+ *                       O(1) controller state.
  *
  * An int32 group self-adapts with its own rate in every mode (automatic: 0.2).
  */

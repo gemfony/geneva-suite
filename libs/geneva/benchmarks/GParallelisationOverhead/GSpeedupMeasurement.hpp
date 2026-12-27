@@ -44,6 +44,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iomanip>
@@ -60,6 +61,7 @@
 #include <vector>
 
 // Geneva header files go here
+#include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GStopwatch.hpp"
 #include "courtier/GLauncherT.hpp"
@@ -183,19 +185,18 @@ inline void writeReferenceLine(const std::string &file_name, const Line &ab) {
  * @return The parameters a, error of a, b, error of b
  */
 inline Line readReferenceLine(const std::string &file_name) {
-    std::ifstream in(file_name);
-    double a = 0.;
-    double a_err = 0.;
-    double b = 0.;
-    double b_err = 0.;
-    if(not(in >> a >> a_err >> b >> b_err)) {
+    const auto line =
+        std::filesystem::exists(file_name)
+            ? Gem::Common::parseNumbers<double>(Gem::Common::loadTextDataFromFile(file_name))
+            : std::nullopt;
+    if(not line or line->size() != 4) {
         throw std::runtime_error(
             "no serial reference in \"" + file_name +
             "\". Run the program once with --reference first; it measures the reference on one "
             "local worker and stores it there."
         );
     }
-    return {a, a_err, b, b_err};
+    return {(*line)[0], (*line)[1], (*line)[2], (*line)[3]};
 }
 
 /******************************************************************************/

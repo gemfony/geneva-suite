@@ -182,11 +182,6 @@ private:
     Fitness cycleLogic_() override;
     /** @brief Triggers fitness calculation of the whole population through the process consumer. */
     void evaluatePopulation_() override;
-    /**
-     * @brief Retrieves the number of processable items for the current iteration (the whole population).
-     * @return The number of items that can be processed in the current iteration
-     */
-    std::size_t getNProcessableItems_() const override;
     /** @brief Brings the population to the configured size (resizePopulation_()). */
     void adjustPopulation_() override;
 

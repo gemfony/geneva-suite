@@ -56,6 +56,8 @@
 
 #include "GHapTestStatistics.hpp"
 #include "common/GCommonHelperFunctions.hpp"
+#include "common/testing/GStandardTests.hpp"
+#include "hap/GHapEnums.hpp"
 #include "hap/GRandomDefines.hpp"
 #include "hap/GRandomDistributionsT.hpp"
 #include "hap/GRandomFactory.hpp"
@@ -317,6 +319,55 @@ TEST_CASE(
     // A parameter passed with the draw is used instead of the stored one
     CHECK(coin(rng, param_type(1.)));
     CHECK_FALSE(coin(rng, param_type(0.)));
+}
+
+// The parameters of a distribution, as the distributions of the standard library hold them: those
+// given are those returned, by name and as a whole, and param() replaces all of them.
+TEMPLATE_TEST_CASE(
+    "GHap distributions return the parameters they were given",
+    "[hap][standard]",
+    float,
+    double
+) {
+    SECTION("the normal distribution") {
+        using distribution_type = GNormalDistributionT<TestType>;
+        using param_type = distribution_type::param_type;
+        distribution_type const standard;
+        CHECK(standard.mean() == TestType(0));
+        CHECK(standard.stddev() == TestType(1));
+        distribution_type given(TestType(2), TestType(3));
+        CHECK(given.mean() == TestType(2));
+        CHECK(given.stddev() == TestType(3));
+        CHECK(given.param() == param_type(TestType(2), TestType(3)));
+        CHECK(distribution_type(given.param()).param() == given.param());
+        given.param(param_type(TestType(4), TestType(5)));
+        CHECK(given.mean() == TestType(4));
+        CHECK(given.stddev() == TestType(5));
+    }
+    SECTION("the distribution of two adjacent normal distributions") {
+        using distribution_type = GBiNormalDistributionT<TestType>;
+        using param_type = distribution_type::param_type;
+        distribution_type given(TestType(1), TestType(2), TestType(3), TestType(4));
+        CHECK(given.mean() == TestType(1));
+        CHECK(given.sigma1() == TestType(2));
+        CHECK(given.sigma2() == TestType(3));
+        CHECK(given.distance() == TestType(4));
+        CHECK(given.param() == param_type(TestType(1), TestType(2), TestType(3), TestType(4)));
+        CHECK(distribution_type(given.param()) == given);
+        param_type const other(TestType(5), TestType(6), TestType(7), TestType(8));
+        CHECK_FALSE(distribution_type(other) == given);
+        given.param(other);
+        CHECK(given.param() == other);
+        CHECK(given.sigma1() == TestType(6));
+        CHECK(given.sigma2() == TestType(7));
+        CHECK(given.min() == std::numeric_limits<TestType>::lowest());
+        CHECK(given.max() == std::numeric_limits<TestType>::max());
+    }
+}
+
+// The name table of hap's enumeration has the spelling of each value (a file names it)
+TEST_CASE("GHap RandomSource is named by its spelling", "[hap][standard][names]") {
+    Gem::Common::Testing::checkEnumNamesAreSpellings<RandomSource>();
 }
 
 // The helpers and the case below use proxies after they were moved from on purpose: a moved-from
