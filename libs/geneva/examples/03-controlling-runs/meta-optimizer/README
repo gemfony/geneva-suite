@@ -6,7 +6,9 @@ type. The key meta_optimization_target of config/GMetaOptimizerIndividual.json c
 of all runs divided by the number of runs that reached a given fitness (fitness_target)
 - MC_MIN_SOLVER_BEST_FITNESS: two criteria, the mean best fitness and the mean number of calls. Set
 sorting_mode in config/GEvolutionaryAlgorithm.json to one of the two PARETO modes as well; with the
-others the first criterion alone decides.
+others the first criterion alone decides. The documentation program effort_quality_front
+(libs/geneva/docprograms/) does this in code and draws the resulting front; the manual explains it in
+the chapter "Meta-Optimization and Chaining", section "Effort and Quality as Two Criteria".
 Thus, with this application, you can tune the parameters of optimization algorithms themselves.
 
 The example uses the GMetaOptimizerIndividualT, which optimizes settings of an evolutionary

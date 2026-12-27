@@ -124,15 +124,18 @@ std::string octaveColour(Color c) {
 }
 
 /**
- * @brief The markers of a pad (padMarkers()), drawn after its data and outside its legend, each a
- * one-point plot without a line, and a label beside its point; on a flat subplot without their
- * heights
+ * @brief The markers of a pad (padMarkers()), drawn after its data, each a one-point plot without a
+ * line, and a label beside its point; on a flat subplot without their heights. A marker the legend
+ * names is kept as `m_<place>_`, the legend's sample.
  */
 std::string octMarkers(const PlotPad &pad, bool three_d) {
     GClassicStream out;
-    for(const auto &m : padMarkers(pad)) {
+    for(const auto &[pos, m] : Gem::Common::enumerate(padMarkers(pad))) {
         const std::string colour = octaveColour(m.colour);
         if(m.shape != Marker::NONE) {
+            if(isLegendLabel(m.legend_label)) {
+                out << "m_" << pos << "_ = ";
+            }
             out << (three_d ? "plot3(" : "plot(") << markerCoordinates(m, three_d, ", ")
                 << ", 'LineStyle', 'none', 'Marker', '" << octMarker(m.shape) << "', 'MarkerSize', "
                 << 6. * m.size << ", 'Color', " << colour << ", 'MarkerFaceColor', "
@@ -481,10 +484,15 @@ std::string emitOctave(const PlotDocument &document) {
         // of their own, drawn at no point (NaN) in the series' colour as the description says --
         // a line, markers, both, or a filled square for a fill or a colour map -- and handed to
         // legend() with the texts, so that no object that is not listed can enter and a series whose own object
-        // carries no name (a map, a histogram) is listed all the same.
+        // carries no name (a map, a histogram) is listed all the same. The sample of a marker is the
+        // marker as octMarkers() drew it.
         if(const auto entries = scriptLegendEntries(plot_pad); not entries.empty()) {
             result << "s_ = [];" << '\n';
             for(const auto &e : entries) {
+                if(e.marker.has_value()) {
+                    result << "s_(end + 1) = m_" << *e.marker << "_;" << '\n';
+                    continue;
+                }
                 const std::string colour = "cs_{" + std::to_string(e.series + 1) + "}";
                 if(e.sample == LegendSample::FILL or e.sample == LegendSample::COLOUR_MAP) {
                     // A filled square marker: with the gnuplot toolkit (the suite's and the manual's

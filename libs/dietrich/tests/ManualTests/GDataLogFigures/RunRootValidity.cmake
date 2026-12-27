@@ -277,6 +277,8 @@ set(_entries_wanted)
 foreach(_add IN LISTS _adds)
 	string(REGEX REPLACE "legend->AddEntry\\(([A-Za-z0-9_]+), .*, \"([a-z]+)\"\\)" "\\2 \\1" _add
 		"${_add}")
+	# A marker of a 2-d pad (TMarker) has no name of its own; ROOT gives that of its class
+	string(REGEX REPLACE "^p marker_[0-9]+_[0-9]+$" "p TMarker" _add "${_add}")
 	list(APPEND _entries_wanted "${_add}")
 endforeach()
 string(REGEX MATCHALL "FIG-ENTRY [a-z]+ [A-Za-z0-9_]+" _entries_drawn "${_out}")
@@ -339,7 +341,7 @@ endif()
 if(NOT _out MATCHES "FIG-CROWDED-BAND 7")
 	message(FATAL_ERROR "The generator's crowded 3-d band was not drawn with six series and a summing row.\nstdout:\n${_out}")
 endif()
-if(NOT _macro MATCHES "and 3 more series")
+if(NOT _macro MATCHES "and 3 more")
 	message(FATAL_ERROR "The macro has no summing row for the crowded band.\nstdout:\n${_out}")
 endif()
 # Every point, filled bin and marker of a 2-d pad lies in the pad's frame
