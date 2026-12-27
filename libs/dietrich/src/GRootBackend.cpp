@@ -201,9 +201,10 @@ constexpr double OUTSIDE_LEGEND_MIN_X1 = 0.5;
  * name of the object in the script whose look its sample copies.
  */
 struct RootLegendEntry {
-    std::string object;  ///< the name of the series' object in the script
+    std::string object;  ///< the name of the series' or marker's object in the script
     std::string label;   ///< the text of the entry
     LegendSample sample; ///< what the sample shows
+    bool marker;         ///< whether it names a marker, whose class (TMarker) has no name to set
 };
 
 /**
@@ -255,7 +256,8 @@ std::string_view rootLegendOption(LegendSample sample) {
  * at most to the pad's frame -- on a 3-d pad that keeps it left of the palette -- and the samples
  * keep their width. A label that does not fit even the grown box is shortened at its end and
  * marked with "...". The band of a 3-d pad shows at most LEGEND_3D_MAX_ROWS rows: with more series
- * the last row says how many more there are, without a sample.
+ * the last row says how many more there are, without a sample. (These are the pad's series and
+ * markers with a label.)
  *
  * @param s The stream the ROOT macro lines are written to
  * @param indent The indentation prefix of the emitted lines
@@ -271,7 +273,7 @@ void emitRootLegend(
     const std::vector<RootLegendEntry> &entries,
     bool three_d
 ) {
-    s << indent << "{ // the legend: one entry per series of the pad that carries a label" << '\n';
+    s << indent << "{ // the legend: the series and markers of the pad that carry a label" << '\n';
     const bool roots_own = position == LegendPosition::AUTO and not three_d;
     const bool band = position == LegendPosition::AUTO and three_d;
     // A crowded band: its first rows, and a last one that sums up the rest.
@@ -323,15 +325,18 @@ void emitRootLegend(
               << indent << "   }" << '\n';
         }
         else {
-            // The object is named after its variable, so that a reader of the drawn canvas can tell it.
-            s << indent << "   " << e.object << "->SetName(\"" << e.object << "\");" << '\n'
-              << indent << "   legend->AddEntry(" << e.object << ", " << label << ", \""
+            if(not e.marker) {
+                // The object is named after its variable, so that a reader of the drawn canvas can
+                // tell it.
+                s << indent << "   " << e.object << "->SetName(\"" << e.object << "\");" << '\n';
+            }
+            s << indent << "   legend->AddEntry(" << e.object << ", " << label << ", \""
               << rootLegendOption(e.sample) << "\");" << '\n';
         }
     }
     if(listed < entries.size()) {
         s << indent << "   legend->AddEntry((TObject *)nullptr, \"and " << (entries.size() - listed)
-          << R"( more series", ""); // a note: no sample)" << '\n';
+          << R"( more", ""); // a note: no sample)" << '\n';
     }
     if(not roots_own) {
         // The room of a label is the box less the margin of the samples, and a little air. The
@@ -556,12 +561,17 @@ void emitRootGraphFrame(
 }
 
 /******************************************************************************/
+/** @brief The least offset of the title of an x axis labelled with powers of ten (ROOT's own: 1) */
+constexpr double LOG_TITLE_OFFSET = 1.3;
+
 /**
  * Emits what a ROOT pad with a logarithmic axis needs after everything is drawn. ROOT labels a
  * logarithmic axis at the powers of ten only, so an axis that lies between two of them would
  * carry no number at all. For an axis of fewer than three decades the emitted block asks for the
- * labels in between and has them written out (300 instead of 3x10^2). It looks at the objects of
- * the current pad and needs no names.
+ * labels in between and has them written out (300 instead of 3x10^2). The raised exponents of the
+ * other labels make them higher than plain numbers, so the title of such an x axis is moved down to
+ * LOG_TITLE_OFFSET, clear of them. The block looks at the objects of the current pad and needs no
+ * names.
  *
  * @param s The stream the ROOT macro lines are written to
  * @param indent The indentation prefix of the emitted lines
@@ -584,6 +594,9 @@ void emitRootLogAxisLabels(std::ostream &s, const std::string &indent) {
       << indent
       << "      if(few_x) { h->GetXaxis()->SetMoreLogLabels(); h->GetXaxis()->SetNoExponent(); }"
       << '\n'
+      << indent << "      else if(gPad->GetLogx()) h->GetXaxis()->SetTitleOffset(TMath::Max("
+      << LOG_TITLE_OFFSET
+      << ", double(h->GetXaxis()->GetTitleOffset()))); // clear of the exponents" << '\n'
       << indent
       << "      if(few_y) { h->GetYaxis()->SetMoreLogLabels(); h->GetYaxis()->SetNoExponent(); }"
       << '\n'
@@ -1813,14 +1826,27 @@ std::string padSection(
 }
 
 /**
- * What a pad draws after its series: one frame and the legend for a pad of several series, and a
- * pad title set apart from the first series' label.
+ * The name of the object of a marker in the macro.
+ *
+ * @param place The place of its pad
+ * @param pos Its place among the markers of the pad (padMarkers())
+ * @return The name
+ */
+std::string rootMarkerName(std::size_t place, std::size_t pos) {
+    return "marker_" + std::to_string(place) + "_" + std::to_string(pos);
+}
+
+/**
+ * What a pad draws after its series and markers: one frame and the legend for a pad of several
+ * series or with markers the legend names, and a pad title set apart from the first series' label.
  *
  * @param pad The series of the pad
+ * @param place The place of the pad (names its markers)
  * @param indent The indentation of every line
  * @return The statements
  */
-std::string padFinish(const std::vector<RootSeries> &pad, const std::string &indent) {
+std::string
+padFinish(const std::vector<RootSeries> &pad, std::size_t place, const std::string &indent) {
     GClassicStream out;
     const PlotPad &plot_pad = *pad[0].plot_pad;
     const GPlotSpec &spec = pad[0].spec;
@@ -1828,7 +1854,8 @@ std::string padFinish(const std::vector<RootSeries> &pad, const std::string &ind
     // several graphs in any case, get one frame.
     if(spec.kind == PlotKind::GRAPH_2D or spec.kind == PlotKind::GRAPH_2D_ERR) {
         const PadRange range = rangeOf(plot_pad);
-        if(pad.size() > 1 or range.leaves_out or range != rangeOf(plot_pad, false)) {
+        if(pad.size() > 1 or not plot_pad.legend.empty() or range.leaves_out or
+           range != rangeOf(plot_pad, false)) {
             emitRootGraphFrame(
                 out,
                 indent,
@@ -1844,7 +1871,11 @@ std::string padFinish(const std::vector<RootSeries> &pad, const std::string &ind
         root_entries.reserve(plot_pad.legend.size());
         for(const auto &e : plot_pad.legend) {
             root_entries.push_back(
-                {.object = legendObjectOf(pad.at(e.series)), .label = e.label, .sample = e.sample}
+                {.object = e.marker.has_value() ? rootMarkerName(place, *e.marker)
+                                                : legendObjectOf(pad.at(e.series)),
+                 .label = e.label,
+                 .sample = e.sample,
+                 .marker = e.marker.has_value()}
             );
         }
         emitRootLegend(out, indent, plot_pad.legend_place, root_entries, isThreeDimensional(spec));
@@ -1872,7 +1903,7 @@ std::string rootMarkers(const PlotPad &pad, std::size_t place, const std::string
     GClassicStream out;
     for(const auto &[pos, m] : Gem::Common::enumerate(padMarkers(pad))) {
         const std::string id = std::to_string(place) + "_" + std::to_string(pos);
-        const std::string name = "marker_" + id;
+        const std::string name = rootMarkerName(place, static_cast<std::size_t>(pos));
         if(m.shape != Marker::NONE and m.z.has_value()) {
             // On a 3-d pad: a poly-marker of one point in the pad's 3-d view
             out << indent << "TPolyMarker3D *" << name << " = new TPolyMarker3D(1, "
@@ -2068,7 +2099,7 @@ std::string emitRoot(const PlotDocument &document, const std::filesystem::path &
         }
         result << padSection(pad, "Footer", footerOf, indent)
                << rootMarkers(*pad[0].plot_pad, static_cast<std::size_t>(idx), indent)
-               << padFinish(pad, indent);
+               << padFinish(pad, static_cast<std::size_t>(idx), indent);
         // The labels of such an axis can only be arranged once the pad knows its range.
         if(spec.x_log or spec.y_log) {
             emitRootLogAxisLabels(result, indent);

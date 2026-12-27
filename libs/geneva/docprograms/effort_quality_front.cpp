@@ -233,7 +233,6 @@ void writeConfiguration(RunSize const &size) {
         "config/adaption.json",
         {{"defaults", {{"double", {{"sigma", value(0.1)}, {"max_sigma", value(1.)}}}}}}
     );
-    //! [effort-quality-knobs]
     const auto knob = [](std::string_view key, double lower, double upper, double init) {
         return boost::json::object{
             {"file", "ea.json"},
@@ -257,7 +256,6 @@ void writeConfiguration(RunSize const &size) {
          {"init", 0.05}}
     };
     Gem::Common::writeJsonFile("config/tuning.json", {{"knobs", std::move(knobs)}});
-    //! [effort-quality-knobs]
 }
 
 /******************************************************************************/
@@ -415,12 +413,6 @@ std::string knobText(std::vector<double> const &knobs) {
 }
 
 /******************************************************************************/
-/** A point the figure names */
-struct NamedPoint {
-    PlotMarker marker;   ///< the point and its letter
-    std::string meaning; ///< what the letter stands for
-};
-
 /** @brief The points that still form a front @param points All points @return They, by their calls */
 std::vector<CheckedPoint> confirmedFront(std::vector<CheckedPoint> const &points) {
     std::vector<CheckedPoint> front;
@@ -430,40 +422,40 @@ std::vector<CheckedPoint> confirmedFront(std::vector<CheckedPoint> const &points
 
 /**
  * @brief The points the figure names: four spread evenly along the front, and the result of the single
- * criterion, if some sub-run reached its target in every evaluation
+ * criterion, if some sub-run reached its target in every evaluation; each a letter in the pad, whose
+ * meaning is an entry of the legend
  * @param size The size of the run @param front The front, evaluated anew
  * @param single The single criterion's result @return The points
  */
-std::vector<NamedPoint> namedPoints(
+std::vector<PlotMarker> namedPoints(
     RunSize const &size,
     std::vector<CheckedPoint> const &front,
     SingleResult const &single
 ) {
-    std::vector<NamedPoint> named;
+    std::vector<PlotMarker> named;
     constexpr std::size_t N_NAMED = 4;
     const std::size_t n_named = std::min(N_NAMED, front.size());
     for(std::size_t i = 0; i < n_named; ++i) {
         auto const &p = front[n_named < 2 ? 0 : i * (front.size() - 1) / (n_named - 1)];
+        const std::string letter(1, static_cast<char>('A' + i));
         named.push_back(
-            {.marker =
-                 {.x = p.found.calls,
-                  .y = p.mean,
-                  .colour = Color::BLUE,
-                  .size = 1.5,
-                  .label = std::string(1, static_cast<char>('A' + i))},
-             .meaning = knobText(p.found.knobs)}
+            {.x = p.found.calls,
+             .y = p.mean,
+             .colour = Color::BLUE,
+             .size = 1.5,
+             .label = letter,
+             .legend_label = letter + ": " + knobText(p.found.knobs)}
         );
     }
     if(std::isfinite(single.calls)) {
         named.push_back(
-            {.marker =
-                 {.x = single.calls,
-                  .y = size.fitness_target,
-                  .shape = Marker::CLOSED_STAR,
-                  .colour = Color::RED,
-                  .size = 3.,
-                  .label = "S"},
-             .meaning = std::format("calls per success for {}", size.fitness_target)}
+            {.x = single.calls,
+             .y = size.fitness_target,
+             .shape = Marker::CLOSED_STAR,
+             .colour = Color::RED,
+             .size = 3.,
+             .label = "S",
+             .legend_label = std::format("S: calls per success for {}", size.fitness_target)}
         );
     }
     return named;
@@ -514,7 +506,6 @@ void drawFigure(
     log.setShowCanvasLabel(false);
     log.setCanvasDimensions(1800, 1000);
 
-    //! [effort-quality-figure]
     GPlotSpec cloud = cloudSpec(title);
     GPlotSpec found =
         series("the front as the search found it", GraphPlotMode::CURVE, Color::ORANGE);
@@ -524,26 +515,14 @@ void drawFigure(
         series("its points evaluated anew, with scatter", GraphPlotMode::SCATTER, Color::BLUE);
     GPlotSpec confirmed = series("the front these points form", GraphPlotMode::CURVE, Color::BLUE);
     confirmed.line_width = 3;
-    //! [effort-quality-figure]
 
-    // Each named point is a letter in the pad, whose meaning is an entry of the legend
     auto const front = confirmedFront(points);
-    auto const named = namedPoints(size, front, single);
-    for(auto const &n : named) {
-        cloud.markers.push_back(n.marker);
-    }
+    cloud.markers = namedPoints(size, front, single);
 
     const auto cloud_id = log.declareSeries(cloud);
     const auto found_id = log.overlaySeries(cloud_id, found);
     const auto anew_id = log.overlaySeries(cloud_id, anew);
     const auto confirmed_id = log.overlaySeries(cloud_id, confirmed);
-    for(auto const &[marker, meaning] : named) {
-        const auto id = log.overlaySeries(
-            cloud_id,
-            series(marker.label + ": " + meaning, GraphPlotMode::SCATTER, marker.colour)
-        );
-        log.append(id, marker.x, 0., marker.y, 0.);
-    }
     for(auto const &c : candidates) {
         log.append(cloud_id, c.calls, 0., c.fitness, 0.);
     }

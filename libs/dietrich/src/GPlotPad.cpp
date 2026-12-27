@@ -231,6 +231,7 @@ GPlotSpec resolvedSpec(const GPlotSpec &in) {
     s.columns = in.columns.empty() ? columnsOf(kind) : in.columns;
     for(PlotMarker &marker : s.markers) {
         marker.label = drawableText(marker.label);
+        marker.legend_label = drawableText(marker.legend_label);
         if(marker.size == 0.) {
             marker.shape = Marker::NONE;
         }
@@ -422,22 +423,20 @@ PadSeries seriesOf(const GPlotSpec &spec, std::vector<std::vector<double>> rows,
 
 /******************************************************************************/
 /**
- * The legend of a pad, in the one form every backend draws it. A legend names series, so it lists
- * the series of the pad that carry a label, the primary first and then the overlays in their
- * order; a label of white space only names nothing. Each entry's sample shows how its series is
- * drawn (legendSampleOf()). A pad with a single series shows its label as the pad's title and gets
- * no legend, and so does a pad none of whose series is labelled -- in 2-d and 3-d alike.
+ * The legend of a pad, in the one form every backend draws it. It lists the series of the pad that
+ * carry a label, the primary first and then the overlays in their order, and after them the markers
+ * that carry a legend label; a label of white space only names nothing. The sample of a series
+ * shows how it is drawn (legendSampleOf()), that of a marker is the marker. A pad with a single
+ * series shows its label as the pad's title and does not list it. A pad with nothing to list gets
+ * no legend -- in 2-d and 3-d alike.
  *
  * @param series The series of the pad
  * @return The entries; empty: the pad has no legend
  */
 std::vector<GLegendEntry> legendOf(const std::vector<PadSeries> &series) {
     std::vector<GLegendEntry> entries;
-    if(series.size() < 2) {
-        return entries;
-    }
     for(const auto &[pos, s] : Gem::Common::enumerate(series)) {
-        if(isLegendLabel(s.spec.name)) {
+        if(series.size() > 1 and isLegendLabel(s.spec.name)) {
             entries.push_back(
                 {.series = static_cast<std::size_t>(pos),
                  .label = s.spec.name,
@@ -446,6 +445,15 @@ std::vector<GLegendEntry> legendOf(const std::vector<PadSeries> &series) {
                  .line_style = s.style.line_style,
                  .line_colour = s.style.line_colour,
                  .marker_colour = s.style.marker_colour}
+            );
+        }
+    }
+    for(const auto &[pos, m] : Gem::Common::enumerate(markersOf(series))) {
+        if(isLegendLabel(m.legend_label)) {
+            entries.push_back(
+                {.marker = static_cast<std::size_t>(pos),
+                 .label = m.legend_label,
+                 .sample = LegendSample::MARKER}
             );
         }
     }
@@ -532,8 +540,8 @@ legendPlaceOf(const std::vector<PadSeries> &series, const std::vector<GLegendEnt
 
 /******************************************************************************/
 /**
- * Refuses the markers a pad cannot draw: a marker with a height on a 2-d pad, and one without a
- * height on a 3-d pad.
+ * Refuses the markers a pad cannot draw: a marker with a height on a 2-d pad, one without a height
+ * on a 3-d pad, and one with a legend label but without a shape, which has no sample to show.
  *
  * @param series The series of the pad
  */
@@ -549,6 +557,14 @@ void checkMarkers(const std::vector<PadSeries> &series) {
                 s.spec.name,
                 three_d ? "\" has no z value, but its pad is 3-d"
                         : "\" has a z value, but its pad is 2-d"
+            );
+            Gem::Common::checkThat(
+                marker.shape != Marker::NONE or marker.legend_label.empty(),
+                "marker ",
+                pos,
+                " of series \"",
+                s.spec.name,
+                "\" has a legend label, but no shape the legend could show"
             );
         }
     }
@@ -1042,6 +1058,9 @@ PlotDocument drawable(PlotDocument document) {
         }
         if(std::ranges::contains(lost, true)) {
             eraseSeries(pad, lost);
+        }
+        else { // the entries of the markers name them by their places, and some may be gone
+            pad.legend = legendOf(pad.series);
         }
     }
     return document;

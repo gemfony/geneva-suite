@@ -124,8 +124,8 @@ inline constexpr std::size_t DEFAULT_N_BINS = 10;
 /******************************************************************************/
 /**
  * One marker that a pad shows at a point, beside its data, with an optional text beside it. It
- * belongs to a series' spec (GPlotSpec::markers) and is drawn in that series' pad, after its data;
- * it has no legend entry.
+ * belongs to a series' spec (GPlotSpec::markers) and is drawn in that series' pad, after its data.
+ * The pad's legend names it if it has a legend label, with the marker itself as the sample.
  */
 struct PlotMarker {
     double x = 0.;                        ///< where it lies, along x
@@ -135,10 +135,12 @@ struct PlotMarker {
     Color colour = Color::BLACK;          ///< its colour and that of its label
     double size = 1.;  ///< its size, relative to the backend's default marker (0: none)
     std::string label; ///< the text beside it (empty: none)
+    std::string
+        legend_label; ///< its entry in the pad's legend (empty: none); it needs a shape then
 
     /**
-     * @brief Describes this marker as a JSON object: x, y, z (if set), shape, colour, size and
-     * label (if set), in this order.
+     * @brief Describes this marker as a JSON object: x, y, z (if set), shape, colour, size, label
+     * and legend_label (if set), in this order.
      * @return The JSON object
      */
     [[nodiscard]] boost::json::object toJsonObject() const {
@@ -153,6 +155,9 @@ struct PlotMarker {
         out["size"] = size;
         if(not label.empty()) {
             out["label"] = label;
+        }
+        if(not legend_label.empty()) {
+            out["legend_label"] = legend_label;
         }
         return out;
     }
@@ -426,11 +431,17 @@ constexpr auto gem_enum_names(LegendSample) {
 }
 
 /**
- * One entry of a pad's legend, as every backend draws it.
+ * One entry of a pad's legend, as every backend draws it: it names a series, or one of the pad's
+ * markers.
  */
 struct GLegendEntry {
     std::size_t series = 0; ///< the series it names: 0 the pad's primary series, k its k-th overlay
-    std::string label;      ///< the text: the series' plot label
+    /**
+     * the marker it names instead of a series, by its place among the markers of all series of the
+     * pad; its sample is that marker (absent: the entry names a series)
+     */
+    std::optional<std::size_t> marker;
+    std::string label; ///< the text: the series' plot label, or the marker's legend label
     LegendSample sample = LegendSample::LINE; ///< what the sample shows (legendSampleOf())
     std::uint32_t line_width =
         0; ///< the width of the series' line, which a line sample takes (0: the backend's default)

@@ -402,7 +402,7 @@ std::vector<DataSeries> collectSeries(const std::vector<PlotPad> &pads) {
         const auto sample_of =
             [&entries](std::size_t series_in_pad) -> std::optional<LegendSample> {
             for(const auto &e : entries) {
-                if(e.series == series_in_pad) {
+                if(not e.marker.has_value() and e.series == series_in_pad) {
                     return e.sample;
                 }
             }
