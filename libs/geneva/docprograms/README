@@ -109,7 +109,7 @@ effort_quality_front  A meta-optimization with two criteria: the front between
                       the test). The run for the figure is started by hand:
                         geneva_effort_quality_front full
                       It uses eight threads (and the producers of random
-                      numbers) and takes three to seven minutes in a Release
+                      numbers) and takes two to seven minutes in a Release
                       build, depending on what else the workstation does. In the
                       legend, size is the population with its parents, mu the
                       number of parents, sigma the start step width as a
