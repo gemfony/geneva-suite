@@ -377,9 +377,10 @@ checkFront(RunSize const &size, std::vector<std::unique_ptr<Umbrella>> const &fr
 struct SingleResult {
     std::vector<double> knobs; ///< the values of its knobs
     double found = 0.;         ///< the calls per success as the search found them
-    double calls = 0.;         ///< the mean of the calls per success, evaluated anew
-    double scatter = 0.;       ///< their standard deviation
-    double fitness = 0.;       ///< the mean best fitness of its runs when they make all iterations
+    /// The mean of the calls per success, evaluated anew (infinity: some evaluation had no success)
+    double calls = 0.;
+    double scatter = 0.; ///< their standard deviation
+    double fitness = 0.; ///< the mean best fitness of its runs when they make all iterations
 };
 
 /**
@@ -395,8 +396,12 @@ SingleResult searchSingleCriterion(RunSize const &size) {
     best.push_back(meta->getBestGlobalIndividual<Umbrella>());
 
     SingleResult r{.knobs = knobValues(*best.front()), .found = best.front()->rawFitness(0)};
-    std::tie(r.calls, r.scatter) =
-        Gem::Common::standardDeviation(evaluateAnew(size, best, MIN_SOLVER_CALLS).front());
+    auto const anew = evaluateAnew(size, best, MIN_SOLVER_CALLS).front();
+    std::tie(r.calls, r.scatter) = Gem::Common::standardDeviation(anew);
+    // An evaluation without a success has the worst value, the largest double: no mean holds it
+    if(std::ranges::contains(anew, std::numeric_limits<double>::max())) {
+        r.calls = r.scatter = std::numeric_limits<double>::infinity();
+    }
     r.fitness = Gem::Common::mean(evaluateAnew(size, best, MC_MIN_SOLVER_BEST_FITNESS).front());
     return r;
 }

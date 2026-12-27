@@ -204,7 +204,7 @@ struct RootLegendEntry {
     std::string object;  ///< the name of the series' or marker's object in the script
     std::string label;   ///< the text of the entry
     LegendSample sample; ///< what the sample shows
-    bool marker;         ///< whether it names a marker, whose class (TMarker) has no name to set
+    bool marker;         ///< whether it names a marker; it is not renamed (a TMarker cannot be)
 };
 
 /**

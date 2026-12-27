@@ -847,7 +847,7 @@ inline constexpr double LEGEND_CROWDED_TEXT_SIZE = 0.025;
     return best;
 }
 
-/** The most rows the band of a 3-d pad shows (legendBox3D()); more series are summed up in the last */
+/** The most rows the band of a 3-d pad shows (legendBox3D()); more entries are summed up in the last */
 inline constexpr std::size_t LEGEND_3D_MAX_ROWS = 7;
 
 /**

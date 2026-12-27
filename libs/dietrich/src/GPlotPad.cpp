@@ -968,6 +968,8 @@ PadSeries emptyFrame(const PlotPad &pad) {
     s.spec.pad_title = lost.pad_title;
     s.spec.x_label = lost.x_label;
     s.spec.y_label = lost.y_label;
+    s.spec.legend = lost.legend; // a marker can still be named there
+    s.spec.legend_room = lost.legend_room;
     // The columns are the frame's corners, or the markers' places: the style draws neither line nor
     // marker
     s.columns.resize(2);

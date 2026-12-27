@@ -3884,6 +3884,34 @@ TEST_CASE("a marker's legend label reaches the legend of every backend", "[plott
         CHECK_FALSE(render(lost, PlotBackend::ROOT).contains("the star"));
     }
 
+    SECTION("a pad without a point to draw keeps the place of its legend") {
+        auto empty = alone;
+        empty.front().spec.legend = LegendPosition::OUTSIDE_RIGHT;
+        const std::string outside = "bbox_to_anchor";
+        REQUIRE(render(empty, PlotBackend::MATPLOTLIB).contains(outside));
+        empty.front().rows.clear();
+        const std::string s = render(empty, PlotBackend::MATPLOTLIB);
+        CHECK(s.contains(R"(labels=["the star"])"));
+        CHECK(s.contains(outside));
+    }
+
+    SECTION("on a 3-d pad") {
+        GPlotSpec space = specOf(PlotKind::GRAPH_3D, "space");
+        space.markers = {
+            PlotMarker{.x = 1., .y = 2., .z = 3., .size = 2., .legend_label = "the top"}
+        };
+        const std::vector<Series> pad{{.spec = space, .rows = {{0., 0., 0.}, {1., 2., 3.}}}};
+        CHECK(render(pad, PlotBackend::ROOT)
+                  .contains(R"(legend->AddEntry(marker_0_0, "the top", "p");)"));
+        CHECK(render(pad, PlotBackend::GNUPLOT).contains(R"( title "the top")"));
+        const std::string python = render(pad, PlotBackend::MATPLOTLIB);
+        CHECK(python.contains("_marker_0, = ax.plot([1], [2], [3], "));
+        CHECK(python.contains(R"(ax.legend(handles=[_marker_0], labels=["the top"])"));
+        const std::string octave = render(pad, PlotBackend::OCTAVE);
+        CHECK(octave.contains("m_0_ = plot3(1, 2, 3, "));
+        CHECK(octave.contains("s_(end + 1) = m_0_;"));
+    }
+
     SECTION("a marker without a shape has no sample to show and is refused") {
         auto bare = alone;
         bare.front().spec.markers.back().size = 0.;
