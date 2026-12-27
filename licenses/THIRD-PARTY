@@ -28,11 +28,18 @@ Geneva calls these through their public interfaces. The file INSTALL names the v
 
 Always needed:
 
-* Boost (Boost Software License 1.0, https://www.boost.org): the compiled components
-  json and program_options (every program) and process (the common library), and the
-  header-only Asio, Beast and MQTT5 (the networked consumers), DLL (the module loader)
-  and Locale (the check whether a text is UTF-8), and small headers of Any, Config, Core,
-  CRC and System.
+* Boost (Boost Software License 1.0, https://www.boost.org).
+  Compiled components:
+    json                 used by all Geneva libraries but hap
+    program_options      used by the library common, to read the command line
+    process              used by the library common, to start external programs
+  Header-only libraries:
+    Asio, Beast, MQTT5   used by the library courtier, for its networked consumers;
+                         common uses Asio as well
+    DLL                  used by common and courtier, to load modules and the CUDA driver
+    Locale               used by the library weft, to check whether a text is UTF-8
+    Any, Config, Core,   small headers, each used by one or more of the libraries
+    CRC, System
 
 Needed only for optional parts:
 
