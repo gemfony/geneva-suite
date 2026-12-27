@@ -107,6 +107,11 @@ public:
         return b.build();
     }
 
+    /** @brief Draws the start values; without it every start individual lies in the middle of the range. */
+    static void applyConfig(GGPUParaboloid &problem, const Config & /*config*/) {
+        problem.randomInit(Gem::Geneva::ActivityMode::ADAPTED);
+    }
+
 protected:
     /**
      * @brief The CPU reference objective: f(x) = sum_i x_i^2, minimised at the origin (single criterion).

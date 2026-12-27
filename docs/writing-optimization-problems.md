@@ -354,7 +354,9 @@ of `GIndividualFactoryT.hpp` and the `GFunctionIndividual` / `GLineFitIndividual
   each key once (`Gem::Common::setting(key, &Config::member, comment)`, common/GSettings.hpp) and
   whose optional `check()` refuses values that do not fit,
 - `static GGenomeData buildGenome(const Config&)` — builds the structure-only genome,
-- optionally `static void applyConfig(derived_type&, const Config&)`.
+- optionally `static void applyConfig(derived_type&, const Config&)`, called for every individual the
+  factory makes. Without a start value in the genome all of them start in the middle of the range; a call
+  of `randomInit(ActivityMode::ADAPTED)` here spreads them over it.
 
 How the parameters change is no part of the individual: it ships an adaption file beside it, which
 the user names with the algorithm (section 3).
@@ -364,6 +366,8 @@ runtime access: name the resource (data file, URL, database, helper program) in 
 in `buildGenome`/`applyConfig`. Data need not be resident — a large-data individual keeps a file
 handle or memory-map as a member and streams in `evaluate()`; `GLineFitIndividual` reads its
 `(x,y)` points from a config-named file, `GExternalEvaluatorIndividual` launches an external evaluator.
+`--update_configs` makes an individual, too, so both hooks run then; one that writes files or starts
+something asks `Gem::Common::GParserBuilder::updateInPlace()` first.
 
 ### The module "glue" translation unit
 
