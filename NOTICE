@@ -1,7 +1,8 @@
 Geneva -- a library collection for parametric optimization
 
-Geneva was designed and written by Dr. Rüdiger Berlich, with contributions by the
-people named in the file CREDITS.
+Geneva was designed and written by Dr. Rüdiger Berlich in association with Gemfony
+scientific (http://www.gemfony.eu), with contributions by the people named in the file
+CREDITS.
 
 Our thanks go to the Karlsruhe Institute of Technology (KIT) and the Helmholtz Association
 for their support in the early stages of the project, from 2007 to 2009.
@@ -9,4 +10,5 @@ for their support in the early stages of the project, from 2007 to 2009.
 Geneva is licensed under the Apache License, Version 2.0 (see the file LICENSE).
 
 A small number of files is covered by the Boost Software License, Version 1.0 (see the
-file licenses/BoostSoftwareLicense-1.0); each file names its license.
+file licenses/BoostSoftwareLicense-1.0); each file names its license. Some
+external dependencies bring their own licenses (e.g. CUDA).
