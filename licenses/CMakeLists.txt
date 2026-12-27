@@ -30,7 +30,6 @@
 SET ( GEMLICENSES
 	ApacheLicense-2.0
 	BoostSoftwareLicense-1.0
-	COPYING-CMAKE-SCRIPTS
 	README
 	THIRD-PARTY
 )
