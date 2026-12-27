@@ -26,7 +26,7 @@ used with them.
 
 Geneva calls these through their public interfaces. The file INSTALL names the versions.
 
-Always needed:
+Always needed (summary dated 2026-12-27):
 
 * Boost (Boost Software License 1.0, https://www.boost.org).
   Compiled components:
