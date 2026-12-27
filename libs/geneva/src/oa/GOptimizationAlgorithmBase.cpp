@@ -237,7 +237,7 @@ GOptimizationAlgorithmBase::GOptimizationAlgorithmBase(const GOptimizationAlgori
     // A copied algorithm starts a NEW run: its iteration offset reverts to the default
     // instead of inheriting a chaining offset from the source. It is set after loadMembers, which
     // copies the source's offset, so it cannot move into the initializer list.
-    offset_ = DEFAULT_OFFSET; // NOLINT(cppcoreguidelines-prefer-member-initializer)
+    start_iteration_ = DEFAULT_OFFSET; // NOLINT(cppcoreguidelines-prefer-member-initializer)
 }
 
 /******************************************************************************/
@@ -688,8 +688,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // Reset the generation counter
     iteration_ = offset;
 
-    // Set the iteration offset
-    offset_ = offset;
+    // The iteration this run starts with
+    start_iteration_ = offset;
 
     // A job resumed from a checkpoint goes on with a run that is past its first iteration
     continues_run_ = resumed_from_checkpoint_;
@@ -1253,7 +1253,7 @@ std::uint32_t GOptimizationAlgorithmBase::getIteration_() const {
  *   algorithms of a GOptimizer chain start at 0, see chainOffset())
  */
 std::uint32_t GOptimizationAlgorithmBase::startIteration() const {
-    return offset_;
+    return start_iteration_;
 }
 
 /******************************************************************************/
@@ -1314,27 +1314,6 @@ Fitness GOptimizationAlgorithmBase::bestGlobalFitness() const {
  */
 Fitness GOptimizationAlgorithmBase::bestIterationFitness() const {
     return best_current_primary_fitness_;
-}
-
-/******************************************************************************/
-/**
- * @brief Retrieve the number of processable items in the current iteration.
- *
- * @return The number of processable items in the current iteration
- */
-std::size_t GOptimizationAlgorithmBase::getNProcessableItems() const {
-    return getNProcessableItems_();
-}
-
-/******************************************************************************/
-/**
- * Retrieve the number of processable items in the current iteration (the whole population;
- * an algorithm that evaluates fewer may say so).
- *
- * @return The number of processable items in the current iteration
- */
-std::size_t GOptimizationAlgorithmBase::getNProcessableItems_() const {
-    return this->size();
 }
 
 /******************************************************************************/
@@ -1422,7 +1401,7 @@ void GOptimizationAlgorithmBase::addCleanStoredBests(
  * @return A boolean indicating whether this is the first iteration of the run
  */
 bool GOptimizationAlgorithmBase::inFirstIteration() const {
-    return iteration_ == offset_ && not continues_run_;
+    return iteration_ == start_iteration_ && not continues_run_;
 }
 
 /******************************************************************************/
@@ -1812,14 +1791,14 @@ bool GOptimizationAlgorithmBase::haltMidIteration_(
                    << "the state before it" << '\n'
                    << GEM_LOGGING;
         const std::uint32_t interrupted = iteration_;
-        const std::uint32_t offset = offset_;
+        const std::uint32_t start_iteration = start_iteration_;
         broken_off = std::exchange(population_, {});
         // The state before the iteration is a copy: its monitors are clones, and it starts anew. The
         // registered monitors go on, taken out so that the load does not write into them
         auto monitors = std::exchange(pluggable_monitors_cnt_, {});
         this->load(*before_iteration);
         pluggable_monitors_cnt_ = std::move(monitors);
-        offset_ = offset;
+        start_iteration_ = start_iteration;
         iteration_ = interrupted; // one past the last iteration that ran
         halted_ = true;
         return false;
@@ -2269,10 +2248,12 @@ void GOptimizationAlgorithmBase::setIndividualPersonalities() {
 /**
  * Sets the configured size of the population
  *
- * @param def_pop_size The desired size of the population
+ * @param configured_population_size The desired size of the population
  */
-void GOptimizationAlgorithmBase::setConfiguredPopulationSize(std::size_t def_pop_size) {
-    default_population_size_ = def_pop_size;
+void GOptimizationAlgorithmBase::setConfiguredPopulationSize(
+    std::size_t configured_population_size
+) {
+    configured_population_size_ = configured_population_size;
 }
 
 /******************************************************************************/
@@ -2363,6 +2344,24 @@ void GOptimizationAlgorithmBase::updateStallCounter(const Fitness &best_eval) {
 
 /******************************************************************************/
 /**
+ * Says why the run ends, if the settings ask for it, when a halt criterion has triggered.
+ *
+ * @tparam reason_type The types of the parts of the reason
+ * @param condition Whether the criterion has triggered
+ * @param reason The parts of the reason, written behind "Terminating optimization run because"
+ * @return The condition
+ */
+template <typename... reason_type>
+bool GOptimizationAlgorithmBase::reached_(bool condition, const reason_type &...reason) const {
+    if(condition and this->settings().emit_termination_reason) {
+        ((GEM_LOGGER << "Terminating optimization run because") << ... << reason) << '\n'
+                                                                                  << GEM_LOGGING;
+    }
+    return condition;
+}
+
+/******************************************************************************/
+/**
  * This function returns true once the best quality found reaches a given threshold: it is equal to
  * the threshold or better (below it when minimizing, above it when maximizing), so a threshold set to
  * a known optimum can be reached. This function uses user-visible (i.e. untransformed) fitness
@@ -2378,25 +2377,17 @@ bool GOptimizationAlgorithmBase::qualityHalt() const {
     }
     // We assume the same MaxMode for all individuals
     const auto m = population_.at(0)->settings().max_mode;
-    if(isBetterOrEqual(
-           best_known_primary_fitness_
-               .raw // note: we use the raw fitness so users do not have to specify "transformed" thresholds
-           ,
-           *threshold,
-           m
-       )) {
-        if(this->settings().emit_termination_reason) {
-            GEM_LOGGER << "Terminating optimization run because" << '\n'
-                       << "quality threshold " << *threshold << " has been reached." << '\n'
-                       << "Best untransformed quality found was " << best_known_primary_fitness_.raw
-                       << '\n'
-                       << "with termination in iteration " << iteration_ << '\n'
-                       << GEM_LOGGING;
-        }
-
-        return true;
-    }
-    return false;
+    // The raw fitness, so that a user does not have to state a "transformed" threshold
+    const double best = best_known_primary_fitness_.raw;
+    return this->reached_(
+        isBetterOrEqual(best, *threshold, m),
+        "\nquality threshold ",
+        *threshold,
+        " has been reached.\nBest untransformed quality found was ",
+        best,
+        "\nwith termination in iteration ",
+        iteration_
+    );
 }
 
 /******************************************************************************/
@@ -2407,19 +2398,13 @@ bool GOptimizationAlgorithmBase::qualityHalt() const {
  * @return A boolean indicating whether the optimization has stalled too often in a row
  */
 bool GOptimizationAlgorithmBase::stallHalt() const {
-    if(this->settings().max_stall_iterations != 0 &&
-       stall_counter_ >= this->settings().max_stall_iterations) {
-        if(this->settings().emit_termination_reason) {
-            GEM_LOGGER << "Terminating optimization run because" << '\n'
-                       << "maximum number of stalls " << this->settings().max_stall_iterations
-                       << " has been exceeded." << '\n'
-                       << "This is considered to be a criterion for convergence." << '\n'
-                       << GEM_LOGGING;
-        }
-
-        return true;
-    }
-    return false;
+    const auto max_stalls = this->settings().max_stall_iterations;
+    return this->reached_(
+        max_stalls != 0 && stall_counter_ >= max_stalls,
+        "\nmaximum number of stalls ",
+        max_stalls,
+        " has been exceeded.\nThis is considered to be a criterion for convergence."
+    );
 }
 
 /******************************************************************************/
@@ -2433,20 +2418,18 @@ bool GOptimizationAlgorithmBase::stallHalt() const {
  */
 bool GOptimizationAlgorithmBase::evaluationHalt() const {
     std::uint64_t const next = announcedEvaluations_(false);
-    // The minima of the run (min_iterations, min_duration) may have carried it past the limit
-    if(n_evaluations_ > this->settings().max_evaluations ||
-       next > this->settings().max_evaluations - n_evaluations_) {
-        if(this->settings().emit_termination_reason) {
-            GEM_LOGGER << "Terminating optimization run because the next iteration's " << next
-                       << " evaluations" << '\n'
-                       << "would exceed the limit of " << this->settings().max_evaluations
-                       << " evaluations (" << n_evaluations_ << " used)." << '\n'
-                       << GEM_LOGGING;
-        }
-
-        return true;
-    }
-    return false;
+    const std::uint64_t limit = this->settings().max_evaluations;
+    return this->reached_(
+        // The minima of the run (min_iterations, min_duration) may have carried it past the limit
+        n_evaluations_ > limit || next > limit - n_evaluations_,
+        " the next iteration's ",
+        next,
+        " evaluations\nwould exceed the limit of ",
+        limit,
+        " evaluations (",
+        n_evaluations_,
+        " used)."
+    );
 }
 
 /******************************************************************************/
@@ -2506,15 +2489,6 @@ bool GOptimizationAlgorithmBase::customHalt_() const {
  */
 bool GOptimizationAlgorithmBase::halt() const {
     const auto &s = this->settings();
-    // Says why the run ends (if the settings ask for it) when a criterion has triggered
-    const auto reached = [&s](bool condition, const auto &...reason) {
-        if(condition and s.emit_termination_reason) {
-            ((GEM_LOGGER << "Terminating optimization run because") << ... << reason)
-                << '\n'
-                << GEM_LOGGING;
-        }
-        return condition;
-    };
 
     // The criteria the user triggers override all others
     Gem::Common::WaitEnd run_end;
@@ -2524,8 +2498,8 @@ bool GOptimizationAlgorithmBase::halt() const {
         run_end.deadline = run_time_limit_.deadline();
     }
     const Gem::Common::WaitEndCause cause = run_end.cause();
-    if(reached(cause == Gem::Common::WaitEndCause::STOP_REQUEST, " a stop was requested") or
-       reached(
+    if(this->reached_(cause == Gem::Common::WaitEndCause::STOP_REQUEST, " a stop was requested") or
+       this->reached_(
            cause == Gem::Common::WaitEndCause::TERMINATION_FILE,
            '\n',
            s.termination_file.value_or(std::filesystem::path()),
@@ -2541,18 +2515,18 @@ bool GOptimizationAlgorithmBase::halt() const {
         return false;
     }
 
-    return reached(
+    return this->reached_(
                s.max_iterations != 0 and iteration_ >= s.max_iterations,
                "\niteration threshold ",
                s.max_iterations,
                " has been exceeded."
            ) or
            (maxEvaluationsHaltSet() and evaluationHalt()) or stallHalt() or
-           reached(
+           this->reached_(
                cause == Gem::Common::WaitEndCause::DEADLINE,
                " maximum time frame has been exceeded."
            ) or
-           qualityHalt() or reached(customHalt_(), " custom halt criterion has triggered.");
+           qualityHalt() or this->reached_(customHalt_(), " custom halt criterion has triggered.");
 }
 
 /******************************************************************************/

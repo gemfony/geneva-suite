@@ -344,7 +344,7 @@ Every registered test carries exactly one of these. The three commands worth
 remembering:
 
 ctest -j$(nproc) -LE "L|XL"     while changing code -- seconds
-ctest -j$(nproc) -LE XL         before a commit, and before a push
+ctest -j$(nproc) -LE XL         before a larger commit, and before a merge
 ctest -j$(nproc) -L XL          once per larger piece of work, and not before
                                 a push -- it is a rot check, not a gate
 
@@ -399,7 +399,10 @@ in scripts/ (scripts/README describes each one in full):
    per compiler. Configure it again from scratch (--clean) only when its .gcfg
    changed or the directory is suspect; otherwise every build is incremental.
 
-2. Before each commit, run the gate with one compiler in Debug mode:
+2. Before a commit, check what the change can break (DEVELOPMENT-INVARIANTS.md,
+   Invariant 26): for a text its format, for a small change the library
+   concerned and its tests. Before a larger one, run the gate with one compiler
+   in Debug mode:
 
    $GENEVAHOME/scripts/gate.sh $HOME/build/geneva-clang
 

@@ -33,6 +33,7 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <algorithm>
 #include <atomic>
 #include <charconv>
 #include <chrono>
@@ -48,6 +49,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <ratio>
 #include <source_location>
 #include <sstream>
@@ -162,15 +164,9 @@ to_type narrow(from_type value) {
         // the round trip gives back the original value, so a change of sign is
         // checked by itself.
         const auto converted = static_cast<ToCheck>(check_value);
-        // NOLINTNEXTLINE(misc-const-correctness): set in the branch the two types select
-        bool sign_changed = false;
-        if constexpr(std::is_signed_v<FromCheck> && not std::is_signed_v<ToCheck>) {
-            sign_changed = check_value < FromCheck{0};
-        }
-        else if constexpr(not std::is_signed_v<FromCheck> && std::is_signed_v<ToCheck>) {
-            sign_changed = converted < ToCheck{0};
-        }
-        if(sign_changed || static_cast<FromCheck>(converted) != check_value) {
+        constexpr bool SIGN_MAY_CHANGE = std::is_signed_v<FromCheck> != std::is_signed_v<ToCheck>;
+        if((SIGN_MAY_CHANGE && (converted < ToCheck{0}) != (check_value < FromCheck{0})) ||
+           static_cast<FromCheck>(converted) != check_value) {
             throw refuse(check_value);
         }
         return static_cast<to_type>(value);
@@ -324,6 +320,33 @@ std::optional<T> parseWhole(std::string_view text) {
             return value;
         }
     }
+}
+
+/******************************************************************************/
+/**
+ * @brief Reads the numbers of a text that separates them by white space, such as a line of a data
+ * file ("0.5  1.25"). Each word must be a number as parseWhole() reads it, so that a decimal comma
+ * or a remainder ("2,5", "2abc", "1.5.5") makes the result empty instead of giving other numbers.
+ * How many numbers a line must hold is for the caller to check.
+ *
+ * @tparam T The arithmetic type of the numbers
+ * @param text The text to read; runs of blanks and tabs separate like one, line ends as well
+ * @return The numbers in order (none for a blank text), or nothing if a word is no number of T
+ */
+template <typename T>
+    requires std::is_arithmetic_v<T>
+std::optional<std::vector<T>> parseNumbers(std::string_view text) {
+    std::vector<T> numbers;
+    for(std::size_t begin = text.find_first_not_of(WHITE_SPACE); begin != std::string_view::npos;) {
+        const std::size_t end = std::min(text.find_first_of(WHITE_SPACE, begin), text.size());
+        const std::optional<T> number = parseWhole<T>(text.substr(begin, end - begin));
+        if(not number) {
+            return std::nullopt;
+        }
+        numbers.push_back(*number);
+        begin = text.find_first_not_of(WHITE_SPACE, end);
+    }
+    return numbers;
 }
 
 /******************************************************************************/
@@ -721,31 +744,13 @@ void copyCloneableObjectsContainer(
     const c_type<T, std::allocator<T>> &from,
     c_type<T, std::allocator<T>> &to
 ) {
-    const std::size_t size_from = from.size();
-    const std::size_t size_to = to.size();
-
-    if(size_from == size_to) {
-        auto it_from = from.begin();
-        for(auto it_to = to.begin(); it_from != from.end(); ++it_from, ++it_to) {
-            it_to->T::load(*it_from);
-        }
+    for(auto &&[target, source] : std::views::zip(to, from)) {
+        target.T::load(source);
     }
-    else if(size_from > size_to) {
-        auto it_from = from.begin();
-        for(auto it_to = to.begin(); it_to != to.end(); ++it_from, ++it_to) {
-            it_to->T::load(*it_from);
-        }
-        for(auto it = from.begin() + size_to; it != from.end(); ++it) {
-            to.push_back(T(*it));
-        }
+    for(auto const &source : from | std::views::drop(to.size())) {
+        to.push_back(T(source));
     }
-    else { // size_from < size_to
-        auto it_from = from.begin();
-        for(auto it_to = to.begin(); it_from != from.end(); ++it_from, ++it_to) {
-            it_to->T::load(*it_from);
-        }
-        to.resize(size_from);
-    }
+    to.resize(from.size()); // drops the surplus of a longer target
 }
 
 /******************************************************************************/

@@ -482,6 +482,35 @@ TEST_CASE("vecToString: single-element vector", "[common][helper][vecToString]")
     REQUIRE(Gem::Common::vecToString(std::vector<int>{42}) == "42 ");
 }
 
+// --- parseNumbers --------------------------------------------------------
+
+TEST_CASE("parseNumbers reads the numbers of a line", "[common][helper][parseNumbers]") {
+    using Gem::Common::parseNumbers;
+    using doubles = std::vector<double>;
+    CHECK(parseNumbers<double>("0.5 -1.25e2") == doubles{0.5, -125.});
+    // Runs of blanks and tabs separate like one; those at the ends and a Windows line end count for
+    // nothing
+    CHECK(parseNumbers<double>(" \t1  2\t \t+3 \r") == doubles{1., 2., 3.});
+    CHECK(parseNumbers<double>("1\n2\n") == doubles{1., 2.});
+    CHECK(parseNumbers<double>("7") == doubles{7.});
+    CHECK(parseNumbers<double>("") == doubles{});
+    CHECK(parseNumbers<double>(" \t ") == doubles{});
+    CHECK(parseNumbers<unsigned int>("4 5") == std::vector<unsigned int>{4, 5});
+}
+
+TEST_CASE(
+    "parseNumbers refuses a line with a word that is no number",
+    "[common][helper][parseNumbers]"
+) {
+    // Each of these begins with a number, which must not be taken for the word
+    for(const char *line : {"1 2,5", "1 2abc", "1.5.5", "1-2", "1 x", "x 1", "1 1e999"}) {
+        INFO("the line \"" << line << "\"");
+        CHECK_FALSE(Gem::Common::parseNumbers<double>(line).has_value());
+    }
+    CHECK_FALSE(Gem::Common::parseNumbers<int>("1 2.5").has_value());
+    CHECK_FALSE(Gem::Common::parseNumbers<unsigned int>("1 -2").has_value());
+}
+
 // --- splitStringT (single separator) -------------------------------------
 
 TEST_CASE("splitStringT<int>: splits space-separated integers", "[common][helper][splitStringT]") {

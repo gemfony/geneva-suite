@@ -59,7 +59,8 @@ tree proves nothing: separate exit codes of configure, build and test, on a genu
   wrong output is fixed before the merge. Documentation, test weaknesses and older defects are fixed as
   well, in the same series or a small package of their own, but start no new round of review.
 - A test is run many times only with an occasion: a failure that has appeared (to reproduce it, then to show
-  the fix holds), or a merge that is about to be made. Otherwise every test runs once per commit.
+  the fix holds), or a merge that is about to be made. Otherwise a test runs once in
+  each check that Invariant 26 asks for.
 - A thin slice (Invariant 29) gets a review of its design before depth is added, and its one full review when
   the depth is in.
 

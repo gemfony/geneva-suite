@@ -473,11 +473,11 @@ T cfgEnumFromJson(boost::json::value const &v, std::string const &key) {
  * @brief Reads the JSON value of a configuration entry as its parameter type. A number and a
  * boolean are written without quotes; a string in their place is refused, so that "5" is never
  * read as the number 5; the other way round, a text or a path without quotes is refused, so that
- * 1.10 is never read as the text "1.1E0". An enumeration is read by cfgEnumFromJson() (and must have a name table,
- * checked at compile time). A duration is the number of its count, refused by checkedDuration() if
- * it is no time limit. Every other type (a string, a custom type) is stored as a string and read
- * through cfgScalarFromString(). A std::optional reads JSON null as "not set" and refuses an
- * empty string.
+ * 1.10 is never read as the text "1.1E0". An enumeration is read by cfgEnumFromJson() (and must
+ * have a name table, checked at compile time). A duration is the number of its count, refused by
+ * checkedDuration() if it is no time limit. Every other type (a string, a custom type) is stored as
+ * a string and read through cfgScalarFromString(). A std::optional reads JSON null as "not set" and
+ * refuses an empty string.
  * @tparam T The scalar parameter type
  * @param v The JSON value of the entry
  * @param key The configuration key the value belongs to (named in the error text)
@@ -620,6 +620,31 @@ void cfgWriteEnumNames(boost::json::object &target) {
     }
 }
 
+/******************************************************************************/
+/**
+ * @brief Converts the stored value of a parameter to its on-disk JSON form: a scalar, or the array of
+ * the values of a list (cfgScalarToJson() for each), which may be empty.
+ * @tparam parameter_type The type of a scalar
+ * @tparam stored_type parameter_type itself, or a container of it
+ * @param stored The value or the list of values
+ * @return The JSON value stored under a parameter's "value"/"default" key
+ */
+template <typename parameter_type, typename stored_type>
+boost::json::value cfgToJson(stored_type const &stored) {
+    if constexpr(std::is_same_v<stored_type, parameter_type>) {
+        return cfgScalarToJson(stored);
+    }
+    else {
+        boost::json::array values;
+        values.reserve(stored.size());
+        for(auto const &value : stored) {
+            // The type is named: an element of a std::vector<bool> may be a proxy (libc++)
+            values.emplace_back(cfgScalarToJson<parameter_type>(value));
+        }
+        return values;
+    }
+}
+
 } /* namespace Detail */
 
 /******************************************************************************/
@@ -635,9 +660,10 @@ inline constexpr bool GCL_IMPLICIT_NOT_ALLOWED = false;
 /**
  * The exception GParserBuilder throws for a command line it cannot read: an unknown option, a value
  * that does not read as its type, a missing value, a flag given a value, any other word that belongs
- * to no option. A malformed command line is the user's error, so the parser does not end the process: the caller decides. A program that does
- * not catch it ends through the fatal report (common/GFatalReport.hpp) with its message and the exit
- * code 1; a caller that catches it can print usage(), the text --help prints, and return.
+ * to no option. A malformed command line is the user's error, so the parser does not end the
+ * process: the caller decides. A program that does not catch it ends through the fatal report
+ * (common/GFatalReport.hpp) with its message and the exit code 1; a caller that catches it can
+ * print usage(), the text --help prints, and return.
  */
 class GCommandLineError : public GException {
 public:
@@ -743,8 +769,8 @@ public:
 
     /***************************************************************************/
     /**
-	  * This function will forward all arguments to a newly created ostringstream
-	  * and will then be added to the current comment_ entry.
+	  * Appends a value to the current comment_ entry, formatted as a std::ostringstream does:
+	  * a manipulator given before it applies (std::hex, std::boolalpha, ...).
 	  *
 	  * @tparam T The type of the value to be streamed into the current comment
 	  * @param t The value to be appended (via operator<<) to the current comment
@@ -752,18 +778,16 @@ public:
 	  */
     template <typename T>
     GParsableI &operator<<(T const &t) {
-        std::ostringstream oss;
-        oss << t;
-        comment_.at(cl_) += oss.str();
-        return *this;
+        format_ << t;
+        return appendFormatted_();
     }
 
     /***************************************************************************/
-    /** @brief Needed for std::ostringstream */
+    /** @brief Applies a manipulator of a std::ostream (std::endl: a new line of the comment) */
     GParsableI &operator<<(std::ostream &(*val)(std::ostream &));
-    /** @brief Needed for std::ostringstream */
+    /** @brief Applies a manipulator of a std::ios to what is streamed after it */
     GParsableI &operator<<(std::ios &(*val)(std::ios &));
-    /** @brief Needed for std::ostringstream */
+    /** @brief Applies a manipulator of a std::ios_base (std::hex) to what is streamed after it */
     GParsableI &operator<<(std::ios_base &(*val)(std::ios_base &));
     /** @brief Allows to indicate the current comment level */
     GParsableI &operator<<(GCommentLevel const &cl);
@@ -779,7 +803,11 @@ protected:
     static std::vector<std::string> splitComment(std::string const &comment);
 
 private:
+    /** @brief Moves what format_ holds to the end of the current comment @return This object */
+    GParsableI &appendFormatted_();
+
     /***************************************************************************/
+    std::ostringstream format_;            ///< Formats what is streamed, and keeps its manipulators
     std::vector<std::string> option_name_; ///< The name of this parameter
     std::vector<std::string> comment_;     ///< A comment assigned to this parameter
 
@@ -840,6 +868,29 @@ public:
      */
     [[nodiscard]] virtual std::vector<std::string> groupConfigKeys() const {
         return {};
+    }
+
+protected:
+    /***************************************************************************/
+    /**
+     * @brief The entry of a parameter in the configuration document: its comment, the names of an
+     * enumeration's values, the default and the value
+     * @tparam parameter_type The type of the parameter, or of an element of a list
+     * @tparam stored_type parameter_type, or a container of it
+     * @param pos The position of the parameter's comment
+     * @param def_val The default
+     * @param value The value
+     * @return The JSON object of the entry
+     */
+    template <typename parameter_type, typename stored_type>
+    [[nodiscard]] boost::json::object
+    entryOf(std::size_t pos, stored_type const &def_val, stored_type const &value) const {
+        boost::json::object entry;
+        Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(pos)));
+        Detail::cfgWriteEnumNames<parameter_type>(entry);
+        entry["default"] = Detail::cfgToJson<parameter_type>(def_val);
+        entry["value"] = Detail::cfgToJson<parameter_type>(value);
+        return entry;
     }
 
 private:
@@ -955,14 +1006,7 @@ private:
 	  * @param root The root JSON object to which this parameter is added
 	  */
     void save_to(boost::json::object &root) const override {
-        boost::json::object entry;
-
-        Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
-
-        Detail::cfgWriteEnumNames<parameter_type>(entry);
-        entry["default"] = Detail::cfgScalarToJson(def_val_);
-        entry["value"] = Detail::cfgScalarToJson(par_);
-        root[GParsableI::optionName(0)] = std::move(entry);
+        root[GParsableI::optionName(0)] = this->entryOf<parameter_type>(0, def_val_, par_);
     }
 
     /***************************************************************************/
@@ -1150,12 +1194,11 @@ private:
     /** @brief Saves parameter I into @p group @tparam I Its position @param group The group */
     template <std::size_t I>
     void saveOne_(boost::json::object &group) const {
-        boost::json::object entry;
-        Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(I)));
-        Detail::cfgWriteEnumNames<std::tuple_element_t<I, values_type>>(entry);
-        entry["default"] = Detail::cfgScalarToJson(std::get<I>(def_vals_));
-        entry["value"] = Detail::cfgScalarToJson(std::get<I>(pars_));
-        group[GParsableI::optionName(I)] = std::move(entry);
+        group[GParsableI::optionName(I)] = this->entryOf<std::tuple_element_t<I, values_type>>(
+            I,
+            std::get<I>(def_vals_),
+            std::get<I>(pars_)
+        );
     }
 
     /***************************************************************************/
@@ -1280,29 +1323,7 @@ private:
 	  * @param root The JSON object to which data should be saved
 	  */
     void save_to(boost::json::object &root) const override {
-        // An empty default is valid: it denotes a list-valued parameter that is empty unless the user fills
-        // it in (e.g. a set of optional paths). save_to() and load_from() both round-trip it as "[]"; the
-        // two loops below iterate def_val_cnt_ / par_cnt_ independently, so an empty vector is harmless.
-        boost::json::object entry;
-        Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
-
-        boost::json::array default_arr;
-        default_arr.reserve(def_val_cnt_.size());
-        for(auto const &def_val : def_val_cnt_) {
-            // The type is named: an element of a std::vector<bool> may be a proxy (libc++)
-            default_arr.emplace_back(Detail::cfgScalarToJson<parameter_type>(def_val));
-        }
-
-        boost::json::array value_arr;
-        value_arr.reserve(par_cnt_.size());
-        for(auto const &value : par_cnt_) {
-            value_arr.emplace_back(Detail::cfgScalarToJson<parameter_type>(value));
-        }
-
-        Detail::cfgWriteEnumNames<parameter_type>(entry);
-        entry["default"] = std::move(default_arr);
-        entry["value"] = std::move(value_arr);
-        root[GParsableI::optionName(0)] = std::move(entry);
+        root[GParsableI::optionName(0)] = this->entryOf<parameter_type>(0, def_val_cnt_, par_cnt_);
     }
 
     /***************************************************************************/
@@ -1431,25 +1452,7 @@ private:
 	  * @param root The JSON object to which data should be saved
 	  */
     void save_to(boost::json::object &root) const override {
-        boost::json::object entry;
-        Detail::cfgWriteComments(entry, GParsableI::splitComment(this->comment(0)));
-
-        boost::json::array default_arr;
-        default_arr.reserve(def_val_arr_.size());
-        for(auto const &def_val : def_val_arr_) {
-            default_arr.emplace_back(Detail::cfgScalarToJson(def_val));
-        }
-
-        boost::json::array value_arr;
-        value_arr.reserve(par_arr_.size());
-        for(auto const &value : par_arr_) {
-            value_arr.emplace_back(Detail::cfgScalarToJson(value));
-        }
-
-        Detail::cfgWriteEnumNames<parameter_type>(entry);
-        entry["default"] = std::move(default_arr);
-        entry["value"] = std::move(value_arr);
-        root[GParsableI::optionName(0)] = std::move(entry);
+        root[GParsableI::optionName(0)] = this->entryOf<parameter_type>(0, def_val_arr_, par_arr_);
     }
 
     /***************************************************************************/
@@ -1563,9 +1566,10 @@ public:
      * preserved, newly-registered parameters emitted with their defaults, comments/order refreshed. The
      * value of a key's former name (registerFormerKey()) goes to the new one, unless the file holds that
      * too. The log names every key that is carried over or dropped. A symbolic link stays, and the file
-     * behind it is rewritten; the file keeps its permissions. A missing file is created from defaults (same as parseConfigFile). The rewrite is atomic (a temp sibling
-     * is written and then renamed over the target), and never runs during a build into the source tree
-     * because it targets exactly the file it was given. Throws if the file cannot be read, applied or
+     * behind it is rewritten; the file keeps its permissions. A missing file is created from
+     * defaults (same as parseConfigFile). The rewrite is atomic (a temp sibling is written and then
+     * renamed over the target), and never runs during a build into the source tree because it
+     * targets exactly the file it was given. Throws if the file cannot be read, applied or
      * rewritten.
      */
     void updateConfigFile(std::filesystem::path const &config_file, std::string const &header = "");

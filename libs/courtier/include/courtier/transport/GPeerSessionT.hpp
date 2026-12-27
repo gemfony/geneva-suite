@@ -87,9 +87,10 @@ namespace Gem::Courtier::Consumers {
  * (GPeerClose::ERROR); the lease gives back what the client held. A RESULT whose payload cannot be
  * read fails its item (fail_payload_item), which the item's retry budget and the submission policy
  * then treat like any failure -- unless another server process handed that item out: then its ids
- * name no item of this server, and the consumer drops and counts it like any foreign result. A RESULT that carries no result (the client could not read its item,
- * or could not return it) and a payload that cannot be read both make the session forget the
- * client's blob state: its blobs are sent in full again.
+ * name no item of this server, and the consumer drops and counts it like any foreign result. A
+ * RESULT that carries no result (the client could not read its item, or could not return it) and a
+ * payload that cannot be read both make the session forget the client's blob state: its blobs are
+ * sent in full again.
  *
  * An item whose answer cannot be encoded ends as failed through the consumer (fail_payload_item): it
  * is that item's failure. The request is still owed, and the client's blob state is forgotten.

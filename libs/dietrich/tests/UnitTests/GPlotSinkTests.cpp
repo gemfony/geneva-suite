@@ -346,6 +346,19 @@ TEST_CASE("a plot added to a stream that another library declares draws it", "[d
 /******************************************************************************/
 // The names of dietrich's enums (gem_enum_names()): every name is pinned, as the plot specs' JSON, the
 // data export, scripts and the manual quote them, and each name leads back to its value.
+TEST_CASE("dietrich's enums: each name is the spelling of its value", "[dietrich][names]") {
+    using Gem::Common::Testing::checkEnumNamesAreSpellings;
+    checkEnumNamesAreSpellings<Color>();
+    checkEnumNamesAreSpellings<Marker>();
+    checkEnumNamesAreSpellings<LineStyle>();
+    checkEnumNamesAreSpellings<GraphPlotMode>();
+    checkEnumNamesAreSpellings<SurfaceProjection>();
+    checkEnumNamesAreSpellings<LegendPosition>();
+    checkEnumNamesAreSpellings<PlotBackend>();
+    checkEnumNamesAreSpellings<PlotKind>();
+    checkEnumNamesAreSpellings<LegendSample>();
+}
+
 TEST_CASE("dietrich's enums: every value has its name", "[dietrich][names]") {
     using Gem::Common::Testing::checkEnumNames;
     checkEnumNames<PlotKind>(

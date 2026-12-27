@@ -38,7 +38,6 @@
 
 // Standard header files go here
 #include <algorithm>
-#include <charconv>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -48,6 +47,7 @@
 #include <future>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -55,6 +55,7 @@
 #include "common/GArchiveNamed.hpp"
 #include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctions.hpp"
+#include "common/GCommonHelperFunctionsT.hpp"
 #include "common/concurrency/GContentId.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GPluggableOptimizationMonitors.hpp"
@@ -85,37 +86,30 @@ inline std::string startPopulationText(std::vector<std::vector<gimage_fp_t>> con
 
 /**
  * @brief The individuals of the start population text @p text (startPopulationText()): one per
- * line, the last line with or without its line end. Throws on a value that is not a number (also a
- * '\r' of a Windows line end), on a line without values and on a text without an individual.
+ * line, the last line with or without its line end, a Windows line end like any other. Throws on a
+ * value that is not a number, on a line without values and on a text without an individual.
  */
 inline std::vector<std::vector<gimage_fp_t>> readStartPopulation(std::string const &text) {
     std::vector<std::vector<gimage_fp_t>> individuals;
-    char const *const end = text.data() + text.size();
-    for(char const *at = text.data(); at < end;) {
-        char const *const line_end = std::find(at, end, '\n');
-        auto &values = individuals.emplace_back();
-        while(at < line_end) {
-            if(*at == ' ') {
-                ++at;
-                continue;
-            }
-            gimage_fp_t v{};
-            auto const [next, ec] = std::from_chars(at, line_end, v);
-            Gem::Common::checkThat(
-                ec == std::errc{},
-                "readStartPopulation(): not a number in line ",
-                individuals.size()
-            );
-            values.push_back(v);
-            at = next;
-        }
+    for(std::size_t begin = 0; begin < text.size();) {
+        std::size_t const end = std::min(text.find('\n', begin), text.size());
+        auto values = Gem::Common::parseNumbers<gimage_fp_t>(
+            std::string_view(text).substr(begin, end - begin)
+        );
+        std::size_t const line = individuals.size() + 1;
         Gem::Common::checkThat(
-            not values.empty(),
+            values.has_value(),
+            "readStartPopulation(): not a number in line ",
+            line
+        );
+        Gem::Common::checkThat(
+            not values.value().empty(),
             "readStartPopulation(): line ",
-            individuals.size(),
+            line,
             " holds no value"
         );
-        at = line_end == end ? end : line_end + 1;
+        individuals.push_back(std::move(values).value());
+        begin = end + 1;
     }
     Gem::Common::checkThat(not individuals.empty(), "readStartPopulation(): no individual");
     return individuals;

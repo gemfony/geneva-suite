@@ -254,6 +254,20 @@ inline std::pair<double, double> columnRange(const std::vector<double> &c) {
 }
 
 /**
+ * @brief The z range a surface is drawn in: that of its data. A flat surface still needs a range to be
+ * drawn in, which is 1 wide.
+ * @param z The surface's z values
+ * @return (minimum, maximum)
+ */
+inline std::pair<double, double> surfaceRange(const std::vector<double> &z) {
+    auto [lo, hi] = columnRange(z);
+    if(not(hi > lo)) {
+        hi = lo + 1.;
+    }
+    return {lo, hi};
+}
+
+/**
  * @brief Where a series' surface shows its colour map (NONE for anything that is not projected)
  * @param p The series
  * @return The series' surface projection

@@ -30,8 +30,8 @@
 ################################################################################
 # gate.sh <build-dir> [<ctest-argument> ...]
 #
-# The check before a commit: builds an existing build directory (configured by build.sh) of the tree
-# this script belongs to incrementally, builds it a second time (which must find nothing to do) and
+# The full check of one build directory, before a larger commit (DEVELOPMENT-INVARIANTS.md, Invariant 26):
+# builds an existing build directory (configured by build.sh) of the tree this script belongs to incrementally, builds it a second time (which must find nothing to do) and
 # runs the tests (default: ctest -LE XL), then clang-tidy on what the branch changed since develop
 # (the driver of the test TidyClean, only where that test is registered). One line per step, then "gate: GREEN" (exit 0) or
 # "gate: RED" (exit 1); 2 when the call is wrong, 3 when another gate runs in the build directory. A warning is red. The logs are in <build-dir>/gate/.

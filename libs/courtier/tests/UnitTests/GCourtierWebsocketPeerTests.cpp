@@ -63,6 +63,7 @@
 #include "courtier/transport/GWebsocketPeer.hpp"
 
 using boost::asio::ip::tcp;
+using Gem::Common::Testing::eventually;
 using Gem::Courtier::Consumers::GPeerClose;
 using Gem::Courtier::Consumers::GPeerEnd;
 using Gem::Courtier::Consumers::GPeerHandlers;
@@ -1181,4 +1182,82 @@ TEST_CASE(
     CHECK(seen.n_closed == 1);
     CHECK(seen.end == GPeerEnd::SILENT);
     CHECK(took < 3s);
+}
+
+/******************************************************************************/
+// A peer reads ahead of its role only up to a limit (WEBSOCKET_MAX_UNHANDLED_MESSAGES) and reads on
+// when the role has caught up. Here the role is held on its first message until the other end has
+// sent more than that many: all of them arrive, in order, and so does one sent long after the pause.
+// A peer that did not read on would stand still for ever.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one linear scenario; the count comes from the assertion macros
+TEST_CASE(
+    "GWebsocketPeer reads on after a pause for a role that fell behind",
+    "[courtier][websocket][peer]"
+) {
+    constexpr std::size_t N_FLOOD = (3 * Gem::Courtier::WEBSOCKET_MAX_UNHANDLED_MESSAGES) + 7;
+    // The handlers' context goes last (see the case of the three ping intervals above)
+    boost::asio::io_context role_ctx; // the handlers of the server's end
+    boost::asio::io_context io_ctx;   // the I/O of both ends, and the handlers of the client's
+    auto [accepted, connecting] = connectedPair(io_ctx);
+    std::vector<std::string> arrived;
+    std::atomic<std::size_t> n_arrived{0};
+    std::promise<void> release;
+    auto released = release.get_future();
+    auto server = std::make_shared<GWebsocketPeer>(
+        std::move(accepted),
+        GWebsocketPeer::GOptions{.name = "server end"},
+        role_ctx.get_executor()
+    );
+    auto client = clientEnd(std::move(connecting));
+    server->start(
+        GPeerHandlers{
+            .on_open = {},
+            .on_message =
+                [&](std::string &&message) {
+                    if(arrived.empty()) {
+                        std::ignore = released.wait_for(20s);
+                    }
+                    arrived.push_back(std::move(message));
+                    n_arrived.store(arrived.size());
+                },
+            .on_closed = {}
+        }
+    );
+    GSeen client_seen;
+    std::atomic<bool> flood_sent{false};
+    startRecording(client, client_seen, [&, weak = std::weak_ptr(client)] {
+        for(std::size_t i = 0; i < N_FLOOD; ++i) {
+            if(const auto peer = weak.lock()) {
+                peer->send(makeMessage(std::to_string(i)));
+            }
+        }
+        flood_sent.store(true);
+    });
+    {
+        const std::jthread io_thread([&io_ctx] { io_ctx.run_for(40s); });
+        const std::jthread role_thread([&role_ctx] {
+            const auto work = boost::asio::make_work_guard(role_ctx);
+            role_ctx.run_for(40s);
+        });
+        CHECK(eventually([&] { return flood_sent.load(); }));
+        // Time for the peer to read up to its limit; a peer that never pauses passes as well
+        std::this_thread::sleep_for(500ms);
+        release.set_value();
+        CHECK(eventually([&] { return n_arrived.load() == N_FLOOD; }, 20s));
+        client->send(makeMessage("later"));
+        CHECK(eventually([&] { return n_arrived.load() == N_FLOOD + 1; }));
+        client->close(GPeerClose::NORMAL);
+        client.reset();
+        server.reset();
+        CHECK(eventually([&] { return io_ctx.stopped(); }));
+        io_ctx.stop();
+        role_ctx.stop();
+    }
+    std::vector<std::string> expected;
+    expected.reserve(N_FLOOD + 1);
+    for(std::size_t i = 0; i < N_FLOOD; ++i) {
+        expected.push_back(std::to_string(i));
+    }
+    expected.emplace_back("later");
+    CHECK(arrived == expected);
 }

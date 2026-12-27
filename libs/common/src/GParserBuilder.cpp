@@ -217,50 +217,50 @@ std::size_t GParsableI::numberOfOptionNames() const {
 
 /******************************************************************************/
 /**
- * @brief Appends a std::ostream manipulator to the comment at the current level.
+ * @brief Appends what was streamed to the comment at the current level; the manipulators stay.
  *
- * Needed for ostringstream.
+ * @return A reference to this object (to allow chaining)
+ */
+GParsableI &GParsableI::appendFormatted_() {
+    comment_.at(cl_) += format_.view();
+    format_.str({});
+    return *this;
+}
+
+/******************************************************************************/
+/**
+ * @brief Applies a std::ostream manipulator; what it writes goes to the comment at the current level.
  *
- * @param val A std::ostream manipulator function (e.g. std::endl) to be appended to the current comment
+ * @param val A std::ostream manipulator function (e.g. std::endl)
  * @return A reference to this object (to allow chaining)
  */
 GParsableI &GParsableI::operator<<(std::ostream &(*val)(std::ostream &)) {
-    std::ostringstream oss;
-    oss << val;
-    comment_.at(cl_) += oss.str();
-    return *this;
+    format_ << val;
+    return appendFormatted_();
 }
 
 /******************************************************************************/
 /**
- * @brief Appends a std::ios manipulator to the comment at the current level.
+ * @brief Applies a std::ios manipulator to the values streamed after it.
  *
- * Needed for ostringstream.
- *
- * @param val A std::ios manipulator function to be appended to the current comment
+ * @param val A std::ios manipulator function
  * @return A reference to this object (to allow chaining)
  */
 GParsableI &GParsableI::operator<<(std::ios &(*val)(std::ios &)) {
-    std::ostringstream oss;
-    oss << val;
-    comment_.at(cl_) += oss.str();
-    return *this;
+    format_ << val;
+    return appendFormatted_();
 }
 
 /******************************************************************************/
 /**
- * @brief Appends a std::ios_base manipulator to the comment at the current level.
+ * @brief Applies a std::ios_base manipulator to the values streamed after it.
  *
- * Needed for ostringstream.
- *
- * @param val A std::ios_base manipulator function to be appended to the current comment
+ * @param val A std::ios_base manipulator function
  * @return A reference to this object (to allow chaining)
  */
 GParsableI &GParsableI::operator<<(std::ios_base &(*val)(std::ios_base &)) {
-    std::ostringstream oss;
-    oss << val;
-    comment_.at(cl_) += oss.str();
-    return *this;
+    format_ << val;
+    return appendFormatted_();
 }
 
 /******************************************************************************/
@@ -847,8 +847,8 @@ void GParserBuilder::parseConfigFile(
 /**
  * Update-in-place: parse @p config_file (if it exists) into the registered options and rewrite it in
  * canonical form -- stale keys dropped, existing values preserved (also that of a key's former name),
- * newly-registered parameters defaulted, comments/order refreshed. Unconditional (independent of the global update-in-place flag). A missing file
- * is created from defaults. The rewrite is atomic.
+ * newly-registered parameters defaulted, comments/order refreshed. Unconditional (independent of
+ * the global update-in-place flag). A missing file is created from defaults. The rewrite is atomic.
  *
  * @param config_file The path of the configuration file to update in place
  * @param header An optional header comment; empty uses the standard auto-created header

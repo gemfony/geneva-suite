@@ -120,15 +120,15 @@ namespace Gem::Courtier {
  * forgotten when the submitter's run ends (forgetSubmitter()). So a slow evaluation is learned with
  * its whole time, while the wait for a hanging one is not part of the time of the copy that came
  * back. Where it is not known which hand-out returned (a result sent once more on a new
- * connection), the first one counts, an upper bound. Before the submitter has completed a batch or half of its largest batch
- * has come back there is no estimate (GReturnTimesWindow::estimates()) and no limit: a batch then
- * waits for all its items; only the later rounds of a batch that may close early take their limit
- * from fewer return times (laterRoundPolicy_()). A lost client is noticed by its connection
- * (every transport gives signs of life), and the session puts back what it held at once
- * (CheckoutLease); the limit is never below two keep-alive intervals, so that this comes first and
- * two mechanisms never act on one case. The consequence: with websocket's default ping interval of
- * 15 s no limit is below 30 s, so for evaluations far below 30 s the time rules do not act, and a
- * hanging client costs one wait of about 30 s; a lower ping interval shortens it. A
+ * connection), the first one counts, an upper bound. Before the submitter has completed a batch or
+ * half of its largest batch has come back there is no estimate (GReturnTimesWindow::estimates())
+ * and no limit: a batch then waits for all its items; only the later rounds of a batch that may
+ * close early take their limit from fewer return times (laterRoundPolicy_()). A lost client is
+ * noticed by its connection (every transport gives signs of life), and the session puts back what
+ * it held at once (CheckoutLease); the limit is never below two keep-alive intervals, so that this
+ * comes first and two mechanisms never act on one case. The consequence: with websocket's default
+ * ping interval of 15 s no limit is below 30 s, so for evaluations far below 30 s the time rules do
+ * not act, and a hanging client costs one wait of about 30 s; a lower ping interval shortens it. A
  * client that hangs inside an evaluation while its process still answers is noticed by the limit:
  *  - an item in flight longer than overdue_factor times the policy's basis of the recent return
  *    times is overdue (counted). It goes to a free client as a copy, the next copy only when
@@ -628,11 +628,9 @@ protected:
             return;
         }
         BatchState &b = it->second;
-        using Gem::Courtier::DispatchState;
         const std::size_t slot = decodeSlot(id);
-        const auto ds = (slot < b.items.size() && b.items[slot]) ? b.items[slot]->dispatchState()
-                                                                 : DispatchState::NONE;
-        if(ds != DispatchState::IN_FLIGHT && ds != DispatchState::PENDING) {
+        const auto ds = slotState(b, slot);
+        if(not isOpen(ds)) {
             ++n_dropped_returns_; // out of range, not in the batch, or a duplicate of a done slot
             return;
         }
@@ -783,9 +781,7 @@ protected:
         }
         BatchState &b = it->second;
         const std::size_t slot = decodeSlot(id);
-        if(slot >= b.items.size() || not b.items[slot] ||
-           b.items[slot]->dispatchState() != Gem::Courtier::DispatchState::IN_FLIGHT ||
-           b.hand_outs[slot].size() != checkout) {
+        if(slotState(b, slot) != DispatchState::IN_FLIGHT || b.hand_outs[slot].size() != checkout) {
             return;
         }
         failSlot_locked(b, slot, b.items[slot]->processingOutcome(), what, "failInFlight()");
@@ -1042,31 +1038,22 @@ protected:
                 for(std::size_t k = 0; k < b.items.size(); ++k) {
                     // Retain only this batch's still-unreturned slots (PENDING/IN_FLIGHT: outstanding):
                     // a DONE slot already returned, and a NONE slot never participated in this batch.
-                    const auto ds = b.items[k] ? b.items[k]->dispatchState()
-                                               : Gem::Courtier::DispatchState::NONE;
-                    if(b.items[k] && (ds == Gem::Courtier::DispatchState::PENDING ||
-                                      ds == Gem::Courtier::DispatchState::IN_FLIGHT)) {
+                    if(isOpen(slotState(b, k))) {
                         this->retainOriginal_locked(*late, b.items[k]);
                     }
                 }
             }
             const auto end = clock::now();
             for(std::size_t k = 0; k < b.items.size(); ++k) {
-                if(not b.items[k]) {
-                    continue;
-                }
-                const auto ds = b.items[k]->dispatchState();
-                if(ds == Gem::Courtier::DispatchState::DONE) {
+                const auto ds = slotState(b, k);
+                if(ds == DispatchState::DONE) {
                     reports[k].duration = b.took[k];
                     if(b.hand_outs[k].size() > 1) {
                         // Another hand-out of the item may still return: a duplicate, not a loss
                         rememberDuplicate_locked(b.items[k]->correlationId());
                     }
                 }
-                else if(
-                    ds == Gem::Courtier::DispatchState::PENDING ||
-                    ds == Gem::Courtier::DispatchState::IN_FLIGHT
-                ) {
+                else if(isOpen(ds)) {
                     if(not b.hand_outs[k].empty()) {
                         reports[k].outstanding_for = end - b.hand_outs[k].front();
                     }
@@ -1375,6 +1362,21 @@ private:
          */
         std::unique_ptr<std::condition_variable> cv;
     };
+
+    /**
+     * @brief The dispatch state of slot @p slot of batch @p b. Caller holds mtx_.
+     * @param b The batch @param slot The slot
+     * @return Its item's state; NONE for a slot out of range or without an item
+     */
+    [[nodiscard]] static DispatchState slotState(const BatchState &b, std::size_t slot) {
+        return slot < b.items.size() && b.items[slot] ? b.items[slot]->dispatchState()
+                                                      : DispatchState::NONE;
+    }
+
+    /** @brief Whether a batch still waits for a slot in this state. @param state The state */
+    [[nodiscard]] static constexpr bool isOpen(DispatchState state) {
+        return state == DispatchState::PENDING || state == DispatchState::IN_FLIGHT;
+    }
 
     /**
      * @brief When the hand-out of a slot that returns now went out. Caller holds mtx_.
@@ -1817,10 +1819,8 @@ private:
         std::optional<clock::duration> limit,
         WaitCounts &counts
     ) {
-        const auto ds =
-            b.items[k] ? b.items[k]->dispatchState() : Gem::Courtier::DispatchState::NONE;
-        if(ds != Gem::Courtier::DispatchState::PENDING &&
-           ds != Gem::Courtier::DispatchState::IN_FLIGHT) {
+        const auto ds = slotState(b, k);
+        if(not isOpen(ds)) {
             return;
         }
         ++counts.open;
@@ -1985,13 +1985,8 @@ private:
     allOpenOverdueAt_locked(const BatchState &b, clock::duration limit) {
         std::optional<clock::time_point> at;
         for(std::size_t k = 0; k < b.items.size(); ++k) {
-            if(not b.items[k]) {
-                continue;
-            }
-            const auto ds = b.items[k]->dispatchState();
-            if((ds != Gem::Courtier::DispatchState::PENDING &&
-                ds != Gem::Courtier::DispatchState::IN_FLIGHT) ||
-               b.gave_up[k]) {
+            const auto ds = slotState(b, k);
+            if(not isOpen(ds) || b.gave_up[k]) {
                 continue;
             }
             if(ds == Gem::Courtier::DispatchState::PENDING && not b.pending_copy[k]) {

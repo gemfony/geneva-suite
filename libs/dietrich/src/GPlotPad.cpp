@@ -143,7 +143,7 @@ void checkSettingsOfKind(const GPlotSpec &in) {
     const bool histogram = kind == HIST_1D or kind == HIST_1I or kind == HIST_2D;
     const bool function = kind == FUNCTION_1D or kind == FUNCTION_2D;
     const bool two_axes = kind == HIST_2D or kind == FUNCTION_2D;
-    const bool two_d_line = graph_2d or kind == FUNCTION_1D;
+    const bool coloured = graph_2d or kind == GRAPH_3D or kind == FUNCTION_1D;
 
     // Per setting: its member of GPlotSpec, whether the spec sets it, whether its kind uses it
     const std::array<std::tuple<std::string_view, bool, bool>, 15> settings{{
@@ -160,8 +160,8 @@ void checkSettingsOfKind(const GPlotSpec &in) {
         {"projection", in.projection.has_value(), kind == GRAPH_3D},
         {"surface", in.surface.has_value(), kind == GRAPH_3D},
         {"floor_shadow", in.floor_shadow.has_value(), kind == GRAPH_3D},
-        {"line_colour", in.line_colour.has_value(), two_d_line},
-        {"marker_colour", in.marker_colour.has_value(), two_d_line},
+        {"line_colour", in.line_colour.has_value(), coloured},
+        {"marker_colour", in.marker_colour.has_value(), coloured},
     }};
     for(const auto &[name, given, used] : settings) {
         Gem::Common::checkThat(

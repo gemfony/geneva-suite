@@ -49,9 +49,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <limits>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -59,6 +61,7 @@
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -287,10 +290,6 @@ TEST_CASE("The defaults of the algorithm base are what an algorithm author gets"
     OA::GStandardPSO2011 swarm;
     // Nothing is stated about the evaluations of the next iteration: a limit on them is refused
     CHECK_FALSE(Access::baseNextIterationEvaluations(swarm).has_value());
-    // The items of an iteration are the individuals of the population
-    CHECK(Access::baseNProcessableItems(swarm) == 0);
-    swarm.push_back(std::make_unique<GContractBowl>());
-    CHECK(Access::baseNProcessableItems(swarm) == 1);
     // A stall changes nothing, and the stall counter returns to 0
     CHECK_NOTHROW(Access::baseActOnStalls(swarm));
     Access::setStallCounter(swarm, 4);
@@ -341,4 +340,79 @@ TEST_CASE(
         CAPTURE(best, band);
         CHECK(best < band);
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE("every algorithm brings its population to the size its settings name", "[contract]") {
+    // From one start individual. The sizes are those the settings of each algorithm say, written out
+    // here; an algorithm that is added needs its line.
+    struct Sized {
+        std::string mnemonic;
+        std::string settings;
+        std::size_t size;
+    };
+    const std::vector<Sized> all{
+        {"acor", R"("archive_size": { "value": 7 }, "n_ants": { "value": 5 })", 7},
+        // Per starting point: itself, and one probe per parameter (two)
+        {"cgd", R"("n_starting_points": { "value": 3 })", 9},
+        {"ea", R"("population": { "size": { "value": 9 }, "n_parents": { "value": 3 } })", 9},
+        // Per chain: its current point and its proposal
+        {"gsa", R"("n_chains": { "value": 4 })", 8},
+        // Per simplex: three vertices in two dimensions and four trials
+        {"nm", R"("n_simplices": { "value": 2 })", 14},
+        {"ps", R"("population": { "size": { "value": 6 } })", 6},
+        {"sepcma", R"("lambda": { "value": 8 })", 8},
+        {"spso2011", R"("swarm_size": { "value": 11 })", 11},
+        {"swarm", R"("neighborhoods": { "count": { "value": 3 }, "members": { "value": 4 } })", 12}
+    };
+    std::set<std::string> covered{std::string(OA::GErrorEstimation::oa_mnemonic)};
+    const auto file = Gem::Common::Testing::scratchPath("contract-population.json");
+    for(auto const &[mnemonic, settings, size] : all) {
+        CAPTURE(mnemonic);
+        covered.insert(mnemonic);
+        std::ofstream(file) << R"({ "max_iterations": { "value": 2 }, )" << settings << " }";
+        std::shared_ptr<OA::GOptimizationAlgorithmBase> algorithm;
+        for(auto const &provider : Gem::Geneva::oaFactoryStore()->values()) {
+            if(provider->mnemonic() == mnemonic) {
+                auto const factory =
+                    std::dynamic_pointer_cast<OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>>(
+                        provider
+                    );
+                REQUIRE(factory);
+                auto const own = factory->clone();
+                own->setConfigFile(file);
+                algorithm = own->get();
+            }
+        }
+        REQUIRE(algorithm);
+        algorithm->push_back(std::make_unique<GContractBowl>());
+        algorithm->optimize();
+        CHECK(algorithm->configuredPopulationSize() == size);
+        CHECK(OA::GOptimizationAlgorithmBaseTestAccess::population(*algorithm).size() == size);
+    }
+    for(auto const &mnemonic : Gem::Geneva::oaFactoryStore()->keys()) {
+        INFO("An algorithm without a line above: " << mnemonic);
+        CHECK(covered.contains(mnemonic));
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("a copied algorithm knows whether it had halted", "[contract]") {
+    // halted() decides whether a final checkpoint is written
+    OA::GStandardPSO2011 swarm;
+    swarm.settings().max_iterations = 1;
+    REQUIRE(swarm.halted()); // no run goes on
+    OA::GStandardPSO2011 running;
+    OA::GOptimizationAlgorithmBaseTestAccess::setHalted(running, false);
+    REQUIRE_FALSE(running.halted());
+
+    OA::GStandardPSO2011 const copy(running);
+    CHECK_FALSE(copy.halted());
+    swarm.load(running);
+    CHECK_FALSE(swarm.halted());
+    CHECK(swarm == running);
+    OA::GOptimizationAlgorithmBaseTestAccess::setHalted(running, true);
+    CHECK_FALSE(swarm == running);
 }

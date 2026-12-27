@@ -361,9 +361,9 @@ protected:
      */
     std::size_t getFirstNIPos(std::size_t neighborhood) const;
     /**
-     * @brief Helper function that returns the id of the last individual of a neighborhood.
+     * @brief The position in the population behind the last individual of a neighborhood.
      */
-    std::size_t getLastNIPos(std::size_t neighborhood) const;
+    std::size_t endOfNeighborhood_(std::size_t neighborhood) const;
 
     /**
      * @brief Triggers an update of an individual's positions.

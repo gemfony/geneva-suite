@@ -234,14 +234,9 @@ private:
      * first). Caller holds mtx_.
      */
     void evictRetained_locked() {
-        for(auto it = retained_.begin(); it != retained_.end();) {
-            if(epoch_ - it->second.first >= ttl_rounds_) {
-                it = retained_.erase(it);
-            }
-            else {
-                ++it;
-            }
-        }
+        std::erase_if(retained_, [this](const auto &entry) {
+            return epoch_ - entry.second.first >= ttl_rounds_;
+        });
         while(retained_.size() > cap_) {
             auto const oldest =
                 std::ranges::min_element(retained_, std::ranges::less{}, [](const auto &entry) {

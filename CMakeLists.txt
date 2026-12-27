@@ -1568,6 +1568,7 @@ ADD_CUSTOM_TARGET(
 SET ( INFORMATIONFILES
 	docs/CHANGES-2.0.md
 	CHANGES
+	CREDITS
 	INSTALL
 	LICENSE
 	NOTICE
@@ -1612,8 +1613,8 @@ where the evaluation of a single candidate solution will typically take longer
 than a few seconds."
 )
 
-SET(CPACK_PACKAGE_VENDOR "Gemfony scientific")
-SET(CPACK_PACKAGE_CONTACT "Gemfony scientific <contact (AT) gemfony (DOT) eu>")
+SET(CPACK_PACKAGE_VENDOR "The Geneva project")
+SET(CPACK_PACKAGE_CONTACT "The Geneva project <geneva@gemfony.eu>")
 SET(CPACK_PACKAGE_VERSION_MAJOR ${VERSION_MAJOR})
 SET(CPACK_PACKAGE_VERSION_MINOR ${VERSION_MINOR})
 SET(CPACK_PACKAGE_VERSION_PATCH ${VERSION_PATCH})

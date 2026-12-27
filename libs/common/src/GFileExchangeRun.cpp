@@ -213,8 +213,8 @@ void GRunDirectory::keep() {
  * @param parent The directory in which the run directory is created
  * @return How the program ended, the result file's content, the tail of its output and where it ran
  * @throws GException if the path of an input or of the result is absolute or leaves the run
- * directory, an input cannot be written, or the program cannot be run (see runExternalCommand()); std::filesystem::filesystem_error if a directory or
- * link cannot be created
+ * directory, an input cannot be written, or the program cannot be run (see runExternalCommand());
+ * std::filesystem::filesystem_error if a directory or link cannot be created
  */
 // NOLINTBEGIN(readability-function-size): one run, step by step: the inputs, the program, the result, the cleanup
 GFileExchangeResult

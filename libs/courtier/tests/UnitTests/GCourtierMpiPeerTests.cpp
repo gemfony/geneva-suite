@@ -1030,3 +1030,96 @@ TEST_CASE(
     }
     CHECK(what.contains("The listener has been started before"));
 }
+
+/******************************************************************************/
+/**
+ * What reaches an end before it can handle it waits, and is handled in the order it came: messages
+ * before the start of the submitter's end, and on a client's end the greeting, the messages behind
+ * it and the close. Nothing of it may be lost, or the role waits for ever.
+ */
+TEST_CASE("MPI transport: what arrives before the start waits for it", "[courtier][mpi]") {
+    using Gem::Courtier::Consumers::GMPIPeer;
+    using Gem::Courtier::Consumers::GMPIPollCore;
+    boost::asio::io_context ctx;
+    const auto make_end = [&ctx](GMPIPeer::GOpening opening) {
+        return std::make_shared<GMPIPeer>(
+            std::weak_ptr<GMPIPollCore>{},
+            ctx.get_executor(),
+            1,
+            opening,
+            optionsWith()
+        );
+    };
+    const auto role = makeRole();
+    SECTION("the submitter's end") {
+        const auto end = make_end(GMPIPeer::GOpening::AT_START);
+        for(const char *const text : {"one", "two", "three"}) {
+            end->received(Gem::Courtier::TAG_PEER_MESSAGE, text);
+        }
+        CHECK(role->events().empty());
+        role->start(end);
+        ctx.run();
+        CHECK(
+            role->events() == std::vector<std::string>{"open", "msg:one", "msg:two", "msg:three"}
+        );
+        end->abort();
+    }
+    SECTION("a client's end, up to the close") {
+        const auto end = make_end(GMPIPeer::GOpening::AT_GREETING);
+        end->received(Gem::Courtier::TAG_PEER_OPEN, "");
+        end->received(Gem::Courtier::TAG_PEER_MESSAGE, "one");
+        end->received(Gem::Courtier::TAG_PEER_CLOSE, "");
+        end->received(Gem::Courtier::TAG_PEER_MESSAGE, "after the close");
+        role->start(end);
+        ctx.run();
+        CHECK(
+            role->events() ==
+            std::vector<std::string>{"open", "msg:one", "closed:CLOSED_THERE:NORMAL"}
+        );
+        CHECK(end->ended());
+    }
+}
+
+/******************************************************************************/
+/**
+ * The two ways an end ends without a close of its role. abort(): the role is told, once, and
+ * nothing after it. discard(), when the poll lets go of the end: the role is let go without a word.
+ */
+TEST_CASE("MPI transport: an end that is aborted or let go is over", "[courtier][mpi]") {
+    using Gem::Courtier::Consumers::GMPIPeer;
+    using Gem::Courtier::Consumers::GMPIPollCore;
+    boost::asio::io_context ctx;
+    const auto end = std::make_shared<GMPIPeer>(
+        std::weak_ptr<GMPIPollCore>{},
+        ctx.get_executor(),
+        1,
+        GMPIPeer::GOpening::AT_START,
+        optionsWith()
+    );
+    const auto role = makeRole();
+    role->start(end);
+    ctx.run();
+    ctx.restart();
+    REQUIRE(role->events() == std::vector<std::string>{"open"});
+    REQUIRE(role.use_count() > 1); // the end holds its role
+
+    std::vector<std::string> expected{"open"};
+    SECTION("abort()") {
+        end->abort();
+        expected.emplace_back("closed:CLOSED_HERE:NORMAL");
+    }
+    SECTION("abort() twice, and a close after it") {
+        end->abort();
+        end->abort();
+        end->close(GPeerClose::ERROR);
+        expected.emplace_back("closed:CLOSED_HERE:NORMAL");
+    }
+    SECTION("discard()") {
+        end->discard();
+    }
+    end->received(Gem::Courtier::TAG_PEER_MESSAGE, "too late");
+    ctx.run();
+    CHECK(role->events() == expected);
+    CHECK(end->ended());
+    CHECK(role.use_count() == 1); // the role is let go
+}

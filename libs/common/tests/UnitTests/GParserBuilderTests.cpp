@@ -2660,3 +2660,27 @@ TEST_CASE(
     CHECK(doc.at("bounds").at("upper").at("comment") == boost::json::array{"the upper"});
     std::filesystem::remove(cfg);
 }
+
+// ---------------------------------------------------------------------------
+// A comment is streamed as into a std::ostream: a manipulator applies to the values after it, and
+// std::endl breaks the line. A manipulator without effect would show a user another number than
+// the one meant (an address in decimal where the text says 0x).
+
+TEST_CASE("GParserBuilder: manipulators format a streamed comment", "[common][parser-builder]") {
+    auto const cfg = scratchPath("comment_manipulators.json");
+    GParserBuilder gpb;
+    int value = 0;
+    // NOLINTBEGIN(performance-avoid-endl): std::endl is one of the manipulators tested
+    gpb.registerFileParameter<int>("mask", value, 5)
+        << "The mask, 0x" << std::hex << 255 << std::dec << " (" << 255 << ")" << std::endl
+        << "The flag, " << std::boolalpha << true << ", " << std::setprecision(3) << 0.123456;
+    // NOLINTEND(performance-avoid-endl)
+
+    GParserBuilder::setEmitTimestamp(false);
+    gpb.writeConfigFile(cfg);
+    GParserBuilder::resetProcessSettings();
+    CHECK(
+        Gem::Common::parseJsonFile(cfg).at("mask").at("comment") ==
+        boost::json::array{"The mask, 0xff (255)", "The flag, true, 0.123"}
+    );
+}

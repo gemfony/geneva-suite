@@ -121,26 +121,22 @@ struct GAdaptionConfigAccess {
  *        "GStandaloneAdaptor"
  */
 inline void checkActiveGroupsHaveAdaptors(const GAdaptionConfig &cfg, std::string_view user) {
-    const auto first_bare = [](const auto &groups, const auto &has_adaptor) -> std::ptrdiff_t {
-        const auto it = std::ranges::find_if(groups, [&](const auto &g) {
+    const auto check = [&](const auto &groups,
+                           const auto &has_adaptor,
+                           const char *channel,
+                           const char *accessor,
+                           const char *adaptor) {
+        const auto bare = std::ranges::find_if(groups, [&](const auto &g) {
             return g.active and not has_adaptor(g);
         });
-        return it == groups.end() ? -1 : std::distance(groups.begin(), it);
-    };
-    const auto fp_adaptor = [](const auto &g) { return g.has_gauss or g.has_bigauss; };
-    const auto int_adaptor = [](const auto &g) { return g.has_gauss or g.has_flip; };
-    const auto bool_adaptor = [](const auto &g) { return g.has_flip; };
-
-    const auto refuse = [&](const auto &groups,
-                            std::ptrdiff_t gi,
-                            const char *channel,
-                            const char *accessor,
-                            const char *adaptor) {
-        const auto &g = groups[static_cast<std::size_t>(gi)];
+        if(bare == groups.end()) {
+            return;
+        }
+        const auto gi = std::distance(groups.begin(), bare);
         const auto &labels = cfg.labels();
         std::string label;
-        if(g.label_id >= 0 and static_cast<std::size_t>(g.label_id) < labels.size()) {
-            label = " (label \"" + labels[static_cast<std::size_t>(g.label_id)] + "\")";
+        if(bare->label_id >= 0 and static_cast<std::size_t>(bare->label_id) < labels.size()) {
+            label = " (label \"" + labels[static_cast<std::size_t>(bare->label_id)] + "\")";
         }
         throw Gem::Common::GException(
             Gem::Common::GErrorStreamer()
@@ -153,18 +149,14 @@ inline void checkActiveGroupsHaveAdaptors(const GAdaptionConfig &cfg, std::strin
         );
     };
 
-    if(const auto gi = first_bare(cfg.doubleGroups(), fp_adaptor); gi >= 0) {
-        refuse(cfg.doubleGroups(), gi, "double", "groupDouble", "gauss");
-    }
-    if(const auto gi = first_bare(cfg.floatGroups(), fp_adaptor); gi >= 0) {
-        refuse(cfg.floatGroups(), gi, "float", "groupFloat", "gauss");
-    }
-    if(const auto gi = first_bare(cfg.int32Groups(), int_adaptor); gi >= 0) {
-        refuse(cfg.int32Groups(), gi, "int32", "groupInt32", "int32Gauss");
-    }
-    if(const auto gi = first_bare(cfg.boolGroups(), bool_adaptor); gi >= 0) {
-        refuse(cfg.boolGroups(), gi, "bool", "groupBool", "flip");
-    }
+    const auto fp_adaptor = [](const auto &g) { return g.has_gauss or g.has_bigauss; };
+    const auto int_adaptor = [](const auto &g) { return g.has_gauss or g.has_flip; };
+    const auto bool_adaptor = [](const auto &g) { return g.has_flip; };
+
+    check(cfg.doubleGroups(), fp_adaptor, "double", "groupDouble", "gauss");
+    check(cfg.floatGroups(), fp_adaptor, "float", "groupFloat", "gauss");
+    check(cfg.int32Groups(), int_adaptor, "int32", "groupInt32", "int32Gauss");
+    check(cfg.boolGroups(), bool_adaptor, "bool", "groupBool", "flip");
 }
 
 /******************************************************************************/

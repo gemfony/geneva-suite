@@ -50,6 +50,7 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
+#include "GLateCapacityTestSupport.hpp"
 #include "GMqttTestSupport.hpp"
 #include "GTcpRelay.hpp"
 #include "common/testing/GTestSupport.hpp"
@@ -313,4 +314,14 @@ TEST_CASE("MQTT consumer: a run goes on when its broker restarts", "[courtier][m
     REQUIRE(batch.done());
     CHECK(allProcessed(items));
     CHECK(consumer->requeuedCount() >= 1); // what the lost sessions held went back
+}
+
+/******************************************************************************/
+// As for the websocket consumer in GCourtierConsumerConfigTests: the number of late returns kept
+// is the one the configuration of the family asks for.
+TEST_CASE("the MQTT consumer keeps as many late returns as configured", "[courtier][mqtt]") {
+    Gem::Courtier::GMqttConsumerConfig config;
+    config.late_return_capacity_factor = 0.5;
+    Gem::Courtier::GMqttConsumerT<Gem::Courtier::GFaultyContainer> consumer(config);
+    CHECK(Gem::Courtier::Tests::keptLateReturns(consumer, 4) == 2);
 }

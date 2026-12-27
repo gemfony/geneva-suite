@@ -100,7 +100,7 @@
         },
         "base_name": {
             "comment": [
-                "The significant part of a checkpoint's file name"
+                "The end of a checkpoint's file name, behind the algorithm, the iteration and the fitness: checkpoint-<algorithm>-<iteration>-<fitness>-<base_name>"
             ],
             "default": "geneva.cp",
             "value": "geneva.cp"

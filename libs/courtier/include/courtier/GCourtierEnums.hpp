@@ -316,7 +316,8 @@ inline constexpr std::string_view MPI_CASCADE_CONFIG_FILE = "./config/GMPICascad
 enum class ProcessingStatus : Gem::Common::ENUMBASETYPE {
     UNPROCESSED =
         0 // The item was taken out of processing (or reset) and carries no valid result. It is
-          // neither processed nor submitted. No defined object value.
+          // neither processed nor submitted; an item that waits for processing is DO_PROCESS. No
+          // defined object value.
         ,
     DO_PROCESS =
         1 // The item is due for processing: a new item, or one whose content changed since its

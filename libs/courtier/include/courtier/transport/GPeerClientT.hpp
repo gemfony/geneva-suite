@@ -191,10 +191,11 @@ struct GPeerClientOptions {
  * connect again (GConnectorI::reconnectable()) gets one attempt and one connection.
  *
  * Messages that cannot be read. A message whose head cannot be read, or whose kind a server does
- * not send, ends the client (GPeerClose::ERROR) with a terminal error. A WORK whose payload cannot be read is returned as
- * failed: a RESULT of the ids in its head, without a result; the server sends the client its blobs
- * in full again. An item that cannot be processed or returned, or whose result cannot be encoded or
- * is longer than the transport carries, is returned as failed in the same way.
+ * not send, ends the client (GPeerClose::ERROR) with a terminal error. A WORK whose payload cannot
+ * be read is returned as failed: a RESULT of the ids in its head, without a result; the server
+ * sends the client its blobs in full again. An item that cannot be processed or returned, or whose
+ * result cannot be encoded or is longer than the transport carries, is returned as failed in the
+ * same way.
  *
  * Threads. The io thread runs the connection's handlers and keeps every book; it neither decodes
  * nor encodes an item (it rewrites only the head of a RESULT it sends once more). A message is decoded on a strand of the compute pool (one at a time, in

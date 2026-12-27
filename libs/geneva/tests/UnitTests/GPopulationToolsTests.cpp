@@ -78,6 +78,7 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
+#include "geneva/oa/GAdaption.hpp"       // writeGlobalSigma()
 #include "geneva/oa/GAdaptionConfig.hpp" // StepControl
 #include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
@@ -94,7 +95,9 @@
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
-#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
+#include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
+#include "oa/GAdaptionConfigInternals.hpp" // library-private: seedAdaptionState()
+#include "weft/GArchivePolymorphic.hpp"    // GEM_REGISTER_ARCHIVABLE
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
 #include "common/GEnumerate.hpp"
@@ -279,7 +282,7 @@ struct GEvolutionaryAlgorithmTestAccess {
         ea.sortMuCommaNuMode();
     }
     static void sortMuNu1Retain(GEvolutionaryAlgorithm &ea) {
-        ea.sortMunu1pretainMode();
+        ea.sortMuCommaNuKeepBestMode();
     }
     static void sortMetropolis(GEvolutionaryAlgorithm &ea) {
         ea.sortMetropolisMode();
@@ -297,11 +300,15 @@ struct GNelderMeadTestAccess {
     static void restart(GNelderMead &nm) {
         nm.restartSimplices();
     }
+    /** Shrinks simplex @p s of @p nm towards its vertex @p b */
+    static void shrink(GNelderMead &nm, std::size_t s, std::size_t b) {
+        nm.shrinkTowardsBest(s, b);
+    }
     /** @return The best, the worst and the second-worst vertex */
     static std::array<std::size_t, 3>
     rank(std::vector<double> const &vfit, std::vector<std::uint32_t> const &births) {
         GNelderMead nm;
-        nm.n_fp_parms_first_ = vfit.size() - 1;
+        nm.n_fp_parms_ = vfit.size() - 1;
         nm.vertex_births_ = births;
         auto const r = nm.rankVertices(0, vfit);
         return {r.best, r.worst, r.second_worst};
@@ -323,6 +330,11 @@ struct GParentChildAlgorithmTestAccess {
     static void crossOverEveryChild(GParentChildAlgorithm &alg) {
         alg.tp_ptr_ = std::make_unique<Gem::Common::Concurrency::GThreadPool>(2);
         alg.fillChildren_(alg.drawOrigins_(1.));
+    }
+
+    /** Reacts to a stall of @p alg, whatever a derived algorithm overrides */
+    static void actOnStalls(GParentChildAlgorithm &alg) {
+        alg.GParentChildAlgorithm::actOnStalls_();
     }
 };
 
@@ -357,6 +369,15 @@ struct GSepCmaEvolutionStrategyTestAccess {
 
 /** Runs the sort of the neighborhoods of a swarm with one neighborhood that holds its population */
 struct GSwarmAlgorithmTestAccess {
+    /** Sets the global best of @p swarm */
+    static void setGlobalBest(GSwarmAlgorithm &swarm, Genome::GGenome const &best) {
+        swarm.global_best_ptr_ = best.clone<Genome::GGenome>();
+    }
+    /** One move of the particle @p ind of @p swarm */
+    static void
+    move(GSwarmAlgorithm &swarm, Genome::GGenome &ind, Genome::GGenome const &neighborhood_best) {
+        swarm.updateIndividualPositions(ind, neighborhood_best);
+    }
     static void sortOneNeighborhood(GSwarmAlgorithm &swarm) {
         swarm.settings_.n_neighborhoods = 1;
         swarm.n_neighborhood_members_cnt_ = {swarm.size()};
@@ -2325,4 +2346,179 @@ TEST_CASE(
     writeHaltFile(file);
     CHECK(iterations([&file](auto &s) { s.termination_file = file.string(); }) < 3);
     std::filesystem::remove(file);
+}
+
+/******************************************************************************/
+// The rules by which an algorithm moves its individuals, by the numbers: a run that converges says
+// little about them, as it does so with exchanged coefficients as well.
+
+TEST_CASE("Nelder-Mead shrinks a simplex towards its best vertex", "[oa][population][nm]") {
+    using Access = OA::GNelderMeadTestAccess;
+    constexpr Genome::Unbounded UNIT{.init_range = {-1., 1.}};
+    auto const nm = nelderMeadFrom(GStartedSphereT<double>({0., 0.}, UNIT), 1);
+    nm->settings().sigma = 0.25;
+    auto &pop = populationOf(*nm);
+    std::vector<std::vector<double>> const before{{4., -8.}, {1., 2.}, {-3., 6.}};
+    for(std::size_t v = 0; v < before.size(); ++v) {
+        pop.at(v)->setInternalFpValues(before[v]);
+        pop.at(v)->process();
+    }
+    std::vector<double> const trial = pop.at(3)->internalFpValues();
+
+    Access::shrink(*nm, 0, 1); // the best is (1, 2)
+    CHECK(pop.at(0)->internalFpValues() == std::vector<double>{1.75, -0.5});
+    CHECK(pop.at(1)->internalFpValues() == before[1]);
+    CHECK(pop.at(2)->internalFpValues() == std::vector<double>{0., 3.});
+    CHECK(pop.at(3)->internalFpValues() == trial);
+    // The moved vertices have no value any more, the best keeps its own
+    CHECK(pop.at(0)->is_due_for_processing());
+    CHECK(pop.at(1)->is_processed());
+    CHECK(pop.at(2)->is_due_for_processing());
+}
+
+TEST_CASE(
+    "a particle moves by its velocity and towards the three bests",
+    "[oa][population][swarm]"
+) {
+    // Each coefficient alone, the other three 0: the step points to its best and is at most the
+    // coefficient times the distance, as the random factor lies in [0, 1)
+    using Access = OA::GSwarmAlgorithmTestAccess;
+    using Point = std::vector<double>;
+    constexpr Genome::Unbounded UNIT{.init_range = {-1., 1.}};
+    constexpr Genome::AuxKey VELOCITY = 8; // the swarm's key of the block
+    Point const start{1., 2.};
+    Point const velocity{0.03, -0.05};
+    // The bests lie in different directions, so that one taken for another is seen
+    Point const personal{1.2, 2.1};
+    Point const neighborhood{0.7, 2.2};
+    Point const global{1.1, 1.6};
+    auto const evaluated = [&](Point const &at) {
+        // At a point of the internal coordinate, in which the swarm moves
+        auto ind = std::make_unique<GStartedSphereT<double>>(Point(at.size(), 0.), UNIT);
+        ind->setInternalFpValues(at);
+        ind->process();
+        return ind;
+    };
+
+    OA::GSwarmAlgorithm swarm;
+    auto &s = swarm.settings();
+    s.n_neighborhoods = 2;
+    s.velocity_range_fraction = 1.; // no step here comes near the cap
+    s.c_personal = s.c_neighborhood = s.c_global = s.c_velocity = 0.;
+    Access::setGlobalBest(swarm, *evaluated(global));
+    auto const best_of_neighborhood = evaluated(neighborhood);
+
+    /** @return The step of one move, and what the particle holds as its velocity afterwards */
+    auto const step = [&] {
+        auto const particle = evaluated(start);
+        auto traits = std::make_unique<OA::GSwarmAlgorithmPersonalityTraits>();
+        traits->registerPersonalBest(*evaluated(personal));
+        particle->setPersonality(std::move(traits));
+        particle->scratch()
+            .installAuxBlock<double>(VELOCITY, start.size(), Genome::AuxScope::PER_INDIVIDUAL);
+        std::ranges::copy(velocity, particle->scratch().metaRecords<double>(VELOCITY).begin());
+        Access::move(swarm, *particle, *best_of_neighborhood);
+        Point moved = particle->internalFpValues();
+        for(std::size_t k = 0; k < moved.size(); ++k) {
+            moved[k] -= start[k];
+        }
+        auto const held = particle->scratch().metaRecords<double>(VELOCITY);
+        return std::pair{moved, Point(held.begin(), held.end())};
+    };
+
+    for(auto const rule : {OA::UpdateRule::CLASSIC, OA::UpdateRule::LINEAR}) {
+        CAPTURE(Gem::Common::enumName(rule));
+        s.update_rule = rule;
+
+        s.c_velocity = 0.5;
+        auto const [by_velocity, held] = step();
+        for(std::size_t k = 0; k < start.size(); ++k) {
+            CHECK(by_velocity[k] == Catch::Approx(0.5 * velocity[k]));
+            CHECK(held[k] == Catch::Approx(0.5 * velocity[k]));
+        }
+        s.c_velocity = 0.;
+
+        constexpr double C = 1.5;
+        for(auto const &[coefficient, best] :
+            {std::pair{&OA::GSwarmAlgorithmSettings::c_personal, personal},
+             std::pair{&OA::GSwarmAlgorithmSettings::c_neighborhood, neighborhood},
+             std::pair{&OA::GSwarmAlgorithmSettings::c_global, global}}) {
+            CAPTURE(best);
+            s.*coefficient = C;
+            double largest = 0.;
+            for(int repeat = 0; repeat < 200; ++repeat) {
+                auto const moved = step().first;
+                std::vector<double> share;
+                for(std::size_t k = 0; k < start.size(); ++k) {
+                    share.push_back(moved[k] / (C * (best[k] - start[k])));
+                    CHECK(share[k] > -1e-9);
+                    CHECK(share[k] < 1. + 1e-9);
+                }
+                largest = std::max({largest, share[0], share[1]});
+                if(rule == OA::UpdateRule::LINEAR) { // one random number for all
+                    CHECK(share[0] == Catch::Approx(share[1]).margin(1e-9));
+                }
+            }
+            // 200 numbers from [0, 1) all below one half: a chance of 2^-200
+            CHECK(largest > 0.5);
+            s.*coefficient = 0.;
+        }
+    }
+
+    SECTION("the best of all neighborhoods draws only where there are several") {
+        s.n_neighborhoods = 1;
+        s.c_global = 1.;
+        for(double const x : step().first) {
+            CHECK(std::abs(x) < 1e-12);
+        }
+    }
+
+    SECTION("after enough stalls the particle is repelled") {
+        s.c_velocity = 1.;
+        s.repulsion_threshold = 3;
+        for(std::uint32_t const stalls : {0U, 2U, 3U, 4U}) {
+            CAPTURE(stalls);
+            OA::GOptimizationAlgorithmBaseTestAccess::setStallCounter(swarm, stalls);
+            double const sign = stalls >= 3 ? -1. : 1.;
+            CHECK(step().first[0] == Catch::Approx(sign * velocity[0]));
+            CHECK(step().first[1] == Catch::Approx(sign * velocity[1]));
+        }
+    }
+}
+
+TEST_CASE(
+    "a stall gives the parents but the best their start step widths",
+    "[oa][population][ea]"
+) {
+    // A best parent that lost its step width would throw the only successful one away; a parent
+    // that kept its own would go on with one that finds nothing
+    constexpr std::size_t N_PARENTS = 3;
+    OA::GEvolutionaryAlgorithm ea;
+    ea.settings().population_size = 8;
+    ea.settings().n_parents = N_PARENTS;
+    ea.settings().max_iterations = 1;
+    ea.settings().report_interval = 0;
+    ea.push_back(std::make_unique<GStartedSphereT<double>>());
+    ea.optimize();
+
+    // The adaption state of a slot, all of it at a step width that no seed has
+    auto const &config = *ea.adaptionConfig();
+    constexpr double CHANGED = 0.0625;
+    auto &pop = populationOf(ea);
+    for(auto const &ind : pop) {
+        OA::seedAdaptionState(ind->scratch(), config);
+        OA::writeGlobalSigma(ind->scratch(), config, CHANGED);
+    }
+    double const seed = config.doubleGroups().at(0).start_sigma;
+    REQUIRE(seed != CHANGED);
+
+    OA::GParentChildAlgorithmTestAccess::actOnStalls(ea);
+    REQUIRE(pop.size() == 8);
+    for(std::size_t i = 0; i < pop.size(); ++i) {
+        CAPTURE(i);
+        bool const reset = i > 0 && i < N_PARENTS;
+        CHECK(
+            OA::readRepresentativeSigma(pop[i]->scratch(), config, -1.) == (reset ? seed : CHANGED)
+        );
+    }
 }

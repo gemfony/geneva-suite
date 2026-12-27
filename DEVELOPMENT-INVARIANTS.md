@@ -250,18 +250,28 @@ One version's entry in `CHANGES` has at most 50 lines, everything included. Deta
 into `docs/CHANGES-<version>.md`, and the entry points to it without repeating it. Entries of released
 versions are not rewritten.
 
-## 26. Every commit compiles cleanly; every compiler before a merge
+## 26. The check fits the change; everything is checked before a merge
 
-**Before** a commit, the working tree is built with one supported compiler in Debug mode and the per-commit
-tests run: zero errors, zero new warnings (Invariant 10), the tests green (Invariant 9). A commit with a
-known red is never made. **Before a merge**, the state to be merged is built and tested on every supported
-compiler; the commits of a series are not rebuilt one by one.
+**Before a commit** on a development branch, what the change can break is checked, with one supported
+compiler in Debug mode:
 
-- "Compiles" means the full affected build: the libraries plus everything a change instantiates.
-- A multi-commit sequence is ordered so that every commit builds on its own; two halves that cannot build
-  separately are one commit.
-- A known failure on a second compiler is fixed before the commit, never committed as if unknown.
-- Compile evidence comes from real exit codes on a genuinely rebuilt tree.
+- comments, texts and documentation: the format, and the tests that read texts;
+- a small change of code at one place: the library concerned and what uses it directly are built, and
+  their tests run;
+- anything larger -- an interface, concurrency, serialization, the build system, several libraries: the
+  full build and the tests of the gate.
+
+**Before a merge** into the base branch, the state to be merged is built and tested in full on every
+supported compiler: zero errors, zero new warnings (Invariant 10), the tests green (Invariant 9). The
+commits of a series are not rebuilt one by one.
+
+- A commit with a known failure, on any compiler, is never made.
+- Two halves of a change that cannot build separately are one commit.
+- In doubt about what a change can break, the larger check is run.
+- Evidence comes from real exit codes on a genuinely rebuilt tree.
+
+*Why:* a full run for every small commit costs more time than the errors it finds earlier; the merge finds
+them all.
 
 ## 27. The manual reads this tree
 

@@ -709,6 +709,7 @@ public:
     // Modifiers — insert / emplace
     // ------------------------------------------------------------------
 
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): an iterator is passed by value, as by std
     iterator insert(const_iterator pos, const StoredType &item) {
         return data_cnt_.insert(pos, item);
     }

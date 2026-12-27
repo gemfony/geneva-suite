@@ -671,8 +671,8 @@ void writeDataExports() {
     dataLog("Series data (NPZ)").writeToFile("result_data.npz", PlotBackend::NPZ);
 
     // A CSV export whose names hold a quote, a backslash and text that looks like key=value pairs,
-    // column names with a comma, a line break or nothing, and a histogram of seven bins -> result_data_names.csv; the
-    // render validity test reads them back.
+    // column names with a comma, a line break or nothing, and a histogram of seven bins ->
+    // result_data_names.csv; the render validity test reads them back.
     {
         GDataLog log(R"(a "canvas" c_x_div=7)", 1, 4);
         GPlotSpec fit_spec = specOf(PlotKind::GRAPH_2D, R"(fit "A" pad=3 of \5)");

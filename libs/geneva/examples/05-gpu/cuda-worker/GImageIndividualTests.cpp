@@ -2162,8 +2162,15 @@ TEST_CASE(
     );
     // A file without an individual would start the run from a random population: refused
     CHECK_THROWS_WITH(MonaLisa::readStartPopulation(""), ContainsSubstring("no individual"));
-    CHECK_THROWS_WITH(
-        MonaLisa::readStartPopulation("0.5 0.25\r\n"),
-        ContainsSubstring("not a number in line 1")
+    // A file with Windows line ends holds the same individuals
+    CHECK(
+        MonaLisa::readStartPopulation("0.5 0.25\r\n0.75 1\r\n") == values{{0.5, 0.25}, {0.75, 1}}
     );
+    // Two numbers without a blank between them are none, instead of two others
+    for(std::string const line : {"0.5 0.2.5", "1-2", "0,5"}) {
+        CHECK_THROWS_WITH(
+            MonaLisa::readStartPopulation("0.5 0.25\n" + line + "\n"),
+            ContainsSubstring("not a number in line 2")
+        );
+    }
 }

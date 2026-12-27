@@ -166,6 +166,24 @@ private:
     bool foreign_;
 };
 
+// A user's sink that says no more than it must: its extension and how a row is written; with
+// RECOGNIZES also that a file is always its own
+template <bool RECOGNIZES>
+class GBareSinkT final : public GFileSink {
+    [[nodiscard]] std::string extension_() const override {
+        return ".bare";
+    }
+    void writeRow_(std::ostream &out, GRow const &row) override {
+        out << std::get<std::int64_t>(row.at(0)) << '\n';
+    }
+    [[nodiscard]] bool holdsColumns_(
+        std::filesystem::path const &existing,
+        std::vector<GColumn> const &columns
+    ) const override {
+        return RECOGNIZES || GFileSink::holdsColumns_(existing, columns);
+    }
+};
+
 GTimeStamp stampOf(std::string const &text) {
     auto const stamp = parseTimeStamp(text);
     REQUIRE(stamp);
@@ -1417,4 +1435,60 @@ TEST_CASE("a resuming stream says which rows it drops", "[common][record]") {
         log->messagesWith({"\"dropped\" resumes", "2 row(s)", "cannot be read", "{\"n\":1,"})
             .size() == 1
     );
+}
+
+// What a sink inherits from GFileSink without a word of its own: its file has no header, is never
+// taken for the stream's own, and none of its rows can be read. A resuming stream then backs the
+// file up and begins anew, instead of adding to a file it does not know.
+TEST_CASE("a sink of a user that says nothing about resuming begins anew", "[common][record]") {
+    GRecordScratch const dir("gem_record_tests", "bare");
+    auto const append =
+        [](std::vector<std::unique_ptr<GSink>> sinks, std::string const &column, int value) {
+            recorder()
+                .stream<std::int64_t>(
+                    "bare",
+                    {"n"},
+                    WithTime::NONE,
+                    GStreamOptions{
+                        .sinks = std::move(sinks),
+                        .resume = true,
+                        .resume_column = column,
+                        .resume_after = 100.
+                    }
+                )
+                .append(value);
+        };
+    auto const file = dir / "bare.bare";
+    append(sinkList(std::make_unique<GBareSinkT<false>>()), "", 1);
+    CHECK(linesOf(file) == std::vector<std::string>{"1"}); // no header
+    append(sinkList(std::make_unique<GBareSinkT<false>>()), "n", 2);
+    CHECK(linesOf(file) == std::vector<std::string>{"2"});
+    CHECK(backupsOf(file) == 1);
+
+    // One that recognizes its file, but does not say how a value is read: no line counts as a
+    // header, all rows stay without a resume column, and with one none can be shown to lie before
+    // the checkpoint
+    append(sinkList(std::make_unique<GBareSinkT<true>>()), "", 3);
+    CHECK(linesOf(file) == std::vector<std::string>{"2", "3"});
+    append(sinkList(std::make_unique<GBareSinkT<true>>()), "n", 4);
+    CHECK(linesOf(file) == std::vector<std::string>{"4"});
+    CHECK(backupsOf(file) == 1);
+}
+
+// The header of a CSV file is no row: it stays when every row lies behind the checkpoint, as when
+// a run resumes from its very beginning. Without it the file would be read as a foreign one.
+TEST_CASE("a CSV file cut back to nothing keeps its header", "[common][record]") {
+    GRecordScratch const dir("gem_record_tests", "all_cut");
+    for(int const value : {5, 6}) {
+        recorder()
+            .stream<int>(
+                "all_cut",
+                {"n"},
+                WithTime::NONE,
+                GStreamOptions{.resume = true, .resume_column = "n", .resume_after = 4.}
+            )
+            .append(value);
+    }
+    CHECK(linesOf(dir / "all_cut.csv") == std::vector<std::string>{"n", "6"});
+    CHECK(backupsOf(dir / "all_cut.csv") == 0);
 }

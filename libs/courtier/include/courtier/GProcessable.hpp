@@ -292,7 +292,7 @@ public:
         return (ProcessingStatus::PROCESSED == this->processingStatus());
     }
 
-    /** @brief @return true if the item is currently UNPROCESSED */
+    /** @brief @return true if the item was taken out of processing; false for one that waits for it */
     [[nodiscard]] bool is_unprocessed() const noexcept {
         return (ProcessingStatus::UNPROCESSED == this->processingStatus());
     }
