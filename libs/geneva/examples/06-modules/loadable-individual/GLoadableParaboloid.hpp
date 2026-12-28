@@ -66,6 +66,8 @@
  *  - a @c Config struct of tunables, which binds them to the config file by its @c settings();
  *  - @c buildGenome() turning the config into the (structure-only) genome (how it changes is the
  *    adapting algorithm's: the adaption file GLoadableParaboloidAdaption.json, given with -a);
+ *  - @c applyConfig() drawing the start values of each individual -- the middle of the range, where the
+ *    parameters start without it, is the optimum of this problem;
  *  - @c evaluate() computing the objective;
  *  - a class_name of its own: GGenomeT registers the individual under it, so it can cross the wire and
  *    a checkpoint (its serialize() is generated from the @c genome_only marker; nothing is written by
@@ -108,6 +110,11 @@ public:
         // Structure only; the adaptor lives on the OA config.
         b.add<double>(c.par_dim, Gem::Geneva::Genome::Bounds{.lower = c.min, .upper = c.max});
         return b.build();
+    }
+
+    /** @brief Draws the start values; without it all lie in the middle of the range. */
+    static void applyConfig(GLoadableParaboloid &problem, const Config & /*config*/) {
+        problem.randomInit(Gem::Geneva::ActivityMode::ADAPTED);
     }
     //! [modules-individual-hooks]
     // clang-format on

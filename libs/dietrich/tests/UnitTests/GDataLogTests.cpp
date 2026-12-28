@@ -1262,6 +1262,14 @@ TEST_CASE("Logarithmic axes reach every backend", "[plotting][logaxis]") {
         }
     }
 
+    SECTION("ROOT moves the title of an x axis with exponents down, clear of them") {
+        const std::string moved = "else if(gPad->GetLogx()) h->GetXaxis()->SetTitleOffset(";
+        const std::string s = scriptFor(PlotBackend::ROOT, {{log_x}});
+        CHECK(s.contains(moved));
+        CHECK(s.find("Draw(") < s.find(moved));
+        CHECK_FALSE(scriptFor(PlotBackend::ROOT, {{linear}}).contains(moved));
+    }
+
     SECTION("gnuplot switches the scale on, and off again for the next pad") {
         const std::string s = scriptFor(PlotBackend::GNUPLOT, {{log_x}, {linear}, {log_y}});
         const auto on = s.find("set logscale x");
@@ -1887,7 +1895,7 @@ TEST_CASE(
     CHECK(root.contains("legend->SetTextSize(0.025);"));
     CHECK(root.contains("\"series 5\""));
     CHECK_FALSE(root.contains("\"series 6\", "));
-    CHECK(root.contains("legend->AddEntry((TObject *)nullptr, \"and 3 more series\", \"\");"));
+    CHECK(root.contains("legend->AddEntry((TObject *)nullptr, \"and 3 more\", \"\");"));
     CHECK(occurrences(root, "legend->AddEntry(") == 7);
 }
 /******************************************************************************/
@@ -3794,6 +3802,125 @@ TEST_CASE("a marker and its label reach every backend", "[plotting]") {
         CHECK(markers[0].as_object().at("label").as_string() == "min");
         CHECK(not markers[1].as_object().contains("label"));
         CHECK(not markers[1].as_object().contains("z"));
+    }
+}
+
+/******************************************************************************/
+// A marker with a legend label is an entry of the pad's legend after the series, and the sample is
+// the marker itself, in its shape, size and colour.
+TEST_CASE("a marker's legend label reaches the legend of every backend", "[plotting]") {
+    GPlotSpec first = specOf(PlotKind::GRAPH_2D, "first");
+    first.markers = {
+        PlotMarker{.x = 1., .y = 2.}, // not in the legend
+        PlotMarker{
+            .x = 3.,
+            .y = 4.,
+            .shape = Marker::CLOSED_STAR,
+            .colour = Color::RED,
+            .size = 3.,
+            .legend_label = "the star"
+        }
+    };
+    const std::vector<std::vector<double>> rows{{0., 1.}, {4., 5.}};
+    const std::vector<Series> alone{{.spec = first, .rows = rows}};
+    std::vector<Series> two = alone;
+    two.push_back({.spec = specOf(PlotKind::GRAPH_2D, "second"), .rows = rows});
+
+    SECTION("ROOT") {
+        const std::string s = render(two, PlotBackend::ROOT);
+        const auto second = s.find(R"(, "second", "lp");)");
+        const auto star = s.find(R"(legend->AddEntry(marker_0_1, "the star", "p");)");
+        REQUIRE(second != std::string::npos);
+        REQUIRE(star != std::string::npos);
+        CHECK(second < star);
+        CHECK(s.find("marker_0_1->SetMarkerSize(3);") < star);
+        CHECK_FALSE(s.contains("AddEntry(marker_0_0"));
+        CHECK_FALSE(s.contains("marker_0_1->SetName(")); // a TMarker has none
+    }
+
+    SECTION("gnuplot") {
+        const std::string s = render(two, PlotBackend::GNUPLOT);
+        CHECK(s.contains(R"(pointsize 3 linecolor rgb "#ff0000" title "the star")"));
+        CHECK(s.contains(R"(pointsize 1 linecolor rgb "#000000" notitle)"));
+    }
+
+    SECTION("matplotlib") {
+        const std::string s = render(two, PlotBackend::MATPLOTLIB);
+        CHECK(s.contains("_marker_1, = ax.plot([3], [4], marker=\"*\", markersize=18"));
+        CHECK_FALSE(s.contains("_marker_0"));
+        CHECK(s.contains(R"(, _marker_1], labels=["first", "second", "the star"])"));
+    }
+
+    SECTION("Octave") {
+        const std::string s = render(two, PlotBackend::OCTAVE);
+        CHECK(s.contains("m_1_ = plot(3, 4, "));
+        CHECK(s.contains("s_(end + 1) = m_1_;"));
+        CHECK(s.contains("legend(s_, {'first', 'second', 'the star'});"));
+    }
+
+    SECTION("the data export") {
+        const auto manifest = csvManifest(render(two, PlotBackend::CSV));
+        const auto &series = manifest.at("series").as_array();
+        const auto &markers = series.at(0).as_object().at("markers").as_array();
+        CHECK_FALSE(markers.at(0).as_object().contains("legend_label"));
+        CHECK(textOf(markers.at(1).as_object().at("legend_label")) == "the star");
+        CHECK(textOf(series.at(0).as_object().at("legend_sample")) == "LINE_AND_MARKER");
+    }
+
+    SECTION("a single series is the pad's title; the legend lists the marker alone") {
+        const std::string root = render(alone, PlotBackend::ROOT);
+        CHECK(root.contains(R"(legend->AddEntry(marker_0_1, "the star", "p");)"));
+        CHECK_FALSE(root.contains("legend->AddEntry(graph"));
+        CHECK(render(alone, PlotBackend::MATPLOTLIB)
+                  .contains(R"(ax.legend(handles=[_marker_1], labels=["the star"])"));
+    }
+
+    SECTION("the entry still names its marker when one before it cannot be drawn") {
+        auto lost = two;
+        lost.front().spec.markers.front().x = std::numeric_limits<double>::quiet_NaN();
+        CHECK(render(lost, PlotBackend::ROOT)
+                  .contains(R"(legend->AddEntry(marker_0_0, "the star", "p");)"));
+        lost.front().spec.markers.back().y = std::numeric_limits<double>::quiet_NaN();
+        CHECK_FALSE(render(lost, PlotBackend::ROOT).contains("the star"));
+    }
+
+    SECTION("a pad without a point to draw keeps the place of its legend") {
+        auto empty = alone;
+        empty.front().spec.legend = LegendPosition::OUTSIDE_RIGHT;
+        const std::string outside = "bbox_to_anchor";
+        REQUIRE(render(empty, PlotBackend::MATPLOTLIB).contains(outside));
+        empty.front().rows.clear();
+        const std::string s = render(empty, PlotBackend::MATPLOTLIB);
+        CHECK(s.contains(R"(labels=["the star"])"));
+        CHECK(s.contains(outside));
+    }
+
+    SECTION("on a 3-d pad") {
+        GPlotSpec space = specOf(PlotKind::GRAPH_3D, "space");
+        space.markers = {
+            PlotMarker{.x = 1., .y = 2., .z = 3., .size = 2., .legend_label = "the top"}
+        };
+        const std::vector<Series> pad{{.spec = space, .rows = {{0., 0., 0.}, {1., 2., 3.}}}};
+        CHECK(render(pad, PlotBackend::ROOT)
+                  .contains(R"(legend->AddEntry(marker_0_0, "the top", "p");)"));
+        CHECK(render(pad, PlotBackend::GNUPLOT).contains(R"( title "the top")"));
+        const std::string python = render(pad, PlotBackend::MATPLOTLIB);
+        CHECK(python.contains("_marker_0, = ax.plot([1], [2], [3], "));
+        CHECK(python.contains(R"(ax.legend(handles=[_marker_0], labels=["the top"])"));
+        const std::string octave = render(pad, PlotBackend::OCTAVE);
+        CHECK(octave.contains("m_0_ = plot3(1, 2, 3, "));
+        CHECK(octave.contains("s_(end + 1) = m_0_;"));
+    }
+
+    SECTION("a marker without a shape has no sample to show and is refused") {
+        auto bare = alone;
+        bare.front().spec.markers.back().size = 0.;
+        CHECK_THROWS_WITH(
+            render(bare, PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring(
+                "marker 1 of series \"first\" has a legend label, but no shape"
+            )
+        );
     }
 }
 

@@ -20,6 +20,12 @@ used with them.
   Geneva and are under the Apache License 2.0:
   libs/hap/include/hap/GXoshiro256pp.hpp and libs/hap/src/GXoshiro256ppSIMD.hpp.
 
+* Two pictures of the Mona Lisa by Leonardo da Vinci, the target of the example
+  cuda-worker (pictures/ml.png and pictures/ml-small.png). They match the photograph of
+  the painting on Wikimedia Commons, which is marked there as being in the public domain
+  (originally from C2RMF; last viewed 2026-12-27):
+  https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg
+
 
 2. Not distributed with Geneva, to be installed separately
 ----------------------------------------------------------

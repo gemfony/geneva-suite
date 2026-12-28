@@ -32,9 +32,9 @@
  * @brief Markers with labels: a curve with its minimum marked, and a surface with its optimum.
  *
  * A marker is part of a series' description (GPlotSpec::markers): a point with a shape, a colour,
- * a size and an optional text beside it. It is drawn in the series' pad, after the data, and has
- * no legend entry. On a 3-d pad a marker has a height (PlotMarker::z). The same log is written to
- * every backend.
+ * a size and an optional text beside it. It is drawn in the series' pad, after the data, and the
+ * pad's legend names it if it has a legend label (PlotMarker::legend_label). On a 3-d pad a marker
+ * has a height (PlotMarker::z). The same log is written to every backend.
  */
 
 #include <cmath>

@@ -148,11 +148,17 @@ std::string datasetSpec(const PadSeries &p, PlotKind k, const std::string &title
  */
 std::string keyClause(const std::vector<GLegendEntry> &entries, std::size_t series) {
     for(const auto &e : entries) {
-        if(e.series == series) {
+        if(not e.marker.has_value() and e.series == series) {
             return "title \"" + backslashEscape(e.label) + "\"";
         }
     }
     return "notitle";
+}
+
+/** @brief The key clause of a marker: its legend label (PlotMarker::legend_label), or `notitle` */
+std::string markerKeyClause(const PlotMarker &m) {
+    return isLegendLabel(m.legend_label) ? "title \"" + backslashEscape(m.legend_label) + "\""
+                                         : "notitle";
 }
 
 /** @brief gnuplot's name of a legend corner ("bottom right", ...); AUTO has none */
@@ -432,8 +438,8 @@ void emitMultiplot(
             if(m.shape != Marker::NONE) {
                 result << ", $M" << pad_idx << " every ::" << pos << "::" << pos
                        << " with points pointtype " << gnuplotPointType(m.shape) << " pointsize "
-                       << m.size << " linecolor rgb \"" << scriptColour(m.colour).hex
-                       << "\" notitle";
+                       << m.size << " linecolor rgb \"" << scriptColour(m.colour).hex << "\" "
+                       << markerKeyClause(m);
             }
         }
         result << '\n' << '\n';

@@ -85,14 +85,18 @@ std::string_view mplMarker(Marker m) {
 }
 
 /**
- * @brief The markers of a pad (padMarkers()), drawn after its data and outside its legend, each a
- * one-point plot at zorder 5, and a label beside its point; on a flat Axes without their heights
+ * @brief The markers of a pad (padMarkers()), drawn after its data, each a one-point plot at zorder
+ * 5, and a label beside its point; on a flat Axes without their heights. A marker the legend names is
+ * kept as `_marker_<place>`, the legend's sample.
  */
 std::string mplMarkers(const PlotPad &pad, bool three_d) {
     GClassicStream out;
-    for(const auto &m : padMarkers(pad)) {
+    for(const auto &[pos, m] : Gem::Common::enumerate(padMarkers(pad))) {
         const std::string_view colour = scriptColour(m.colour).hex;
         if(m.shape != Marker::NONE) {
+            if(isLegendLabel(m.legend_label)) {
+                out << "_marker_" << pos << ", = ";
+            }
             out << "ax.plot(" << markerCoordinates(m, three_d, ", ", "[", "]") << ", marker=\""
                 << mplMarker(m.shape) << "\", markersize=" << 6. * m.size << ", color=\"" << colour
                 << "\", markerfacecolor=\""
@@ -237,7 +241,8 @@ std::string_view matplotlibLegendLocation(LegendPosition position) {
 /**
  * @brief The legend of a pad as the description lists it (scriptLegendEntries()), with samples made
  * from it: no artist that is not listed can enter, and a series whose artist cannot carry a legend
- * entry (a filled contour map) is listed all the same. Empty for a pad without a legend.
+ * entry (a filled contour map) is listed all the same. The sample of a marker is the marker as
+ * mplMarkers() drew it. Empty for a pad without a legend.
  * @param plot_pad The pad
  * @param three_d Whether its Axes are 3-d
  * @return The statements, which use the colours its series were drawn in (`_colours`)
@@ -257,11 +262,11 @@ std::string mplLegend(const PlotPad &plot_pad, bool three_d) {
             );
         };
         const auto own_marker = [](const GLegendEntry &e) {
-            return ownMarkerColour(
-                e.sample == LegendSample::LINE_AND_MARKER,
-                e.line_colour,
-                e.marker_colour
-            );
+            return not e.marker.has_value() and ownMarkerColour(
+                                                    e.sample == LegendSample::LINE_AND_MARKER,
+                                                    e.line_colour,
+                                                    e.marker_colour
+                                                );
         };
         for(const auto &e : entries | std::views::filter(own_marker)) {
             // NOLINTNEXTLINE(bugprone-unchecked-optional-access) -- own_marker checked it
@@ -273,8 +278,13 @@ std::string mplLegend(const PlotPad &plot_pad, bool three_d) {
         }
         result << "ax.legend(handles=[";
         for(const auto &[i, e] : Gem::Common::enumerate(entries)) {
-            result << (i == 0 ? "" : ", ")
-                   << (own_marker(e) ? "_sample_" + std::to_string(e.series) : sample(e));
+            result << (i == 0 ? "" : ", ");
+            if(e.marker.has_value()) {
+                result << "_marker_" << *e.marker;
+            }
+            else {
+                result << (own_marker(e) ? "_sample_" + std::to_string(e.series) : sample(e));
+            }
         }
         result << "], labels=[";
         for(const auto &[i, e] : Gem::Common::enumerate(entries)) {

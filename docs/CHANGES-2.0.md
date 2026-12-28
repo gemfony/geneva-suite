@@ -2732,6 +2732,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   value are drawn. A value on the upper edge of a histogram's fixed range is counted in the last bin,
   as by the other backends; ROOT left it out. A semicolon in a title no longer becomes the title of the
   x axis, and the umlauts and accents of Latin-1 are written as ROOT reads them.
+- **dietrich: a pad's legend can name a marker.** A `PlotMarker` with a `legend_label` is an entry of the
+  legend, after the series, whose sample is the marker itself in its shape, size and colour, in every
+  backend; a single series is still the pad's title and not listed. `GLegendEntry::marker` holds the
+  place of the marker. ROOT sets the title of a logarithmic x axis clear of the exponents of its labels.
+  The documentation program `effort_quality_front` (`libs/geneva/docprograms/`) uses it for the front
+  between effort and quality of an evolutionary algorithm, found with `MC_MIN_SOLVER_BEST_FITNESS`.
 - **dietrich: smaller repairs of the script backends and the export.** matplotlib draws histograms and
   4-d graphs of whole numbers beyond 64 bits; Octave draws the errors in x (without caps);
   `gem_plot_render.py` reads a CSV export whose column names are empty or hold a line break (it lost

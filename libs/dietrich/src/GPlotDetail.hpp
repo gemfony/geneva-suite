@@ -286,16 +286,25 @@ inline bool drawsSurface(const PadSeries &p) {
 }
 
 /**
- * @brief The markers of a pad: those of its series, the primary's first, each series' in its order
+ * @brief The markers of the series of a pad, the primary's first, each series' in its order
+ * @param series The series
+ * @return The markers; a legend entry names one by its place among them (GLegendEntry::marker)
+ */
+inline std::vector<PlotMarker> markersOf(const std::vector<PadSeries> &series) {
+    std::vector<PlotMarker> markers;
+    for(const auto &s : series) {
+        markers.insert(markers.end(), s.spec.markers.begin(), s.spec.markers.end());
+    }
+    return markers;
+}
+
+/**
+ * @brief The markers of a pad (markersOf() its series)
  * @param pad The pad
  * @return The markers
  */
 inline std::vector<PlotMarker> padMarkers(const PlotPad &pad) {
-    std::vector<PlotMarker> markers;
-    for(const auto &s : pad.series) {
-        markers.insert(markers.end(), s.spec.markers.begin(), s.spec.markers.end());
-    }
-    return markers;
+    return markersOf(pad.series);
 }
 
 /**
@@ -457,15 +466,17 @@ inline GDrawStyle scriptStyle(const PadSeries &p) {
 
 /**
  * @brief The legend of a pad as the script backends draw it: the pad's description
- * (PlotPad::legend) with each sample taken from scriptStyle(), so that it shows what these
- * backends draw.
+ * (PlotPad::legend) with the sample of each series taken from scriptStyle(), so that it shows what
+ * these backends draw.
  * @param pad The pad
  * @return The entries; empty: the pad has no legend
  */
 inline std::vector<GLegendEntry> scriptLegendEntries(const PlotPad &pad) {
     auto entries = pad.legend;
     for(auto &e : entries) {
-        e.sample = legendSampleOf(scriptStyle(pad.series.at(e.series)));
+        if(not e.marker.has_value()) {
+            e.sample = legendSampleOf(scriptStyle(pad.series.at(e.series)));
+        }
     }
     return entries;
 }

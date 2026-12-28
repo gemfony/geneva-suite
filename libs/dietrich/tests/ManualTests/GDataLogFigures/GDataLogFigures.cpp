@@ -244,7 +244,7 @@ SeriesId declareProjectedSurface(
 /**
  * Three series in colours of their own, with a legend outside the frame, at its right: orange
  * points of a line width (which gnuplot reads only after their style), a dark-green curve with
- * violet markers, and a dashed brown curve.
+ * violet markers, and a dashed brown curve; the legend also names a single marker, a triangle.
  *
  * @param log The log the graphs are declared in
  * @param tool The name of the backend, appended to the pad's title
@@ -263,6 +263,17 @@ void declareOwnColours(GDataLog &log, const std::string &tool) {
     GPlotSpec dashed_spec = specOf(PlotKind::GRAPH_2D, "a dashed curve");
     dashed_spec.line_colour = Color::BROWN;
     dashed_spec.line_style = LineStyle::SHORT_DASHED;
+    dashed_spec.markers.push_back(
+        PlotMarker{
+            .x = 0.5,
+            .y = 0.75,
+            .shape = Marker::CLOSED_TRIANGLE,
+            .colour = Color::MAGENTA,
+            .size = 2.,
+            .label = "T",
+            .legend_label = "T: a marker"
+        }
+    );
     const SeriesId dashed = log.overlaySeries(points, dashed_spec);
     for(int i = 0; i <= 10; ++i) {
         const double x = 0.1 * static_cast<double>(i);
@@ -362,7 +373,9 @@ void declareHardCases(GDataLog &log, const std::string &tool) {
     const SeriesId best = log.declareSeries(best_spec);
     const SeriesId mean = log.overlaySeries(best, specOf(PlotKind::GRAPH_2D, "does not"));
     GPlotSpec marked_spec = scatterOf("a marker beside the data, " + tool);
-    marked_spec.markers.push_back(PlotMarker{.x = 20., .y = 50., .label = "far"});
+    marked_spec.markers.push_back(
+        PlotMarker{.x = 20., .y = 50., .label = "far", .legend_label = "a marker alone"}
+    );
     const SeriesId marked = log.declareSeries(marked_spec);
     GPlotSpec flat_spec = specOf(PlotKind::GRAPH_4D, "the three best, all of one z, " + tool);
     flat_spec.n_best = 3;
