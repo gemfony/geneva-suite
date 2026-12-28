@@ -309,6 +309,9 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  *   Arnold & Auger 2015, Algorithm 3, with \f$|z|/E|z|-1\f$, the spread 1/3 and the damping
  *   \f$n\f$; the squared form is that of the separable strategy of Wierstra et al. 2014. The spread
  *   0.2 and the damping \f$n^{0.7}\f$ were measured: they learn different sensitivities faster.)
+ *   The factor \f$e^{\xi}\f$ acts in every adaption; a @c sigma_adaption_interval above 1 delays only the
+ *   part with \f$\overline{z^2}\f$. The bounds @c min_sigma and @c max_sigma hold for \f$\sigma_g\f$, not
+ *   for the width \f$\sigma_g\,e^{\xi}\f$ of a step. A given @c sigma_sigma of 0 keeps a \f$\sigma_g\f$ fixed.
  *   On a multimodal problem of up to about five parameters a given rate, which selects the log-normal
  *   rule, came closer to the global optimum in measurements (Rastrigin function); its widths vary more.
  *   A single such group, and a bi-Gauss group, keep the log-normal rule with the textbook rate

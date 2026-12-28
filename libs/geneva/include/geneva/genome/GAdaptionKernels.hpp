@@ -346,7 +346,9 @@ inline constexpr double COMMON_STEP_SPREAD = 0.2;
  * exp(min(1, m * sigma_sigma) * (mean(z^2) - 1) / 2) for the m values moved: a step longer than
  * expected widens it, a shorter one narrows it. Both exponents have the mean 0, so sigma does not
  * drift without selection. Of the values moved only those count for which sigma is due to adapt
- * (sigma_adaption_interval). The adaption probability self-adapts as in adaptGaussGroup().
+ * (sigma_adaption_interval); the common factor acts in every call, whatever the interval. The bounds
+ * of sigma hold for sigma, not for the width sigma * exp(0.2 N) of a step: that varies also where
+ * min_sigma and max_sigma are equal. The adaption probability self-adapts as in adaptGaussGroup().
  *
  * @tparam T The adaption floating-point type (double for double parameters, float for float).
  * @param cfg The static, shared Gauss configuration of the group, with a common_rate

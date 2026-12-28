@@ -216,6 +216,48 @@ TEST_CASE("adaptGaussGroupByStep: sigma follows the steps the values took", "[ke
 }
 
 /******************************************************************************/
+TEST_CASE(
+    "adaptGaussGroupByStep: the common factor waits for no interval and no bound of sigma",
+    "[kernel]"
+) {
+    Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
+    GaussConfig<double> cfg;
+    cfg.sigma_sigma = 0.1;
+    cfg.common_rate = 0.5;
+    cfg.min_sigma = 1e-3;
+    cfg.max_sigma = 10.;
+    cfg.mode = AdaptionMode::ALWAYS;
+    GaussState<double> st;
+    st.sigma = 0.1;
+    std::vector<double> v(20000, 0.);
+
+    // An interval of 0, and one that no run reaches: the lengths of the steps never count
+    double expected = st.sigma;
+    for(std::uint32_t const interval : {0U, std::numeric_limits<std::uint32_t>::max()}) {
+        cfg.sigma_adaption_interval = interval;
+        adaptGaussGroupByStep(cfg, st, std::span<double>(v), 1.5, gr);
+        expected *= std::exp(0.5 * COMMON_STEP_SPREAD * 1.5);
+        CHECK(st.sigma == Catch::Approx(expected));
+    }
+
+    // Between equal bounds sigma stays, and the steps still have the width sigma * exp(0.2 * 2)
+    cfg.min_sigma = 0.1;
+    cfg.max_sigma = 0.1;
+    st.sigma = 0.1;
+    std::ranges::fill(v, 0.);
+    adaptGaussGroupByStep(cfg, st, std::span<double>(v), 2., gr);
+    CHECK(st.sigma == 0.1);
+    double mean_square = 0.;
+    for(double const x : v) {
+        mean_square += x * x / static_cast<double>(v.size());
+    }
+    // The mean of 20000 squares scatters by 1 % of it
+    CHECK(
+        mean_square == Catch::Approx(0.01 * std::exp(2. * COMMON_STEP_SPREAD * 2.)).epsilon(0.08)
+    );
+}
+
+/******************************************************************************/
 
 TEST_CASE("adaptGaussGroup: ad_prob self-adapts and stays within its min and max", "[kernel]") {
     Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
@@ -638,8 +680,8 @@ TEST_CASE(
     // N-th and the counter starts again. A red means that the widths adapt one adaption too early
     // or too late (an off-by-one in the trigger) or that the counter is not restarted. The Gauss
     // kernels change sigma by at least one ULP when it self-adapts, so "changed" is certain; the
-    // bi-Gauss kernel multiplies by exp(N(0, 0.1)), which is exactly 1 with a probability below
-    // 1e-15.
+    // bi-Gauss kernel multiplies by exp(N(0, 0.1)), and the one that learns from the steps by
+    // exp(0.05 * (z^2 - 1)), which is exactly 1 with a probability of about 1e-15.
     constexpr std::uint32_t THRESHOLD = 3;
     constexpr int CYCLES = 4;
     Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
@@ -679,6 +721,27 @@ TEST_CASE(
             st,
             [&](GaussState<double> &s) {
                 CHECK(adaptGaussGroup<double>(cfg, s, std::span<double>(v), gr) == 1);
+            },
+            [](GaussState<double> const &s) { return std::vector<double>{s.sigma}; }
+        );
+    }
+
+    SECTION("adaptGaussGroupByStep: the part that follows the steps") {
+        GaussConfig<double> cfg;
+        cfg.mode = AdaptionMode::ALWAYS;
+        cfg.sigma_adaption_interval = THRESHOLD;
+        cfg.sigma_sigma = 0.1;
+        cfg.common_rate = 0.5;
+        cfg.min_sigma = 1e-6;
+        cfg.max_sigma = 1e6;
+        GaussState<double> st;
+        st.sigma = 0.5;
+        std::vector<double> v(1, 0.);
+        // With a common deviate of 0 the factor common to all groups is 1
+        check_trigger(
+            st,
+            [&](GaussState<double> &s) {
+                CHECK(adaptGaussGroupByStep(cfg, s, std::span<double>(v), 0., gr) == 1);
             },
             [](GaussState<double> const &s) { return std::vector<double>{s.sigma}; }
         );
