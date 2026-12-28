@@ -306,9 +306,9 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  *   many groups: with the few parents of a comma selection the widths then walk at random and grow. Here a
  *   width changes with the length of the step the child really took, which is what the selection judged,
  *   and without selection it does not drift. (Ostermeier, Gawelczyk & Hansen 1994; Hansen,
- *   Arnold & Auger 2015, Algorithm 3, with \f$|z|/E|z|-1\f$, the spread 1/3 and the damping \f$n\f$; the
- *   squared form is that of the separable strategy of Wierstra et al. 2014. The spread 0.2 and the damping \f$n^{0.7}\f$ were measured: they learn
- *   different sensitivities faster.)
+ *   Arnold & Auger 2015, Algorithm 3, with \f$|z|/E|z|-1\f$, the spread 1/3 and the damping
+ *   \f$n\f$; the squared form is that of the separable strategy of Wierstra et al. 2014. The spread
+ *   0.2 and the damping \f$n^{0.7}\f$ were measured: they learn different sensitivities faster.)
  *   On a multimodal problem of up to about five parameters a given rate, which selects the log-normal
  *   rule, came closer to the global optimum in measurements (Rastrigin function); its widths vary more.
  *   A single such group, and a bi-Gauss group, keep the log-normal rule with the textbook rate

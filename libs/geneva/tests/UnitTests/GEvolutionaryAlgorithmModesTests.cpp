@@ -1662,7 +1662,8 @@ TEST_CASE("ea refuses a bi-Gauss group under ONE_FIFTH and CSA", "[ea][oa]") {
     }
 }
 
-// applyScaledSelfAdaptionRate(c) writes the textbook rates of the log-normal rule as given numbers, which every mode then uses as written
+// applyScaledSelfAdaptionRate(c) writes the textbook rates of the log-normal rule as given numbers,
+// which every mode then uses as written
 TEST_CASE("applyScaledSelfAdaptionRate writes the scaled rates as given numbers", "[ea][oa]") {
     GRateGroups const src;
     auto cfg = rateConfig(src, {0.5, OA::AUTOMATIC, 0.9, 0.5}, 0.7);
