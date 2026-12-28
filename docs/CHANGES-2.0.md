@@ -231,8 +231,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `SELF_ADAPT_SCALED` with automatic rates and at least two Gauss groups). A width changes with the length
   of the step a child really made, and all groups of a child share one random step factor; before, each
   width changed at random by itself, and from about 20 parameters with own widths on the search no longer
-  converged. One group for all parameters and given rates search as before. *Migration:* none; for the
-  former rule, `GAdaptionConfig::applyScaledSelfAdaptionRate(1.)` writes its rates as given numbers.
+  converged. One group for all parameters and given rates search as before. A `learning_rate_c` that is not
+  above 0 is refused. *Migration:* none; for the former rule, `GAdaptionConfig::applyScaledSelfAdaptionRate(c)`
+  with your `learning_rate_c` as `c` (1 by default) writes its rates as given numbers.
 - **OA state removed from the individual.** The per-individual best-known-fitness and
   stall counters are gone (that bookkeeping lives only on the algorithm). The
   adaption-retry limits `max_unsuccessful_adaptions` / `max_retries_until_valid` **moved
@@ -1677,7 +1678,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   stalls could end with an exception (`val is infinite`) after some thousand iterations, when sigma had
   shrunk and a variance grown until it overflowed. sigma and the variances are now scaled after each
   update so that the largest variance is 1, so `sigma()` is the largest standard deviation of a coordinate;
-  and no coordinate becomes narrower than the rounding error of its mean.
+  and no coordinate becomes narrower than the rounding error of its mean. Without `use_diagonal_cma`, where
+  all coordinates share one width, neither is done.
 - **`cgd` ends when no starting point can go on** (behaviour change): on a constant function, on a step of a
   piecewise constant one or with every parameter at its bound an iteration evaluates nothing, so neither
   it nor `max_evaluations` ended a run without a limit on iterations or stalls. The run now ends after

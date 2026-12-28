@@ -135,13 +135,14 @@ static void checkPopulationFits(GEvolutionaryAlgorithmSettings const &s, std::si
 /******************************************************************************/
 /**
  * @brief Refuses settings that do not fit: those of GParentChildAlgorithm, a population size the sorting
- * scheme cannot select from, a start temperature of METROPOLIS_SINGLE that is not positive and a
- * cooling factor outside ]0, 1[
+ * scheme cannot select from, a constant of the automatic rates or a start temperature of
+ * METROPOLIS_SINGLE that is not positive and a cooling factor outside ]0, 1[
  */
 void GEvolutionaryAlgorithmSettings::check() const {
     GParentChildSettings::check();
     submission.check();
     checkPopulationFits(*this, population_size);
+    checkThat(learning_rate_c > 0., "learning_rate_c is ", learning_rate_c, "; it must be > 0");
     checkThat(
         metropolis_temperature > 0.,
         "metropolis_temperature is ",

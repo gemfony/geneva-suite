@@ -43,6 +43,7 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <limits>
 #include <memory>
@@ -502,6 +503,16 @@ TEST_CASE(
     SECTION("separable CMA evolution strategy") {
         using S = OA::GSepCmaEvolutionStrategySettings;
         refused(S{}, [](S &s) { s.initial_sigma = 0.; }, "initial_sigma is 0; it must be > 0");
+    }
+    SECTION("the constant of the automatic rates of the evolutionary algorithm") {
+        using S = OA::GEvolutionaryAlgorithmSettings;
+        for(double const c : {0., -1.}) {
+            refused(
+                S{},
+                [c](S &s) { s.learning_rate_c = c; },
+                std::format("learning_rate_c is {}; it must be > 0", c)
+            );
+        }
     }
     SECTION("the Metropolis replacement of the evolutionary algorithm") {
         using S = OA::GEvolutionaryAlgorithmSettings;

@@ -61,7 +61,10 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
     SortingMode sorting_mode = SortingMode::MU_COMMA_NU_SINGLE; ///< The sorting scheme
     /// The step-size-control strategy (StepControl)
     StepControl step_control = StepControl::SELF_ADAPT_SCALED;
-    /// The constant c of an automatic rate under SELF_ADAPT_SCALED (c/n^0.7, or c/sqrt(2n))
+    /**
+     * The constant c of an automatic rate under SELF_ADAPT_SCALED (> 0): c/n^0.7 for several Gauss
+     * groups; for a single one c/sqrt(2n), or c/sqrt(2 sqrt(n)) if it holds one value
+     */
     double learning_rate_c = 1.;
     bool recombine_sigma = true; ///< Whether the parents' sigmas are averaged into the children's
     /// The start temperature of the METROPOLIS_SINGLE replacement, in fitness units (> 0)
@@ -107,7 +110,8 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
                     "SELF_ADAPT_SCALED: per-group sigma self-adaption, scaled with the number n\n"
                     "   of adapted values where sigma_sigma is automatic: several Gauss groups\n"
                     "   learn their sigmas from the steps taken, with the rate c/n^0.7, a single\n"
-                    "   one has the rate c/sqrt(2n) [default]\n"
+                    "   one has the rate c/sqrt(2n), or c/sqrt(2 sqrt(n)) if it holds one value\n"
+                    "   [default]\n"
                     "ONE_FIFTH: Rechenberg 1/5 success rule on a single global sigma\n"
                     "CSA: as ONE_FIFTH, but sigma follows a success rate accumulated over the\n"
                     "   iterations (not the path of the mean, as the CSA of sepcma does)\n"
@@ -118,7 +122,7 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
                     "learning_rate_c",
                     &S::learning_rate_c,
                     "The constant c of an automatic sigma_sigma under SELF_ADAPT_SCALED\n"
-                    "(c/n^0.7, for a single group c/sqrt(2n)), a given one does not use it"
+                    "(see step_control), greater than 0. A given sigma_sigma does not use it"
                 ),
                 setting(
                     "recombine_sigma",
