@@ -9,8 +9,8 @@ alpha) plus a background colour. The fitness measures how far the rendered candi
 target image -- the smaller, the closer the resemblance. What it measures is chosen with the key
 fitness_measure (see below): by default the per-pixel, per-channel deviation, passed through a
 rational saturation function; in addition that of the 2x2 and 4x4 block means; the structural
-dissimilarity (1 - SSIM) of the 11 x 11 windows; or that at the image and four halvings of it
-(1 - MS-SSIM). The CPU and the GPU compute the same measure.
+dissimilarity (1 - SSIM) of the 11 x 11 windows; that at the image and four halvings of it
+(1 - MS-SSIM); or the difference an eye sees when the two images alternate (FLIP). The CPU and the GPU compute the same measure.
 
 What is new
 -----------
@@ -38,7 +38,9 @@ multiprocessor (768 on an RTX 4090, the size of one "wave"), at 500 triangles (t
 individual may have) five. ssim also keeps the 26 x 26 pixels around a tile and their row sums in
 shared memory: four candidates at 300 triangles (512 on an RTX 4090), three at 500. ms_ssim takes
 the shared memory of ssim, and each candidate also gets device memory of its own for its image at the
-four coarser scales (1.45 MB for the 633 x 577 target: 1.1 GB for 768 candidates). The CUDA backend launches one block of 256 threads
+four coarser scales (1.45 MB for the 633 x 577 target: 1.1 GB for 768 candidates). flip keeps the
+36 x 36 pixels around a tile and the sums of their rows: two candidates at 300
+and at 500 triangles (256 on an RTX 4090). The CUDA backend launches one block of 256 threads
 per candidate whatever block size (block_x) its configuration sets, and refuses triangles whose
 shared memory a block cannot get.
 
@@ -84,7 +86,10 @@ Example-specific settings are config-file keys in config/GImageGeneral.json (edi
   fitness_measure  PIXEL (default), MULTI_RESOLUTION, SSIM (an image of at least 11 x 11 pixels) or
                    MS_SSIM (at least 176 x 176 pixels: the five scales of Wang, Simoncelli and
                    Bovik 2003, each further scale the 2x2 means of the one before; per channel
-                   1 - MS-SSIM, summed, so 0 to 3)
+                   1 - MS-SSIM, summed, so 0 to 3) or FLIP (the mean over the pixels, 0 to 1, of
+                   the measure of Andersson et al. 2020 at 67 pixels per degree of visual angle:
+                   blurred as an eye blurs them, the colours are compared in an adapted CIELAB
+                   space, more strongly where one image has an edge or a point the other lacks)
   start_population A file of start individuals, one per line; if it exists the run starts from
                    them, if not the run writes its own start population there (with log_images and
                    a report_interval other than 0), so further runs start alike
@@ -204,6 +209,7 @@ Files
   GImageIndividual.{hpp,cpp}   the individual (triangles, background, CPU evaluate())
   GImageIndividualModule.cpp   the module's entry point (individual + marshaller)
   GMonaLisaGPUMarshaller.hpp   packs a generation for the device kernel
+  GMonaLisaFlip.hpp            the measure FLIP, built from its publication (named there)
   GMonaLisaProblem.hpp         the host renderer and score, shared by CPU and the parity check
   GImageMonitor.hpp                the monitor that writes the best image of each iteration
   GImageHelperFunctions.{hpp,cpp}  reading and writing RGB images (PNG)

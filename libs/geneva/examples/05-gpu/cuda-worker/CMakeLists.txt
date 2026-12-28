@@ -46,6 +46,7 @@ SET ( MONALISAINCLUDES
 	GImageHelperFunctions.hpp
 	GImageMonitor.hpp
 	GImageScalar.hpp
+	GMonaLisaFlip.hpp
 	GMonaLisaProblem.hpp
 	GMonaLisaGPUMarshaller.hpp
 )
