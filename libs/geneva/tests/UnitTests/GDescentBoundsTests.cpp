@@ -51,10 +51,14 @@
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "common/GLogger.hpp"
+#include "common/GScopeExitT.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
@@ -285,6 +289,73 @@ TEST_CASE("a parameter held at its bound costs no line search", "[oa][cgd][bound
             descent);
     CHECK(end == point_type{-10.});
     CHECK(evaluated.size() == (descent.central ? 3U : 2U));
+}
+
+TEST_CASE("CGD ends when no starting point can go on", "[oa][cgd][bounds]") {
+    // An iteration without a direction to descend in evaluates nothing. Guards against a run that goes on
+    // like that for ever, because a limit on evaluations never ends it.
+    auto const descent = everyDescent();
+    CAPTURE(static_cast<int>(descent.method), descent.central);
+    constexpr std::uint32_t ITERATIONS = 500;
+    std::vector<Parameter> const two{{.start = 3.3}, {.start = -2.7}};
+    // The iterations of a run from one or two starting points
+    auto const iterations_of = [&](Problem const &p, std::optional<point_type> const &second) {
+        problem = p;
+        evaluated.clear();
+        OA::GConjugateGradientDescent cgd;
+        cgd.settings().direction_rule = descent.method;
+        cgd.settings().central_differences = descent.central;
+        cgd.settings().n_starting_points = second ? 2 : 1;
+        cgd.settings().max_iterations = ITERATIONS;
+        cgd.settings().max_stall_iterations = 0;
+        cgd.settings().max_evaluations = 1000000;
+        cgd.settings().report_interval = 0;
+        cgd.push_back(std::make_unique<GBoundedFunction>());
+        if(second) {
+            problem.parameters[0].start = second->at(0);
+            problem.parameters[1].start = second->at(1);
+            cgd.push_back(std::make_unique<GBoundedFunction>());
+        }
+        auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+        GEM_LOGGER.addLogTarget(log);
+        const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
+        cgd.optimize();
+        CHECK_FALSE(cgd.earlyEnd().has_value());
+        bool const said = not log->messagesWith({"No starting point"}).empty();
+        CHECK(said == (cgd.iteration() < ITERATIONS));
+        return cgd.iteration();
+    };
+
+    SECTION("a constant function") {
+        Problem const p{.name = "constant", .parameters = two, .f = [](auto const &) {
+                            return 1.;
+                        }};
+        CHECK(iterations_of(p, std::nullopt) == 2);
+        CHECK(iterations_of(p, point_type{1., 1.}) == 2);
+    }
+    SECTION("a step of a piecewise constant function") {
+        Problem const p{.name = "steps", .parameters = two, .f = [](point_type const &x) {
+                            return std::floor(sq(x[0]) + sq(x[1]));
+                        }};
+        CHECK(iterations_of(p, std::nullopt) == 2);
+    }
+    SECTION("the first parameter reaches its bound and the second one has no slope") {
+        Problem const p{.name = "bound", .parameters = two, .f = [](point_type const &x) {
+                            return x[0];
+                        }};
+        CHECK(iterations_of(p, std::nullopt) < 50);
+    }
+    SECTION("one starting point stands still and the other one descends") {
+        // Constant right of 0, where the first one starts
+        Problem const p{.name = "half", .parameters = two, .f = [](point_type const &x) {
+                            return x[0] > 0. ? 1000. : sq(x[0] + 5.) + sq(x[1]);
+                        }};
+        CHECK(iterations_of(p, std::nullopt) == 2);
+        CHECK(iterations_of(p, point_type{-9., 4.}) > 3);
+        CHECK(std::ranges::any_of(evaluated, [](auto const &x) {
+            return std::abs(x[0] + 5.) + std::abs(x[1]) < 1e-2;
+        }));
+    }
 }
 
 TEST_CASE("a descent begins anew when a parameter reaches its bound", "[oa][cgd][bounds]") {

@@ -283,6 +283,12 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  * gradient is required. The parameter errors at the minimum are the work of the algorithm
  * GErrorEstimation (mnemonic "errors"), run after this one.
  *
+ * @par The end of a descent
+ * A starting point where every slope is 0, leads out of the range of its parameter or cannot be
+ * measured has no direction to descend in, as on a step of a piecewise constant function. When that
+ * holds for all starting points, the run ends and says so (after min_iterations and min_duration): a
+ * further iteration would evaluate nothing and change nothing.
+ *
  * @par What counts for the best
  * Everything a descent evaluates: the starting points, their difference-quotient children and every
  * trial of a line search. The archives of the best individuals see all of them, and so does the best
@@ -386,8 +392,11 @@ protected:
     /** @brief Rebuilds the difference-quotient children of the starting points that moved */
     void updateChildParameters();
 
-    /** @brief Performs a gradient step for every starting point (driver; see the phase helpers below) */
-    void updateParentIndividuals();
+    /**
+     * @brief Performs a gradient step for every starting point (driver; see the phase helpers below)
+     * @return Whether a line search evaluated a trial, for any starting point
+     */
+    bool updateParentIndividuals();
 
     /** @brief Installs any missing conjugate-gradient / L-BFGS scratch blocks on a central slot's store */
     void ensureGradientScratch_(Genome::GAuxiliaryStore &cg_scratch) const;
@@ -452,6 +461,8 @@ private:
     Fitness cycleLogic_() override;
     /** @brief Triggers fitness calculation of a number of individuals */
     void evaluatePopulation_() override;
+    /** @brief Ends the run when no starting point can go on @return Whether that is so */
+    [[nodiscard]] bool customHalt_() const override;
     /** @brief Offers the population and the trials of the line searches to the global archive */
     void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
     /** @brief Offers the population and the trials to the archive of the iteration */
@@ -503,6 +514,8 @@ private:
     // run goes on as an uninterrupted one.
 
     settings_type settings_; ///< The settings of this algorithm
+    /// transient: whether no starting point could go on in the current iteration, set by each
+    bool at_end_ = false;
     /**
      * transient: the best trials of the line searches of the current iteration, as many as an archive
      * holds; the archives, which a checkpoint holds, take them at the end of the iteration

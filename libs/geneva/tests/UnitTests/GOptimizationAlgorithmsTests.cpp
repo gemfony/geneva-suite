@@ -7709,8 +7709,8 @@ TEST_CASE("CGD does not evaluate a starting point it could not move", "[oa][cgd]
     cgd->settings().n_starting_points = STARTING_POINTS;
     // Only the first iteration evaluates: its starting points and their children. Guards against
     // rebuilding the children of an unmoved starting point at the same values and evaluating them
-    // again in every later iteration.
-    CHECK(runRepeatProbe(cgd, 4, /*flat=*/true) == STARTING_POINTS * (N_DIM + 1));
+    // again in every later iteration. The second one finds no direction to descend in: the run ends.
+    CHECK(runRepeatProbe(cgd, 2, /*flat=*/true) == STARTING_POINTS * (N_DIM + 1));
     // The children kept are the difference quotients of their starting point as it stands
     double const h = cgd->settings().finite_step / 1000.;
     for(std::size_t i = 0; i < STARTING_POINTS; ++i) {
@@ -7736,7 +7736,8 @@ TEST_CASE("CGD does not evaluate a starting point it could not move", "[oa][cgd]
     std::filesystem::remove(cp);
     resumed->settings().n_starting_points = STARTING_POINTS;
     std::uint32_t const start = resumed->iteration() + 1;
-    resumed->settings().max_iterations = start + 2; // two iterations
+    resumed->settings().min_iterations = start + 2; // two iterations, although nothing can move
+    resumed->settings().max_iterations = start + 3;
     resumed->settings().max_stall_iterations = 0;
     resumed->settings().report_interval = 0;
     repeat_probe_evaluations = 0;
