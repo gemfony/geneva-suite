@@ -49,6 +49,7 @@
 #include "common/GLogger.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
+#include "hap/GRandomDistributionsT.hpp"
 #include "hap/GRandomLeasePool.hpp"
 
 #include "common/GEnumerate.hpp"
@@ -338,7 +339,7 @@ bool GGenome::randomInitInt(ActivityMode am, Gem::Hap::GRandomBase &gr) {
  * @return true if at least one entry was modified, false otherwise
  */
 bool GGenome::randomInitBool(ActivityMode am, Gem::Hap::GRandomBase &gr) {
-    std::bernoulli_distribution dist(0.5);
+    Gem::Hap::GBernoulliDistributionT dist(0.5);
     const std::size_t n_initialized =
         forSelected(bv_.size(), layout_->b.active, am, [&](std::size_t k, std::size_t) {
             bv_[k] = dist(gr) ? static_cast<std::uint8_t>(1) : static_cast<std::uint8_t>(0);
