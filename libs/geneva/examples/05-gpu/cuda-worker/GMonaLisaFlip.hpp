@@ -55,8 +55,8 @@
  * The paper compares two filtered images. Here the DIFFERENCE of the two images is filtered, and
  * what the target contributes is computed once: the filters are linear, so filtered(image) =
  * filtered(target) + filtered(difference). Every later step is written as the change against the
- * target's value too (cielabChange(), magnitudeChange()), so each rounding error scales with the
- * difference and vanishes with it. This matters because the measure takes roots of small
+ * target's value too (cielabChange(), magnitudeChange()), so from the filters on each rounding
+ * error scales with the difference and vanishes with it. This matters because the measure takes roots of small
  * differences (the exponents 0.7 and 1/2), which would turn a rounding error of 1e-7 into 3e-4.
  *
  * What the paper leaves open, and what is done here:
@@ -72,9 +72,11 @@ namespace Gem::Geneva::MonaLisa {
 inline constexpr double FLIP_PPD = 67.;
 /** @brief The radius of the contrast sensitivity filters in pixels: eq. (6), ceil(3 sigma_max p) */
 inline constexpr int FLIP_RADIUS = 10;
+/** @brief The pixels of a contrast sensitivity filter along an axis */
 inline constexpr int FLIP_EDGE = 2 * FLIP_RADIUS + 1;
 /** @brief The radius of the feature filters in pixels: section 4.2.1, ceil(3 w p / 2), w = 0.082 */
 inline constexpr int FLIP_FEATURE_RADIUS = 9;
+/** @brief The pixels of a feature filter along an axis */
 inline constexpr int FLIP_FEATURE_EDGE = 2 * FLIP_FEATURE_RADIUS + 1;
 /** @brief The sums of a pixel's row: four of the luminance, one of c_x, two of c_z (flipRowSums()) */
 inline constexpr int FLIP_ROW_SUMS = 7;
@@ -534,7 +536,7 @@ template <typename T>
 T flipValue(const FlipFiltered<T> &d, const T *t, const FlipConstants<T> &c) {
     const T colour = flipColourDifference(d.opponent, t, c);
     if(not(colour > T(0))) {
-        return T(0);
+        return colour; // 0, or NaN: a pixel that is not a number is not a perfect one
     }
     const T edge = magnitudeChange(t[6], t[7], d.edge[0], d.edge[1]);
     const T point = magnitudeChange(t[8], t[9], d.point[0], d.point[1]);

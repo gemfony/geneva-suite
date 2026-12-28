@@ -190,9 +190,10 @@ int runParityCheck(Gem::Common::GFactoryT<Genome::GGenome> &factory, int n) {
     // pixel such a pixel changes the score by at most 3, on the example's canvas (633 x 577) 2e-5
     // of a score of 150000. With multi_resolution it changes it by up to 3 (1 + w1 + w2) (the
     // weights of the levels, about 4 and 16), with ssim by up to 726 (121 windows, three channels,
-    // each in [0, 2]), so there an item can exceed kRelTol, which kPassFraction allows for.
+    // each in [0, 2]), so there an item can exceed REL_TOL, which PASS_FRACTION allows for. With flip,
+    // a mean over the pixels, it changes the score by some 1e-5 of it.
     constexpr double REL_TOL = 1.0e-4;
-    // At least this fraction of items must land within kRelTol for an overall PASS (the search is
+    // At least this fraction of items must land within REL_TOL for an overall PASS (the search is
     // stochastic, so a fraction, not every item, counts).
     constexpr double PASS_FRACTION = 0.90;
     // Floor for the relative-error denominator, so a near-zero CPU fitness cannot blow the ratio up.

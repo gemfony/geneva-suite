@@ -2312,6 +2312,9 @@ double flipByDefinition(Picture const &reference, Picture const &test) {
     return total / (a.width * a.height);
 }
 
+/** @brief A genome without triangles whose background is not a number */
+const std::vector<float> NAN_GENOME(3, std::numeric_limits<float>::quiet_NaN());
+
 /** @brief The CPU's FLIP value of the image @p test against @p reference (sRGB in float) */
 double flipOfImages(int w, int h, std::vector<float> const &reference, std::vector<float> test) {
     std::vector<std::array<float, MonaLisa::FLIP_ROW_SUMS>> rows;
@@ -2355,6 +2358,14 @@ void checkFlipAgainstDefinition(GKernel *kernel) {
             canvasOf(width, height),
             unambiguous(randomGenomes(300, 1).front(), width, height)
         );
+    }
+    // Dark images: the linear part of CIELAB's f, and the step across its limit
+    for(float const background : {0.05f, 0.9f}) {
+        Canvas dark{.width = 37, .height = 23, .rgb = std::vector<float>(37UZ * 23 * 3)};
+        for(std::size_t i = 0; i < dark.rgb.size(); ++i) {
+            dark.rgb[i] = 0.02f + 0.01f * static_cast<float>(i % 7);
+        }
+        cases.emplace_back(std::move(dark), std::vector<float>(3, background));
     }
     for(auto const &[canvas, g] : cases) {
         const int w = canvas.width;
@@ -2469,6 +2480,8 @@ TEST_CASE("flip gives what its definition says", "[examples][monalisa]") {
         CHECK(cpuScore(g, canvas, MonaLisa::FitnessMeasure::FLIP) == 0.);
     }
     checkFlipAgainstDefinition(nullptr);
+    // What is not a number is not a perfect image
+    CHECK(std::isnan(cpuScore(NAN_GENOME, canvasOf(W, H), MonaLisa::FitnessMeasure::FLIP)));
 }
 
 TEST_CASE("The GPU scores flip by its definition", "[examples][monalisa][gpu]") {
@@ -2478,6 +2491,8 @@ TEST_CASE("The GPU scores flip by its definition", "[examples][monalisa][gpu]") 
     // A uniform image against the background of its colour
     Canvas const grey{.width = 37, .height = 23, .rgb = std::vector<float>(37UZ * 23 * 3, 0.25f)};
     CHECK(kernel.evaluate({{0.25f, 0.25f, 0.25f}}, grey, sharedFor(3, FLIP)).front() == 0.f);
+    // What is not a number is not a perfect image
+    CHECK(std::isnan(kernel.evaluate({NAN_GENOME}, grey, sharedFor(3, FLIP)).front()));
 }
 
 TEST_CASE("A kernel compiled without a fitness measure is refused", "[examples][monalisa][gpu]") {

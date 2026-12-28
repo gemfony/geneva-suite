@@ -49,8 +49,8 @@
 //
 // The fitness measure is a compile-time constant: the marshaller passes MONALISA_FITNESS_MEASURE
 // (GMonaLisaProblem.hpp, FitnessMeasure: 0 pixel, 1 multi_resolution, 2 ssim, 3 ms_ssim, 4 flip) when
-// the consumer compiles the kernel, so a measure costs nothing in another one. multi_resolution adds to step 4
-// the deviations of the 2x2 and 4x4 block means (the steps of the host's scoreMultiResolution()):
+// the consumer compiles the kernel, so a measure costs nothing in another one. multi_resolution adds
+// to step 4 the deviations of the 2x2 and 4x4 block means (the steps of the host's scoreMultiResolution()):
 // each block lies inside a tile; its sum is formed by shuffles inside a warp (two rows of the
 // tile), the lower half of a 4x4 block through shared memory from the next warp, and its weighted
 // deviation is added to the part of the thread of the block's top left pixel.
@@ -84,7 +84,8 @@
 // the number of pixels.
 //
 // Only nvcc's contraction of a multiply and an add into one fused operation in the per-pixel steps,
-// and the device sine and cosine, can make a pixel's value differ from the host's.
+// and the device's sine, cosine, power and cube root (the last two in flip only), can make a pixel's
+// value differ from the host's.
 //
 // problem-constant blob (floats): the marshaller's container table [2, triangles offset, triangles
 // length, background offset, background length] (GGenomeMarshallerT::containerTable()), then
@@ -93,7 +94,8 @@
 // ssim by [window weights along one axis(11), per window centre (W-10)*(H-10) and channel the
 // target's mean and variance] (the host's SsimStatistics), for ms_ssim by the same for scale 1 and
 // then per scale 2..5 [the target at that scale(Wj*Hj*3), its window statistics] (MsSsimStatistics),
-// for flip by [the filters and matrices(164), per pixel 10 values of the filtered target] (FlipStatistics).
+// for flip by [the filters and matrices(164), per pixel 10 values of the filtered target]
+// (FlipStatistics).
 // scratch (ms_ssim only): per item the rendered image at scales 2..5, one after the other.
 // per-item parameters: the containers of the table, "triangles" with 10 per triangle [cx cy radius
 // a1 a2 a3 r g b alpha] and "background" bg[3].
@@ -419,15 +421,17 @@ __device__ __forceinline__ float magnitudeChange(const float *v, const float *d)
 }
 
 // The colour difference Delta E_c from the filtered opponent difference d and the target's values t
-// (the host's flipColourDifference(), see there)
+// (the host's flipColourDifference(), see there). Comparisons, not fminf() and fmaxf(), limit the
+// values: those two drop a NaN, which has to reach the fitness
 __device__ __forceinline__ float
 flipColourDifference(const float *d, const float *t, const FlipConstants &c) {
     float du[3], v[3], dv[3], xyz[3], dxyz[3];
     times(c.to_rgb, d, du);
 #pragma unroll
     for(int k = 0; k < 3; ++k) {
-        v[k] = fminf(fmaxf(t[k], 0.0f), 1.0f);
-        dv[k] = fminf(fmaxf((t[k] - v[k]) + du[k], -v[k]), 1.0f - v[k]);
+        v[k] = fminf(fmaxf(t[k], 0.0f), 1.0f); // the target: always a number
+        const float change = (t[k] - v[k]) + du[k];
+        dv[k] = change < -v[k] ? -v[k] : (change > 1.0f - v[k] ? 1.0f - v[k] : change);
     }
     times(c.to_xyz, v, xyz);
     times(c.to_xyz, dv, dxyz);
@@ -439,7 +443,8 @@ flipColourDifference(const float *d, const float *t, const FlipConstants &c) {
     const float da = dl * (5.0f * (t[3] - t[4])) + l * (5.0f * (dfx - dfy));
     const float db = dl * (2.0f * (t[4] - t[5])) + l * (2.0f * (dfy - dfz));
     const float e = powf(fabsf(dl) + sqrtf(da * da + db * db), 0.7f);
-    return e < c.knee ? c.steep * e : fminf(0.95f + c.flat * (e - c.knee), 1.0f);
+    const float above = 0.95f + c.flat * (e - c.knee);
+    return e < c.knee ? c.steep * e : (above > 1.0f ? 1.0f : above);
 }
 
 // The tile (x0, y0) of flip: the opponent differences of its region are in s_img (its columns in the
@@ -518,7 +523,7 @@ __device__ __forceinline__ float flipOfTile(
     const float *t = stats + ((long long)y * W + x) * FLIP_TARGET;
     const float colour = flipColourDifference(opponent, t, c);
     if(!(colour > 0.0f)) {
-        return 0.0f;
+        return colour; // 0 or NaN, as on the host
     }
     const float feature = fmaxf(magnitudeChange(t + 6, edge), magnitudeChange(t + 8, point));
     return powf(colour, 1.0f - fminf(sqrtf(feature / (float)1.41421356237309504880), 1.0f));

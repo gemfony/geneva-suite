@@ -79,8 +79,8 @@
  * GMonaLisaFlip.hpp). The kernel is compiled for the measure of the run.
  *
  * What remains different between the two sides is the rounding of single operations: nvcc
- * contracts a multiply and an add into one fused operation, and the device sine and cosine may
- * differ from the host's in the last bit. The parity test in GImageIndividualTests.cpp states the
+ * contracts a multiply and an add into one fused operation, and the device's sine, cosine, power and
+ * cube root (the last two in flip only) may differ from the host's in the last bits. The parity test in GImageIndividualTests.cpp states the
  * largest deviation measured.
  *
  * The example and its kernel use gimage_fp_t (float, GImageScalar.hpp). The functions stay
@@ -518,9 +518,10 @@ constexpr int minimumEdge(FitnessMeasure measure) {
 /**
  * @brief The target of the image @p rgb (@p width x @p height, three channels) for the fitness
  * measure @p measure, with what the measure needs of it (for multi_resolution the block means, for
- * ssim the SsimStatistics, for ms_ssim the MsSsimStatistics, for flip the FlipStatistics). Throws for an image the measure has
- * no window in: smaller than 11 x 11 pixels for ssim, than 176 x 176 for ms_ssim (its coarsest
- * scale, halved four times, holds no 11 x 11 window then); @p name names the image in the message.
+ * ssim the SsimStatistics, for ms_ssim the MsSsimStatistics, for flip the FlipStatistics). Throws
+ * for an image the measure has no window in: smaller than 11 x 11 pixels for ssim, than 176 x 176
+ * for ms_ssim (its coarsest scale, halved four times, holds no 11 x 11 window then); @p name names
+ * the image in the message.
  */
 inline Target targetOf(
     int width,
