@@ -36,6 +36,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <numeric>
 #include <optional>
@@ -447,10 +448,6 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
             }
             c_diag_[j] = ((1. - c_1_ - c_mu_) * c_diag_[j]) +
                          (c_1_ * (p_c_[j] * p_c_[j] + delta_hsig * c_diag_[j])) + (c_mu_ * rank_mu);
-            // Numerical floor so sqrt(C) stays well-defined.
-            if(not(c_diag_[j] > 1.e-300)) {
-                c_diag_[j] = 1.e-300;
-            }
         }
     }
 
@@ -458,6 +455,50 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
     if(not std::isfinite(sigma_) || sigma_ <= 0.) {
         sigma_ = settings_.initial_sigma;
     }
+    if(settings_.use_diagonal_cma) {
+        rescaleDistribution();
+    }
+}
+
+/******************************************************************************/
+/**
+ * Scales sigma and C so that the largest variance is 1, and widens each coordinate that has become too
+ * narrow for its parameter.
+ *
+ * Samples depend on the standard deviations sigma * sqrt(c_j) alone. Without the scaling sigma and C
+ * drift apart without limit, their products unchanged, until one of them overflows. The path p_c is
+ * measured in units of sigma and is scaled with it.
+ *
+ * A coordinate narrower than the rounding error of its mean has the mean as every sample. It then adds
+ * nothing to p_sigma, which CSA takes for steps that are too short, so that sigma shrinks for ever; and
+ * without a step of its own it never moves again, whatever the function asks for later. Hansen's
+ * tutorial ends a run in that state (section B.3, NoEffectCoord). Here the coordinate keeps the
+ * rounding error as its standard deviation, half to one unit in the last place: enough to go on.
+ */
+void GSepCmaEvolutionStrategy::rescaleDistribution() {
+    // The coordinates stand in the order of internalFpValues(): the doubles, then the floats
+    const std::size_t n_double =
+        population().front()->countParameters<double>(ActivityMode::ADAPTED);
+    const auto least_width = []<typename T>(T mean) {
+        using limits = std::numeric_limits<T>;
+        return static_cast<double>((std::max)(limits::epsilon() / 2 * std::abs(mean),
+                                              limits::min()));
+    };
+
+    std::vector<double> width(n_);
+    for(std::size_t j = 0; j < n_; ++j) {
+        width[j] =
+            (std::max)(sigma_ * std::sqrt(c_diag_[j]),
+                       j < n_double ? least_width(m_[j]) : least_width(static_cast<float>(m_[j])));
+    }
+
+    const double widest = std::ranges::max(width);
+    for(std::size_t j = 0; j < n_; ++j) {
+        const double ratio = width[j] / widest;
+        c_diag_[j] = (std::max)(ratio * ratio, 1.e-300); // sqrt(C) stays well-defined
+        p_c_[j] *= sigma_ / widest;
+    }
+    sigma_ = widest;
 }
 
 /******************************************************************************/

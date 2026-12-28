@@ -1664,6 +1664,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   of two means, whose rounding a small sigma blew up. Runs that ended with an exception (`val is
   infinite`) go on: long ones with float parameters and without a limit on stalls, and those of
   parameters without bounds that start far from their init range.
+- **sep-CMA-ES keeps every coordinate alive in long runs** (behaviour change): a run without a limit on
+  stalls could end with an exception (`val is infinite`) after some thousand iterations, when sigma had
+  shrunk and a variance grown until it overflowed. sigma and the variances are now scaled after each
+  update so that the largest variance is 1, so `sigma()` is the largest standard deviation of a coordinate;
+  and no coordinate becomes narrower than the rounding error of its mean.
 - **The EA and sep-CMA-ES install the general traits** (source-breaking): their traits classes held
   nothing of their own, so `GEvolutionaryAlgorithm_PersonalityTraits` and
   `GSepCmaEvolutionStrategy_PersonalityTraits` (and their headers) are gone. The evolutionary
