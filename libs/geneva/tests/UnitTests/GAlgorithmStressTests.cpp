@@ -58,9 +58,10 @@
  *      best is held against what the resumed part evaluated, and the count is not compared.
  *   7. A run resumed from its final checkpoint, under the limits it ended by, evaluates nothing.
  *   8. A second optimize() of the same object behaves as the first: 1 to 5 hold for it, and it makes as
- *      many iterations, unless a limit on evaluations or a failed evaluation ends one of the two. The
- *      archive of the bests goes on through both runs; bestGlobalFitness() starts anew, so that the
- *      two are not compared.
+ *      many iterations, unless a limit on evaluations or a failed evaluation ends one of the two. A run
+ *      of cgd also ends when no starting point can go on, and those without a start individual are drawn
+ *      anew: its iterations are not compared. The archive of the bests goes on through both runs;
+ *      bestGlobalFitness() starts anew, so that the two are not compared.
  *
  * The problems are drawn from a seeded engine; the random numbers of the algorithms cannot be repeated.
  * A failure therefore prints the whole case, the problem and the run as C++ text, which becomes a fixed
@@ -677,8 +678,8 @@ void checkAgain(
     r.n_earlier = r.evaluations.size();
     r.second = true;
     runAndCheck(algorithm, 0, r.evaluations, recorder, r);
-    if(algorithm.settings().max_evaluations == 0 and not first_ended_early and
-       not algorithm.earlyEnd() and algorithm.iteration() != iterations) {
+    if(r.run.mnemonic != "cgd" and algorithm.settings().max_evaluations == 0 and
+       not first_ended_early and not algorithm.earlyEnd() and algorithm.iteration() != iterations) {
         r.failures.push_back(
             std::format("{} iterations, the first run made {}", algorithm.iteration(), iterations)
         );

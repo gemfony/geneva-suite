@@ -41,6 +41,7 @@
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
+#include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GPersonalityTraits.hpp"
@@ -216,11 +217,12 @@ void GConjugateGradientDescent::addConfigurationOptions_(Gem::Common::GParserBui
 Fitness GConjugateGradientDescent::cycleLogic_() {
     trials_.clear();
     trials_.setMaxSize(settings_.n_record_best_individuals);
+    at_end_ = false;
     try {
         if(afterFirstIteration()) {
             // Perform a conjugate-gradient step for every starting point. This
             // only makes sense once the difference quotients have been evaluated.
-            this->updateParentIndividuals();
+            at_end_ = not this->updateParentIndividuals();
         }
 
         // Rebuild the difference-quotient children around the (stepped) parents
@@ -433,9 +435,12 @@ GConjugateGradientDescent::probePosition_(std::size_t starting_point, std::size_
  * in place and begins anew with steepest descent in the next iteration. A non-positive or
  * numerically unstable denominator triggers an
  * automatic restart (beta = 0), which keeps the method globally convergent.
+ *
+ * @return Whether a line search evaluated a trial, for any starting point
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel implementing the documented 6-step nonlinear-CG/line-search algorithm per starting point; the steps share loop-carried gradient/direction/scratch state and splitting them would scatter one tightly coupled numeric procedure
-void GConjugateGradientDescent::updateParentIndividuals() {
+bool GConjugateGradientDescent::updateParentIndividuals() {
+    bool tried = false;
     // A conjugate direction loses accuracy after about n steps, so restart to steepest descent every
     // n_fp_parms iterations (the classical periodic restart) to keep the nonlinear CG globally
     // convergent. L-BFGS builds no conjugate directions and keeps its history.
@@ -520,6 +525,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
             g_dot_d,
             this->lineSearchOptions_(cg_scratch, direction, g_dot_d, limits)
         );
+        tried = tried or lr.n_evaluations > 0;
 
         // 5) Apply the accepted step (the assignment marks the starting point due for evaluation).
         //    A starting point for which no step satisfied Armijo is left in place: it has
@@ -538,6 +544,29 @@ void GConjugateGradientDescent::updateParentIndividuals() {
         std::ranges::copy(direction, prev_direction.begin());
         prev_length = lr.alpha;
     }
+    return tried;
+}
+
+/******************************************************************************/
+/**
+ * @brief Ends the run after an iteration in which no starting point had a direction to descend in.
+ *
+ * Such an iteration evaluates nothing, so the next one would start from the same values and do the same:
+ * also a parameter held at its bound is released only by a new value. No limit on evaluations would end
+ * the run either. While one starting point still searches, the run goes on for all. A line search that
+ * tried steps and accepted none is no end: the next one begins anew, with the steepest descent.
+ *
+ * @return Whether no starting point can go on
+ */
+bool GConjugateGradientDescent::customHalt_() const {
+    if(at_end_ and settings_.emit_termination_reason) {
+        GEM_LOGGER
+            << "No starting point of the conjugate gradient descent can go on: at each, every "
+               "parameter\nhas a slope of 0, a slope that leads out of its range, or no valid "
+               "difference quotient.\n"
+            << GEM_LOGGING;
+    }
+    return at_end_;
 }
 
 /******************************************************************************/
