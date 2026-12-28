@@ -10,23 +10,25 @@ Every rule below is, at bottom, an instance of **Invariant 1**.
 
 ---
 
-## 1. The standard library first, then what is already there, then something new
+## 1. What the collection has first, then the standard library, then something new
 
-The collection does not re-invent the C++ standard library. Before writing a utility, container, algorithm
-scaffold, parser or helper, the order is:
+Nothing is built that exists already. Before writing a utility, container, algorithm scaffold, parser or
+helper, the order is:
 
-1. **The C++ standard library.** What it offers is used directly and is not wrapped or rebuilt in the
-   collection.
-2. **A third-party library the collection already depends on.** It is used where the standard library has
-   no equivalent; the collection does not rebuild what it offers.
-3. **An existing building block of the collection.** It is used, and improved or extended where it falls
-   short.
-4. **Something new**, only after consultation with the maintainer and only when none of the above fits.
+1. **What the collection already has.** It is used, and improved or extended where it falls short. Random
+   numbers, for example, come from `hap` and concurrency building blocks from `common` (Invariant 2), not
+   from the standard library: they offer what it cannot.
+2. **The C++ standard library.** It is the first place to look for what the collection does not have. What
+   it offers is used directly and is not wrapped or rebuilt.
+3. **A third-party library the collection already depends on**, where the standard library has no
+   equivalent.
+4. **Something new**, if none of these has it, after consultation with the maintainer and in as general a
+   form as possible.
 
-The order decides where something **newly needed** comes from. It does not by itself replace what the
-collection already has: where a building block of the collection overlaps with the standard library or a
-third-party dependency, that is a finding for the maintainer, who decides which one stays by what a
-replacement costs and gains (Invariant 23: each task in one way). Nothing is replaced automatically.
+The order decides where something **newly needed** comes from. It does not by itself settle what happens to
+an existing building block that overlaps with the standard library or a third-party dependency: that is a
+finding for the maintainer, who decides which one stays by what a replacement costs and gains
+(Invariant 23: each task in one way). Nothing is replaced automatically.
 
 **Third-party libraries.** A new third-party library can be suggested, but it is added only after the
 maintainer has approved it explicitly -- never on its own initiative. Good reasons to suggest one are that
@@ -37,10 +39,9 @@ standard library when the standard offers the same and the replacement costs les
 principle. Which third-party components the collection uses is stated in `INSTALL` and the build files, not
 here.
 
-Something new is placed at the most general place that makes it usable for the whole collection: a
-reusable building block in a library, never at the call site; in `common` when more than one library can
-use it (or at least in the most general library that may use it); in a single library only when it is
-specific to that library.
+**Where something new goes.** What other libraries can use goes into a more general library that all of them
+can reach, `common` for example. Only what is special to one library, and of use there only, is implemented
+in that library. It is a reusable building block in either case, never code at the call site.
 
 *Why:* reinvention fragments the code, duplicates bugs, and bypasses the hardening and tests that exist.
 
