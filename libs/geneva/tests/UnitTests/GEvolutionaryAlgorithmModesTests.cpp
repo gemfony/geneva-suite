@@ -1504,23 +1504,22 @@ TEST_CASE("an automatic sigma_sigma is the number each step control chooses", "[
         {OA::AUTOMATIC, OA::AUTOMATIC, OA::AUTOMATIC, OA::AUTOMATIC},
         OA::AUTOMATIC
     );
-    double const n = 7.; // the adapted floating-point values
-    double const single = 1. / std::sqrt(2. * std::sqrt(n));
-    double const shared = 1. / std::sqrt(2. * n);
+    double const n = 7.;                          // the adapted floating-point values
+    double const by_step = 1. / std::pow(n, 0.7); // several automatic groups learn from the steps
     double const d = Gem::Geneva::DEFAULT_SIGMA_SIGMA;
     REQUIRE(d == 0.2);
 
     SECTION("ea, SELF_ADAPT_SCALED: the dimension-scaled rate") {
         auto const rates = usedRates(*eaWith(StepControl::SELF_ADAPT_SCALED), cfg);
-        CHECK(rates[0] == Catch::Approx(single));
-        CHECK(rates[2] == Catch::Approx(single));
-        CHECK(rates[3] == Catch::Approx(shared));
+        CHECK(rates[0] == Catch::Approx(by_step));
+        CHECK(rates[2] == Catch::Approx(by_step));
+        CHECK(rates[3] == Catch::Approx(by_step));
         CHECK(rates[4] == d);
     }
     SECTION("ea, SELF_ADAPT_SCALED with learning_rate_c 2") {
         auto const rates = usedRates(*eaWith(StepControl::SELF_ADAPT_SCALED, 2.), cfg);
-        CHECK(rates[1] == Catch::Approx(2. * single));
-        CHECK(rates[3] == Catch::Approx(2. * shared));
+        CHECK(rates[1] == Catch::Approx(2. * by_step));
+        CHECK(rates[3] == Catch::Approx(2. * by_step));
         CHECK(rates[4] == d);
     }
     SECTION("ea, SELF_ADAPT") {
@@ -1535,16 +1534,28 @@ TEST_CASE("an automatic sigma_sigma is the number each step control chooses", "[
     CHECK(OA::defaultAdaptionConfig(src).doubleGroups()[0].sigma_sigma_automatic);
 }
 
-// Given and automatic rates in one run: each group keeps its own kind
+// Given and automatic rates in one run: each group keeps its own kind, and a single automatic Gauss
+// group gets the textbook rate of the log-normal rule
 TEST_CASE("given and automatic rates mix in one run", "[ea][oa]") {
     GRateGroups const src;
     auto const cfg = rateConfig(src, {0.5, OA::AUTOMATIC, 0.9, OA::AUTOMATIC}, 0.7);
     auto const rates = usedRates(*eaWith(StepControl::SELF_ADAPT_SCALED), cfg);
     CHECK(rates[0] == 0.5);
-    CHECK(rates[1] == Catch::Approx(1. / std::sqrt(2. * std::sqrt(7.))));
+    CHECK(rates[1] == Catch::Approx(1. / std::pow(7., 0.7)));
     CHECK(rates[2] == 0.9);
-    CHECK(rates[3] == Catch::Approx(1. / std::sqrt(14.)));
+    CHECK(rates[3] == Catch::Approx(1. / std::pow(7., 0.7)));
     CHECK(rates[4] == 0.7);
+
+    auto const one_value = rateConfig(src, {0.5, OA::AUTOMATIC, 0.9, 0.3}, 0.7);
+    CHECK(
+        usedRates(*eaWith(StepControl::SELF_ADAPT_SCALED), one_value)[1] ==
+        Catch::Approx(1. / std::sqrt(2. * std::sqrt(7.)))
+    );
+    auto const one_shared = rateConfig(src, {0.5, 0.2, 0.9, OA::AUTOMATIC}, 0.7);
+    CHECK(
+        usedRates(*eaWith(StepControl::SELF_ADAPT_SCALED), one_shared)[3] ==
+        Catch::Approx(1. / std::sqrt(14.))
+    );
 }
 
 namespace {
@@ -1574,8 +1585,8 @@ TEST_CASE("the start of a run states the automatic rates and the unused given on
         REQUIRE(lines.size() == 1);
         CHECK(
             lines.front() ==
-            "Algorithm \"ea\": the automatic sigma_sigma is 0.4347 on 1 floating-point group(s) of "
-            "one value, 0.2673 on 1 longer group(s) and 0.2 on 1 int32 group(s) (step_control "
+            "Algorithm \"ea\": the automatic sigma_sigma is 0.2561 on 2 floating-point group(s) "
+            "whose sigma learns from the steps taken and 0.2 on 1 int32 group(s) (step_control "
             "SELF_ADAPT_SCALED: learning_rate_c 1 over 7 adapted values). A number given in the "
             "adaption configuration is used as written.\n"
         );
@@ -1651,8 +1662,7 @@ TEST_CASE("ea refuses a bi-Gauss group under ONE_FIFTH and CSA", "[ea][oa]") {
     }
 }
 
-// applyScaledSelfAdaptionRate(c) writes the rates SELF_ADAPT_SCALED chooses for automatic ones as given
-// numbers, which every mode then uses as written
+// applyScaledSelfAdaptionRate(c) writes the textbook rates of the log-normal rule as given numbers, which every mode then uses as written
 TEST_CASE("applyScaledSelfAdaptionRate writes the scaled rates as given numbers", "[ea][oa]") {
     GRateGroups const src;
     auto cfg = rateConfig(src, {0.5, OA::AUTOMATIC, 0.9, 0.5}, 0.7);
@@ -1668,6 +1678,71 @@ TEST_CASE("applyScaledSelfAdaptionRate writes the scaled rates as given numbers"
     auto const rates = usedRates(*eaWith(StepControl::SELF_ADAPT), cfg);
     CHECK(rates[1] == Catch::Approx(single));
     CHECK(rates[3] == Catch::Approx(shared));
+}
+
+/******************************************************************************/
+
+namespace {
+/**
+ * Thirty values in [-10, 10), each with a step width of its own, started at 5: the sum of
+ * (s_i x_i)^2 with s_i = 1 (SENSITIVITIES 1), or s_i = 1, 10, 100 in turn (3)
+ */
+template <std::size_t SENSITIVITIES>
+class GOwnWidthsT final : public Genome::GGenomeT<GOwnWidthsT<SENSITIVITIES>> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name =
+        Gem::Common::templateClassName<"EaModesTestsOwnWidths", SENSITIVITIES>();
+
+    GOwnWidthsT() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(30, Genome::Bounds{-10., 10.}).init(5.).separateGroups();
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double sum = 0.;
+        double sensitivity = 1.;
+        std::size_t i = 0;
+        for(double const x : this->template parameterValues<double>()) {
+            sum += sensitivity * sensitivity * x * x;
+            sensitivity = ++i % SENSITIVITIES == 0 ? 1. : 10. * sensitivity;
+        }
+        return {sum};
+    }
+};
+
+/**
+ * @brief The best value of two runs of the default EA (42 individuals, 2 parents) with automatic rates
+ * and a small min_sigma
+ * @param iterations The iterations of a run @return The best value
+ */
+template <std::size_t SENSITIVITIES>
+double bestWithOwnWidths(std::uint32_t iterations) {
+    double best = std::numeric_limits<double>::max();
+    for(int run = 0; run < 2; ++run) {
+        GOwnWidthsT<SENSITIVITIES> const src;
+        auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
+        ea->settings().max_iterations = iterations;
+        ea->settings().max_stall_iterations = 0;
+        ea->settings().report_interval = 0;
+        ea->setInlineEvaluation(true);
+        ea->push_back(src.clone());
+        ea->setAdaptionConfig(OA::defaultAdaptionConfig(src, {.min_sigma = 1e-9}));
+        ea->optimize();
+        best = std::min(best, ea->bestGlobalFitness().raw);
+    }
+    return best;
+}
+} // namespace
+
+// The default EA converges with a step width per parameter, and learns widths that differ by a factor of
+// 100. Guards against widths that change at random by themselves and grow, with which the first sum
+// stays above 10 and the second above 1000.
+TEST_CASE("ea converges with a step width of its own for each of 30 parameters", "[ea][oa]") {
+    CHECK(bestWithOwnWidths<1>(700) < 1e-3);
+    CHECK(bestWithOwnWidths<3>(1500) < 1.);
 }
 
 /******************************************************************************/

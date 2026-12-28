@@ -69,7 +69,12 @@ namespace Gem::Geneva::Genome {
 /** @brief Static, shared Gauss-adaption configuration for one group of parameters. */
 template <typename T>
 struct GaussConfig {
-    T sigma_sigma = T(0.8); ///< the log-normal self-adaption rate of sigma
+    T sigma_sigma = T(0.8); ///< the self-adaption rate of sigma
+    /**
+     * the share of the step factor common to all groups that sigma keeps (adaptGaussGroupByStep());
+     * 0: sigma adapts itself log-normally (adaptGaussGroup())
+     */
+    T common_rate = T(0.);
     T min_sigma = T(0.001); ///< the lower bound of sigma
     T max_sigma = T(2.);    ///< the upper bound of sigma
     T min_ad_prob = T(0.);  ///< the lower bound of the adaption probability
@@ -319,6 +324,68 @@ std::size_t adaptGaussGroup(
             v = Detail::changedByAtLeastOneUlp(v, v + delta, delta < T(0.));
         }
     );
+}
+
+/******************************************************************************/
+/**
+ * The spread of the logarithm of the step factor that all groups of an individual have in common
+ * (adaptGaussGroupByStep())
+ */
+inline constexpr double COMMON_STEP_SPREAD = 0.2;
+
+/**
+ * @brief Adapts one group of values sharing a single GaussState, whose sigma learns from the steps
+ * taken instead of from a change of its own (derandomized self-adaption, Ostermeier, Gawelczyk and
+ * Hansen 1994).
+ *
+ * With N the deviate @p common, which all groups of the individual share, and z the standard normal
+ * deviate of a value, each value the adaption probability selects moves by sigma * exp(0.2 N) * z
+ * (COMMON_STEP_SPREAD). Then sigma is multiplied by exp(common_rate * 0.2 N), and by
+ * exp(min(1, m * sigma_sigma) * (mean(z^2) - 1) / 2) for the m values moved: a step longer than
+ * expected widens it, a shorter one narrows it. Both exponents have the mean 0, so sigma does not
+ * drift without selection. Of the values moved only those count for which sigma is due to adapt
+ * (sigma_adaption_interval). The adaption probability self-adapts as in adaptGaussGroup().
+ *
+ * @tparam T The adaption floating-point type (double for double parameters, float for float).
+ * @param cfg The static, shared Gauss configuration of the group, with a common_rate
+ * @param st The per-individual evolving Gauss state; updated in place
+ * @param values The group's parameter values, in their normalized internal representation
+ * @param common The standard normal deviate all groups of the individual share in this adaption
+ * @param gr The per-individual random engine
+ * @return The number of values that were adapted
+ */
+template <typename T>
+std::size_t adaptGaussGroupByStep(
+    const GaussConfig<T> &cfg,
+    GaussState<T> &st,
+    std::span<T> values,
+    T common,
+    Gem::Hap::GRandomBase &gr
+) {
+    constexpr std::string_view CALLER = "adaptGaussGroupByStep()";
+    Gem::Hap::GNormalDistributionT<T> normal;
+    Gem::Hap::GBernoulliDistributionT bernoulli;
+    Detail::selfAdaptAdProb(cfg, st.ad_prob, gr, CALLER);
+
+    const T common_step = T(COMMON_STEP_SPREAD) * common;
+    const T width = st.sigma * std::exp(common_step);
+    T excess(0.); // the sum of z^2 - 1
+    T n_counted(0.);
+    const std::size_t n_adapted =
+        Detail::adaptSelected(cfg.mode, st.ad_prob, values, bernoulli, gr, [&](T &v) {
+            const T z = normal(gr);
+            v = Detail::changedByAtLeastOneUlp(v, v + (width * z), z < T(0.));
+            if(Detail::widthsDue(cfg, st.counter, bernoulli, gr)) {
+                excess += (z * z) - T(1.);
+                n_counted += T(1.);
+            }
+        });
+
+    // min(1, m * rate) * excess / m, without a division by 0
+    const T weight = std::min(cfg.sigma_sigma, T(1.) / std::max(n_counted, T(1.)));
+    st.sigma *= std::exp((cfg.common_rate * common_step) + (weight * excess / T(2.)));
+    Gem::Common::enforceRangeConstraint<T>(st.sigma, cfg.min_sigma, cfg.max_sigma, CALLER);
+    return n_adapted;
 }
 
 /******************************************************************************/

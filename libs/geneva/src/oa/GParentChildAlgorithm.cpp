@@ -693,6 +693,9 @@ void GParentChildAlgorithm::logAutomaticRates_(
         }
     };
     if(scaled_c) {
+        add(stepLearningRate(cfg, *scaled_c),
+            counts.automatic_by_step,
+            "floating-point group(s) whose sigma learns from the steps taken");
         add(scaledSelfAdaptionRate(cfg, *scaled_c, 1),
             counts.automatic_single,
             "floating-point group(s) of one value");
