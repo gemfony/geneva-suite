@@ -1009,7 +1009,9 @@ void GConjugateGradientDescent::init() {
     // To be performed before any other action
     GOptimizationAlgorithmBase::init();
 
-    trials_.clear(); // of an earlier run of this object
+    // Of an earlier run of this object. A resumed run asks customHalt_() before its first iteration
+    trials_.clear();
+    at_end_ = false;
 
     checkThat(
         this->size() == this->configuredPopulationSize(),
