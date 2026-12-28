@@ -99,7 +99,7 @@ using Gem::Common::AUTOMATIC;
  *                       (DEFAULT_SIGMA_SIGMA).
  * - SELF_ADAPT_SCALED : as SELF_ADAPT, but an automatic rate is scaled by the adapted dimension n. At
  *                       least two Gauss groups with an automatic rate learn their sigmas from the
- *                       steps taken (derandomized), with the rate c/n^0.7, c = learning_rate_c.
+ *                       steps taken (derandomized), with the rate c/n, c = learning_rate_c.
  *                       Otherwise a shared-σ group gets c/sqrt(2n), a per-coordinate (length-1)
  *                       group c/sqrt(2*sqrt(n)). This is the textbook τ that a fixed
  *                       rate lacks; at large n a fixed rate is ~100x too hot and the σ random-walks

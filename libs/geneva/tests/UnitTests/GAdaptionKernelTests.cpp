@@ -47,6 +47,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
+#include <numbers>
 #include <span>
 #include <utility>
 #include <vector>
@@ -190,16 +191,14 @@ TEST_CASE("adaptGaussGroupByStep: sigma follows the steps the values took", "[ke
         std::vector<double> v(4, 0.);
         REQUIRE(adaptGaussGroupByStep(cfg, st, std::span<double>(v), common, gr) == 4);
         double const width = 0.1 * std::exp(COMMON_STEP_SPREAD * common);
-        double mean_square = 0.;
+        double mean_length = 0.; // in units of its expectation, sqrt(2/pi)
         for(double const x : v) {
             CHECK(x != 0.);
-            mean_square += x * x / (width * width) / 4.;
+            mean_length += std::abs(x) / width / std::sqrt(2. / std::numbers::pi) / 4.;
         }
         CHECK(
             std::log(st.sigma / 0.1) ==
-            Catch::Approx(
-                (0.5 * COMMON_STEP_SPREAD * common) + (4. * 0.1 * (mean_square - 1.) / 2.)
-            )
+            Catch::Approx((0.5 * COMMON_STEP_SPREAD * common) + (4. * 0.1 * (mean_length - 1.)))
         );
     }
 
@@ -240,7 +239,7 @@ TEST_CASE(
         CHECK(st.sigma == Catch::Approx(expected));
     }
 
-    // Between equal bounds sigma stays, and the steps still have the width sigma * exp(0.2 * 2)
+    // Between equal bounds sigma stays, and the steps still have the width sigma * exp(2/3)
     cfg.min_sigma = 0.1;
     cfg.max_sigma = 0.1;
     st.sigma = 0.1;
@@ -681,7 +680,7 @@ TEST_CASE(
     // or too late (an off-by-one in the trigger) or that the counter is not restarted. The Gauss
     // kernels change sigma by at least one ULP when it self-adapts, so "changed" is certain; the
     // bi-Gauss kernel multiplies by exp(N(0, 0.1)), and the one that learns from the steps by
-    // exp(0.05 * (z^2 - 1)), which is exactly 1 with a probability of about 1e-15.
+    // exp(0.1 * (|z| / E|z| - 1)), which is exactly 1 with a probability of about 1e-15.
     constexpr std::uint32_t THRESHOLD = 3;
     constexpr int CYCLES = 4;
     Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;

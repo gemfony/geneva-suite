@@ -273,7 +273,7 @@
             "SELF_ADAPT: per-group sigma self-adaption, an automatic sigma_sigma is 0.2",
             "SELF_ADAPT_SCALED: per-group sigma self-adaption, scaled with the number n",
             "of adapted values where sigma_sigma is automatic: several Gauss groups",
-            "learn their sigmas from the steps taken, with the rate c/n^0.7, a single",
+            "learn their sigmas from the steps taken, with the rate c/n, a single",
             "one has the rate c/sqrt(2n), or c/sqrt(2 sqrt(n)) if it holds one value",
             "[default]",
             "ONE_FIFTH: Rechenberg 1/5 success rule on a single global sigma",

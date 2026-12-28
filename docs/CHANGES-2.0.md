@@ -228,7 +228,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `applyScaledSelfAdaptionRate(c)` takes the constant. *Migration:* a configuration file written
   earlier keeps its numbers, which now count as given; write `"auto"` for the former behaviour.
 - **The EA learns the step widths of several groups from the steps taken** (a behaviour change, under
-  `SELF_ADAPT_SCALED` with automatic rates and at least two Gauss groups). A width changes with the length
+  `SELF_ADAPT_SCALED` with automatic rates and at least two Gauss groups): derandomized self-adaption, as
+  published by Hansen, Arnold and Auger (2015, Algorithm 3). A width changes with the length
   of the step a child really made, and all groups of a child share one random step factor; before, each
   width changed at random by itself, and from about 20 parameters with own widths on the search no longer
   converged. One group for all parameters and given rates search as before. A `learning_rate_c` that is not
