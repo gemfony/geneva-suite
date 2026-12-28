@@ -215,7 +215,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   used as written by every algorithm that self-adapts per group (EA under `SELF_ADAPT` and
   `SELF_ADAPT_SCALED`, a loaded algorithm, `GStandaloneAdaptor`). An automatic rate gets the
   number used before: the dimension-scaled rate under `SELF_ADAPT_SCALED` (`learning_rate_c` acts on
-  it only), 0.2 otherwise and on int32 groups; the start of a run states it. Several Gauss groups with an
+  it only), 0.2 otherwise and on int32 groups; the start of a run states it. A given rate of 0 keeps the
+  width fixed: a Gauss sigma rose by one unit in the last place with every changed value, so that a
+  float one grew in a long run. Several Gauss groups with an
   automatic rate no longer use such a number under `SELF_ADAPT_SCALED`: see the next entry. The derived default
   (`OA::defaultAdaptionConfig()`) and the rates of the adaption files shipped with the individuals,
   the quickstart and the examples are automatic, so a program that gives no rate searches as before. Under `ONE_FIFTH` /

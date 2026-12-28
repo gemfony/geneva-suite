@@ -38,6 +38,7 @@
  */
 
 #include <catch2/catch_approx.hpp>
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -47,6 +48,7 @@
 #include <cstdlib>
 #include <limits>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "geneva/genome/GAdaptionKernels.hpp"
@@ -144,6 +146,31 @@ TEST_CASE("adaptGaussGroup: sigma self-adapts and stays within its min and max",
         }
     }
     CHECK(changed);
+}
+
+/******************************************************************************/
+TEMPLATE_TEST_CASE("A sigma_sigma of 0 keeps sigma fixed", "[kernel]", float, double) {
+    // Guards against sigma moving by one ULP with each value that changes, upwards every time: a long
+    // run with float parameters then makes a width grow that is meant to stay.
+    Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
+    auto const fixed = []<typename T>(T sigma) {
+        GaussConfig<T> cfg;
+        cfg.mode = AdaptionMode::ALWAYS;
+        cfg.sigma_sigma = T(0.);
+        GaussState<T> st;
+        st.sigma = sigma;
+        return std::pair{cfg, st};
+    };
+
+    auto [cfg, st] = fixed(TestType(0.1));
+    std::vector<TestType> v(1000, TestType(0.));
+    CHECK(adaptGaussGroup(cfg, st, std::span<TestType>(v), gr) == v.size());
+    CHECK(st.sigma == TestType(0.1));
+
+    auto [cfg_int, st_int] = fixed(0.1);
+    std::vector<std::int32_t> n(1000, 0);
+    CHECK(adaptGaussIntGroup(cfg_int, st_int, std::span<std::int32_t>(n), 100, gr) == n.size());
+    CHECK(st_int.sigma == 0.1);
 }
 
 /******************************************************************************/

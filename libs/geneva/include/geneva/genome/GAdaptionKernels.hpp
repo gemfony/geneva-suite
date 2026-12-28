@@ -69,7 +69,7 @@ namespace Gem::Geneva::Genome {
 /** @brief Static, shared Gauss-adaption configuration for one group of parameters. */
 template <typename T>
 struct GaussConfig {
-    T sigma_sigma = T(0.8); ///< the self-adaption rate of sigma
+    T sigma_sigma = T(0.8); ///< the self-adaption rate of sigma (0: sigma stays fixed)
     /**
      * the share of the step factor common to all groups that sigma keeps (adaptGaussGroupByStep());
      * 0: sigma adapts itself log-normally (adaptGaussGroup())
@@ -154,7 +154,8 @@ void selfAdaptAdProb(
  * @brief Multiplies a width by a log-normal factor and keeps it within its bounds
  *
  * @param width The width; updated in place
- * @param rate The self-adaption rate (its magnitude is the standard deviation of the exponent)
+ * @param rate The self-adaption rate (its magnitude is the standard deviation of the exponent; 0: the
+ * width stays as it is)
  * @param lower The lower bound of the width
  * @param upper The upper bound of the width
  * @param at_least_one_ulp Whether a factor lost in the width's precision still moves it by one ULP
@@ -175,8 +176,9 @@ void selfAdaptWidth(
 ) {
     using n_param = Gem::Hap::GNormalDistributionT<T>::param_type;
     const T factor = std::exp(normal(gr, n_param(T(0.), std::abs(rate))));
-    width = at_least_one_ulp ? changedByAtLeastOneUlp(width, width * factor, factor < T(1.))
-                             : width * factor;
+    width = at_least_one_ulp and rate != T(0.)
+              ? changedByAtLeastOneUlp(width, width * factor, factor < T(1.))
+              : width * factor;
     Gem::Common::enforceRangeConstraint<T>(width, lower, upper, caller);
 }
 
