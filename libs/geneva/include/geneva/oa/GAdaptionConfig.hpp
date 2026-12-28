@@ -97,9 +97,11 @@ using Gem::Common::AUTOMATIC;
  * - SELF_ADAPT        : classic mutative self-adaptive isotropic Gaussian (σSA). Each group's sigma
  *                       self-adapts log-normally with its rate; an automatic rate is 0.2
  *                       (DEFAULT_SIGMA_SIGMA).
- * - SELF_ADAPT_SCALED : as SELF_ADAPT, but an automatic rate is scaled by the adapted dimension n: a
- *                       shared-σ group gets c/sqrt(2n), a per-coordinate (length-1) group
- *                       c/sqrt(2*sqrt(n)), c = learning_rate_c. This is the textbook τ that a fixed
+ * - SELF_ADAPT_SCALED : as SELF_ADAPT, but an automatic rate is scaled by the adapted dimension n. At
+ *                       least two Gauss groups with an automatic rate learn their sigmas from the
+ *                       steps taken (derandomized), with the rate c/n^0.7, c = learning_rate_c.
+ *                       Otherwise a shared-σ group gets c/sqrt(2n), a per-coordinate (length-1)
+ *                       group c/sqrt(2*sqrt(n)). This is the textbook τ that a fixed
  *                       rate lacks; at large n a fixed rate is ~100x too hot and the σ random-walks
  *                       instead of settling. The default of the EA.
  * - ONE_FIFTH         : a single GLOBAL sigma driven by the Rechenberg 1/5 success rule. Per-group
@@ -1031,9 +1033,8 @@ public:
 
     /**
      * @brief Writes the dimension-scaled rate (scaledSelfAdaptionRate()) into every self-adaption rate
-     * of the Gauss and bi-Gauss groups, given or automatic, as given numbers: the rates
-     * SELF_ADAPT_SCALED chooses for automatic ones, for a configuration whose rates were given as
-     * numbers. A no-op when there are no adapted floating-point parameters.
+     * of the Gauss and bi-Gauss groups, given or automatic, as given numbers: the textbook rates of the
+     * log-normal self-adaption. A no-op when there are no adapted floating-point parameters.
      *
      * @param c The constant of the rate (1 by convention)
      */

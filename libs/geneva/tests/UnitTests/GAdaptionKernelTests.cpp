@@ -37,9 +37,11 @@
  * the sigma self-adaption. A red means that the mutation of every adapting algorithm is affected.
  */
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -145,6 +147,49 @@ TEST_CASE("adaptGaussGroup: sigma self-adapts and stays within its min and max",
 }
 
 /******************************************************************************/
+TEST_CASE("adaptGaussGroupByStep: sigma follows the steps the values took", "[kernel]") {
+    Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
+    GaussConfig<double> cfg;
+    cfg.sigma_sigma = 0.1;
+    cfg.common_rate = 0.5;
+    cfg.min_sigma = 1e-3;
+    cfg.max_sigma = 10.;
+    cfg.mode = AdaptionMode::ALWAYS;
+
+    // The width after an adaption is the one the steps and the common deviate give
+    for(double const common : {-1., 0., 2.}) {
+        GaussState<double> st;
+        st.sigma = 0.1;
+        std::vector<double> v(4, 0.);
+        REQUIRE(adaptGaussGroupByStep(cfg, st, std::span<double>(v), common, gr) == 4);
+        double const width = 0.1 * std::exp(COMMON_STEP_SPREAD * common);
+        double mean_square = 0.;
+        for(double const x : v) {
+            CHECK(x != 0.);
+            mean_square += x * x / (width * width) / 4.;
+        }
+        CHECK(
+            std::log(st.sigma / 0.1) ==
+            Catch::Approx(
+                (0.5 * COMMON_STEP_SPREAD * common) + (4. * 0.1 * (mean_square - 1.) / 2.)
+            )
+        );
+    }
+
+    // A group whose values do not move follows the common factor alone, within the bounds of sigma
+    cfg.mode = AdaptionMode::WITH_PROBABILITY;
+    GaussState<double> still;
+    still.sigma = 0.1;
+    still.ad_prob = 0.;
+    std::vector<double> v(4, 0.);
+    CHECK(adaptGaussGroupByStep(cfg, still, std::span<double>(v), 1., gr) == 0);
+    CHECK(still.sigma == Catch::Approx(0.1 * std::exp(0.5 * COMMON_STEP_SPREAD)));
+    CHECK(adaptGaussGroupByStep(cfg, still, std::span<double>(v), 1e3, gr) == 0);
+    CHECK(still.sigma == cfg.max_sigma);
+}
+
+/******************************************************************************/
+
 TEST_CASE("adaptGaussGroup: ad_prob self-adapts and stays within its min and max", "[kernel]") {
     Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
     GaussConfig<double> cfg;

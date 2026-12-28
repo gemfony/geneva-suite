@@ -215,7 +215,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   used as written by every algorithm that self-adapts per group (EA under `SELF_ADAPT` and
   `SELF_ADAPT_SCALED`, a loaded algorithm, `GStandaloneAdaptor`). An automatic rate gets the
   number used before: the dimension-scaled rate under `SELF_ADAPT_SCALED` (`learning_rate_c` acts on
-  it only), 0.2 otherwise and on int32 groups; the start of a run states it. The derived default
+  it only), 0.2 otherwise and on int32 groups; the start of a run states it. Several Gauss groups with an
+  automatic rate no longer use such a number under `SELF_ADAPT_SCALED`: see the next entry. The derived default
   (`OA::defaultAdaptionConfig()`) and the rates of the adaption files shipped with the individuals,
   the quickstart and the examples are automatic, so a program that gives no rate searches as before. Under `ONE_FIFTH` /
   `CSA` a log line counts the given rates the global step width does not use, and a bi-Gauss group,
@@ -224,6 +225,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   overwrote them at every start; the mode is the EA's `step_control`), and
   `applyScaledSelfAdaptionRate(c)` takes the constant. *Migration:* a configuration file written
   earlier keeps its numbers, which now count as given; write `"auto"` for the former behaviour.
+- **The EA learns the step widths of several groups from the steps taken** (a behaviour change, under
+  `SELF_ADAPT_SCALED` with automatic rates and at least two Gauss groups). A width changes with the length
+  of the step a child really made, and all groups of a child share one random step factor; before, each
+  width changed at random by itself, and from about 20 parameters with own widths on the search no longer
+  converged. One group for all parameters and given rates search as before. *Migration:* none; for the
+  former rule, `GAdaptionConfig::applyScaledSelfAdaptionRate(1.)` writes its rates as given numbers.
 - **OA state removed from the individual.** The per-individual best-known-fitness and
   stall counters are gone (that bookkeeping lives only on the algorithm). The
   adaption-retry limits `max_unsuccessful_adaptions` / `max_retries_until_valid` **moved
