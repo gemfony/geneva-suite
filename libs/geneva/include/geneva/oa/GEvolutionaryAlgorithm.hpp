@@ -304,8 +304,13 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  *   \f]
  *   A log-normal change of each \f$\sigma_g\f$ by itself is hardly visible in the fitness once there are
  *   many groups: with the few parents of a comma selection the widths then walk at random and grow. Here a
- *   width changes with the length of the step the child really took, which is what the selection judged,
- *   and without selection it does not drift. (Ostermeier, Gawelczyk & Hansen 1994; Hansen,
+ *   width changes with the length of the step the child really took, which is what the selection judged.
+ *   Without selection the logarithm of a width does not drift along one line of descent. The arithmetic
+ *   mean of the parents' widths (@c recombine_sigma) lies above their geometric mean and so adds an
+ *   upward drift, which falls with \f$n\f$ and grows where a small adaption probability lets most values
+ *   stand still: \f$e^{\xi}\f$ also changes the width of a group none of whose values moved, and it does so
+ *   again in every sweep that is repeated because it changed no value of the child.
+ *   (Ostermeier, Gawelczyk & Hansen 1994; Hansen,
  *   Arnold & Auger 2015, Algorithm 3, with \f$|z|/E|z|-1\f$, the spread 1/3 and the damping
  *   \f$n\f$; the squared form is that of the separable strategy of Wierstra et al. 2014. The spread
  *   0.2 and the damping \f$n^{0.7}\f$ were measured: they learn different sensitivities faster.)

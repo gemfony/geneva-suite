@@ -344,8 +344,10 @@ inline constexpr double COMMON_STEP_SPREAD = 0.2;
  * deviate of a value, each value the adaption probability selects moves by sigma * exp(0.2 N) * z
  * (COMMON_STEP_SPREAD). Then sigma is multiplied by exp(common_rate * 0.2 N), and by
  * exp(min(1, m * sigma_sigma) * (mean(z^2) - 1) / 2) for the m values moved: a step longer than
- * expected widens it, a shorter one narrows it. Both exponents have the mean 0, so sigma does not
- * drift without selection. Of the values moved only those count for which sigma is due to adapt
+ * expected widens it, a shorter one narrows it. Both exponents have the mean 0, so without selection the
+ * logarithm of sigma does not drift from one call to the next. (An average over the sigmas of several
+ * individuals between the calls can add a drift.) A call that moves no value multiplies sigma by the
+ * common factor all the same. Of the values moved only those count for which sigma is due to adapt
  * (sigma_adaption_interval); the common factor acts in every call, whatever the interval. The bounds
  * of sigma hold for sigma, not for the width sigma * exp(0.2 N) of a step: that varies also where
  * min_sigma and max_sigma are equal. The adaption probability self-adapts as in adaptGaussGroup().
