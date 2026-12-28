@@ -61,7 +61,10 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
     SortingMode sorting_mode = SortingMode::MU_COMMA_NU_SINGLE; ///< The sorting scheme
     /// The step-size-control strategy (StepControl)
     StepControl step_control = StepControl::SELF_ADAPT_SCALED;
-    /// The constant c of an automatic rate under SELF_ADAPT_SCALED (c/n^0.7, or c/sqrt(2n))
+    /**
+     * The constant c of an automatic rate under SELF_ADAPT_SCALED (> 0): c/n for several Gauss
+     * groups; for a single one c/sqrt(2n), or c/sqrt(2 sqrt(n)) if it holds one value
+     */
     double learning_rate_c = 1.;
     bool recombine_sigma = true; ///< Whether the parents' sigmas are averaged into the children's
     /// The start temperature of the METROPOLIS_SINGLE replacement, in fitness units (> 0)
@@ -106,8 +109,9 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
                     "SELF_ADAPT: per-group sigma self-adaption, an automatic sigma_sigma is 0.2\n"
                     "SELF_ADAPT_SCALED: per-group sigma self-adaption, scaled with the number n\n"
                     "   of adapted values where sigma_sigma is automatic: several Gauss groups\n"
-                    "   learn their sigmas from the steps taken, with the rate c/n^0.7, a single\n"
-                    "   one has the rate c/sqrt(2n) [default]\n"
+                    "   learn their sigmas from the steps taken, with the rate c/n, a single\n"
+                    "   one has the rate c/sqrt(2n), or c/sqrt(2 sqrt(n)) if it holds one value\n"
+                    "   [default]\n"
                     "ONE_FIFTH: Rechenberg 1/5 success rule on a single global sigma\n"
                     "CSA: as ONE_FIFTH, but sigma follows a success rate accumulated over the\n"
                     "   iterations (not the path of the mean, as the CSA of sepcma does)\n"
@@ -118,7 +122,7 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
                     "learning_rate_c",
                     &S::learning_rate_c,
                     "The constant c of an automatic sigma_sigma under SELF_ADAPT_SCALED\n"
-                    "(c/n^0.7, for a single group c/sqrt(2n)), a given one does not use it"
+                    "(see step_control), greater than 0. A given sigma_sigma does not use it"
                 ),
                 setting(
                     "recombine_sigma",
@@ -297,18 +301,27 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  *   learn by the @b derandomized rule: with \f$N\f$ a normal deviate that all groups of a child share,
  *   \f$z_j\f$ one of each value and \f$m\f$ the number of values moved in group \f$g\f$,
  *   \f[
- *     x_j \leftarrow x_j + r\,\sigma_g\,e^{\xi} z_j,\quad \xi = 0.2\,N,
+ *     x_j \leftarrow x_j + r\,\sigma_g\,e^{\xi} z_j,\quad \xi = \tfrac{1}{3}N,
  *     \qquad
  *     \sigma_g \leftarrow \sigma_g\,\exp\!\Bigl(\frac{c\,\xi}{\sqrt{n}}
- *       + \min\bigl(1, \tfrac{m\,c}{n^{0.7}}\bigr)\,\frac{\overline{z^2}-1}{2}\Bigr).
+ *       + \min\bigl(1, \tfrac{m\,c}{n}\bigr)
+ *       \Bigl(\frac{\overline{|z|}}{\mathrm{E}|\mathcal{N}(0,1)|}-1\Bigr)\Bigr).
  *   \f]
  *   A log-normal change of each \f$\sigma_g\f$ by itself is hardly visible in the fitness once there are
  *   many groups: with the few parents of a comma selection the widths then walk at random and grow. Here a
- *   width changes with the length of the step the child really took, which is what the selection judged,
- *   and without selection it does not drift. (Ostermeier, Gawelczyk & Hansen 1994; Hansen,
- *   Arnold & Auger 2015, Algorithm 3, with \f$|z|/E|z|-1\f$, the spread 1/3 and the damping
- *   \f$n\f$; the squared form is that of the separable strategy of Wierstra et al. 2014. The spread
- *   0.2 and the damping \f$n^{0.7}\f$ were measured: they learn different sensitivities faster.)
+ *   width changes with the length of the step the child really took, which is what the selection judged.
+ *   Without selection the logarithm of a width does not drift along one line of descent. The arithmetic
+ *   mean of the parents' widths (@c recombine_sigma) lies above their geometric mean and so adds an
+ *   upward drift, which falls with \f$n\f$ and grows where a small adaption probability lets most values
+ *   stand still: \f$e^{\xi}\f$ also changes the width of a group none of whose values moved, and it does so
+ *   again in every sweep that is repeated because it changed no value of the child.
+ *   (Ostermeier, Gawelczyk & Hansen 1994; for groups of one value and \f$c=1\f$ the change of the
+ *   widths is that of Hansen, Arnold & Auger 2015, Algorithm 3. The publication has a width for each
+ *   value; the mean \f$\overline{|z|}\f$ over the values moved in a group, with the sum of their rates
+ *   up to 1, is Geneva's extension to a width that several values share.)
+ *   The factor \f$e^{\xi}\f$ acts in every adaption; a @c sigma_adaption_interval above 1 delays only the
+ *   part with \f$\overline{|z|}\f$. The bounds @c min_sigma and @c max_sigma hold for \f$\sigma_g\f$, not
+ *   for the width \f$\sigma_g\,e^{\xi}\f$ of a step. A given @c sigma_sigma of 0 keeps a \f$\sigma_g\f$ fixed.
  *   On a multimodal problem of up to about five parameters a given rate, which selects the log-normal
  *   rule, came closer to the global optimum in measurements (Rastrigin function); its widths vary more.
  *   A single such group, and a bi-Gauss group, keep the log-normal rule with the textbook rate
@@ -380,9 +393,7 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  * - A. Ostermeier, A. Gawelczyk, N. Hansen, "A Derandomized Approach to Self-Adaptation of Evolution
  *   Strategies", Evolutionary Computation 2(4):369-380, 1994 (sigma learns from the steps taken).
  * - N. Hansen, D. V. Arnold, A. Auger, "Evolution Strategies", in: Springer Handbook of Computational
- *   Intelligence, 2015 (the same rule in a survey).
- * - D. Wierstra, T. Schaul, T. Glasmachers, Y. Sun, J. Peters, J. Schmidhuber, "Natural Evolution
- *   Strategies", Journal of Machine Learning Research 15:949-980, 2014 (the squared form).
+ *   Intelligence, 2015 (the rule in the form used here).
  * - S. Kern, S. D. Mueller, N. Hansen, D. Buche, J. Ocenasek, P. Koumoutsakos, "Learning probability
  *   distributions in continuous evolutionary algorithms -- a comparative review", Natural Computing
  *   3(1):77-112, 2004 (success counted as \f$f(x) \le f(m)\f$).

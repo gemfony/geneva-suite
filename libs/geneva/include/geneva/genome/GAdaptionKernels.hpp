@@ -37,6 +37,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <numbers>
 #include <span>
 #include <string_view>
 
@@ -69,7 +70,7 @@ namespace Gem::Geneva::Genome {
 /** @brief Static, shared Gauss-adaption configuration for one group of parameters. */
 template <typename T>
 struct GaussConfig {
-    T sigma_sigma = T(0.8); ///< the self-adaption rate of sigma
+    T sigma_sigma = T(0.8); ///< the self-adaption rate of sigma (0: sigma stays fixed)
     /**
      * the share of the step factor common to all groups that sigma keeps (adaptGaussGroupByStep());
      * 0: sigma adapts itself log-normally (adaptGaussGroup())
@@ -154,7 +155,8 @@ void selfAdaptAdProb(
  * @brief Multiplies a width by a log-normal factor and keeps it within its bounds
  *
  * @param width The width; updated in place
- * @param rate The self-adaption rate (its magnitude is the standard deviation of the exponent)
+ * @param rate The self-adaption rate (its magnitude is the standard deviation of the exponent; 0: the
+ * width stays as it is)
  * @param lower The lower bound of the width
  * @param upper The upper bound of the width
  * @param at_least_one_ulp Whether a factor lost in the width's precision still moves it by one ULP
@@ -175,8 +177,9 @@ void selfAdaptWidth(
 ) {
     using n_param = Gem::Hap::GNormalDistributionT<T>::param_type;
     const T factor = std::exp(normal(gr, n_param(T(0.), std::abs(rate))));
-    width = at_least_one_ulp ? changedByAtLeastOneUlp(width, width * factor, factor < T(1.))
-                             : width * factor;
+    width = at_least_one_ulp and rate != T(0.)
+              ? changedByAtLeastOneUlp(width, width * factor, factor < T(1.))
+              : width * factor;
     Gem::Common::enforceRangeConstraint<T>(width, lower, upper, caller);
 }
 
@@ -329,22 +332,30 @@ std::size_t adaptGaussGroup(
 /******************************************************************************/
 /**
  * The spread of the logarithm of the step factor that all groups of an individual have in common
- * (adaptGaussGroupByStep())
+ * (adaptGaussGroupByStep()), as published (Hansen, Arnold and Auger 2015, Algorithm 3)
  */
-inline constexpr double COMMON_STEP_SPREAD = 0.2;
+inline constexpr double COMMON_STEP_SPREAD = 1. / 3.;
 
 /**
  * @brief Adapts one group of values sharing a single GaussState, whose sigma learns from the steps
  * taken instead of from a change of its own (derandomized self-adaption, Ostermeier, Gawelczyk and
- * Hansen 1994).
+ * Hansen 1994, in the form of Hansen, Arnold and Auger 2015, Algorithm 3).
  *
  * With N the deviate @p common, which all groups of the individual share, and z the standard normal
- * deviate of a value, each value the adaption probability selects moves by sigma * exp(0.2 N) * z
- * (COMMON_STEP_SPREAD). Then sigma is multiplied by exp(common_rate * 0.2 N), and by
- * exp(min(1, m * sigma_sigma) * (mean(z^2) - 1) / 2) for the m values moved: a step longer than
- * expected widens it, a shorter one narrows it. Both exponents have the mean 0, so sigma does not
- * drift without selection. Of the values moved only those count for which sigma is due to adapt
- * (sigma_adaption_interval). The adaption probability self-adapts as in adaptGaussGroup().
+ * deviate of a value, each value the adaption probability selects moves by sigma * exp(N/3) * z
+ * (COMMON_STEP_SPREAD). Then sigma is multiplied by exp(common_rate * N/3), and by
+ * exp(min(1, m * sigma_sigma) * (mean(|z|) / E|z| - 1)) for the m values moved: a step longer than
+ * expected widens it, a shorter one narrows it. Both exponents have the mean 0, so without selection the
+ * logarithm of sigma does not drift from one call to the next. (An average over the sigmas of several
+ * individuals between the calls can add a drift.) A call that moves no value multiplies sigma by the
+ * common factor all the same. Of the values moved only those count for which sigma is due to adapt
+ * (sigma_adaption_interval); the common factor acts in every call, whatever the interval. The bounds
+ * of sigma hold for sigma, not for the width sigma * exp(N/3) of a step: that varies also where
+ * min_sigma and max_sigma are equal. The adaption probability self-adapts as in adaptGaussGroup().
+ *
+ * The publication has one sigma per value. The mean over the values of a group, with the sum of their
+ * rates up to 1, is Geneva's extension to a sigma that several values share; for one value it is the
+ * published rule.
  *
  * @tparam T The adaption floating-point type (double for double parameters, float for float).
  * @param cfg The static, shared Gauss configuration of the group, with a common_rate
@@ -363,27 +374,29 @@ std::size_t adaptGaussGroupByStep(
     Gem::Hap::GRandomBase &gr
 ) {
     constexpr std::string_view CALLER = "adaptGaussGroupByStep()";
+    // E|z| = sqrt(2/pi) of a standard normal deviate z
+    constexpr T EXPECTED_LENGTH = std::numbers::sqrt2_v<T> * std::numbers::inv_sqrtpi_v<T>;
     Gem::Hap::GNormalDistributionT<T> normal;
     Gem::Hap::GBernoulliDistributionT bernoulli;
     Detail::selfAdaptAdProb(cfg, st.ad_prob, gr, CALLER);
 
     const T common_step = T(COMMON_STEP_SPREAD) * common;
     const T width = st.sigma * std::exp(common_step);
-    T excess(0.); // the sum of z^2 - 1
+    T excess(0.); // the sum of |z| / E|z| - 1
     T n_counted(0.);
     const std::size_t n_adapted =
         Detail::adaptSelected(cfg.mode, st.ad_prob, values, bernoulli, gr, [&](T &v) {
             const T z = normal(gr);
             v = Detail::changedByAtLeastOneUlp(v, v + (width * z), z < T(0.));
             if(Detail::widthsDue(cfg, st.counter, bernoulli, gr)) {
-                excess += (z * z) - T(1.);
+                excess += (std::abs(z) / EXPECTED_LENGTH) - T(1.);
                 n_counted += T(1.);
             }
         });
 
     // min(1, m * rate) * excess / m, without a division by 0
     const T weight = std::min(cfg.sigma_sigma, T(1.) / std::max(n_counted, T(1.)));
-    st.sigma *= std::exp((cfg.common_rate * common_step) + (weight * excess / T(2.)));
+    st.sigma *= std::exp((cfg.common_rate * common_step) + (weight * excess));
     Gem::Common::enforceRangeConstraint<T>(st.sigma, cfg.min_sigma, cfg.max_sigma, CALLER);
     return n_adapted;
 }

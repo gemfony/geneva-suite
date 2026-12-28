@@ -186,13 +186,13 @@ scaledSelfAdaptionRate(const GAdaptionConfig &cfg, double c, std::uint32_t len) 
 
 /**
  * @brief The automatic self-adaption rate of a Gauss group whose sigma learns from the steps taken
- * (Genome::adaptGaussGroupByStep()): c/n^0.7, n the adapted dimension
+ * (Genome::adaptGaussGroupByStep()): c/n, n the adapted dimension
  * @param cfg The configuration
  * @param c The constant
  * @return The rate
  */
 [[nodiscard]] inline double stepLearningRate(const GAdaptionConfig &cfg, double c) {
-    return c / std::pow(static_cast<double>(std::max<std::size_t>(adaptedDimension(cfg), 1)), 0.7);
+    return c / static_cast<double>(std::max<std::size_t>(adaptedDimension(cfg), 1));
 }
 
 namespace Detail {

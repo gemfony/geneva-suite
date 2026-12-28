@@ -38,6 +38,7 @@
  */
 
 #include <catch2/catch_approx.hpp>
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -46,7 +47,9 @@
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
+#include <numbers>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "geneva/genome/GAdaptionKernels.hpp"
@@ -147,6 +150,31 @@ TEST_CASE("adaptGaussGroup: sigma self-adapts and stays within its min and max",
 }
 
 /******************************************************************************/
+TEMPLATE_TEST_CASE("A sigma_sigma of 0 keeps sigma fixed", "[kernel]", float, double) {
+    // Guards against sigma moving by one ULP with each value that changes, upwards every time: a long
+    // run with float parameters then makes a width grow that is meant to stay.
+    Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
+    auto const fixed = []<typename T>(T sigma) {
+        GaussConfig<T> cfg;
+        cfg.mode = AdaptionMode::ALWAYS;
+        cfg.sigma_sigma = T(0.);
+        GaussState<T> st;
+        st.sigma = sigma;
+        return std::pair{cfg, st};
+    };
+
+    auto [cfg, st] = fixed(TestType(0.1));
+    std::vector<TestType> v(1000, TestType(0.));
+    CHECK(adaptGaussGroup(cfg, st, std::span<TestType>(v), gr) == v.size());
+    CHECK(st.sigma == TestType(0.1));
+
+    auto [cfg_int, st_int] = fixed(0.1);
+    std::vector<std::int32_t> n(1000, 0);
+    CHECK(adaptGaussIntGroup(cfg_int, st_int, std::span<std::int32_t>(n), 100, gr) == n.size());
+    CHECK(st_int.sigma == 0.1);
+}
+
+/******************************************************************************/
 TEST_CASE("adaptGaussGroupByStep: sigma follows the steps the values took", "[kernel]") {
     Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
     GaussConfig<double> cfg;
@@ -163,16 +191,14 @@ TEST_CASE("adaptGaussGroupByStep: sigma follows the steps the values took", "[ke
         std::vector<double> v(4, 0.);
         REQUIRE(adaptGaussGroupByStep(cfg, st, std::span<double>(v), common, gr) == 4);
         double const width = 0.1 * std::exp(COMMON_STEP_SPREAD * common);
-        double mean_square = 0.;
+        double mean_length = 0.; // in units of its expectation, sqrt(2/pi)
         for(double const x : v) {
             CHECK(x != 0.);
-            mean_square += x * x / (width * width) / 4.;
+            mean_length += std::abs(x) / width / std::sqrt(2. / std::numbers::pi) / 4.;
         }
         CHECK(
             std::log(st.sigma / 0.1) ==
-            Catch::Approx(
-                (0.5 * COMMON_STEP_SPREAD * common) + (4. * 0.1 * (mean_square - 1.) / 2.)
-            )
+            Catch::Approx((0.5 * COMMON_STEP_SPREAD * common) + (4. * 0.1 * (mean_length - 1.)))
         );
     }
 
@@ -186,6 +212,48 @@ TEST_CASE("adaptGaussGroupByStep: sigma follows the steps the values took", "[ke
     CHECK(still.sigma == Catch::Approx(0.1 * std::exp(0.5 * COMMON_STEP_SPREAD)));
     CHECK(adaptGaussGroupByStep(cfg, still, std::span<double>(v), 1e3, gr) == 0);
     CHECK(still.sigma == cfg.max_sigma);
+}
+
+/******************************************************************************/
+TEST_CASE(
+    "adaptGaussGroupByStep: the common factor waits for no interval and no bound of sigma",
+    "[kernel]"
+) {
+    Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
+    GaussConfig<double> cfg;
+    cfg.sigma_sigma = 0.1;
+    cfg.common_rate = 0.5;
+    cfg.min_sigma = 1e-3;
+    cfg.max_sigma = 10.;
+    cfg.mode = AdaptionMode::ALWAYS;
+    GaussState<double> st;
+    st.sigma = 0.1;
+    std::vector<double> v(20000, 0.);
+
+    // An interval of 0, and one that no run reaches: the lengths of the steps never count
+    double expected = st.sigma;
+    for(std::uint32_t const interval : {0U, std::numeric_limits<std::uint32_t>::max()}) {
+        cfg.sigma_adaption_interval = interval;
+        adaptGaussGroupByStep(cfg, st, std::span<double>(v), 1.5, gr);
+        expected *= std::exp(0.5 * COMMON_STEP_SPREAD * 1.5);
+        CHECK(st.sigma == Catch::Approx(expected));
+    }
+
+    // Between equal bounds sigma stays, and the steps still have the width sigma * exp(2/3)
+    cfg.min_sigma = 0.1;
+    cfg.max_sigma = 0.1;
+    st.sigma = 0.1;
+    std::ranges::fill(v, 0.);
+    adaptGaussGroupByStep(cfg, st, std::span<double>(v), 2., gr);
+    CHECK(st.sigma == 0.1);
+    double mean_square = 0.;
+    for(double const x : v) {
+        mean_square += x * x / static_cast<double>(v.size());
+    }
+    // The mean of 20000 squares scatters by 1 % of it
+    CHECK(
+        mean_square == Catch::Approx(0.01 * std::exp(2. * COMMON_STEP_SPREAD * 2.)).epsilon(0.08)
+    );
 }
 
 /******************************************************************************/
@@ -611,8 +679,8 @@ TEST_CASE(
     // N-th and the counter starts again. A red means that the widths adapt one adaption too early
     // or too late (an off-by-one in the trigger) or that the counter is not restarted. The Gauss
     // kernels change sigma by at least one ULP when it self-adapts, so "changed" is certain; the
-    // bi-Gauss kernel multiplies by exp(N(0, 0.1)), which is exactly 1 with a probability below
-    // 1e-15.
+    // bi-Gauss kernel multiplies by exp(N(0, 0.1)), and the one that learns from the steps by
+    // exp(0.1 * (|z| / E|z| - 1)), which is exactly 1 with a probability of about 1e-15.
     constexpr std::uint32_t THRESHOLD = 3;
     constexpr int CYCLES = 4;
     Gem::Hap::GRandomT<Gem::Hap::RandomSource::QUEUE> gr;
@@ -652,6 +720,27 @@ TEST_CASE(
             st,
             [&](GaussState<double> &s) {
                 CHECK(adaptGaussGroup<double>(cfg, s, std::span<double>(v), gr) == 1);
+            },
+            [](GaussState<double> const &s) { return std::vector<double>{s.sigma}; }
+        );
+    }
+
+    SECTION("adaptGaussGroupByStep: the part that follows the steps") {
+        GaussConfig<double> cfg;
+        cfg.mode = AdaptionMode::ALWAYS;
+        cfg.sigma_adaption_interval = THRESHOLD;
+        cfg.sigma_sigma = 0.1;
+        cfg.common_rate = 0.5;
+        cfg.min_sigma = 1e-6;
+        cfg.max_sigma = 1e6;
+        GaussState<double> st;
+        st.sigma = 0.5;
+        std::vector<double> v(1, 0.);
+        // With a common deviate of 0 the factor common to all groups is 1
+        check_trigger(
+            st,
+            [&](GaussState<double> &s) {
+                CHECK(adaptGaussGroupByStep(cfg, s, std::span<double>(v), 0., gr) == 1);
             },
             [](GaussState<double> const &s) { return std::vector<double>{s.sigma}; }
         );

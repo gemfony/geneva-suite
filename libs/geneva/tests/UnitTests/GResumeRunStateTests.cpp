@@ -257,6 +257,23 @@ protected:
     }
 };
 
+/** A constant function of two parameters */
+class GNoSlope : public Gem::Geneva::Genome::GGenomeT<GNoSlope> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ResumeTestsNoSlope";
+    GNoSlope() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(2, Gem::Geneva::Genome::Bounds{-5., 5.}).init(1.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {1.};
+    }
+};
+
 /** @brief The individual of the tests: a line fit, two floating point parameters */
 Individuals::GLineFitIndividual lineFit() {
     return Individuals::GLineFitIndividual({{0., 0.}, {1., 1.}, {2., 2.}});
@@ -1077,4 +1094,27 @@ TEST_CASE("optimize() after loadCheckpoint() goes on after its iteration", "[oa]
     check(std::type_identity<OA::GEvolutionaryAlgorithm>{});
     check(std::type_identity<OA::GNelderMead>{});
     check(std::type_identity<OA::GSwarmAlgorithm>{});
+}
+
+TEST_CASE("CGD goes on from a checkpoint loaded after a run that ended by itself", "[oa][resume]") {
+    // Guards against the end of the earlier run of the object, on a function without a slope, being
+    // taken for that of the run the checkpoint holds.
+    OA::GConjugateGradientDescent interrupted;
+    auto const cp = runToCheckpoint(interrupted); // iterations 0 to 3
+    REQUIRE(interrupted.iteration() == 4);
+
+    OA::GConjugateGradientDescent cgd;
+    cgd.settings().max_iterations = 100;
+    cgd.settings().max_stall_iterations = 0;
+    cgd.settings().report_interval = 0;
+    cgd.push_back(std::make_unique<GNoSlope>());
+    cgd.optimize();
+    REQUIRE(cgd.iteration() == 2);
+
+    cgd.loadCheckpoint(cp);
+    cgd.settings().max_iterations = 6;
+    cgd.optimize();
+    CHECK(cgd.startIteration() == 4);
+    CHECK(cgd.iteration() == 6);
+    CHECK(cgd.nEvaluations() > interrupted.nEvaluations());
 }

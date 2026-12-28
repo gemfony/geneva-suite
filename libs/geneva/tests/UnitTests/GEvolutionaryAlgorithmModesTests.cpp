@@ -1504,8 +1504,8 @@ TEST_CASE("an automatic sigma_sigma is the number each step control chooses", "[
         {OA::AUTOMATIC, OA::AUTOMATIC, OA::AUTOMATIC, OA::AUTOMATIC},
         OA::AUTOMATIC
     );
-    double const n = 7.;                          // the adapted floating-point values
-    double const by_step = 1. / std::pow(n, 0.7); // several automatic groups learn from the steps
+    double const n = 7.;           // the adapted floating-point values
+    double const by_step = 1. / n; // several automatic groups learn from the steps
     double const d = Gem::Geneva::DEFAULT_SIGMA_SIGMA;
     REQUIRE(d == 0.2);
 
@@ -1541,9 +1541,9 @@ TEST_CASE("given and automatic rates mix in one run", "[ea][oa]") {
     auto const cfg = rateConfig(src, {0.5, OA::AUTOMATIC, 0.9, OA::AUTOMATIC}, 0.7);
     auto const rates = usedRates(*eaWith(StepControl::SELF_ADAPT_SCALED), cfg);
     CHECK(rates[0] == 0.5);
-    CHECK(rates[1] == Catch::Approx(1. / std::pow(7., 0.7)));
+    CHECK(rates[1] == Catch::Approx(1. / 7.));
     CHECK(rates[2] == 0.9);
-    CHECK(rates[3] == Catch::Approx(1. / std::pow(7., 0.7)));
+    CHECK(rates[3] == Catch::Approx(1. / 7.));
     CHECK(rates[4] == 0.7);
 
     auto const one_value = rateConfig(src, {0.5, OA::AUTOMATIC, 0.9, 0.3}, 0.7);
@@ -1585,7 +1585,7 @@ TEST_CASE("the start of a run states the automatic rates and the unused given on
         REQUIRE(lines.size() == 1);
         CHECK(
             lines.front() ==
-            "Algorithm \"ea\": the automatic sigma_sigma is 0.2561 on 2 floating-point group(s) "
+            "Algorithm \"ea\": the automatic sigma_sigma is 0.1429 on 2 floating-point group(s) "
             "whose sigma learns from the steps taken and 0.2 on 1 int32 group(s) (step_control "
             "SELF_ADAPT_SCALED: learning_rate_c 1 over 7 adapted values). A number given in the "
             "adaption configuration is used as written.\n"

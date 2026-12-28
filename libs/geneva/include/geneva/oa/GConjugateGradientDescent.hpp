@@ -514,7 +514,11 @@ private:
     // run goes on as an uninterrupted one.
 
     settings_type settings_; ///< The settings of this algorithm
-    /// transient: whether no starting point could go on in the current iteration, set by each
+    /**
+     * transient: whether no starting point could go on in the current iteration, set by each. A run
+     * resumed from the final checkpoint of one that ended this way makes one iteration, which evaluates
+     * nothing, and ends again
+     */
     bool at_end_ = false;
     /**
      * transient: the best trials of the line searches of the current iteration, as many as an archive

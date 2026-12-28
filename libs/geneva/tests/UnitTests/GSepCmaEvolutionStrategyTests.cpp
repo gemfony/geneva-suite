@@ -421,12 +421,11 @@ public:
 protected:
     [[nodiscard]] std::vector<double> evaluate() const override {
         auto const x = this->template parameterValues<T>();
-        // Near the start: a sample that ran away gets no value
+        // A sample that ran away gets no value. The search widens x1 until it shows beside the last
+        // digit of x0, up to some 1e6; one that runs away passes 1e12.
         double const far = std::abs(static_cast<double>(x[0]));
-        return {
-            far < 1e21 && std::abs(x[1]) < T(1e6) ? far + std::abs(static_cast<double>(x[1]))
-                                                  : std::numeric_limits<double>::infinity()
-        };
+        double const other = std::abs(static_cast<double>(x[1]));
+        return {far < 1e21 && other < 1e12 ? far + other : std::numeric_limits<double>::infinity()};
     }
 };
 
