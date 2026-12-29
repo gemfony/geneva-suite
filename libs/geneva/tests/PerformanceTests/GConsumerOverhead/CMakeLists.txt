@@ -27,36 +27,11 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GConsumerOverhead )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GConsumerOverhead.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		# GFunctionIndividual is not in the geneva library; compiled in via its object library (before the
-		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
-		GFunctionIndividual-obj
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
-
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/tests/geneva/PerformanceTests/${EXECUTABLENAME}/config )
+GEM_ADD_PROGRAM(GConsumerOverhead LIBRARY geneva INDIVIDUALS GFunctionIndividual
+	INSTALL tests/geneva/PerformanceTests/GConsumerOverhead CONFIGS)
 
 # The registered run is the benchmark with its defaults: 100 individuals of a 100-dimensional
 # parabola, started at random values, until the stall criterion ends the run (2 to 3 s in Debug).
 # It fails when the run does not improve on the best of its random start, the one result without
 # which the measured overhead means nothing.
-ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva" TIMEOUT 300)
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-GEM_TEST_SIZE(${EXECUTABLENAME} M)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/geneva/PerformanceTests/${EXECUTABLENAME} )
+GEM_REGISTER_TEST(GConsumerOverhead LIBRARY geneva SIZE M)

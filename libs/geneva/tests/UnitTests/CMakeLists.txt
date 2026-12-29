@@ -27,109 +27,86 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GenevaStandardTests )
+# EXPORTS: the default consumer comes from Geneva's module "threads", and the tests count the consumers
+# it builds through a static of the consumer's class, which the module shares with the program only
+# then.
+GEM_ADD_PROGRAM(GenevaStandardTests LIBRARY geneva INSTALL tests/geneva/UnitTests EXPORTS
+	LIBRARIES Catch2::Catch2WithMain
+	INDIVIDUALS
+		GLineFitIndividual GNeuralNetworkIndividual GExternalEvaluatorIndividual
+		GFunctionIndividual GParetoBenchmarkIndividual GMetaOptimizerProgramIndividual
+		GTestIndividual1 GTestIndividual2 GTestIndividual3
+	SOURCES
+		GenevaStandardTests.cpp
+		GAlgorithmContractTests.cpp
+		GSearchDirectionTests.cpp
+		GStartIndividualsTests.cpp
+		GAlgorithmStressTests.cpp
+		GMetaStressTests.cpp
+		GAlgorithmSettingsTests.cpp
+		GLineSearchTests.cpp
+		GDescentBoundsTests.cpp
+		GDescentTrialsTests.cpp
+		GHesseErrorTests.cpp
+		GErrorEstimationTests.cpp
+		GAuxiliaryStoreTests.cpp
+		GAdaptionKernelTests.cpp
+		GGenomeTests.cpp
+		GGenomeBuilderTests.cpp
+		GParameterPropertyParserTests.cpp
+		GDelayIndividualTests.cpp
+		GOptimizerRefusalsTests.cpp
+		GOptimizerChainTests.cpp
+		GLayoutContainerTests.cpp
+		GGenomeProcessingTests.cpp
+		GNormalizedGenomeTests.cpp
+		GGenomePropertyTests.cpp
+		GOptimizationAlgorithmsTests.cpp
+		GStandardPSO2011Tests.cpp
+		GParameterScanGridTests.cpp
+		GResumeRunStateTests.cpp
+		GAntColonyOptimizationTests.cpp
+		GGeneralizedSimulatedAnnealingTests.cpp
+		GOABenchmark.cpp
+		GEvolutionaryAlgorithmModesTests.cpp
+		GAdaptionConfigTests.cpp
+		GSharedConsumerTests.cpp
+		GProgressPlotMonitorTests.cpp
+		GConstraintTests.cpp
+		GLateReturnIntegrationTests.cpp
+		GLostReturnTests.cpp
+		GContentDemandTests.cpp
+		GFaultInjectorTests.cpp
+		GNeuralNetworkDataTests.cpp
+		GNeuralNetworkIndividualTests.cpp
+		GPersonalityTraitsTests.cpp
+		GSepCmaEvolutionStrategyTests.cpp
+		GTestIndividualsTests.cpp
+		GIndividualSettingsTests.cpp
+		GBenchmarkFunctionsTests.cpp
+		GSettingDescriptionsTests.cpp
+		GExternalEvaluatorIndividualTests.cpp
+		GExternalPostOptimizerTests.cpp
+		GMetaOptimizerTests.cpp
+		GSelfRegistrationTests.cpp
+		GIndividualKitTests.cpp
+		GParetoTests.cpp
+		GPopulationToolsTests.cpp
+		GGlobalNamesTests.cpp)
 
-SET ( ${EXECUTABLENAME}_SRCS
-	GenevaStandardTests.cpp
-	GAlgorithmContractTests.cpp
-	GSearchDirectionTests.cpp
-	GStartIndividualsTests.cpp
-	GAlgorithmStressTests.cpp
-	GMetaStressTests.cpp
-	GAlgorithmSettingsTests.cpp
-	GLineSearchTests.cpp
-	GDescentBoundsTests.cpp
-	GDescentTrialsTests.cpp
-	GHesseErrorTests.cpp
-	GErrorEstimationTests.cpp
-	GAuxiliaryStoreTests.cpp
-	GAdaptionKernelTests.cpp
-	GGenomeTests.cpp
-	GGenomeBuilderTests.cpp
-	GParameterPropertyParserTests.cpp
-	GDelayIndividualTests.cpp
-	GOptimizerRefusalsTests.cpp
-	GOptimizerChainTests.cpp
-	GLayoutContainerTests.cpp
-	GGenomeProcessingTests.cpp
-	GNormalizedGenomeTests.cpp
-	GGenomePropertyTests.cpp
-	GOptimizationAlgorithmsTests.cpp
-	GStandardPSO2011Tests.cpp
-	GParameterScanGridTests.cpp
-	GResumeRunStateTests.cpp
-	GAntColonyOptimizationTests.cpp
-	GGeneralizedSimulatedAnnealingTests.cpp
-	GOABenchmark.cpp
-	GEvolutionaryAlgorithmModesTests.cpp
-	GAdaptionConfigTests.cpp
-	GSharedConsumerTests.cpp
-	GProgressPlotMonitorTests.cpp
-	GConstraintTests.cpp
-	GLateReturnIntegrationTests.cpp
-	GLostReturnTests.cpp
-	GContentDemandTests.cpp
-	GFaultInjectorTests.cpp
-	GNeuralNetworkDataTests.cpp
-	GNeuralNetworkIndividualTests.cpp
-	GPersonalityTraitsTests.cpp
-	GSepCmaEvolutionStrategyTests.cpp
-	GTestIndividualsTests.cpp
-	GIndividualSettingsTests.cpp
-	GBenchmarkFunctionsTests.cpp
-	GSettingDescriptionsTests.cpp
-	GExternalEvaluatorIndividualTests.cpp
-	GExternalPostOptimizerTests.cpp
-	GMetaOptimizerTests.cpp
-	GSelfRegistrationTests.cpp
-	GIndividualKitTests.cpp
-	GParetoTests.cpp
-	GPopulationToolsTests.cpp
-	GGlobalNamesTests.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-# Linked with exported symbols: the default consumer comes from Geneva's module "threads", and the tests
-# count the consumers it builds through a static of the consumer's class, which the module shares
-# with the program only then.
-SET_TARGET_PROPERTIES(${EXECUTABLENAME} PROPERTIES ENABLE_EXPORTS ON)
-
-SET(LIBRARIES_TO_LINK
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES}
-		Catch2::Catch2WithMain
-		# These individuals are not compiled into the geneva library; the tests construct and serialize
-		# them directly, so they link the individuals' object libraries (which carry their registration).
-		GLineFitIndividual-obj
-		GNeuralNetworkIndividual-obj
-		GExternalEvaluatorIndividual-obj
-		GFunctionIndividual-obj
-		GParetoBenchmarkIndividual-obj
-		GMetaOptimizerProgramIndividual-obj
-		# The test individuals (libs/geneva/tests/individuals)
-		GTestIndividual1-obj
-		GTestIndividual2-obj
-		GTestIndividual3-obj)
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
 # GLostReturnTests runs an algorithm over courtier's in-process transport (GInProcessPeer.hpp, a
 # header of courtier's tests)
-TARGET_INCLUDE_DIRECTORIES(${EXECUTABLENAME} PRIVATE ${PROJECT_SOURCE_DIR}/libs/courtier/tests/UnitTests)
+TARGET_INCLUDE_DIRECTORIES(GenevaStandardTests PRIVATE ${PROJECT_SOURCE_DIR}/libs/courtier/tests/UnitTests)
 
 # The batch path end to end: the evaluator program of courtier's tests evaluates the batches
-ADD_DEPENDENCIES(${EXECUTABLENAME} GBatchTestEvaluator)
-TARGET_COMPILE_DEFINITIONS(${EXECUTABLENAME} PRIVATE
+ADD_DEPENDENCIES(GenevaStandardTests GBatchTestEvaluator)
+TARGET_COMPILE_DEFINITIONS(GenevaStandardTests PRIVATE
 	GEM_BATCH_TEST_EVALUATOR="$<TARGET_FILE:GBatchTestEvaluator>")
 
 # The tests of the "mpi" options are compiled only when that consumer is built
 IF (GEM_MPI_CONSUMER_ENABLED)
-	TARGET_COMPILE_DEFINITIONS(${EXECUTABLENAME} PRIVATE GEM_BUILD_WITH_MPI_CONSUMER)
+	TARGET_COMPILE_DEFINITIONS(GenevaStandardTests PRIVATE GEM_BUILD_WITH_MPI_CONSUMER)
 ENDIF ()
-
 
 #
 # Deliberately broken modules, for the loader's negative paths. Each is a real shared object, built with
@@ -153,10 +130,10 @@ SET(GENEVA_BAD_MODULES
 
 FOREACH(_bad_module ${GENEVA_BAD_MODULES})
 	_geneva_add_individual_module(${_bad_module} badmodules/${_bad_module}.cpp)
-	ADD_DEPENDENCIES(${EXECUTABLENAME} ${_bad_module})
+	ADD_DEPENDENCIES(GenevaStandardTests ${_bad_module})
 ENDFOREACH()
 
-TARGET_COMPILE_DEFINITIONS(${EXECUTABLENAME} PRIVATE
+TARGET_COMPILE_DEFINITIONS(GenevaStandardTests PRIVATE
 	# The adaption files of Geneva's individuals: the tests run with the numbers shipped for them
 	"GENEVA_ADAPTION_DIR=\"${PROJECT_SOURCE_DIR}/libs/geneva/adaption\""
 	# The configuration files the tree ships (the generated reference): a test runs every algorithm
@@ -177,22 +154,6 @@ TARGET_COMPILE_DEFINITIONS(${EXECUTABLENAME} PRIVATE
 	# The compiler of this build: a test compiles the C++ header GNeuralNetworkIndividual writes for
 	# the trained network, as a user's program would.
 	"GENEVA_TEST_CXX_COMPILER=\"${CMAKE_CXX_COMPILER}\"")
-
-#
-# Every entry of this directory gets a TIMEOUT by its size, through GENEVA_UNIT_TEST_SIZE() below: a case
-# that can turn red only by hanging (a deadlock in a consumer, a pool or a lock) is ended and red at
-# that limit, not after CTest's default of 1500 s. Each limit lies several times above what an entry
-# of the size takes on a loaded host, so that only a hang reaches it: S 120 s, M 300 s, L 600 s,
-# XL 1800 s (a multiple of these in a ThreadSanitizer build, GemTestSize.cmake).
-#
-FUNCTION(GENEVA_UNIT_TEST_SIZE _test _size)
-	SET(_limit_S 120)
-	SET(_limit_M 300)
-	SET(_limit_L 600)
-	SET(_limit_XL 1800)
-	GEM_TEST_SIZE(${_test} ${_size})
-	SET_TESTS_PROPERTIES(${_test} PROPERTIES TIMEOUT ${_limit_${_size}})
-ENDFUNCTION()
 
 #
 # CTest registration: the binary is registered as SHARDS, not as one entry.
@@ -266,9 +227,8 @@ FOREACH(_i RANGE ${_last_shard_index})
 	LIST(GET GENEVA_STANDARD_TEST_SHARDS ${_name_index} _shard_name)
 	LIST(GET GENEVA_STANDARD_TEST_SHARDS ${_size_index} _shard_size)
 	LIST(GET GENEVA_STANDARD_TEST_SHARDS ${_spec_index} _shard_spec)
-	ADD_TEST(NAME ${EXECUTABLENAME}-${_shard_name} COMMAND ${EXECUTABLENAME} "${_shard_spec}")
-	SET_TESTS_PROPERTIES(${EXECUTABLENAME}-${_shard_name} PROPERTIES LABELS "geneva")
-	GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-${_shard_name} ${_shard_size})
+	GEM_REGISTER_TEST(GenevaStandardTests-${_shard_name} LIBRARY geneva SIZE ${_shard_size}
+		COMMAND GenevaStandardTests "${_shard_spec}")
 	LIST(APPEND GENEVA_STANDARD_TEST_SPECS "${_shard_spec}")
 ENDFOREACH()
 
@@ -277,51 +237,40 @@ ENDFOREACH()
 # An interrupted candidate is reported once, by the meta-EA, not by the pool it ran on.
 FOREACH(_stop_case IN ITEMS meta-stop-in-process meta-stop-meta-ea meta-stop-program
 		meta-stop-first optimizer-stop-unevaluated post-optimizer-stop)
-	ADD_TEST(NAME ${EXECUTABLENAME}-${_stop_case} COMMAND ${EXECUTABLENAME} "[.${_stop_case}]")
-	SET_TESTS_PROPERTIES(${EXECUTABLENAME}-${_stop_case} PROPERTIES LABELS "geneva"
-		FAIL_REGULAR_EXPRESSION "fire-and-forget task ended with an error")
-	GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-${_stop_case} S)
+	GEM_REGISTER_TEST(GenevaStandardTests-${_stop_case} LIBRARY geneva SIZE S
+		PROPERTIES FAIL_REGULAR_EXPRESSION "fire-and-forget task ended with an error"
+		COMMAND GenevaStandardTests "[.${_stop_case}]")
 ENDFOREACH()
 
 # The hard problems of the shards hard-..., many times as many of them, for a time before a release
 FOREACH(_hard_part IN ITEMS random-1 random-2 random-3 meta)
-	ADD_TEST(NAME ${EXECUTABLENAME}-hard-${_hard_part}-long COMMAND ${EXECUTABLENAME} "[hard-${_hard_part}]")
-	SET_TESTS_PROPERTIES(${EXECUTABLENAME}-hard-${_hard_part}-long PROPERTIES LABELS "geneva"
-		ENVIRONMENT "G_STRESS_RUNS=3000")
-	GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-hard-${_hard_part}-long XL)
+	GEM_REGISTER_TEST(GenevaStandardTests-hard-${_hard_part}-long LIBRARY geneva SIZE XL
+		PROPERTIES ENVIRONMENT "G_STRESS_RUNS=3000"
+		COMMAND GenevaStandardTests "[hard-${_hard_part}]")
 ENDFOREACH()
 
 # The case that needs a C locale with a decimal comma installed on the host: without one Catch2 skips
 # it and ends with 4, which CTest shows as "Not Run" rather than as a pass
-ADD_TEST(NAME ${EXECUTABLENAME}-meta-c-locale COMMAND ${EXECUTABLENAME} "[.meta-c-locale]")
-SET_TESTS_PROPERTIES(${EXECUTABLENAME}-meta-c-locale PROPERTIES LABELS "geneva" SKIP_RETURN_CODE 4)
-GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-meta-c-locale S)
+GEM_REGISTER_TEST(GenevaStandardTests-meta-c-locale LIBRARY geneva SIZE S
+	PROPERTIES SKIP_RETURN_CODE 4
+	COMMAND GenevaStandardTests "[.meta-c-locale]")
 
 # Two processes of the suite run the cases that write and read configuration files below the
 # temporary directory at the same time, ten rounds in a row, and both pass: every file a test writes
 # there lies in a path of its own process (processScratchPath()), so neither process removes,
 # overwrites or refuses a file of the other. Guards against two test runs on one host -- two shards,
 # two build trees, a run by hand beside ctest -- failing each other.
-ADD_TEST(NAME ${EXECUTABLENAME}-two-processes
+GEM_REGISTER_TEST(GenevaStandardTests-two-processes LIBRARY geneva SIZE S
 	COMMAND sh -c "for round in 1 2 3 4 5 6 7 8 9 10; do \"$0\" \"$1\" & first=$!; \"$0\" \"$1\"; second=$?; wait $first && [ $second -eq 0 ] || exit 1; done"
-		$<TARGET_FILE:${EXECUTABLENAME}> "[settings]")
-SET_TESTS_PROPERTIES(${EXECUTABLENAME}-two-processes PROPERTIES LABELS "geneva")
-GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-two-processes S)
+		$<TARGET_FILE:GenevaStandardTests> "[settings]")
 
 # The guard that keeps the sharding honest: it fails if any case is selected by no shard or by more
 # than one. Cheap -- it only lists test cases, it does not run them.
-ADD_TEST(
-	NAME ${EXECUTABLENAME}-shard-completeness
+GEM_REGISTER_TEST(GenevaStandardTests-shard-completeness LIBRARY geneva SIZE M
 	COMMAND ${CMAKE_COMMAND}
-		-DTEST_EXE=$<TARGET_FILE:${EXECUTABLENAME}>
+		-DTEST_EXE=$<TARGET_FILE:GenevaStandardTests>
 		"-DSPECS=${GENEVA_STANDARD_TEST_SPECS}"
-		-P ${CMAKE_CURRENT_SOURCE_DIR}/CheckShardCompleteness.cmake
-)
-SET_TESTS_PROPERTIES(${EXECUTABLENAME}-shard-completeness PROPERTIES LABELS "geneva")
-GENEVA_UNIT_TEST_SIZE(${EXECUTABLENAME}-shard-completeness M)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/geneva/UnitTests )
-
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/CheckShardCompleteness.cmake)
 
 #
 # Failed evaluations under the algorithms that need every value (max_failed_retries) and for the
@@ -329,168 +278,87 @@ INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/gen
 # ends early and hands its best on, never the process; each scenario runs as a subprocess, so that a
 # process that ended all the same is seen, and is decided by its output and its exit status.
 #
-ADD_EXECUTABLE(GFailedEvaluationExerciser GFailedEvaluationExerciser.cpp)
 # The default consumer comes from Geneva's module "threads" (see above)
-SET_TARGET_PROPERTIES(GFailedEvaluationExerciser PROPERTIES ENABLE_EXPORTS ON)
-TARGET_LINK_LIBRARIES(GFailedEvaluationExerciser ${GENEVA_LIBRARIES} ${Boost_LIBRARIES})
-INSTALL(TARGETS GFailedEvaluationExerciser DESTINATION ${INSTALL_PREFIX_DATA}/tests/geneva/UnitTests)
+GEM_ADD_PROGRAM(GFailedEvaluationExerciser LIBRARY geneva INSTALL tests/geneva/UnitTests EXPORTS)
+
+# GEM_FAILED_EVALUATION(<name> <options> <expected texts> [<refused texts>]): the exerciser with the
+# options must end with 0 within 60 s, and its output must contain every expected text and no refused
+# one (lists)
+FUNCTION(GEM_FAILED_EVALUATION _name _options _expect)
+	SET(_refuse)
+	IF(ARGC GREATER 3)
+		SET(_refuse "-DREFUSE=${ARGV3}")
+	ENDIF()
+	GEM_REGISTER_TEST(GFailedEvaluation_${_name} LIBRARY geneva SIZE S
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;${_options}"
+			-DEXPECT_EXIT=zero "-DEXPECT=${_expect}" "${_refuse}" -DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
+ENDFUNCTION()
 
 FOREACH(_algorithm nm cgd ps errors)
 	# A retried evaluation lets the run end normally: the exit code is checked as well as the text
-	ADD_TEST(NAME GFailedEvaluation_${_algorithm}_retried
-			COMMAND ${CMAKE_COMMAND}
-				"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=${_algorithm};--retries=1"
-				-DEXPECT_EXIT=zero "-DEXPECT=The run completed after one failed evaluation" -DLIMIT=60
-				-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
-	SET_TESTS_PROPERTIES(GFailedEvaluation_${_algorithm}_retried PROPERTIES LABELS "geneva")
-	GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_${_algorithm}_retried S)
+	GEM_FAILED_EVALUATION(${_algorithm}_retried "--algorithm=${_algorithm};--retries=1"
+		"The run completed after one failed evaluation")
 ENDFOREACH()
 FOREACH(_algorithm nm cgd errors)
-	ADD_TEST(NAME GFailedEvaluation_${_algorithm}_ends
-			COMMAND ${CMAKE_COMMAND}
-				"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=${_algorithm};--retries=0"
-				-DEXPECT_EXIT=zero "-DEXPECT=ends early in iteration 0;The run completed after one failed evaluation"
-				-DLIMIT=60
-				-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
-	SET_TESTS_PROPERTIES(GFailedEvaluation_${_algorithm}_ends PROPERTIES LABELS "geneva")
-	GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_${_algorithm}_ends S)
+	GEM_FAILED_EVALUATION(${_algorithm}_ends "--algorithm=${_algorithm};--retries=0"
+		"ends early in iteration 0;The run completed after one failed evaluation")
 ENDFOREACH()
 # A point of a scan whose evaluation failed is a logged gap of the scan: the scan goes on
-ADD_TEST(NAME GFailedEvaluation_ps_gap
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ps;--retries=0"
-			-DEXPECT_EXIT=zero "-DEXPECT=gap(s) in iteration;The run completed after one failed evaluation"
-			"-DREFUSE=ends early;have no result"
-			-DLIMIT=60
-			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GFailedEvaluation_ps_gap PROPERTIES LABELS "geneva")
-GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ps_gap S)
+GEM_FAILED_EVALUATION(ps_gap "--algorithm=ps;--retries=0"
+	"gap(s) in iteration;The run completed after one failed evaluation"
+	"ends early;have no result")
 
-ADD_TEST(NAME GFailedEvaluation_ea-parent_ends
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ea-parent"
-			-DEXPECT_EXIT=zero "-DEXPECT=may not be replaced by a copy;The run completed after one failed evaluation"
-			-DLIMIT=60
-			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GFailedEvaluation_ea-parent_ends PROPERTIES LABELS "geneva")
-GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-parent_ends S)
+GEM_FAILED_EVALUATION(ea-parent_ends "--algorithm=ea-parent"
+	"may not be replaced by a copy;The run completed after one failed evaluation")
 
 # Every evaluation fails the same way: the message is reported once with the number of items (not
 # once per item, each in a block of its own), and the algorithm
 # ends early -- never the process
-ADD_TEST(NAME GFailedEvaluation_ea-all_reported-once
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ea-all"
-			-DEXPECT_EXIT=zero
-			"-DEXPECT=work item(s) of a batch failed with:;No individual of the submission could be evaluated at all;ends early in iteration 0;The run returned without a result"
-			"-DREFUSE=A task of a bulk fork/join ended with an error"
-			-DLIMIT=60
-			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GFailedEvaluation_ea-all_reported-once PROPERTIES LABELS "geneva")
-GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-all_reported-once S)
+GEM_FAILED_EVALUATION(ea-all_reported-once "--algorithm=ea-all"
+	"work item(s) of a batch failed with:;No individual of the submission could be evaluated at all;ends early in iteration 0;The run returned without a result"
+	"A task of a bulk fork/join ended with an error")
 
 # An evaluation an algorithm submits in its finalize() that cannot be evaluated in full ends that work,
 # and the run completes
-ADD_TEST(NAME GFailedEvaluation_final-work-fails
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=final-work-fails"
-			-DEXPECT_EXIT=zero
-			"-DEXPECT=The final work of the algorithm;The run completed after one failed evaluation"
-			-DLIMIT=60
-			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GFailedEvaluation_final-work-fails PROPERTIES LABELS "geneva")
-GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_final-work-fails S)
+GEM_FAILED_EVALUATION(final-work-fails "--algorithm=final-work-fails"
+	"The final work of the algorithm;The run completed after one failed evaluation")
 # A stop request that ends evaluations of an iteration is a halt: the iteration is dropped, the
 # final checkpoint holds the state before it, and a run resumed from it goes on
-ADD_TEST(NAME GFailedEvaluation_cgd-stop
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=cgd-stop"
-			-DEXPECT_EXIT=zero
-			"-DEXPECT=the iteration is dropped;the final checkpoint was written;the resumed run continued"
-			-DLIMIT=60
-			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GFailedEvaluation_cgd-stop PROPERTIES LABELS "geneva")
-GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_cgd-stop S)
+GEM_FAILED_EVALUATION(cgd-stop "--algorithm=cgd-stop"
+	"the iteration is dropped;the final checkpoint was written;the resumed run continued")
 # A population algorithm whose evaluations a stop request ends fills the open slots, completes the
 # iteration and writes its final checkpoint; a run resumed from it goes on. Writing checkpoints does
 # not copy the algorithm before every iteration.
-ADD_TEST(NAME GFailedEvaluation_ea-stop
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ea-stop"
-			-DEXPECT_EXIT=zero
-			"-DEXPECT=ended at a halt criterion;the final checkpoint was written;the resumed run continued"
-			"-DREFUSE=the iteration is dropped"
-			-DLIMIT=60
-			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GFailedEvaluation_ea-stop PROPERTIES LABELS "geneva")
-GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-stop S)
+GEM_FAILED_EVALUATION(ea-stop "--algorithm=ea-stop"
+	"ended at a halt criterion;the final checkpoint was written;the resumed run continued"
+	"the iteration is dropped")
 # A scan whose batch a stop request ends drops the batch (a halt makes no gaps); a run resumed from
 # its final checkpoint evaluates every point that remains
-ADD_TEST(NAME GFailedEvaluation_ps-stop
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ps-stop"
-			-DEXPECT_EXIT=zero
-			"-DEXPECT=the iteration is dropped;the resumed scan evaluated 6 points"
-			-DLIMIT=60
-			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GFailedEvaluation_ps-stop PROPERTIES LABELS "geneva")
-GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ps-stop S)
+GEM_FAILED_EVALUATION(ps-stop "--algorithm=ps-stop"
+	"the iteration is dropped;the resumed scan evaluated 6 points")
 # A stop request that ends the evaluation of a parent is a halt: no early end, and on_unresolved
 # END_RUN does not end the run
-ADD_TEST(NAME GFailedEvaluation_ea-stop-parent
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ea-stop-parent"
-			-DEXPECT_EXIT=zero
-			"-DEXPECT=the run halted without an early end"
-			"-DREFUSE=on_unresolved END_RUN;ends early"
-			-DLIMIT=60
-			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GFailedEvaluation_ea-stop-parent PROPERTIES LABELS "geneva")
-GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-stop-parent S)
+GEM_FAILED_EVALUATION(ea-stop-parent "--algorithm=ea-stop-parent"
+	"the run halted without an early end"
+	"on_unresolved END_RUN;ends early")
 # A stop request that ends an evaluation of a Nelder-Mead without checkpoints is a halt: the run ends
 # with what was evaluated, without an early end
-ADD_TEST(NAME GFailedEvaluation_nm-stop
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=nm-stop"
-			-DEXPECT_EXIT=zero
-			"-DEXPECT=it ends with what was evaluated;the run halted without an early end"
-			"-DREFUSE=ends early"
-			-DLIMIT=60
-			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GFailedEvaluation_nm-stop PROPERTIES LABELS "geneva")
-GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_nm-stop S)
+GEM_FAILED_EVALUATION(nm-stop "--algorithm=nm-stop"
+	"it ends with what was evaluated;the run halted without an early end"
+	"ends early")
 # A stop request that ends the one child of an EA's iteration leaves nothing of the submission: the
 # parent's copy fills the slot, and the run halts after the iteration, without an early end
-ADD_TEST(NAME GFailedEvaluation_ea-stop-child
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=ea-stop-child"
-			-DEXPECT_EXIT=zero
-			"-DEXPECT=ended at a halt criterion;1 of 1 individuals have no result;the run halted without an early end"
-			"-DREFUSE=ends early;No individual of the submission"
-			-DLIMIT=60
-			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GFailedEvaluation_ea-stop-child PROPERTIES LABELS "geneva")
-GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_ea-stop-child S)
+GEM_FAILED_EVALUATION(ea-stop-child "--algorithm=ea-stop-child"
+	"ended at a halt criterion;1 of 1 individuals have no result;the run halted without an early end"
+	"ends early;No individual of the submission")
 # An algorithm of a chain that ends early is recorded in GOptimizer's result and final report
-ADD_TEST(NAME GFailedEvaluation_chain
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=chain"
-			-DEXPECT_EXIT=zero
-			"-DEXPECT=algorithm(s) of its chain ended early;the result records the early end of cgd"
-			-DLIMIT=60
-			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GFailedEvaluation_chain PROPERTIES LABELS "geneva")
-GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_chain S)
+GEM_FAILED_EVALUATION(chain "--algorithm=chain"
+	"algorithm(s) of its chain ended early;the result records the early end of cgd")
 # A probe of the error estimation without a result ends it early, without an estimate
-ADD_TEST(NAME GFailedEvaluation_errors-probe-fails
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GFailedEvaluationExerciser>;--algorithm=errors-probe-fails"
-			-DEXPECT_EXIT=zero
-			"-DEXPECT=ends early in iteration 0;the estimate is not made;The run completed after one failed evaluation"
-			-DLIMIT=60
-			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GFailedEvaluation_errors-probe-fails PROPERTIES LABELS "geneva")
-GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_errors-probe-fails S)
+GEM_FAILED_EVALUATION(errors-probe-fails "--algorithm=errors-probe-fails"
+	"ends early in iteration 0;the estimate is not made;The run completed after one failed evaluation")
 
 #
 # Where the random numbers come from (the key gpu_random_numbers and --gpu_random_numbers), by the role
@@ -498,16 +366,14 @@ GENEVA_UNIT_TEST_SIZE(GFailedEvaluation_errors-probe-fails S)
 # case that needs a GPU source is registered only where hap has the CUDA backend and this host has a
 # CUDA device.
 #
-ADD_EXECUTABLE(GGpuRandomNumbersTests GGpuRandomNumbersTests.cpp)
-TARGET_LINK_LIBRARIES(GGpuRandomNumbersTests ${GENEVA_LIBRARIES} ${Boost_LIBRARIES} Catch2::Catch2WithMain)
+GEM_ADD_PROGRAM(GGpuRandomNumbersTests LIBRARY geneva LIBRARIES Catch2::Catch2WithMain)
 SET(_gpu_random_cases option-parsed submitter-default client-stays-on-cpu)
 IF(GEM_USE_CUDA_RNG_ENABLED AND GEM_CUDA_DEVICE_FOUND)
 	LIST(APPEND _gpu_random_cases submitter-chooses-gpu)
 ENDIF()
 FOREACH(_case ${_gpu_random_cases})
-	ADD_TEST(NAME GGpuRandomNumbers_${_case} COMMAND GGpuRandomNumbersTests "[${_case}]")
-	SET_TESTS_PROPERTIES(GGpuRandomNumbers_${_case} PROPERTIES LABELS "geneva")
-	GENEVA_UNIT_TEST_SIZE(GGpuRandomNumbers_${_case} S)
+	GEM_REGISTER_TEST(GGpuRandomNumbers_${_case} LIBRARY geneva SIZE S
+		COMMAND GGpuRandomNumbersTests "[${_case}]")
 ENDFOREACH()
 
 #
@@ -516,23 +382,18 @@ ENDFOREACH()
 # failure of its own, so it runs under a shell that keeps its output and drops the signal; the
 # expression alone decides.
 #
-ADD_EXECUTABLE(GDuplicateClassNameExerciser GDuplicateClassNameExerciser.cpp)
-TARGET_LINK_LIBRARIES(GDuplicateClassNameExerciser ${GENEVA_LIBRARIES} ${Boost_LIBRARIES})
-ADD_TEST(NAME GDuplicateClassNameRefused
-		COMMAND sh -c "\"$0\" 2>&1 || true" $<TARGET_FILE:GDuplicateClassNameExerciser>)
-SET_TESTS_PROPERTIES(GDuplicateClassNameRefused PROPERTIES LABELS "geneva"
-		PASS_REGULAR_EXPRESSION "First::GTwinProblem and [^ ]*Second::GTwinProblem are both registered under the tag \"GTwinProblem\".*give one of the two classes another class_name")
-GENEVA_UNIT_TEST_SIZE(GDuplicateClassNameRefused S)
+GEM_ADD_PROGRAM(GDuplicateClassNameExerciser LIBRARY geneva)
+GEM_REGISTER_TEST(GDuplicateClassNameRefused LIBRARY geneva SIZE S
+	PROPERTIES PASS_REGULAR_EXPRESSION "First::GTwinProblem and [^ ]*Second::GTwinProblem are both registered under the tag \"GTwinProblem\".*give one of the two classes another class_name"
+	COMMAND sh -c "\"$0\" 2>&1 || true" $<TARGET_FILE:GDuplicateClassNameExerciser>)
 
 #
 # The first error message a user sees, for typical mistakes in a problem class, in main(), on the
 # command line and in a configuration file: each entry runs the quick start with one mistake
 # (GUserMistakeExerciser <mistake> [options]) and passes when the output names the cause and the fix.
 #
-ADD_EXECUTABLE(GUserMistakeExerciser GUserMistakeExerciser.cpp)
 # The default consumer comes from Geneva's module "threads" (see above)
-SET_TARGET_PROPERTIES(GUserMistakeExerciser PROPERTIES ENABLE_EXPORTS ON)
-TARGET_LINK_LIBRARIES(GUserMistakeExerciser ${GENEVA_LIBRARIES} ${Boost_LIBRARIES})
+GEM_ADD_PROGRAM(GUserMistakeExerciser LIBRARY geneva EXPORTS)
 
 # GEM_USER_MISTAKE(<name> <mistake> <expected texts> [options...]): the exerciser with the mistake and
 # the options, in a working directory of its own (its configuration files), must end with the exit
@@ -540,14 +401,11 @@ TARGET_LINK_LIBRARIES(GUserMistakeExerciser ${GENEVA_LIBRARIES} ${Boost_LIBRARIE
 FUNCTION(GEM_USER_MISTAKE _name _mistake _expect)
 	SET(_workdir ${CMAKE_CURRENT_BINARY_DIR}/user-mistakes/${_name})
 	FILE(MAKE_DIRECTORY ${_workdir})
-	ADD_TEST(NAME GUserMistake_${_name}
+	GEM_REGISTER_TEST(GUserMistake_${_name} LIBRARY geneva SIZE S WORKING_DIRECTORY ${_workdir}
 		COMMAND ${CMAKE_COMMAND}
 			"-DCOMMAND=$<TARGET_FILE:GUserMistakeExerciser>;${_mistake};${ARGN}"
 			-DEXPECT_EXIT=1 "-DEXPECT=${_expect}" "-DREFUSE=terminate called" -DLIMIT=60
-			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
-		WORKING_DIRECTORY ${_workdir})
-	SET_TESTS_PROPERTIES(GUserMistake_${_name} PROPERTIES LABELS "geneva")
-	GENEVA_UNIT_TEST_SIZE(GUserMistake_${_name} S)
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
 ENDFUNCTION()
 
 # Mistakes in the problem class and in main()
@@ -600,20 +458,14 @@ GEM_USER_MISTAKE(MalformedConfigFile none
 	"./config/GOptimizer.json could not be read or applied;incomplete JSON;remove it to have it written anew")
 
 #
-# Take care of other particularities of this test
-#
-
-#
 # The options --start_individual and --best_individual of a run (GStartIndividualExerciser
 # <scenario>): a start individual is evaluated anew, a run without a result leaves no best file of
 # an earlier run, a start individual of another class is refused, one not used gets a warning; both
 # options may name one file, a run in which every evaluation fails ends regularly, and a best file
 # that cannot be written is refused before the first evaluation
 #
-ADD_EXECUTABLE(GStartIndividualExerciser GStartIndividualExerciser.cpp)
 # The default consumer comes from Geneva's module "threads" (see above)
-SET_TARGET_PROPERTIES(GStartIndividualExerciser PROPERTIES ENABLE_EXPORTS ON)
-TARGET_LINK_LIBRARIES(GStartIndividualExerciser ${GENEVA_LIBRARIES} ${Boost_LIBRARIES})
+GEM_ADD_PROGRAM(GStartIndividualExerciser LIBRARY geneva EXPORTS)
 FOREACH(_case
 		"stored-fitness|zero|the best individual has the fitness of its parameters"
 		"stale-best|zero|the run without a result left no best individual"
@@ -629,14 +481,12 @@ FOREACH(_case
 	LIST(GET _case 2 _expect)
 	SET(_workdir ${CMAKE_CURRENT_BINARY_DIR}/start-individual/${_scenario})
 	FILE(MAKE_DIRECTORY ${_workdir})
-	ADD_TEST(NAME GStartIndividual_${_scenario}
+	GEM_REGISTER_TEST(GStartIndividual_${_scenario} LIBRARY geneva SIZE S
+		WORKING_DIRECTORY ${_workdir}
 		COMMAND ${CMAKE_COMMAND}
 			"-DCOMMAND=$<TARGET_FILE:GStartIndividualExerciser>;${_scenario}"
 			-DEXPECT_EXIT=${_exit} "-DEXPECT=${_expect}" -DLIMIT=60
-			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
-		WORKING_DIRECTORY ${_workdir})
-	SET_TESTS_PROPERTIES(GStartIndividual_${_scenario} PROPERTIES LABELS "geneva")
-	GENEVA_UNIT_TEST_SIZE(GStartIndividual_${_scenario} S)
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
 ENDFOREACH()
 
 #
@@ -645,22 +495,19 @@ ENDFOREACH()
 # own (libs/courtier/docprograms/runServerAndClients.sh); every individual is shifted by the
 # program, and the server holds the shifted individuals with the fitness of their parameters
 #
-ADD_EXECUTABLE(GExternalPostOptimizerNetworkExerciser GExternalPostOptimizerNetworkExerciser.cpp)
 # The consumers come from Geneva's modules (see above)
-SET_TARGET_PROPERTIES(GExternalPostOptimizerNetworkExerciser PROPERTIES ENABLE_EXPORTS ON)
-TARGET_LINK_LIBRARIES(GExternalPostOptimizerNetworkExerciser ${GENEVA_LIBRARIES} ${Boost_LIBRARIES})
+GEM_ADD_PROGRAM(GExternalPostOptimizerNetworkExerciser LIBRARY geneva EXPORTS)
 SET(_workdir ${CMAKE_CURRENT_BINARY_DIR}/external-post-optimizer-network)
 FILE(WRITE ${_workdir}/ea-one-iteration.json
 	"{ \"max_iterations\": { \"value\": 1 }, \"population\": { \"size\": { \"value\": 4 } } }\n")
-ADD_TEST(NAME GExternalPostOptimizer_websocket
+GEM_REGISTER_TEST(GExternalPostOptimizer_websocket LIBRARY geneva SIZE M
+	WORKING_DIRECTORY ${_workdir}
+	PROPERTIES PROCESSORS 3
 	COMMAND ${CMAKE_COMMAND}
 		"-DCOMMAND=${PROJECT_SOURCE_DIR}/libs/courtier/docprograms/runServerAndClients.sh;$<TARGET_FILE:GExternalPostOptimizerNetworkExerciser>;websocket;2;-;-a;ea(settings=${_workdir}/ea-one-iteration.json)"
 		-DEXPECT_EXIT=zero
 		"-DEXPECT=every best individual the server holds carries the change of the external program"
 		-DLIMIT=200
-		-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
-	WORKING_DIRECTORY ${_workdir})
-SET_TESTS_PROPERTIES(GExternalPostOptimizer_websocket PROPERTIES LABELS "geneva" PROCESSORS 3)
-GENEVA_UNIT_TEST_SIZE(GExternalPostOptimizer_websocket M)
+		-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
 
 GEM_AGGREGATE_TARGET( "tests-geneva-unit" )

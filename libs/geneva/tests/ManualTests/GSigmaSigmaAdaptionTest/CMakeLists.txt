@@ -27,28 +27,9 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GSigmaSigmaAdaptionTest )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GSigmaSigmaAdaptionTest.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
+GEM_ADD_PROGRAM(GSigmaSigmaAdaptionTest LIBRARY geneva
+	INSTALL tests/geneva/ManualTests/GSigmaSigmaAdaptionTest)
 
 # The registered run draws the multipliers of sigma through the library's Gauss kernel and fails when
 # their logarithms do not have the mean 0 and the spread sigma_sigma (GSigmaSigmaAdaptionTest.cpp).
-ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva" TIMEOUT 120)
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/geneva/ManualTests/${EXECUTABLENAME} )
+GEM_REGISTER_TEST(GSigmaSigmaAdaptionTest LIBRARY geneva SIZE S)

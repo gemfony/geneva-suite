@@ -27,33 +27,9 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GCommandContainerSerialization )
-
-SET ( ${EXECUTABLENAME}_SRCS
-    GCommandContainerSerialization.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		# GFunctionIndividual is not in the geneva library; compiled in via its object library (before the
-		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
-		GFunctionIndividual-obj
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
-
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/tests/geneva/ManualTests/${EXECUTABLENAME}/config )
+GEM_ADD_PROGRAM(GCommandContainerSerialization LIBRARY geneva INDIVIDUALS GFunctionIndividual
+	INSTALL tests/geneva/ManualTests/GCommandContainerSerialization CONFIGS)
 
 # The registered run round-trips 5000 command containers with a random individual each, before and
 # after processing it, and fails when a payload is lost or comes back different (about a second).
-ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva" TIMEOUT 300)
-GEM_TEST_SIZE(${EXECUTABLENAME} M)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/geneva/ManualTests/${EXECUTABLENAME} )
+GEM_REGISTER_TEST(GCommandContainerSerialization LIBRARY geneva SIZE M)
