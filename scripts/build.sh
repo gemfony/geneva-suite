@@ -68,7 +68,7 @@ for arg in "$@"; do
 			echo -e "                      --clean is omitted but the directory is already configured,"
 			echo -e "                      the script prompts before reconfiguring."
 			echo -e "  --build             Build the project after configuration using all available"
-			echo -e "                      cores (make -j\$(nproc)). If the build directory is already"
+			echo -e "                      cores (cmake --build). If the build directory is already"
 			echo -e "                      configured and no .gcfg file or --clean is given, cmake is"
 			echo -e "                      skipped and only the build step is run."
 			echo -e "  --dryrun            Print the full cmake command that would be executed,"
@@ -193,14 +193,22 @@ if [ "${CLEAN}" = "1" ]; then
 fi
 
 ####################################################################
-# Build-only shortcut: --build requested, directory already configured,
-# no --clean and no explicit config file — skip cmake, go straight to make.
-if [ "${BUILD}" = "1" ] && [ "${CLEAN}" = "0" ] && [ -z "${CONFIGFILE}" ] \
-		&& [ -e "${GEM_BUILDROOT}/CMakeCache.txt" ]; then
+# Helper: builds the build directory on all cores with the cmake $1, after saying $2
+_build() {
 	_NCORES=$(nproc 2>/dev/null || echo 1)
-	echo -e "\nBuild directory already configured. Running: make -C ${GEM_BUILDROOT} -j${_NCORES}\n"
+	echo -e "\n${2} $1 --build ${GEM_BUILDROOT} -j ${_NCORES}\n"
 	echo -e "---------------------------------------------------------------------\n"
-	make -C "${GEM_BUILDROOT}" -j"${_NCORES}"
+	"$1" --build "${GEM_BUILDROOT}" -j "${_NCORES}"
+}
+
+####################################################################
+# Build-only shortcut: --build requested, directory already configured,
+# no --clean, no explicit config file and nothing only to be printed or written -- only the build step,
+# with the cmake that configured it.
+if [ "${BUILD}${CLEAN}${DRYRUN}${GENERATE_PRESET}${PRINT_PRESET}" = "10000" ] && [ -z "${CONFIGFILE}" ] \
+		&& [ -e "${GEM_BUILDROOT}/CMakeCache.txt" ]; then
+	_build "$(sed -n 's/^CMAKE_COMMAND:INTERNAL=//p' "${GEM_BUILDROOT}/CMakeCache.txt")" \
+		"Build directory already configured. Running:"
 	exit $?
 fi
 
@@ -264,24 +272,66 @@ else
 fi
 
 ####################################################################
+# The settings as CMake knows them, each named once: <CMake variable>|<type>|<setting of the .gcfg>.
+# From this table follow the check of a setting's value, the presets and the -D arguments of the cmake
+# call. The types are those of CMake's cache, and TRISTATE, a STRING that is auto, on or off (0 and 1 are
+# accepted as well, CMake maps them). A "?" behind the type: a setting left empty is not passed on.
+SETTINGS=(
+	"CMAKE_INSTALL_PREFIX|PATH|INSTALLDIR"
+	"CMAKE_VERBOSE_MAKEFILE|BOOL|VERBOSEMAKEFILE"
+	"CMAKE_BUILD_TYPE|STRING|BUILDMODE"
+	"GEM_BUILD_TESTS|BOOL|BUILDTESTCODE"
+	"GEM_BUILD_EXAMPLES|BOOL|BUILDEXAMPLES"
+	"GEM_BUILD_BENCHMARKS|BOOL|BUILDBENCHMARKS"
+	"GEM_BUILD_WITH_MPI_CONSUMER|TRISTATE|BUILDMPICONSUMER"
+	"GEM_BUILD_WITH_CUDA_BACKEND|TRISTATE|BUILDCUDABACKEND"
+	"GEM_BUILD_WITH_MQTT_CONSUMER|BOOL|BUILDMQTTCONSUMER"
+	"GEM_USE_CUDA_RNG|TRISTATE|USECUDARNG"
+	"BOOST_ROOT|PATH?|BOOSTROOT"
+	"MPI_HOME|PATH?|MPIROOT"
+	"GEM_SKIP_CUDA|BOOL|SKIPALLCUDA"
+	"GEM_FORCE_CUDA|BOOL|FORCECUDA"
+	"HAP_RANDOM_SOURCE|STRING|RANDOMSOURCE"
+	"GEM_BUILD_WITH_COVERAGE|BOOL|WITHCOVERAGE"
+	"GEM_BUILD_FUZZ_TESTS|BOOL|WITHFUZZTESTS"
+	"GEM_SANITIZER|STRING|SANITIZER"
+	"GEM_STDLIB|STRING|STDLIB"
+	"CMAKE_CUDA_COMPILER|FILEPATH?|CUDA_NVCC"
+	"CUDAToolkit_ROOT|PATH?|CUDA_ROOT"
+	"GEM_CLANG_FORMAT|FILEPATH?|CLANG_FORMAT"
+	"GEM_CLANG_TIDY|FILEPATH?|CLANG_TIDY"
+	"GEM_SECOND_CMAKE|FILEPATH?|SECOND_CMAKE"
+	"CMAKE_C_COMPILER|STRING?|_C_COMPILER"      # from COMPILER, below
+	"CMAKE_CXX_COMPILER|STRING?|_CXX_COMPILER"
+	"CMAKE_CXX_FLAGS|STRING?|CXXEXTRAFLAGS"
+	# The linker flags reach programs, shared libraries and loadable modules alike
+	"CMAKE_EXE_LINKER_FLAGS|STRING?|LINKEREXTRAFLAGS"
+	"CMAKE_SHARED_LINKER_FLAGS|STRING?|LINKEREXTRAFLAGS"
+	"CMAKE_MODULE_LINKER_FLAGS|STRING?|LINKEREXTRAFLAGS"
+)
+
+# _for_each_setting <function>: calls it with the CMake variable, the type and the value of every setting
+# that is passed on
+_for_each_setting() {
+	for _entry in "${SETTINGS[@]}"; do
+		IFS='|' read -r _name _type _setting <<< "${_entry}"
+		[ -z "${!_setting}" ] && [ "${_type}" != "${_type%\?}" ] && continue
+		_type="${_type%\?}"
+		"$1" "${_name}" "${_type/TRISTATE/STRING}" "${!_setting}"
+	done
+}
+
+####################################################################
 # Validate variables
 
-_check_bool() {
-	if [ ! "${2}" = "0" ] && [ ! "${2}" = "1" ]; then
-		echo -e "\nError: Variable ${1} must be 0 or 1. Got '${2}'\nLeaving...\n"
-		exit 1
-	fi
-}
-
-# The two CUDA opt-ins (USECUDARNG, BUILDCUDABACKEND) and the MPI consumer (BUILDMPICONSUMER) are tri-state:
-# auto|on|off.
-# 0|1 are accepted as well (and forwarded as-is; CMake maps them).
-_check_tristate() {
-	case "${2}" in
-		auto|on|off|0|1) ;;
-		*) echo -e "\nError: Variable ${1} must be auto|on|off (or legacy 0|1). Got '${2}'\nLeaving...\n"; exit 1 ;;
+for _entry in "${SETTINGS[@]}"; do
+	IFS='|' read -r _name _type _setting <<< "${_entry}"
+	case "${_type}:${!_setting}" in
+		BOOL:0|BOOL:1|TRISTATE:auto|TRISTATE:on|TRISTATE:off|TRISTATE:0|TRISTATE:1) ;;
+		BOOL:*) echo -e "\nError: Variable ${_setting} must be 0 or 1. Got '${!_setting}'\nLeaving...\n"; exit 1 ;;
+		TRISTATE:*) echo -e "\nError: Variable ${_setting} must be auto|on|off (or 0|1). Got '${!_setting}'\nLeaving...\n"; exit 1 ;;
 	esac
-}
+done
 
 if [ "${PRINT_PRESET}${DRYRUN}" = "00" ] && [ ! -x "${CMAKE}" ]; then
 	echo -e "\nError: Could not find cmake executable '${CMAKE}'"
@@ -299,19 +349,6 @@ case "${BUILDMODE}" in
 	Release|Debug|RelWithDebInfo|MinSizeRel) ;;
 	*) echo -e "\nError: Invalid build mode '${BUILDMODE}'. Leaving...\n"; exit 1 ;;
 esac
-
-_check_bool BUILDTESTCODE    "${BUILDTESTCODE}"
-_check_bool BUILDEXAMPLES    "${BUILDEXAMPLES}"
-_check_bool BUILDBENCHMARKS  "${BUILDBENCHMARKS}"
-_check_bool VERBOSEMAKEFILE  "${VERBOSEMAKEFILE}"
-_check_tristate BUILDMPICONSUMER "${BUILDMPICONSUMER}"
-_check_tristate USECUDARNG       "${USECUDARNG}"
-_check_tristate BUILDCUDABACKEND "${BUILDCUDABACKEND}"
-_check_bool BUILDMQTTCONSUMER "${BUILDMQTTCONSUMER}"
-_check_bool SKIPALLCUDA      "${SKIPALLCUDA}"
-_check_bool FORCECUDA        "${FORCECUDA}"
-_check_bool WITHCOVERAGE     "${WITHCOVERAGE}"
-_check_bool WITHFUZZTESTS    "${WITHFUZZTESTS}"
 
 case "${RANDOMSOURCE}" in
 	queue|local) ;;
@@ -332,12 +369,13 @@ if [ "${SANITIZER}" != "none" ]; then
 	USECUDARNG="off"
 	BUILDMPICONSUMER="off"
 	BUILDCUDABACKEND="off"
-	CUDA_NVCC=""
-	CUDA_ROOT=""
 fi
 
-# Validate CUDA path: if set, the file must exist and be executable.
-if [ -n "${CUDA_NVCC}" ] && [ ! -x "${CUDA_NVCC}" ]; then
+# Validate CUDA path: if set, the file must exist and be executable. Without CUDA neither path is passed on.
+if [ "${SKIPALLCUDA}" = "1" ]; then
+	CUDA_NVCC=""
+	CUDA_ROOT=""
+elif [ -n "${CUDA_NVCC}" ] && [ ! -x "${CUDA_NVCC}" ]; then
 	echo -e "\nWarning: CUDA_NVCC='${CUDA_NVCC}' is set but is not an executable — ignoring."
 	CUDA_NVCC=""
 	CUDA_ROOT=""
@@ -345,28 +383,26 @@ fi
 
 # The compilers COMPILER names; their paths are resolved for cmake, a preset names them as they are
 # (CMake looks a name up in the PATH), so that a generated preset holds no path of one machine.
-_C_NAME=""
-_CXX_NAME=""
+_C_COMPILER=""
+_CXX_COMPILER=""
 case "${COMPILER}" in
-	clang) _C_NAME="clang"; _CXX_NAME="clang++" ;;
-	gcc)   _C_NAME="gcc";   _CXX_NAME="g++" ;;
+	clang) _C_COMPILER="clang"; _CXX_COMPILER="clang++" ;;
+	gcc)   _C_COMPILER="gcc";   _CXX_COMPILER="g++" ;;
 	""|auto) : ;; # Let CMake choose the system default compiler
 	*)
 		echo -e "\nError: COMPILER must be 'clang', 'gcc', or '' (auto). Got '${COMPILER}'. Leaving...\n"
 		exit 1
 		;;
 esac
-_C_COMPILER=""
-_CXX_COMPILER=""
-if [ -n "${_C_NAME}" ] && [ "${PRINT_PRESET}${GENERATE_PRESET}" = "00" ]; then
-	_C_COMPILER="$(command -v "${_C_NAME}" 2>/dev/null)"
-	_CXX_COMPILER="$(command -v "${_CXX_NAME}" 2>/dev/null)"
-	if [ "${DRYRUN}" = "1" ]; then
-		_C_COMPILER="${_C_COMPILER:-${_C_NAME}}"; _CXX_COMPILER="${_CXX_COMPILER:-${_CXX_NAME}}"
-	elif [ -z "${_C_COMPILER}" ] || [ -z "${_CXX_COMPILER}" ]; then
-		echo -e "\nError: COMPILER=${COMPILER} but ${_C_NAME}/${_CXX_NAME} not found in PATH. Leaving...\n"
+if [ -n "${_C_COMPILER}" ] && [ "${PRINT_PRESET}${GENERATE_PRESET}" = "00" ]; then
+	_C_PATH="$(command -v "${_C_COMPILER}" 2>/dev/null)"
+	_CXX_PATH="$(command -v "${_CXX_COMPILER}" 2>/dev/null)"
+	if [ "${DRYRUN}" = "0" ] && { [ -z "${_C_PATH}" ] || [ -z "${_CXX_PATH}" ]; }; then
+		echo -e "\nError: COMPILER=${COMPILER} but ${_C_COMPILER}/${_CXX_COMPILER} not found in PATH. Leaving...\n"
 		exit 1
 	fi
+	_C_COMPILER="${_C_PATH:-${_C_COMPILER}}"
+	_CXX_COMPILER="${_CXX_PATH:-${_CXX_COMPILER}}"
 fi
 
 ####################################################################
@@ -386,9 +422,11 @@ fi
 # copied to the project root for CLion or VS Code. Both exit without running cmake.
 
 _preset_add() {
+	_value="${3//\\/\\\\}" # a backslash and a quote as JSON writes them
+	_value="${_value//\"/\\\"}"
 	[ -n "${_PRESET_VARS}" ] && _PRESET_VARS="${_PRESET_VARS},"
 	_PRESET_VARS="${_PRESET_VARS}
-$(printf '        %-34s { "type": %-11s "value": "%s" }' "\"${1}\":" "\"${2}\"," "${3}")"
+$(printf '        %-34s { "type": %-11s "value": "%s" }' "\"${1}\":" "\"${2}\"," "${_value}")"
 }
 
 # _print_preset <name> <display name> <description> <binary dir>
@@ -401,41 +439,10 @@ _print_preset() {
 		exit 1
 	fi
 	_PRESET_VARS=""
-	_preset_add "CMAKE_INSTALL_PREFIX"         "PATH"   "${INSTALLDIR}"
-	_preset_add "CMAKE_VERBOSE_MAKEFILE"       "BOOL"   "${VERBOSEMAKEFILE}"
-	_preset_add "CMAKE_BUILD_TYPE"             "STRING" "${BUILDMODE}"
-	_preset_add "GEM_BUILD_TESTS"              "BOOL"   "${BUILDTESTCODE}"
-	_preset_add "GEM_BUILD_EXAMPLES"           "BOOL"   "${BUILDEXAMPLES}"
-	_preset_add "GEM_BUILD_BENCHMARKS"         "BOOL"   "${BUILDBENCHMARKS}"
-	_preset_add "GEM_BUILD_WITH_MPI_CONSUMER"  "STRING" "${BUILDMPICONSUMER}"
-	_preset_add "GEM_BUILD_WITH_CUDA_BACKEND"  "STRING" "${BUILDCUDABACKEND}"
-	_preset_add "GEM_BUILD_WITH_MQTT_CONSUMER" "BOOL"   "${BUILDMQTTCONSUMER}"
-	_preset_add "GEM_USE_CUDA_RNG"             "STRING" "${USECUDARNG}"
-	[ -n "${BOOSTROOT}" ] && _preset_add "BOOST_ROOT" "PATH" "${BOOSTROOT}"
-	[ -n "${MPIROOT}" ] && _preset_add "MPI_HOME" "PATH" "${MPIROOT}"
-	_preset_add "GEM_SKIP_CUDA"                "BOOL"   "${SKIPALLCUDA}"
-	_preset_add "GEM_FORCE_CUDA"               "BOOL"   "${FORCECUDA}"
-	_preset_add "HAP_RANDOM_SOURCE"            "STRING" "${RANDOMSOURCE}"
-	_preset_add "GEM_BUILD_WITH_COVERAGE"      "BOOL"   "${WITHCOVERAGE}"
-	_preset_add "GEM_BUILD_FUZZ_TESTS"         "BOOL"   "${WITHFUZZTESTS}"
-	_preset_add "GEM_SANITIZER"                "STRING" "${SANITIZER}"
-	_preset_add "GEM_STDLIB"                   "STRING" "${STDLIB}"
-	[ -n "${CUDA_NVCC}" ] && [ "${SKIPALLCUDA}" = "0" ] && _preset_add "CMAKE_CUDA_COMPILER" "FILEPATH" "${CUDA_NVCC}"
-	[ -n "${CUDA_ROOT}" ] && [ "${SKIPALLCUDA}" = "0" ] && _preset_add "CUDAToolkit_ROOT"   "PATH"     "${CUDA_ROOT}"
-	[ -n "${CLANG_FORMAT}" ]     && _preset_add "GEM_CLANG_FORMAT"       "FILEPATH" "${CLANG_FORMAT}"
-	[ -n "${CLANG_TIDY}" ]       && _preset_add "GEM_CLANG_TIDY"         "FILEPATH" "${CLANG_TIDY}"
-	[ -n "${SECOND_CMAKE}" ]     && _preset_add "GEM_SECOND_CMAKE"       "FILEPATH" "${SECOND_CMAKE}"
-	[ -n "${_C_NAME}" ]          && _preset_add "CMAKE_C_COMPILER"       "STRING"   "${_C_NAME}"
-	[ -n "${_CXX_NAME}" ]        && _preset_add "CMAKE_CXX_COMPILER"     "STRING"   "${_CXX_NAME}"
-	[ -n "${CXXEXTRAFLAGS}" ]    && _preset_add "CMAKE_CXX_FLAGS"        "STRING"   "${CXXEXTRAFLAGS}"
-	if [ -n "${LINKEREXTRAFLAGS}" ]; then
-		for _kind in EXE SHARED MODULE; do
-			_preset_add "CMAKE_${_kind}_LINKER_FLAGS" "STRING" "${LINKEREXTRAFLAGS}"
-		done
-	fi
+	_for_each_setting _preset_add
 	cat <<ENDOFPRESET
 {
-  "version": 3,
+  "version": 10,
   "cmakeMinimumRequired": { ${_CMAKE_MIN}, "patch": 0 },
   "configurePresets": [
     {
@@ -489,45 +496,8 @@ fi
 # Build the cmake argument list.  Using an array avoids word-splitting
 # problems with paths or flags that contain spaces.
 cmake_args=()
-[ -n "${BOOSTROOT}" ] && cmake_args+=("-DBOOST_ROOT=${BOOSTROOT}")
-cmake_args+=(
-	"-DCMAKE_BUILD_TYPE=${BUILDMODE}"
-	"-DGEM_BUILD_TESTS=${BUILDTESTCODE}"
-	"-DGEM_BUILD_EXAMPLES=${BUILDEXAMPLES}"
-	"-DGEM_BUILD_BENCHMARKS=${BUILDBENCHMARKS}"
-	"-DCMAKE_VERBOSE_MAKEFILE=${VERBOSEMAKEFILE}"
-	"-DCMAKE_INSTALL_PREFIX=${INSTALLDIR}"
-	"-DGEM_BUILD_WITH_MPI_CONSUMER=${BUILDMPICONSUMER}"
-	"-DGEM_BUILD_WITH_CUDA_BACKEND=${BUILDCUDABACKEND}"
-	"-DGEM_BUILD_WITH_MQTT_CONSUMER=${BUILDMQTTCONSUMER}"
-	"-DGEM_USE_CUDA_RNG=${USECUDARNG}"
-	"-DGEM_SKIP_CUDA=${SKIPALLCUDA}"
-	"-DGEM_FORCE_CUDA=${FORCECUDA}"
-	"-DHAP_RANDOM_SOURCE=${RANDOMSOURCE}"
-	"-DGEM_BUILD_WITH_COVERAGE=${WITHCOVERAGE}"
-	"-DGEM_BUILD_FUZZ_TESTS=${WITHFUZZTESTS}"
-	"-DGEM_SANITIZER=${SANITIZER}"
-	"-DGEM_STDLIB=${STDLIB}"
-)
-[ -n "${MPIROOT}" ]          && cmake_args+=("-DMPI_HOME=${MPIROOT}")
-[ -n "${CLANG_FORMAT}" ]     && cmake_args+=("-DGEM_CLANG_FORMAT=${CLANG_FORMAT}")
-[ -n "${CLANG_TIDY}" ]       && cmake_args+=("-DGEM_CLANG_TIDY=${CLANG_TIDY}")
-[ -n "${SECOND_CMAKE}" ]     && cmake_args+=("-DGEM_SECOND_CMAKE=${SECOND_CMAKE}")
-if [ -n "${CUDA_NVCC}" ] && [ "${SKIPALLCUDA}" = "0" ]; then
-	cmake_args+=("-DCMAKE_CUDA_COMPILER=${CUDA_NVCC}")
-	if [ -n "${CUDA_ROOT}" ] && [ -d "${CUDA_ROOT}" ]; then
-		cmake_args+=("-DCUDAToolkit_ROOT=${CUDA_ROOT}")
-	fi
-fi
-[ -n "${_C_COMPILER}" ]      && cmake_args+=("-DCMAKE_C_COMPILER=${_C_COMPILER}")
-[ -n "${_CXX_COMPILER}" ]    && cmake_args+=("-DCMAKE_CXX_COMPILER=${_CXX_COMPILER}")
-[ -n "${CXXEXTRAFLAGS}" ]    && cmake_args+=("-DCMAKE_CXX_FLAGS=${CXXEXTRAFLAGS}")
-# The linker flags reach programs, shared libraries and loadable modules alike
-if [ -n "${LINKEREXTRAFLAGS}" ]; then
-	for _kind in EXE SHARED MODULE; do
-		cmake_args+=("-DCMAKE_${_kind}_LINKER_FLAGS=${LINKEREXTRAFLAGS}")
-	done
-fi
+_argument_add() { cmake_args+=("-D${1}=${3}"); }
+_for_each_setting _argument_add
 if [ -n "${CMAKEEXTRAFLAGS}" ]; then
 	# CMAKEEXTRAFLAGS holds multiple tokens — intentional word splitting
 	read -ra _extra_flags <<< "${CMAKEEXTRAFLAGS}"
@@ -542,17 +512,13 @@ if [ "${DRYRUN}" = "1" ]; then
 	echo -e "Dry run: cmake was NOT executed. Copy the command above into your"
 	echo -e "IDE (e.g. JetBrains CLion) as the CMake options / command line.\n"
 	if [ "${BUILD}" = "1" ]; then
-		_NCORES=$(nproc 2>/dev/null || echo 1)
-		echo -e "Build step that would follow: make -j${_NCORES}\n"
+		echo -e "Build step that would follow: ${CMAKE} --build ${GEM_BUILDROOT}\n"
 	fi
 else
 	if "${CMAKE}" -S "${PROJECTROOT}" -B "${GEM_BUILDROOT}" "${cmake_args[@]}"; then
 		echo -e "\n---------------------------------------------------------------------"
 		if [ "${BUILD}" = "1" ]; then
-			_NCORES=$(nproc 2>/dev/null || echo 1)
-			echo -e "\nConfiguration complete. Building with: make -C ${GEM_BUILDROOT} -j${_NCORES}\n"
-			echo -e "---------------------------------------------------------------------\n"
-			make -C "${GEM_BUILDROOT}" -j"${_NCORES}"
+			_build "${CMAKE}" "Configuration complete. Building with:"
 		else
 			echo -e "\nYou may now build and install Geneva in the usual way:"
 			echo -e "make\t\t# Use '-jn', where 'n' is the number of cores in your system"

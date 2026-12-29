@@ -106,7 +106,7 @@ BUILD_RED=$RED
 if [ "$RED" != 0 ]; then
 	step ctest 1 "not run: tests of a tree that is red or did not build prove nothing"
 else
-	(cd "$B" && "$CTEST" -j "$JOBS" "$@") > "$LOG/ctest.log" 2>&1
+	"$CTEST" --test-dir "$B" -j "$JOBS" "$@" > "$LOG/ctest.log" 2>&1
 	S=$?
 	R=$(grep -cE 'ERROR: (Address|Leak)Sanitizer|WARNING: ThreadSanitizer|runtime error:' \
 		"$B/Testing/Temporary/LastTest.log" 2>/dev/null)
@@ -130,7 +130,7 @@ if [ "${GEM_GATE_TESTS_ONLY:-0}" = 1 ]; then
 	echo "tidy: skipped -- GEM_GATE_TESTS_ONLY=1, a gate of this tree has just checked it"
 elif [ "$BUILD_RED" != 0 ]; then
 	step tidy 1 "not run: the tree is red or did not build"
-elif ! (cd "$B" && "$CTEST" -N -R '^TidyClean$' | grep -q 'TidyClean$'); then
+elif ! "$CTEST" --test-dir "$B" -N -R '^TidyClean$' | grep -q 'TidyClean$'; then
 	echo "tidy: skipped -- the test TidyClean is not registered (configure says why)"
 elif ! BASE=$(git -C "$HOME_DIR" merge-base HEAD develop 2>/dev/null \
 		|| git -C "$HOME_DIR" merge-base HEAD origin/develop 2>/dev/null); then

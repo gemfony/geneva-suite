@@ -113,6 +113,12 @@ Optional:
  - pkg-config, for programs that use an installed Geneva without CMake (see
    "Consuming Geneva from your own project" below); the tests of the installed
    package check its files when configure finds it.
+ - For work on Geneva itself: Doxygen, Python 3, and clang-format 23 and
+   clang-tidy 23 with run-clang-tidy (newer than Ubuntu 26.10's; from
+   https://apt.llvm.org, named by CLANG_FORMAT and CLANG_TIDY in
+   genevaConfig.gcfg). The tests that check the documentation, the names, the
+   layout and the lint of the sources need them; where one is missing,
+   configure says which tests are not registered.
  - A plotting viewer -- ROOT (http://root.cern), gnuplot, matplotlib or octave --
    to render the plot scripts that some examples emit. None of these is required to
    run Geneva or to produce the scripts, only to view them.
@@ -245,7 +251,7 @@ Useful script options:
   --clean             return the build directory to a pristine state before
                       configuring
   --build             compile immediately after configuring, using all cores
-                      (make -j$(nproc))
+                      (cmake --build)
   --dryrun            print the exact cmake command that would be run, without
                       running it (handy for inspection or for an IDE)
   --generate-preset   write a CMakeUserPresets.json encoding the .gcfg settings,

@@ -27,7 +27,7 @@
 #
 ################################################################################
 #
-# Driver of the target "coverage" (GEM_BUILD_WITH_COVERAGE, top-level CMakeLists.txt): runs the
+# Driver of the target "coverage" (GEM_BUILD_WITH_COVERAGE, GemInstrumentation.cmake): runs the
 # test suite without the XL tests in an instrumented build, merges the raw profiles and reports the
 # line coverage of each library below libs/ (its include/ and src/ trees). Writes below
 # <build>/coverage/:

@@ -60,16 +60,7 @@ IF(CMAKE_SCRIPT_MODE_FILE)
 	RETURN()
 ENDIF()
 
-# Collects into <out> the targets defined in <dir> and in the directories below it
-FUNCTION(_gem_link_closure_targets dir out)
-	GET_PROPERTY(_targets DIRECTORY "${dir}" PROPERTY BUILDSYSTEM_TARGETS)
-	GET_PROPERTY(_subdirs DIRECTORY "${dir}" PROPERTY SUBDIRECTORIES)
-	FOREACH(_sub IN LISTS _subdirs)
-		_gem_link_closure_targets("${_sub}" _below)
-		LIST(APPEND _targets ${_below})
-	ENDFOREACH()
-	SET(${out} ${_targets} PARENT_SCOPE)
-ENDFUNCTION()
+INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemCollectTargets.cmake)
 
 FUNCTION(gem_check_link_closure test_name)
 	CMAKE_PARSE_ARGUMENTS(PARSE_ARGV 1 arg "" "LIBRARY" "DIRECTORIES")
@@ -87,7 +78,7 @@ FUNCTION(gem_check_link_closure test_name)
 	FOREACH(_dir IN LISTS arg_DIRECTORIES)
 		SET(_full "${CMAKE_CURRENT_SOURCE_DIR}/${_dir}")
 		IF(_full IN_LIST _added)
-			_gem_link_closure_targets("${_full}" _found)
+			GEM_COLLECT_TARGETS(_found "${_full}")
 			LIST(APPEND _targets ${_found})
 		ENDIF()
 	ENDFOREACH()
@@ -140,12 +131,7 @@ FUNCTION(gem_check_link_closure test_name)
 			"${arg_DIRECTORIES} -- the walk is broken")
 	ENDIF()
 	LIST(JOIN _violations "|" _violations_text)
-	ADD_TEST(
-		NAME ${test_name}
-		COMMAND ${CMAKE_COMMAND} "-DTEST_NAME=${test_name}" "-DCHECKED=${_checked}"
-			"-DFORBID=${_forbid}" "-DVIOLATIONS=${_violations_text}"
-			-P ${CMAKE_CURRENT_FUNCTION_LIST_FILE}
-	)
-	SET_TESTS_PROPERTIES(${test_name} PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(${test_name} S)
+	GEM_ADD_CONVENTION_TEST(${test_name} SCRIPT GemLinkClosure.cmake SIZE S
+		ARGS "-DTEST_NAME=${test_name}" "-DCHECKED=${_checked}"
+			"-DFORBID=${_forbid}" "-DVIOLATIONS=${_violations_text}")
 ENDFUNCTION()

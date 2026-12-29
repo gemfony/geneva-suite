@@ -1,15 +1,22 @@
-This folder contains the CMake modules and scripts of the Geneva build: the
-shared functionality of the build (CommonGemBuild.cmake and the modules it
-includes), the declaration of the programs of the tree and their tests
-(GemPrograms.cmake), the table of the libraries and their layers, from which
-the declaration of a library and of its documentation and every list of the
-libraries follow (GemLibraries.cmake), the pkg-config files
-(GemPkgConfig.cmake), the helpers of the test suite (the Check*.cmake drivers,
-the registration of tests that start MPI jobs with GemMpiTest.cmake and its
-runner GemRunMpiTest.sh, of tests that a mistake does not compile with
-GemCompileFailTest.cmake and its runner GemRunCompileFail.cmake, the size
-labels, the best-of-N runs), and the templates of what an installation
-carries. Each file says at its top what it is for.
+This folder contains the CMake modules and scripts of the Geneva build. Each
+file says at its top what it is for.
+
+- The subjects of the build, which the top-level CMakeLists.txt includes in the
+  order that matters: the switches (GemOptions.cmake), coverage, sanitizers and
+  fuzz tests (GemInstrumentation.cmake), GemCuda.cmake, GemMpi.cmake, the
+  version and the commit (GemVersion.cmake), GemInstallLayout.cmake,
+  CommonGemBuild.cmake (compiler, Boost and the modules with the functions
+  below) and, after the libraries, GemPackage.cmake and
+  GemConventionTests.cmake.
+- The table of the libraries and their layers, from which the declaration of a
+  library and of its documentation and every list of the libraries follow
+  (GemLibraries.cmake), and the pkg-config files (GemPkgConfig.cmake).
+- The declaration of the programs of the tree and their tests: GemPrograms.cmake;
+  for tests that start MPI jobs GemMpiTest.cmake with its runner GemRunMpiTest.sh,
+  for a mistake that must not compile GemCompileFailTest.cmake with its runner
+  GemRunCompileFail.cmake; the size labels, the best-of-N runs.
+- The drivers of the tests of the whole tree, Check*.cmake.
+- The templates of what an installation carries.
 
 What an installation carries from here:
 
@@ -17,7 +24,7 @@ What an installation carries from here:
   with its version file), which carries its own helpers next to it:
   GenevaIndividualModule.cmake, GemConfigMaterialization.cmake,
   GemRunQuiet.cmake, GemProgramStamp.cmake and GemCommit.cmake (the install
-  rule is in the top-level CMakeLists.txt).
+  rule is in GemPackage.cmake).
 
 Everything else builds and checks the collection itself; a project outside the
 tree uses find_package(Geneva) instead.

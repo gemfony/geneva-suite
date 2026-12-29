@@ -78,7 +78,6 @@ ENDIF ()
 # reference; and the refusal of a reference too short to give its line an error. A Python 3
 # interpreter and an MPI launcher are dependencies of these tests only, so a test is registered
 # where configure finds what it needs.
-FIND_PACKAGE(Python3 COMPONENTS Interpreter QUIET)
 IF (Python3_Interpreter_FOUND)
 	SET(SPEEDUP_TOOLS_CHECK ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1
 		${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/testSpeedupTools.py)

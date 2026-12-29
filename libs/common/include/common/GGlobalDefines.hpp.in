@@ -69,7 +69,7 @@
  * ever silently read as octal: a packed literal such as "020000" would be an octal
  * literal, and an invalid one as soon as a minor/patch digit is 8 or 9.
  *
- * This is the only place where the version is written: the top-level CMakeLists.txt reads it
+ * This is the only place where the version is written: CMakeModules/GemVersion.cmake reads it
  * from the macros below, in the template common/GGlobalDefines.hpp.in, from which the build
  * generates this header.
  */

@@ -140,7 +140,6 @@ FILE ( MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${_test} )
 
 # A websocket server whose port another program holds is started on another one, and the run ends
 # as without it
-FIND_PACKAGE ( Python3 COMPONENTS Interpreter QUIET )
 IF ( Python3_Interpreter_FOUND )
 	SET ( _test courtier_grid_minimum_websocket_port_taken )
 	GEM_REGISTER_TEST(${_test} LIBRARY courtier KIND docprogram SIZE S TIMEOUT 300

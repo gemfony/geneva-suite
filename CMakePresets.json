@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 10,
   "cmakeMinimumRequired": { "major": 4, "minor": 0, "patch": 0 },
   "configurePresets": [
     {

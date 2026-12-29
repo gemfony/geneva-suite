@@ -17,7 +17,7 @@
 # limitations under the License.
 # The minimum versions of what Geneva is built with, each written here only; every other place of
 # the build reads them from here: the Boost search and the installed config package, the compiler
-# check (IdentifySystemParameters.cmake), the CUDA detection (top-level CMakeLists.txt) and the
+# check (IdentifySystemParameters.cmake), the CUDA detection (GemCuda.cmake) and the
 # header common/GGlobalDefines.hpp, generated from GGlobalDefines.hpp.in with the Boost floor.
 # CMake's own minimum is the top-level CMakeLists.txt's cmake_minimum_required; the test drivers
 # take it from there as CMAKE_MINIMUM_REQUIRED_VERSION.

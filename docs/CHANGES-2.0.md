@@ -65,7 +65,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   run. `INSTALL` names the sizes and the commands.
 - **`scripts/build.sh` reads `scripts/genevaConfig.gcfg` first, then your `.gcfg`**, which overrides
   what it sets: a run without a `.gcfg` builds what `genevaConfig.gcfg` says (its built-in settings,
-  which differed, e.g. no MPI consumer, are gone), and a `.gcfg` may hold only what differs.
+  which differed, e.g. no MPI consumer, are gone), and a `.gcfg` may hold only what differs. The
+  presets it writes hold the same settings as its `cmake` call and use the preset schema 10.
 - **The build type is `CMAKE_BUILD_TYPE` alone** (`build.sh` passes `BUILDMODE` as it). The second
   name `GEM_BUILD_TYPE` (1.11: `GENEVA_BUILD_TYPE`) is refused with a message naming the
   replacement; a build directory configured with it is configured again
@@ -1245,6 +1246,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   loadable-individual (`GGenericOptimizer`) and of the quickstart (`GStarterGenericOptimizer`) are
   removed; the module examples and the quickstart's module are run with `geneva-optimize`, and the
   quickstart installs its module into `lib/`.
+- **A module built with the installed package loads whatever build type its project has.**
+  `GENEVA_DECLARE_MODULE` compiles it with Geneva's optimisation level, `NDEBUG` and sanitizer, on
+  which the loader's compatibility check depends, and no longer with Geneva's warning flags or the
+  flags its builder added (`CXXEXTRAFLAGS`).
 - **A module load either succeeds or says exactly what is wrong with the module.** Two gates run
   before any of a module's C++ is touched: the toolchain-compatibility fingerprint
   (`GemCompat` — compiler, standard library, Boost, build-mode ABI switches and Geneva version,

@@ -42,8 +42,8 @@
 #     every installed configuration directory must lie beside the program or module
 #     that reads it, which finds it as ./config when started in its directory;
 #  3. the project template (libs/geneva/project-template), copied into a git work tree of its
-#     own, is configured standalone with find_package(Geneva CONFIG) against the
-#     moved installation and GStarter is built, which also runs it once in the build
+#     own, is configured standalone, in another build type than Geneva's, with
+#     find_package(Geneva CONFIG) against the moved installation and GStarter is built, which also runs it once in the build
 #     tree (its configuration files are written by the program itself at build
 #     time); its unit test, which uses the installed standard-test harness, is built
 #     and run; GStarter carries the commit of that tree, the identity
@@ -301,6 +301,12 @@ FUNCTION(gip_lane_project_template)
 	IF(LAYOUT STREQUAL "absolute")
 		# The config package lies in no directory a prefix search reaches.
 		LIST(APPEND _args "-DGeneva_DIR=${GIP_LIBDIR}/cmake/Geneva")
+	ENDIF()
+	# In another build type than Geneva's: its module is loaded all the same (the later option counts)
+	IF(BUILD_TYPE STREQUAL "Debug")
+		LIST(APPEND _args -DCMAKE_BUILD_TYPE=Release)
+	ELSE()
+		LIST(APPEND _args -DCMAKE_BUILD_TYPE=Debug)
 	ENDIF()
 	SET(_qs_src "${ROOT}/project-template-src")
 	FILE(COPY "${SOURCE_DIR}/libs/geneva/project-template/" DESTINATION "${_qs_src}")

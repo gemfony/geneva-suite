@@ -29,36 +29,24 @@
 
 #
 # This module sets up the build of the Geneva collection itself. It is not
-# installed: a project outside the tree uses find_package(Geneva).
+# installed: a project outside the tree uses find_package(Geneva). Included after GemOptions,
+# GemInstrumentation, whose flags stand before those set here, and GemInstallLayout, which its summary
+# names.
 #
 
-################################################################################
-# The switches of the build are declared, with their defaults, in the top-level CMakeLists.txt;
-# the build type (CMAKE_BUILD_TYPE, else Debug) is decided by VALIDATE_BUILD_TYPE
-# (IdentifySystemParameters.cmake)
+GEM_NEEDS(GEM_SANITIZER GemInstrumentation)
+GEM_NEEDS(INFO_INSTALL_PREFIX GemInstallLayout)
 
-###############################################################################
-# Include host and compiler identification functions
+################################################################################
+# The build type, then the system and the compiler, as early as possible
 
 INCLUDE(IdentifySystemParameters)
-
-################################################################################
-# Validate the build type chosen by the user. This macro also sets
-# the variable CMAKE_BUILD_TYPE accordingly.
-
 VALIDATE_BUILD_TYPE()
-
-###############################################################################
-# Identify unsupported setups as early as possible
-
 FLAG_UNSUPPORTED_SETUPS()
 
 ################################################################################
-# Set the C++ standard to be used
-
-# Geneva requires at least the C++23 Standard. The user may force a NEWER value
-# at his own risk by setting CMAKE_CXX_STANDARD; anything below 23 is rejected
-# (98, C++98, is the one value that is below 23 and larger as a number).
+# The C++ standard: C++23, or a newer one given as CMAKE_CXX_STANDARD at the user's own risk (98, C++98, is
+# the one value that is below 23 and larger as a number)
 IF( NOT DEFINED CMAKE_CXX_STANDARD )
 	SET( CMAKE_CXX_STANDARD "23" )
 ELSEIF( CMAKE_CXX_STANDARD EQUAL 98 OR CMAKE_CXX_STANDARD LESS 23 )
@@ -69,32 +57,19 @@ ENDIF()
 SET(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# The CUDA device dialect is set centrally here too, and DELIBERATELY trails the host C++ standard:
-# nvcc (CUDA 13.3) does not implement a C++23 device dialect yet, and Geneva's device code (.cu) is
-# intentionally kept at C++20. Setting it centrally keeps every CUDA target off the inherited C++23
-# (which nvcc would reject) without any per-target restatement. Only relevant when CUDA is enabled;
-# harmless as an unused variable otherwise. Raise this in lockstep once nvcc gains C++23 device support.
+# The standard of the device code (.cu), which trails that of the host code: nvcc (CUDA 13.3) has no C++23
+# dialect for it. Set here, it keeps every CUDA target off the inherited C++23. Raise it once nvcc can.
 IF( NOT DEFINED CMAKE_CUDA_STANDARD )
 	SET( CMAKE_CUDA_STANDARD "20" )
 ENDIF()
 SET(CMAKE_CUDA_STANDARD_REQUIRED ON)
 
-################################################################################
-# Set the compiler flags
-
 SET_COMPILER_FLAGS()
 
 ################################################################################
-# Geneva only supports shared libraries
-
-################################################################################
-# Define the required Boost environment
+# Boost, at least GEM_MIN_BOOST_VERSION (GemRequirements.cmake), and Catch2 for the tests
 
 SET (Boost_USE_STATIC_LIBS OFF)
-
-# The minimum Boost version is GEM_MIN_BOOST_VERSION (GemRequirements.cmake)
-
-# These are the libraries required for any Geneva build
 SET (
 		GEM_BOOST_LIBS
 		json
@@ -117,9 +92,8 @@ IF (GEM_BUILD_TESTS)
 	MESSAGE("")
 ENDIF()
 
-# The MQTT transport (GEM_BUILD_WITH_MQTT_CONSUMER: on|off, declared in the top-level
-# CMakeLists.txt) needs Boost.MQTT5, part of Boost since 1.88 and so of every Boost Geneva accepts. Resolved here into
-# GEM_MQTT_CONSUMER_ENABLED.
+# The MQTT transport (GEM_BUILD_WITH_MQTT_CONSUMER: on|off) needs Boost.MQTT5, part of Boost since 1.88
+# and so of every Boost Geneva accepts. Resolved here into GEM_MQTT_CONSUMER_ENABLED.
 IF(NOT GEM_BUILD_WITH_MQTT_CONSUMER MATCHES "^([Oo][Nn]|[Oo][Ff][Ff]|1|0|[Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$")
 	MESSAGE(FATAL_ERROR "GEM_BUILD_WITH_MQTT_CONSUMER (genevaConfig.gcfg: BUILDMQTTCONSUMER) is on or "
 		"off, not '${GEM_BUILD_WITH_MQTT_CONSUMER}'")
@@ -137,89 +111,15 @@ ELSE()
 	MESSAGE(STATUS "MQTT consumer: not built (GEM_BUILD_WITH_MQTT_CONSUMER=off)")
 ENDIF()
 
-# MPI for C++ (and, with tests, its launcher MPIEXEC_EXECUTABLE, on which every MPI test
-# registration relies) was found where the top-level CMakeLists.txt resolves the MPI consumer
-# into GEM_MPI_CONSUMER_ENABLED.
-
 ################################################################################
-# The names of the Geneva libraries: the six of the collection, their layers and their link order
-# come from the table in GemLibraries.cmake
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemLibraries.cmake)
-# Courtier's MPI library: built only with the MPI consumer; holds the process's one MPI
-# environment (libs/courtier/src/mpi). Nothing that does not use MPI links it.
-SET ( COURTIER_MPI_LIBNAME      "gemfony-courtier-mpi" )
-# The CUDA backend of the batch consumer is folded INTO gemfony-courtier as an opt-in add-on
-# (GEM_BUILD_WITH_CUDA_BACKEND): when enabled, courtier carries it and loads the CUDA driver at run
-# time; when disabled, no CUDA code is compiled into courtier. There is no separate CUDA library. The
-# MPI consumer, by contrast, lives in a module of its own (GENEVA_MPI_LIBNAME below), because MPI is
-# a library not every machine has.
-# Geneva's MPI module: built only with the MPI consumer, and loaded at run time (libs/geneva/src)
-SET ( GENEVA_MPI_LIBNAME        "gemfony-geneva-mpi" )
-# The sample individuals live in Gem::Geneva::Individuals under geneva/{include,src}/individuals/ and are
-# packaged next to it (object libraries and loadable modules, libs/geneva/src/CMakeLists.txt),
-# not compiled into gemfony-geneva. There is no separate individuals library.
-
-################################################################################
-# Set the installation locations. Programs for users (libs/geneva/apps) go to
-# CMAKE_INSTALL_BINDIR, <prefix>/bin by default, in either layout below.
-
-INCLUDE(GNUInstallDirs)
-
-IF (INSTALL_PREFIX_INCLUDES AND INSTALL_PREFIX_LIBS
-		AND INSTALL_PREFIX_DOCS AND INSTALL_PREFIX_DATA)
-	# All are set, we ignore CMAKE_INSTALL_PREFIX and install
-	# each kind of files in its own location. These are absolute paths, and the exported targets
-	# name them: such an installation is not relocatable (see the branch below for one that is).
-	SET( INFO_INSTALL_PREFIX                       "\n\t\t(libs)\t\t${INSTALL_PREFIX_LIBS}" )
-	SET( INFO_INSTALL_PREFIX "${INFO_INSTALL_PREFIX}\n\t\t(headers)\t${INSTALL_PREFIX_INCLUDES}" )
-	SET( INFO_INSTALL_PREFIX "${INFO_INSTALL_PREFIX}\n\t\t(docs)\t\t${INSTALL_PREFIX_DOCS}" )
-	SET( INFO_INSTALL_PREFIX "${INFO_INSTALL_PREFIX}\n\t\t(other files)\t${INSTALL_PREFIX_DATA}" )
-ELSEIF (NOT INSTALL_PREFIX_INCLUDES AND NOT INSTALL_PREFIX_LIBS
-		AND NOT INSTALL_PREFIX_DOCS AND NOT INSTALL_PREFIX_DATA)
-	# All unset, Geneva is installed as a standalone tree in CMAKE_INSTALL_PREFIX. The
-	# destinations are RELATIVE to it, so that the installation can be moved: CMake then
-	# writes the exported targets (GenevaTargets*.cmake) and the config package relative to
-	# their own location, and a tree installed elsewhere -- by "cmake --install --prefix",
-	# or staged with DESTDIR -- is as usable as one at the configured prefix. (With absolute
-	# destinations the exported targets name the configured prefix, and only an installation
-	# at exactly that place can be built against.)
-	SET( INSTALL_PREFIX_INCLUDES "include" )
-	SET( INSTALL_PREFIX_LIBS     "lib" )
-	SET( INSTALL_PREFIX_DOCS     "." )
-	SET( INSTALL_PREFIX_DATA     "." )
-	SET( INFO_INSTALL_PREFIX     "${CMAKE_INSTALL_PREFIX}" )
-ELSE ()
-	# Inconsistent settings
-	MESSAGE (FATAL_ERROR "Please set either all four or none of the"
-			" installation prefix values INSTALL_PREFIX_INCLUDES,"
-			" INSTALL_PREFIX_LIBS, INSTALL_PREFIX_DOCS, and INSTALL_PREFIX_DATA .")
-ENDIF ()
-
-################################################################################
-# Install RPATH so an INSTALLED host executable (and every runtime-loadable module) finds the Geneva
-# shared libraries -- and the module directory -- without LD_LIBRARY_PATH. Nothing set an RPATH before,
-# so an installed binary relied on the loader's default search path; once individuals / algorithms /
-# consumers ship as modules alongside the libs this must be self-locating. The Geneva libraries always
-# install into <prefix>/lib (INSTALL_PREFIX_LIBS); executables land at various depths under the prefix
-# (<prefix>/..., <prefix>/examples/<name>/, down to <prefix>/benchmarks/<lib>/<group>/<name>/ and
-# <prefix>/tests/<lib>/<group>/<name>/), so the RPATH lists $ORIGIN-relative entries covering those
-# depths (relocatable) plus the absolute lib dir as a backstop. GenevaInstalledPackageProbes checks
-# every installed file with ldd after the installation has been moved, so a program installed
-# deeper fails it. USE_LINK_PATH also records the link-time dependency dirs (e.g. Boost). A
-# user-supplied CMAKE_INSTALL_RPATH is respected.
-IF (NOT CMAKE_INSTALL_RPATH)
-	# The backstop names the library directory at the configured prefix; a relative destination
-	# is made absolute against CMAKE_INSTALL_PREFIX. After a move the $ORIGIN entries, which
-	# come first, find the libraries.
-	IF (IS_ABSOLUTE "${INSTALL_PREFIX_LIBS}")
-		SET (_gem_installed_libdir "${INSTALL_PREFIX_LIBS}")
-	ELSE ()
-		SET (_gem_installed_libdir "${CMAKE_INSTALL_PREFIX}/${INSTALL_PREFIX_LIBS}")
-	ENDIF ()
-	SET (CMAKE_INSTALL_RPATH
-		"$ORIGIN/../lib;$ORIGIN/../../lib;$ORIGIN/../../../lib;$ORIGIN/../../../../lib;${_gem_installed_libdir}")
-ENDIF ()
-SET (CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
+# The six libraries of the collection, their layers and their link order: the table in GemLibraries.cmake.
+# Beside them stand two that exist only with the MPI consumer, because MPI is a library not every machine has.
+INCLUDE(GemLibraries)
+# Courtier's MPI library: holds the process's one MPI environment (libs/courtier/src/mpi). Nothing that
+# does not use MPI links it.
+SET ( COURTIER_MPI_LIBNAME "gemfony-courtier-mpi" )
+# Geneva's MPI module, loaded at run time (libs/geneva/src)
+SET ( GENEVA_MPI_LIBNAME "gemfony-geneva-mpi" )
 
 ################################################################################
 # Print a summary of the build settings before continuing with the main script
@@ -239,9 +139,8 @@ MESSAGE ("\tin ${CMAKE_BUILD_TYPE} mode")
 MESSAGE ("\twith Boost include location:\t ${Boost_INCLUDE_DIRS}")
 
 MESSAGE ("\tusing compiler:\t\t\t ${CMAKE_CXX_COMPILER_ID} v${CMAKE_CXX_COMPILER_VERSION}")
-STRING (TOUPPER ${CMAKE_BUILD_TYPE} B_MODE)
-SET (CMAKE_CXX_FLAGS_ALL "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${B_MODE}}")
-STRING (STRIP "${CMAKE_CXX_FLAGS_ALL}" CMAKE_CXX_FLAGS_STRIPPED)
+STRING (TOUPPER ${CMAKE_BUILD_TYPE} _gem_build_type)
+STRING (STRIP "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${_gem_build_type}}" CMAKE_CXX_FLAGS_STRIPPED)
 STRING (REGEX REPLACE "[ \t]+" "\n\t\t\t\t\t " CMAKE_CXX_FLAGS_SEP ${CMAKE_CXX_FLAGS_STRIPPED})
 MESSAGE ("\twith C++ compiler flags:\t ${CMAKE_CXX_FLAGS_SEP}")
 
@@ -259,110 +158,70 @@ MESSAGE ("")
 MESSAGE ("========================================\n")
 
 ###############################################################################
-# Drift-proof aggregate-target helper.
-#
-# GEM_AGGREGATE_TARGET(<name>) creates a custom target depending on EVERY
-# buildsystem target defined in the current directory and all of its
-# subdirectories (recursively). Call it AFTER the ADD_SUBDIRECTORY() calls of
-# a CMakeLists. No DEPENDS list has to be kept by hand: anything added under
-# the directory is picked up automatically.
+# GEM_AGGREGATE_TARGET(<name>): a target that builds every target of the calling directory and those
+# below it. Called after the ADD_SUBDIRECTORY calls; what is added there is picked up by itself.
 
-FUNCTION(_GEM_COLLECT_TARGETS_RECURSIVE _out_var _dir)
-	GET_PROPERTY(_subdirs DIRECTORY "${_dir}" PROPERTY SUBDIRECTORIES)
-	GET_PROPERTY(_targets DIRECTORY "${_dir}" PROPERTY BUILDSYSTEM_TARGETS)
-	SET(_acc "")
-	# Skip targets that opt out of the aggregate (GEM_EXCLUDE_FROM_AGGREGATE): opt-in maintenance
-	# targets (e.g. config-reference, which regenerates a version-controlled tree) must not run as part
-	# of a normal build.
-	FOREACH(_t ${_targets})
-		GET_TARGET_PROPERTY(_excl ${_t} GEM_EXCLUDE_FROM_AGGREGATE)
-		IF(NOT _excl)
-			LIST(APPEND _acc ${_t})
+INCLUDE(GemCollectTargets)
+FUNCTION(GEM_AGGREGATE_TARGET _name)
+	GEM_COLLECT_TARGETS(_targets "${CMAKE_CURRENT_SOURCE_DIR}")
+	# Without the targets that opt out (GEM_EXCLUDE_FROM_AGGREGATE): opt-in maintenance targets (e.g.
+	# config-reference, which regenerates a version-controlled tree) must not run as part of a normal build
+	SET(_collected "")
+	FOREACH(_t IN LISTS _targets)
+		GET_TARGET_PROPERTY(_excluded ${_t} GEM_EXCLUDE_FROM_AGGREGATE)
+		IF(NOT _excluded)
+			LIST(APPEND _collected ${_t})
 		ENDIF()
 	ENDFOREACH()
-	FOREACH(_sub ${_subdirs})
-		_GEM_COLLECT_TARGETS_RECURSIVE(_child "${_sub}")
-		LIST(APPEND _acc ${_child})
-	ENDFOREACH()
-	SET(${_out_var} "${_acc}" PARENT_SCOPE)
-ENDFUNCTION()
-
-FUNCTION(GEM_AGGREGATE_TARGET _name)
-	_GEM_COLLECT_TARGETS_RECURSIVE(_collected "${CMAKE_CURRENT_SOURCE_DIR}")
-	IF(_collected)
-		LIST(REMOVE_DUPLICATES _collected)
-	ENDIF()
 	ADD_CUSTOM_TARGET("${_name}" DEPENDS ${_collected}
 		COMMENT "Building all auto-collected targets for \"${_name}\".")
 ENDFUNCTION()
 
 ###############################################################################
-# Build-time config materialization (GEM_MATERIALIZE_CONFIGS). The function body lives in the
-# shared, installable GemConfigMaterialization.cmake so the SAME mechanism is available to an
-# out-of-tree project that consumes an installed Geneva via find_package(Geneva) (the installed
-# GenevaConfig.cmake includes the same file).
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemConfigMaterialization.cmake)
+# The functions that declare what is built, tested and installed. Each file says at its top what it offers;
+# GemConfigMaterialization and GemProgramStamp are installed with the CMake package as well, so that a
+# project outside the tree has them too.
+INCLUDE(GemConfigMaterialization)   # GEM_MATERIALIZE_CONFIGS
+INCLUDE(GemProgramStamp)            # GEM_STAMP_PROGRAM
+INCLUDE(GemTestSize)                # GEM_TEST_SIZE
+INCLUDE(GemPrograms)                # GEM_ADD_PROGRAM, GEM_REGISTER_TEST and what builds on them
+INCLUDE(GemPkgConfig)               # GEM_INSTALL_PKGCONFIG_FILES
+INCLUDE(GemMpiTest)                 # GEM_ADD_MPI_TEST
+INCLUDE(GemCompileFailTest)         # GEM_ADD_COMPILE_FAIL_TEST
+INCLUDE(GemFuzzTest)                # GEM_ADD_FUZZ_TEST
+INCLUDE(GemLinkClosure)             # gem_check_link_closure
 
 ###############################################################################
-# The stamp of a user's program (GEM_STAMP_PROGRAM), shared with the installed package like
-# the materialization above. The in-tree examples and benchmarks are not stamped: they are
-# Geneva's own tree, whose commit the HELLO names already.
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemProgramStamp.cmake)
-
-###############################################################################
-# The test-size label helper (GEM_TEST_SIZE). In-tree only: it is about how THIS suite is
-# scheduled, not about anything an installed Geneva exposes.
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemTestSize.cmake)
-
-###############################################################################
-# A program of the tree and its test, each in one call (GEM_ADD_PROGRAM, GEM_REGISTER_TEST,
-# GEM_ADD_CATCH2_TEST). In-tree only, like the size labels.
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemPrograms.cmake)
-
-###############################################################################
-# The pkg-config files of the installation (GEM_INSTALL_PKGCONFIG_FILES)
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemPkgConfig.cmake)
-
-###############################################################################
-# The registration of a test that starts MPI jobs (GEM_ADD_MPI_TEST): a directory of its own
-# for Open MPI's shared-memory files. In-tree only, like the size labels.
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemMpiTest.cmake)
-
-###############################################################################
-# The registration of a test that a mistake does not compile (GEM_ADD_COMPILE_FAIL_TEST). In-tree
-# only, like the size labels.
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemCompileFailTest.cmake)
-
-###############################################################################
-# The registration of a libFuzzer program and a short run of it (GEM_ADD_FUZZ_TEST). In-tree only,
-# like the size labels.
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemFuzzTest.cmake)
-
-###############################################################################
-# The check that a library's programs link only the library's own closure
-# (gem_check_link_closure). In-tree only, like the size labels.
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemLinkClosure.cmake)
-
-###############################################################################
-# Runtime-loadable / compiled-in individual packaging helpers
-# (GENEVA_DECLARE_MODULE). The function bodies live in the shared,
-# installable GenevaIndividualModule.cmake so the SAME helpers are available to an out-of-tree project
-# that consumes an installed Geneva via find_package(Geneva). The targets they make compile with the
-# compile requirements of the geneva library target: here the in-tree one, in the installed
-# GenevaConfig.cmake Geneva::geneva.
+# The packaging of modules (GENEVA_DECLARE_MODULE), shared with the installed package. Its targets compile
+# with the requirements of the geneva library: here the one of the tree, in GenevaConfig.cmake
+# Geneva::geneva.
 SET(_GENEVA_INDIVIDUAL_TARGET ${GENEVA_LIBNAME})
 
-# ABI-affecting compile options a loadable individual module MUST match: it links none of the Geneva
-# libraries, so it inherits none of their build flags and would otherwise pick up the consumer's toolchain
-# defaults. The axis that bites is _GLIBCXX_ASSERTIONS (part of the module-compat fingerprint's abi_flags):
-# on this stdlib it is toggled by the OPTIMISATION / _FORTIFY_SOURCE level (on at -O0, off at -O2+), NOT by
-# NDEBUG. So propagate Geneva's effective build-type compile flags (e.g. "-O3 -DNDEBUG" for Release) to the
-# module, which makes its _GLIBCXX_ASSERTIONS state -- and hence abi_flags -- match this Geneva regardless
-# of the consumer's own build type. (A sanitizer / _GLIBCXX_DEBUG build would be carried the same way, since
-# those flags are in the build-type flags too.)
-STRING(TOUPPER "${CMAKE_BUILD_TYPE}" _gi_bt_u)
+# The compile options a loadable module must share with this build. It links none of the Geneva libraries,
+# so it inherits none of their flags, and the loader refuses it when its build-mode switches (abi_flags,
+# common/GBuildFingerprint.hpp) differ from the library's:
+#   optimisation level  libstdc++ switches _GLIBCXX_ASSERTIONS on without optimisation and off with it
+#   NDEBUG              the checks in Geneva's headers (GEM_DEBUG_CHECK) are then those of the library
+#   -fsanitize=...      an instrumented library and another module do not fit; UndefinedBehaviorSanitizer
+#                       has no macro of its own, so its definition (GemInstrumentation.cmake) goes along
+#   _GLIBCXX_...        definitions that change libstdc++, _GLIBCXX_DEBUG for one
+# They are taken from the flags in effect, which are final here, with -O0 and no NDEBUG written out where
+# the flags say nothing, so that a user's Release module fits a Debug Geneva. Warning flags and other flags
+# of this build stay with it.
 SEPARATE_ARGUMENTS(_GENEVA_INDIVIDUAL_ABI_OPTIONS UNIX_COMMAND
-	"${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${_gi_bt_u}}")
+	"-O0 -UNDEBUG ${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${_gem_build_type}}")
+LIST(FILTER _GENEVA_INDIVIDUAL_ABI_OPTIONS INCLUDE REGEX "^(-O.*|-[DU]NDEBUG|-fsanitize=.*|-[DU]_GLIBCXX_.*)$")
+IF(GEM_SANITIZER STREQUAL "undefined")
+	LIST(APPEND _GENEVA_INDIVIDUAL_ABI_OPTIONS -DGEM_ABI_UBSAN_ACTIVE=1)
+ENDIF()
+# Of several optimisation levels, or of -D and -U, the last one counts
+FOREACH(_kind "-O" "-[DU]NDEBUG")
+	SET(_of_kind ${_GENEVA_INDIVIDUAL_ABI_OPTIONS})
+	LIST(FILTER _of_kind INCLUDE REGEX "^${_kind}")
+	LIST(POP_BACK _of_kind _last)
+	LIST(FILTER _GENEVA_INDIVIDUAL_ABI_OPTIONS EXCLUDE REGEX "^${_kind}")
+	LIST(APPEND _GENEVA_INDIVIDUAL_ABI_OPTIONS ${_last})
+ENDFOREACH()
 
 INCLUDE(GenevaIndividualModule)
 
@@ -374,6 +233,3 @@ INCLUDE(GenevaIndividualModule)
 # hook counts nothing, and a test that compares two counts compares 0 with 0. The test directories
 # therefore tell GCC that the operators are replaced.
 SET(GEM_TEST_COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:GNU>:-fno-assume-sane-operators-new-delete>")
-
-################################################################################
-# Done

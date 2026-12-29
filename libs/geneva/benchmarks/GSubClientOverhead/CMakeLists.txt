@@ -78,7 +78,6 @@ GEM_REGISTER_TEST(GSubClientOverheadInvalidGroup LIBRARY geneva KIND benchmark S
 # uses. Another check starts jobs that do not form whole groups, in both layouts, and jobs whose
 # submitter fails: they must end at once (each case is bounded at 60 s, the entry at 4 x 80 s).
 # Python 3 and the MPI launcher are dependencies of the tests only.
-FIND_PACKAGE(Python3 COMPONENTS Interpreter QUIET)
 IF (Python3_Interpreter_FOUND AND MPIEXEC_EXECUTABLE)
 	SET(SPEEDUP_TOOLS ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1
 		"MPIRUN=${MPIEXEC_EXECUTABLE} ${MPIEXEC_PREFLAGS} ${MPIEXEC_NUMPROC_FLAG}"

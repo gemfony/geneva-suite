@@ -38,7 +38,7 @@
 # name below the temporary directory then shares it only with the tests of its own build tree, not
 # with a second test run of another build tree (another compiler, another worktree) at the same
 # time. It is set as an ENVIRONMENT_MODIFICATION, appended, so the ENVIRONMENT a test sets for
-# itself stays as it is. The test TestTmpdirInBuildTree (top-level CMakeLists.txt) checks it.
+# itself stays as it is. The test TestTmpdirInBuildTree (GemConventionTests.cmake) checks it.
 #
 # In a ThreadSanitizer build (GEM_SANITIZER=thread) every such test reads the suppressions of
 # CMakeModules/TsanSuppressions.txt, which says what it suppresses and why: its path is appended to
@@ -46,8 +46,8 @@
 # and an instrumented test takes many times as long without one. The limit a test sets for itself may
 # follow the call of GEM_TEST_SIZE, so it is multiplied when its directory has been read.
 #
-# And every such test requires the fixture GEM_RUN_CONFIG_FIXTURE, whose setup test (top-level
-# CMakeLists.txt, GemRemoveRunConfig.cmake) removes the configuration files earlier test runs
+# And every such test requires the fixture GEM_RUN_CONFIG_FIXTURE, whose setup test
+# (GemConventionTests.cmake, GemRemoveRunConfig.cmake) removes the configuration files earlier test runs
 # wrote into the build tree, so that no test reads one an older tree left. The test
 # RunWrittenConfigRemovedChecked checks it.
 #

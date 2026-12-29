@@ -29,7 +29,7 @@ def _result(check: str, status: Status, message: str, started: float) -> CheckRe
 
 
 def cmake_version(source_dir: Path) -> tuple[str | None, CheckResult]:
-    """Parse the version from GGlobalDefines.hpp.in (the top-level CMakeLists.txt reads it there)."""
+    """Parse the version from GGlobalDefines.hpp.in (CMakeModules/GemVersion.cmake reads it there)."""
     started = time.monotonic()
     header = source_dir / _VERSION_HEADER
     if not header.exists():
