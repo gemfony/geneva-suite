@@ -356,10 +356,9 @@ test TestsCarryOwner checks it --, "example" for the end-to-end runs of libs/*/e
 "benchmark" for the runs of the programs whose whole purpose is a
 convergence- or throughput-scale measurement and for the checks of their tools,
 and "fuzz" for the short runs of the libFuzzer programs.
-The longest of them (GParallelisationOverhead with its reference run and, in a
-CUDA-backend build, GCUDAOptBenchmark) are XL, but it
-is their size that keeps them out of a commit gate, not their name -- a
-benchmark turned down to ten seconds would be an L and would gate like any
+The longest of them (GParetoArchiveTrim, and GParallelisationOverhead with its
+reference run) are XL, but it is their size that keeps them out of a commit
+gate, not their name -- a benchmark turned down to ten seconds would be an L and would gate like any
 other L. The exception are the three convergence shards of GenevaStandardTests
 (ea-highdim10k, ea-highdim, gsa): they are XL because they are convergence-scale
 runs (Invariant 22 in DEVELOPMENT-INVARIANTS.md), not because of their time,
