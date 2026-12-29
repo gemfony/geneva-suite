@@ -140,12 +140,7 @@ FUNCTION(gem_check_link_closure test_name)
 			"${arg_DIRECTORIES} -- the walk is broken")
 	ENDIF()
 	LIST(JOIN _violations "|" _violations_text)
-	ADD_TEST(
-		NAME ${test_name}
-		COMMAND ${CMAKE_COMMAND} "-DTEST_NAME=${test_name}" "-DCHECKED=${_checked}"
-			"-DFORBID=${_forbid}" "-DVIOLATIONS=${_violations_text}"
-			-P ${CMAKE_CURRENT_FUNCTION_LIST_FILE}
-	)
-	SET_TESTS_PROPERTIES(${test_name} PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(${test_name} S)
+	GEM_ADD_CONVENTION_TEST(${test_name} SCRIPT GemLinkClosure.cmake SIZE S
+		ARGS "-DTEST_NAME=${test_name}" "-DCHECKED=${_checked}"
+			"-DFORBID=${_forbid}" "-DVIOLATIONS=${_violations_text}")
 ENDFUNCTION()

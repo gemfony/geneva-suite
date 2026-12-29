@@ -847,101 +847,54 @@ ENDIF ()
 # Conventions of the tree that a test can check, without building anything.
 IF (GEM_BUILD_TESTS)
 	# Every library and program includes only the libraries of its layer (courtier nothing of hap).
-	ADD_TEST(
-		NAME LibraryLayersRespected
-		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckLibraryLayers.cmake
-	)
-	SET_TESTS_PROPERTIES(LibraryLayersRespected PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(LibraryLayersRespected S)
+	GEM_ADD_CONVENTION_TEST(LibraryLayersRespected SCRIPT CheckLibraryLayers.cmake SIZE S
+		ARGS -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs)
 
 	# The global operator new/delete are defined only by the allocation hook of weft's test support.
-	ADD_TEST(
-		NAME GlobalAllocationFunctionsInHookOnly
-		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckGlobalAllocationFunctions.cmake
-	)
-	SET_TESTS_PROPERTIES(GlobalAllocationFunctionsInHookOnly PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(GlobalAllocationFunctionsInHookOnly S)
+	GEM_ADD_CONVENTION_TEST(GlobalAllocationFunctionsInHookOnly SCRIPT CheckGlobalAllocationFunctions.cmake SIZE S
+		ARGS -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs)
 
 	# A standard facility that one supported standard library lacks is used only through its portable
 	# name in common, so that a gate on one compiler cannot let a use pass that breaks the other.
-	ADD_TEST(
-		NAME PortableWrappersUsed
-		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckPortableWrappers.cmake
-	)
-	SET_TESTS_PROPERTIES(PortableWrappersUsed PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(PortableWrappersUsed S)
+	GEM_ADD_CONVENTION_TEST(PortableWrappersUsed SCRIPT CheckPortableWrappers.cmake SIZE S
+		ARGS -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs)
 
 	# Every test runs with the temporary directory of its build tree (GemTestSize.cmake), so that two
 	# test runs of different build trees at the same time do not share fixed names below /tmp.
-	ADD_TEST(
-		NAME TestTmpdirInBuildTree
-		COMMAND ${CMAKE_COMMAND} -DBUILD_TREE=${CMAKE_BINARY_DIR}
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckTestTmpdir.cmake
-	)
-	SET_TESTS_PROPERTIES(TestTmpdirInBuildTree PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(TestTmpdirInBuildTree S)
+	GEM_ADD_CONVENTION_TEST(TestTmpdirInBuildTree SCRIPT CheckTestTmpdir.cmake SIZE S
+		ARGS -DBUILD_TREE=${CMAKE_BINARY_DIR})
 
 	# Every test requires this fixture (GemTestSize.cmake): before the tests run, the configuration
 	# files earlier runs wrote into the build tree are removed, those configure and the build write
 	# (GEM_GENERATED_CONFIG_PATHS, complete here, after every library's directory) are kept.
 	GET_PROPERTY(_generated_configs GLOBAL PROPERTY GEM_GENERATED_CONFIG_PATHS)
 	STRING(REPLACE ";" "|" _generated_configs "${_generated_configs}")
-	SET(_remover ${PROJECT_SOURCE_DIR}/CMakeModules/GemRemoveRunConfig.cmake)
-	ADD_TEST(
-		NAME ${GEM_RUN_CONFIG_FIXTURE}
-		COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
-			"-DKEEP=${_generated_configs}" -P ${_remover}
-	)
-	SET_TESTS_PROPERTIES(${GEM_RUN_CONFIG_FIXTURE} PROPERTIES LABELS "conventions"
-		FIXTURES_SETUP ${GEM_RUN_CONFIG_FIXTURE})
-	GEM_TEST_SIZE(${GEM_RUN_CONFIG_FIXTURE} S)
+	GEM_ADD_CONVENTION_TEST(${GEM_RUN_CONFIG_FIXTURE} SCRIPT GemRemoveRunConfig.cmake SIZE S
+		PROPERTIES FIXTURES_SETUP ${GEM_RUN_CONFIG_FIXTURE}
+		ARGS -DBUILD_DIR=${CMAKE_BINARY_DIR}
+		-DSOURCE_DIR=${PROJECT_SOURCE_DIR} "-DKEEP=${_generated_configs}")
 	# The check of the fixture: a file an older tree left reaches no test, a generated one stays.
-	ADD_TEST(
-		NAME RunWrittenConfigRemovedChecked
-		COMMAND ${CMAKE_COMMAND} -DCTEST=${CMAKE_CTEST_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR}
-			-DWORK=${CMAKE_BINARY_DIR}/RunWrittenConfigRemovedChecked
-			-DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DPROGRAM=$<TARGET_FILE:geneva-optimize>
-			-DREMOVER=${_remover} -DFIXTURE=${GEM_RUN_CONFIG_FIXTURE}
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckRunConfigRemoved.cmake
-	)
-	SET_TESTS_PROPERTIES(RunWrittenConfigRemovedChecked PROPERTIES LABELS "conventions" TIMEOUT 60)
-	GEM_TEST_SIZE(RunWrittenConfigRemovedChecked S)
+	GEM_ADD_CONVENTION_TEST(RunWrittenConfigRemovedChecked SCRIPT CheckRunConfigRemoved.cmake SIZE S
+		ARGS -DCTEST=${CMAKE_CTEST_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR}
+		-DWORK=${CMAKE_BINARY_DIR}/RunWrittenConfigRemovedChecked -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+		-DPROGRAM=$<TARGET_FILE:geneva-optimize> -DREMOVER=${PROJECT_SOURCE_DIR}/CMakeModules/GemRemoveRunConfig.cmake -DFIXTURE=${GEM_RUN_CONFIG_FIXTURE})
 
 	# The cache holds the build type the tree is built with (CMakeModules/CheckBuildTypeCached.cmake)
-	ADD_TEST(
-		NAME BuildTypeCached
-		COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckBuildTypeCached.cmake
-	)
-	SET_TESTS_PROPERTIES(BuildTypeCached PROPERTIES LABELS "conventions" TIMEOUT 60)
-	GEM_TEST_SIZE(BuildTypeCached S)
+	GEM_ADD_CONVENTION_TEST(BuildTypeCached SCRIPT CheckBuildTypeCached.cmake SIZE S
+		ARGS -DBUILD_DIR=${CMAKE_BINARY_DIR} -DSOURCE_DIR=${PROJECT_SOURCE_DIR})
 
 	# Configure removes from the build tree the modules no target builds (GemRemoveStaleModules.cmake)
-	ADD_TEST(
-		NAME StaleModulesRemoved
-		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
-			-DWORK_DIR=${CMAKE_BINARY_DIR}/StaleModulesRemoved -DCXX_COMPILER=${CMAKE_CXX_COMPILER}
-			-DGENERATOR=${CMAKE_GENERATOR} -DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION}
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckStaleModulesRemoved.cmake
-	)
-	SET_TESTS_PROPERTIES(StaleModulesRemoved PROPERTIES LABELS "conventions" TIMEOUT 120)
-	GEM_TEST_SIZE(StaleModulesRemoved S)
+	GEM_ADD_CONVENTION_TEST(StaleModulesRemoved SCRIPT CheckStaleModulesRemoved.cmake SIZE S
+		ARGS -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DWORK_DIR=${CMAKE_BINARY_DIR}/StaleModulesRemoved
+		-DCXX_COMPILER=${CMAKE_CXX_COMPILER} -DGENERATOR=${CMAKE_GENERATOR}
+		-DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION})
 
 	# Every translation unit below libs/geneva/, the individual modules and object libraries
 	# included, is compiled with hap's definition of the default random source
 	# (CMakeModules/CheckModuleHapDefinition.cmake configures the sources once more to see it).
-	ADD_TEST(
-		NAME ModulesSeeHapDefinition
-		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
-			-DWORK_DIR=${CMAKE_BINARY_DIR}/ModulesSeeHapDefinition
-			-DCXX_COMPILER=${CMAKE_CXX_COMPILER} -DBOOST_DIR=${Boost_DIR}
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckModuleHapDefinition.cmake
-	)
-	SET_TESTS_PROPERTIES(ModulesSeeHapDefinition PROPERTIES LABELS "conventions" TIMEOUT 120)
-	GEM_TEST_SIZE(ModulesSeeHapDefinition M)
+	GEM_ADD_CONVENTION_TEST(ModulesSeeHapDefinition SCRIPT CheckModuleHapDefinition.cmake SIZE M
+		ARGS -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DWORK_DIR=${CMAKE_BINARY_DIR}/ModulesSeeHapDefinition
+		-DCXX_COMPILER=${CMAKE_CXX_COMPILER} -DBOOST_DIR=${Boost_DIR})
 
 	# Settings the build cannot honour stop the configure with a message that says what to do
 	# (CMakeModules/CheckConfigureRefuses.cmake configures the sources once more per case):
@@ -967,16 +920,10 @@ IF (GEM_BUILD_TESTS)
 			CxxStandard98 StdlibUnknown)
 		LIST(GET _refuse_${_case} 0 _args)
 		LIST(GET _refuse_${_case} 1 _expect)
-		ADD_TEST(
-			NAME ConfigureRefuses_${_case}
-			COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
-				-DWORK_DIR=${CMAKE_BINARY_DIR}/ConfigureRefuses_${_case}
-				-DCXX_COMPILER=${CMAKE_CXX_COMPILER} -DBOOST_DIR=${Boost_DIR}
-				"-DARGS=${_args}" "-DEXPECT=${_expect}"
-				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckConfigureRefuses.cmake
-		)
-		SET_TESTS_PROPERTIES(ConfigureRefuses_${_case} PROPERTIES LABELS "conventions" TIMEOUT 120)
-		GEM_TEST_SIZE(ConfigureRefuses_${_case} M)
+		GEM_ADD_CONVENTION_TEST(ConfigureRefuses_${_case} SCRIPT CheckConfigureRefuses.cmake SIZE M
+			ARGS -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DWORK_DIR=${CMAKE_BINARY_DIR}/ConfigureRefuses_${_case}
+			-DCXX_COMPILER=${CMAKE_CXX_COMPILER} -DBOOST_DIR=${Boost_DIR} "-DARGS=${_args}"
+			"-DEXPECT=${_expect}")
 	ENDFOREACH()
 
 	# Every source under libs/ is laid out as .clang-format says. Formatters of different major
@@ -992,15 +939,9 @@ IF (GEM_BUILD_TESTS)
 		SET(_format_version "${CMAKE_MATCH_1}")
 	ENDIF()
 	IF(_format_version STREQUAL _format_major)
-		ADD_TEST(
-			NAME FormatClean
-			COMMAND ${CMAKE_COMMAND} -DCLANG_FORMAT=${GEM_CLANG_FORMAT}
-				-DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs -DROOT_DIR=${PROJECT_SOURCE_DIR}
-				-DSTYLE=${PROJECT_SOURCE_DIR}/.clang-format
-				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckFormatClean.cmake
-		)
-		SET_TESTS_PROPERTIES(FormatClean PROPERTIES LABELS "conventions")
-		GEM_TEST_SIZE(FormatClean S)
+		GEM_ADD_CONVENTION_TEST(FormatClean SCRIPT CheckFormatClean.cmake SIZE S
+			ARGS -DCLANG_FORMAT=${GEM_CLANG_FORMAT} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
+			-DROOT_DIR=${PROJECT_SOURCE_DIR} -DSTYLE=${PROJECT_SOURCE_DIR}/.clang-format)
 	ELSE ()
 		MESSAGE(STATUS "FormatClean not registered: needs clang-format ${_format_major}, "
 			"GEM_CLANG_FORMAT='${GEM_CLANG_FORMAT}' is version '${_format_version}'")
@@ -1043,16 +984,12 @@ IF (GEM_BUILD_TESTS)
 			$<COMPILE_ONLY:Catch2::Catch2>)
 		TARGET_INCLUDE_DIRECTORIES(GenevaProjectTemplateTidy PRIVATE ${PROJECT_SOURCE_DIR}/libs/geneva/project-template)
 		SET_TARGET_PROPERTIES(GenevaProjectTemplateTidy PROPERTIES GEM_EXCLUDE_FROM_AGGREGATE TRUE)
-		ADD_TEST(
-			NAME TidyClean
-			COMMAND ${CMAKE_COMMAND} -DRUN_CLANG_TIDY=${_tidy_runner} -DCLANG_TIDY=${GEM_CLANG_TIDY}
-				-DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs -DBUILD_DIR=${CMAKE_BINARY_DIR}
-				-DWORK_DIR=${CMAKE_BINARY_DIR}/TidyClean
-				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckTidyClean.cmake
-		)
 		# It runs clang-tidy on every core, beside no other test
-		SET_TESTS_PROPERTIES(TidyClean PROPERTIES LABELS "conventions" RUN_SERIAL TRUE TIMEOUT 3600)
-		GEM_TEST_SIZE(TidyClean XL)
+		GEM_ADD_CONVENTION_TEST(TidyClean SCRIPT CheckTidyClean.cmake SIZE XL TIMEOUT 3600
+			PROPERTIES RUN_SERIAL TRUE
+			ARGS -DRUN_CLANG_TIDY=${_tidy_runner} -DCLANG_TIDY=${GEM_CLANG_TIDY}
+			-DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs -DBUILD_DIR=${CMAKE_BINARY_DIR}
+			-DWORK_DIR=${CMAKE_BINARY_DIR}/TidyClean)
 	ELSE ()
 		MESSAGE(STATUS "TidyClean not registered: needs clang-tidy ${_tidy_major} with run-clang-tidy "
 			"beside it and a clang build, GEM_CLANG_TIDY='${GEM_CLANG_TIDY}' is version "
@@ -1060,238 +997,133 @@ IF (GEM_BUILD_TESTS)
 	ENDIF ()
 
 	# The build driver reports a failed configuration by its exit status.
-	ADD_TEST(
-		NAME BuildScriptFailsWhenCMakeFails
-		COMMAND ${CMAKE_COMMAND} -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/build.sh
-			-DWORK_DIR=${PROJECT_BINARY_DIR}/buildScriptStatus
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckBuildScriptStatus.cmake
-	)
-	SET_TESTS_PROPERTIES(BuildScriptFailsWhenCMakeFails PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(BuildScriptFailsWhenCMakeFails S)
+	GEM_ADD_CONVENTION_TEST(BuildScriptFailsWhenCMakeFails SCRIPT CheckBuildScriptStatus.cmake SIZE S
+		ARGS -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/build.sh -DWORK_DIR=${PROJECT_BINARY_DIR}/buildScriptStatus)
 
 	# The build driver reads scripts/genevaConfig.gcfg first; the user's .gcfg overrides it.
-	ADD_TEST(
-		NAME BuildScriptReadsDefaultConfig
-		COMMAND ${CMAKE_COMMAND} -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/build.sh
-			-DWORK_DIR=${PROJECT_BINARY_DIR}/buildScriptDefaults
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckBuildScriptDefaults.cmake
-	)
-	SET_TESTS_PROPERTIES(BuildScriptReadsDefaultConfig PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(BuildScriptReadsDefaultConfig S)
+	GEM_ADD_CONVENTION_TEST(BuildScriptReadsDefaultConfig SCRIPT CheckBuildScriptDefaults.cmake SIZE S
+		ARGS -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/build.sh
+		-DWORK_DIR=${PROJECT_BINARY_DIR}/buildScriptDefaults)
 
 	# The gate refuses a second gate in the same build directory (a lock, not a process check).
-	ADD_TEST(
-		NAME GateRefusesSecondGate
-		COMMAND ${CMAKE_COMMAND} -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/gate.sh
-			-DWORK_DIR=${PROJECT_BINARY_DIR}/gateLock
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckGateLock.cmake
-	)
-	SET_TESTS_PROPERTIES(GateRefusesSecondGate PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(GateRefusesSecondGate S)
+	GEM_ADD_CONVENTION_TEST(GateRefusesSecondGate SCRIPT CheckGateLock.cmake SIZE S
+		ARGS -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/gate.sh -DWORK_DIR=${PROJECT_BINARY_DIR}/gateLock)
 
 	# A direct cmake call has the defaults of scripts/genevaConfig.gcfg (configures the sources once
 	# more, without settings).
-	ADD_TEST(
-		NAME DirectConfigureAsDefaultConfig
-		COMMAND ${CMAKE_COMMAND} -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/build.sh
-			-DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DWORK_DIR=${PROJECT_BINARY_DIR}/DirectConfigureAsDefaultConfig
-			-DCXX_COMPILER=${CMAKE_CXX_COMPILER} -DBOOST_DIR=${Boost_DIR}
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckDirectConfigureDefaults.cmake
-	)
-	SET_TESTS_PROPERTIES(DirectConfigureAsDefaultConfig PROPERTIES LABELS "conventions" TIMEOUT 180)
-	GEM_TEST_SIZE(DirectConfigureAsDefaultConfig M)
+	GEM_ADD_CONVENTION_TEST(DirectConfigureAsDefaultConfig SCRIPT CheckDirectConfigureDefaults.cmake SIZE M
+		ARGS -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/build.sh -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+		-DWORK_DIR=${PROJECT_BINARY_DIR}/DirectConfigureAsDefaultConfig -DCXX_COMPILER=${CMAKE_CXX_COMPILER}
+		-DBOOST_DIR=${Boost_DIR})
 
 	# The sources also configure and generate with a second cmake, GEM_SECOND_CMAKE (genevaConfig.gcfg:
 	# SECOND_CMAKE), for example the newest release: a newer CMake may judge the target graph more
 	# strictly than the one of this build. Registered only where one is named.
 	SET(GEM_SECOND_CMAKE "" CACHE FILEPATH "A second cmake for the test ConfigureWithSecondCMake")
 	IF(GEM_SECOND_CMAKE)
-		ADD_TEST(
-			NAME ConfigureWithSecondCMake
+		GEM_REGISTER_TEST(ConfigureWithSecondCMake LIBRARY conventions SIZE M
 			COMMAND ${GEM_SECOND_CMAKE} --fresh -S ${PROJECT_SOURCE_DIR}
-				-B ${PROJECT_BINARY_DIR}/ConfigureWithSecondCMake
-				-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER} -DBoost_DIR=${Boost_DIR}
-		)
-		SET_TESTS_PROPERTIES(ConfigureWithSecondCMake PROPERTIES LABELS "conventions" TIMEOUT 180)
-		GEM_TEST_SIZE(ConfigureWithSecondCMake M)
+			-B ${PROJECT_BINARY_DIR}/ConfigureWithSecondCMake -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+			-DBoost_DIR=${Boost_DIR})
 	ENDIF()
 
 	# The tracked CMakePresets.json is what build.sh generates from scripts/genevaConfig.gcfg, the one
 	# home of the default settings.
-	ADD_TEST(
-		NAME PresetsFromDefaultConfig
-		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckPresetsGenerated.cmake
-	)
-	SET_TESTS_PROPERTIES(PresetsFromDefaultConfig PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(PresetsFromDefaultConfig S)
+	GEM_ADD_CONVENTION_TEST(PresetsFromDefaultConfig SCRIPT CheckPresetsGenerated.cmake SIZE S
+		ARGS -DSOURCE_DIR=${PROJECT_SOURCE_DIR})
 
 	# The container build (containers/geneva/Containerfile) copies what .dockerignore lets in: every
 	# top-level entry that the build and its tests read must be among it.
-	ADD_TEST(
-		NAME ContainerContextComplete
-		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckContainerContext.cmake
-	)
-	SET_TESTS_PROPERTIES(ContainerContextComplete PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(ContainerContextComplete S)
+	GEM_ADD_CONVENTION_TEST(ContainerContextComplete SCRIPT CheckContainerContext.cmake SIZE S
+		ARGS -DSOURCE_DIR=${PROJECT_SOURCE_DIR})
 
 	# The binary packages (cpack -G DEB / RPM) depend on the distribution's Boost and, with the MPI
 	# consumer, Open MPI development packages, and carry a version dpkg and rpm accept.
 	STRING(REPLACE ";" "," _gem_boost_components "${GEM_BOOST_LIBS}")
-	ADD_TEST(
-		NAME PackageSettings
-		COMMAND ${CMAKE_COMMAND} -DCONFIG=${PROJECT_BINARY_DIR}/CPackConfig.cmake
-			-DMIN_BOOST=${GEM_MIN_BOOST_VERSION} -DCOMPONENTS=${_gem_boost_components}
-			-DMPI=${GEM_INSTALLED_WITH_MPI}
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckPackageSettings.cmake
-	)
-	SET_TESTS_PROPERTIES(PackageSettings PROPERTIES LABELS "install")
-	GEM_TEST_SIZE(PackageSettings S)
+	GEM_ADD_CONVENTION_TEST(PackageSettings LIBRARY install SCRIPT CheckPackageSettings.cmake SIZE S
+		ARGS -DCONFIG=${PROJECT_BINARY_DIR}/CPackConfig.cmake -DMIN_BOOST=${GEM_MIN_BOOST_VERSION}
+		-DCOMPONENTS=${_gem_boost_components} -DMPI=${GEM_INSTALLED_WITH_MPI})
 
 	# The host-list helpers end with a status other than 0 when they stop at an error.
-	ADD_TEST(
-		NAME HostListScriptsReportErrors
-		COMMAND ${CMAKE_COMMAND} -DSCRIPT_DIR=${PROJECT_SOURCE_DIR}/scripts
-			-DWORK_DIR=${PROJECT_BINARY_DIR}/hostListStatus
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckHostListStatus.cmake
-	)
-	SET_TESTS_PROPERTIES(HostListScriptsReportErrors PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(HostListScriptsReportErrors S)
+	GEM_ADD_CONVENTION_TEST(HostListScriptsReportErrors SCRIPT CheckHostListStatus.cmake SIZE S
+		ARGS -DSCRIPT_DIR=${PROJECT_SOURCE_DIR}/scripts -DWORK_DIR=${PROJECT_BINARY_DIR}/hostListStatus)
 
 	# scripts/gate.sh and scripts/verify.sh are green exactly when a build directory is clean.
 	SET(_test_gate GateScriptVerdicts)
 	SET(_test_verify VerifyScriptVerdicts)
 	FOREACH(_part gate verify)
-		ADD_TEST(
-			NAME ${_test_${_part}}
-			COMMAND ${CMAKE_COMMAND} -DPART=${_part} -DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/gate.sh
-				-DVERIFY_SCRIPT=${PROJECT_SOURCE_DIR}/scripts/verify.sh
-				-DWORK_DIR=${PROJECT_BINARY_DIR}/${_part}ScriptVerdicts
-				-DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION}
-				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckGateScript.cmake
-		)
 		# Run as verify.sh runs the tests of a sanitizer build: with GEM_GATE_TESTS_ONLY=1, which the
 		# gate.sh and verify.sh of the probes must not inherit
-		SET_TESTS_PROPERTIES(${_test_${_part}} PROPERTIES LABELS "conventions"
-			ENVIRONMENT "GEM_GATE_TESTS_ONLY=1")
-		GEM_TEST_SIZE(${_test_${_part}} S)
+		GEM_ADD_CONVENTION_TEST(${_test_${_part}} SCRIPT CheckGateScript.cmake SIZE S
+			PROPERTIES ENVIRONMENT "GEM_GATE_TESTS_ONLY=1"
+			ARGS -DPART=${_part}
+			-DSCRIPT=${PROJECT_SOURCE_DIR}/scripts/gate.sh
+			-DVERIFY_SCRIPT=${PROJECT_SOURCE_DIR}/scripts/verify.sh
+			-DWORK_DIR=${PROJECT_BINARY_DIR}/${_part}ScriptVerdicts
+			-DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION})
 	ENDFOREACH()
 
 	# Every test carries the label of its owner: its library, or conventions, install or harness.
-	ADD_TEST(
-		NAME TestsCarryOwner
-		COMMAND ${CMAKE_COMMAND} -DCTEST=${CMAKE_CTEST_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR}
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckTestLabels.cmake
-	)
-	SET_TESTS_PROPERTIES(TestsCarryOwner PROPERTIES LABELS "conventions" TIMEOUT 60)
-	GEM_TEST_SIZE(TestsCarryOwner M)
+	GEM_ADD_CONVENTION_TEST(TestsCarryOwner SCRIPT CheckTestLabels.cmake SIZE M
+		ARGS -DCTEST=${CMAKE_CTEST_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR})
 
 	# Every Catch2 test case can be selected by its full name (no , [ ] " or \ in a name).
-	ADD_TEST(
-		NAME TestCaseNamesSelectable
-		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckTestCaseNames.cmake
-	)
-	SET_TESTS_PROPERTIES(TestCaseNamesSelectable PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(TestCaseNamesSelectable S)
+	GEM_ADD_CONVENTION_TEST(TestCaseNamesSelectable SCRIPT CheckTestCaseNames.cmake SIZE S
+		ARGS -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs)
 
 	# Every snippet marker the manual extracts by (//! [name], #! [name]) has its partner in its
 	# file (Invariant 27).
-	ADD_TEST(
-		NAME SnippetMarkersPaired
-		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckSnippetMarkers.cmake
-	)
-	SET_TESTS_PROPERTIES(SnippetMarkersPaired PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(SnippetMarkersPaired S)
+	GEM_ADD_CONVENTION_TEST(SnippetMarkersPaired SCRIPT CheckSnippetMarkers.cmake SIZE S
+		ARGS -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs)
 
-	# Every program and test below libs/ is declared through the functions of GemPrograms.cmake.
-	GEM_REGISTER_TEST(ProgramsAndTestsDeclared LIBRARY conventions SIZE S
-		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckProgramsDeclared.cmake)
+	# Every program and test of the tree is declared through the functions of GemPrograms.cmake.
+	GEM_ADD_CONVENTION_TEST(ProgramsAndTestsDeclared SCRIPT CheckProgramsDeclared.cmake SIZE S
+		ARGS -DSOURCE_DIR=${PROJECT_SOURCE_DIR})
 
 	# A NOLINT of cppcoreguidelines-special-member-functions sits on the class's name line, where
 	# clang-tidy reports the check (elsewhere it suppresses nothing).
-	ADD_TEST(
-		NAME SpecialMemberNolintEffective
-		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckSpecialMemberNolint.cmake
-	)
-	SET_TESTS_PROPERTIES(SpecialMemberNolintEffective PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(SpecialMemberNolintEffective S)
+	GEM_ADD_CONVENTION_TEST(SpecialMemberNolintEffective SCRIPT CheckSpecialMemberNolint.cmake SIZE S
+		ARGS -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs)
 
 	# A Doxygen comment of more than one line is a /** ... */ block, not a run of /// lines
 	# (CODING-STYLE.md, section 3).
-	ADD_TEST(
-		NAME MultiLineDocCommentsAreBlocks
-		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckDocCommentBlocks.cmake
-	)
-	SET_TESTS_PROPERTIES(MultiLineDocCommentsAreBlocks PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(MultiLineDocCommentsAreBlocks S)
+	GEM_ADD_CONVENTION_TEST(MultiLineDocCommentsAreBlocks SCRIPT CheckDocCommentBlocks.cmake SIZE S
+		ARGS -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs)
 
 	# No name under libs/ carries a "frozen public name" NOLINT marker any more (section 4.4 of the
 	# coding style): the names follow the rules, and a name that cannot is suppressed with its reason.
-	ADD_TEST(
-		NAME FrozenNameMarkersCapped
-		COMMAND ${CMAKE_COMMAND} -DTEST_NAME=FrozenNameMarkersCapped -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
-			"-DPATTERN=NOLINT(NEXTLINE|BEGIN)?\\(.*\\).*frozen public name" -DCEILING=0
-			"-DHINT=A new name follows section 4 of the coding style instead of carrying a marker:"
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckListCeiling.cmake
-	)
-	SET_TESTS_PROPERTIES(FrozenNameMarkersCapped PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(FrozenNameMarkersCapped S)
+	GEM_ADD_CONVENTION_TEST(FrozenNameMarkersCapped SCRIPT CheckListCeiling.cmake SIZE S
+		ARGS -DTEST_NAME=FrozenNameMarkersCapped -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
+		"-DPATTERN=NOLINT(NEXTLINE|BEGIN)?\\(.*\\).*frozen public name" -DCEILING=0
+		"-DHINT=A new name follows section 4 of the coding style instead of carrying a marker:")
 
 	# What a class derived from GGenomeT sees on this-> (docs/api-surface/genome-this.txt, one member
 	# per line): the number of members is at most this ceiling. A change that takes members away
 	# lowers the ceiling to the new count.
-	ADD_TEST(
-		NAME GenomeThisMembersCapped
-		COMMAND ${CMAKE_COMMAND} -DTEST_NAME=GenomeThisMembersCapped
-			-DLIST_FILE=${PROJECT_SOURCE_DIR}/docs/api-surface/genome-this.txt -DCEILING=210
-			"-DHINT=A public or protected member added to a class that problem classes inherit from is offered on this-> in every problem: keep it out of that part of the class"
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckListCeiling.cmake
-	)
-	SET_TESTS_PROPERTIES(GenomeThisMembersCapped PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(GenomeThisMembersCapped S)
+	GEM_ADD_CONVENTION_TEST(GenomeThisMembersCapped SCRIPT CheckListCeiling.cmake SIZE S
+		ARGS -DTEST_NAME=GenomeThisMembersCapped
+		-DLIST_FILE=${PROJECT_SOURCE_DIR}/docs/api-surface/genome-this.txt -DCEILING=210
+		"-DHINT=A public or protected member added to a class that problem classes inherit from is offered on this-> in every problem: keep it out of that part of the class")
 
 	# A class template ends with T, and an enumerator of a scoped enum does not repeat the name of its
 	# type (sections 4.3 and 4.7 of the coding style).
 	FIND_PACKAGE(Python3 COMPONENTS Interpreter QUIET)
 	IF(Python3_Interpreter_FOUND)
-		ADD_TEST(
-			NAME ClassTemplatesEndInT
+		GEM_REGISTER_TEST(ClassTemplatesEndInT LIBRARY conventions SIZE S
 			COMMAND ${Python3_EXECUTABLE} -B -I ${PROJECT_SOURCE_DIR}/CMakeModules/CheckNamingConventions.py
-				class-templates ${PROJECT_SOURCE_DIR}/libs
-		)
-		SET_TESTS_PROPERTIES(ClassTemplatesEndInT PROPERTIES LABELS "conventions")
-		GEM_TEST_SIZE(ClassTemplatesEndInT S)
-		ADD_TEST(
-			NAME EnumeratorsNotRepeatingType
+			class-templates ${PROJECT_SOURCE_DIR}/libs)
+		GEM_REGISTER_TEST(EnumeratorsNotRepeatingType LIBRARY conventions SIZE S
 			COMMAND ${Python3_EXECUTABLE} -B -I ${PROJECT_SOURCE_DIR}/CMakeModules/CheckNamingConventions.py
-				enumerators ${PROJECT_SOURCE_DIR}/libs
-		)
-		SET_TESTS_PROPERTIES(EnumeratorsNotRepeatingType PROPERTIES LABELS "conventions")
-		GEM_TEST_SIZE(EnumeratorsNotRepeatingType S)
+			enumerators ${PROJECT_SOURCE_DIR}/libs)
 		# No line inside a snippet-marked region is wider than 100 columns (Invariant 27)
-		ADD_TEST(
-			NAME SnippetLinesNotWide
+		GEM_REGISTER_TEST(SnippetLinesNotWide LIBRARY conventions SIZE S
 			COMMAND ${Python3_EXECUTABLE} -B -I ${PROJECT_SOURCE_DIR}/CMakeModules/CheckSnippetWidth.py
-				${PROJECT_SOURCE_DIR}/libs
-		)
-		SET_TESTS_PROPERTIES(SnippetLinesNotWide PROPERTIES LABELS "conventions")
-		GEM_TEST_SIZE(SnippetLinesNotWide S)
+			${PROJECT_SOURCE_DIR}/libs)
 		# The checks themselves: a fixture of each form of declaration they read (CMakeModules/tests/fixtures)
-		ADD_TEST(
-			NAME ConventionChecksUnitTests
+		GEM_REGISTER_TEST(ConventionChecksUnitTests LIBRARY conventions SIZE S
 			COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 CMAKE_COMMAND=${CMAKE_COMMAND}
-				${Python3_EXECUTABLE} -B -m unittest discover -s ${PROJECT_SOURCE_DIR}/CMakeModules/tests
-				-p test_convention_checks.py
-			WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-		)
-		SET_TESTS_PROPERTIES(ConventionChecksUnitTests PROPERTIES LABELS "conventions" TIMEOUT 60)
-		GEM_TEST_SIZE(ConventionChecksUnitTests S)
+			${Python3_EXECUTABLE} -B -m unittest discover -s ${PROJECT_SOURCE_DIR}/CMakeModules/tests
+				-p test_convention_checks.py)
 	ELSE()
 		MESSAGE(STATUS "ClassTemplatesEndInT, EnumeratorsNotRepeatingType, SnippetLinesNotWide and ConventionChecksUnitTests "
 			"not registered: no Python 3 interpreter found")
@@ -1301,17 +1133,10 @@ IF (GEM_BUILD_TESTS)
 	# CMakeModules/DoxygenWarningsAllowed.txt lists with their reason. Needs Doxygen, like the doc
 	# targets.
 	IF (DOXYGEN_FOUND)
-		ADD_TEST(
-			NAME DoxygenWarningsOnlyAllowed
-			COMMAND ${CMAKE_COMMAND}
-				-DDOXYGEN=${DOXYGEN_EXECUTABLE}
-				-DBUILD_DIR=${CMAKE_BINARY_DIR}
-				-DSOURCE_DIR=${PROJECT_SOURCE_DIR}
-				-DALLOWED=${PROJECT_SOURCE_DIR}/CMakeModules/DoxygenWarningsAllowed.txt
-				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckDoxygenWarnings.cmake
-		)
-		SET_TESTS_PROPERTIES(DoxygenWarningsOnlyAllowed PROPERTIES LABELS "conventions")
-		GEM_TEST_SIZE(DoxygenWarningsOnlyAllowed M)
+		GEM_ADD_CONVENTION_TEST(DoxygenWarningsOnlyAllowed SCRIPT CheckDoxygenWarnings.cmake SIZE M
+			ARGS -DDOXYGEN=${DOXYGEN_EXECUTABLE} -DBUILD_DIR=${CMAKE_BINARY_DIR}
+			-DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+			-DALLOWED=${PROJECT_SOURCE_DIR}/CMakeModules/DoxygenWarningsAllowed.txt)
 	ELSE ()
 		MESSAGE(STATUS "DoxygenWarningsOnlyAllowed not registered: Doxygen not found")
 	ENDIF ()
@@ -1335,23 +1160,17 @@ IF (GEM_BUILD_TESTS)
 			--build-config ${PROJECT_SOURCE_DIR}/scripts/genevaConfig.gcfg)
 		# The guide's code blocks and the @code blocks of three class comments are compared with the programs
 		# of libs/geneva/docprograms/guide/
-		ADD_TEST(NAME ApiSurfaceUnchanged COMMAND ${_api_surface} ${_api_programs}
+		GEM_REGISTER_TEST(ApiSurfaceUnchanged LIBRARY conventions SIZE S
+			COMMAND ${_api_surface} ${_api_programs}
 			--guide ${PROJECT_SOURCE_DIR}/docs/writing-optimization-problems.md
 			${PROJECT_SOURCE_DIR}/libs/geneva/include/geneva/genome/GGenomeT.hpp
 			${PROJECT_SOURCE_DIR}/libs/geneva/include/geneva/genome/GIndividualFactoryT.hpp
-			${PROJECT_SOURCE_DIR}/libs/common/include/common/GSettings.hpp --mode check --work ${CMAKE_BINARY_DIR}/ApiSurfaceUnchanged)
-		SET_TESTS_PROPERTIES(ApiSurfaceUnchanged PROPERTIES LABELS "conventions" TIMEOUT 120)
-		GEM_TEST_SIZE(ApiSurfaceUnchanged S)
+			${PROJECT_SOURCE_DIR}/libs/common/include/common/GSettings.hpp
+			--mode check --work ${CMAKE_BINARY_DIR}/ApiSurfaceUnchanged)
 		# The driver's own unit tests (CMakeModules/tests): how it reads the help texts
-		ADD_TEST(
-			NAME ApiSurfaceDriverTests
-			COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1
-				${Python3_EXECUTABLE} -B -m unittest discover -s ${PROJECT_SOURCE_DIR}/CMakeModules/tests
-				-p test_api_surface.py
-			WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-		)
-		SET_TESTS_PROPERTIES(ApiSurfaceDriverTests PROPERTIES LABELS "conventions" TIMEOUT 60)
-		GEM_TEST_SIZE(ApiSurfaceDriverTests S)
+		GEM_REGISTER_TEST(ApiSurfaceDriverTests LIBRARY conventions SIZE S
+			COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 ${Python3_EXECUTABLE} -B -m unittest discover
+				-s ${PROJECT_SOURCE_DIR}/CMakeModules/tests -p test_api_surface.py)
 		# The public members of the classes a program names are read from Doxygen's XML of the headers
 		# (courtier's for the members a problem inherits from it, weft's for the hooks a codec of a
 		# user may offer), with the configuration of doc-geneva. Without Doxygen this part is neither
@@ -1363,10 +1182,9 @@ IF (GEM_BUILD_TESTS)
 				--doxygen-input
 				${PROJECT_SOURCE_DIR}/libs/weft/include ${PROJECT_SOURCE_DIR}/libs/common/include
 				${PROJECT_SOURCE_DIR}/libs/courtier/include ${PROJECT_SOURCE_DIR}/libs/geneva/include)
-			ADD_TEST(NAME ApiSurfaceMembersUnchanged COMMAND ${_api_surface} ${_api_members}
+			GEM_REGISTER_TEST(ApiSurfaceMembersUnchanged LIBRARY conventions SIZE S
+				COMMAND ${_api_surface} ${_api_members}
 				--mode check --work ${CMAKE_BINARY_DIR}/ApiSurfaceMembersUnchanged)
-			SET_TESTS_PROPERTIES(ApiSurfaceMembersUnchanged PROPERTIES LABELS "conventions" TIMEOUT 120)
-			GEM_TEST_SIZE(ApiSurfaceMembersUnchanged S)
 		ELSE ()
 			MESSAGE(STATUS "ApiSurfaceMembersUnchanged not registered, and api-surface does not "
 				"rewrite docs/api-surface/members.txt: Doxygen not found")
@@ -1409,23 +1227,14 @@ IF (GEM_BUILD_TESTS)
 		TARGET_SOURCES(HeadersCompileAlone INTERFACE FILE_SET HEADERS BASE_DIRS ${_dirs} FILES ${_headers})
 	ENDFOREACH()
 	SET_TARGET_PROPERTIES(HeadersCompileAlone PROPERTIES VERIFY_INTERFACE_HEADER_SETS TRUE)
-	ADD_TEST(
-		NAME HeadersCompileAlone
+	GEM_REGISTER_TEST(HeadersCompileAlone LIBRARY conventions SIZE L
 		COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
-			--target HeadersCompileAlone_verify_interface_header_sets --parallel 8
-	)
-	SET_TESTS_PROPERTIES(HeadersCompileAlone PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(HeadersCompileAlone L)
+			--target HeadersCompileAlone_verify_interface_header_sets --parallel 8)
 	# The headers a build without MPI leaves out include those that need mpi.h only through another
 	# header (the MPI consumer's), not only those of courtier/mpi/.
-	ADD_TEST(
-		NAME HeadersNeedingMpiFound
-		COMMAND ${CMAKE_COMMAND} -DINCLUDE_DIR=${PROJECT_SOURCE_DIR}/libs/courtier/include
-			"-DEXPECT=courtier/mpi/GMPICalls.hpp;courtier/consumers/GMPIConsumerT.hpp;courtier/consumers/GMPIConsumerProviderT.hpp"
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/GemHeadersNeedingMpi.cmake
-	)
-	SET_TESTS_PROPERTIES(HeadersNeedingMpiFound PROPERTIES LABELS "conventions")
-	GEM_TEST_SIZE(HeadersNeedingMpiFound S)
+	GEM_ADD_CONVENTION_TEST(HeadersNeedingMpiFound SCRIPT GemHeadersNeedingMpi.cmake SIZE S
+		ARGS -DINCLUDE_DIR=${PROJECT_SOURCE_DIR}/libs/courtier/include
+		"-DEXPECT=courtier/mpi/GMPICalls.hpp;courtier/consumers/GMPIConsumerT.hpp;courtier/consumers/GMPIConsumerProviderT.hpp")
 
 	# The rule of CheckFigureTitles.cmake on two figures of one pad with a canvas label: a series
 	# with a blank title (the plotting library's " " for an unlabelled series) shows no second
@@ -1441,11 +1250,8 @@ IF (GEM_BUILD_TESTS)
 			"TPaveLabel* canvasTitle = new TPaveLabel(0.2,0.95,0.8,0.99, \"A figure\");\n"
 			"graphPad->cd(1);\n"
 			"graph_0->SetTitle(\"${_series_title}\");\n")
-		ADD_TEST(NAME CheckFigureTitlesRule_${_case}
-			COMMAND ${CMAKE_COMMAND} -DFIGURES=${_titles_dir}/${_case}.C
-				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckFigureTitles.cmake)
-		SET_TESTS_PROPERTIES(CheckFigureTitlesRule_${_case} PROPERTIES LABELS "conventions")
-		GEM_TEST_SIZE(CheckFigureTitlesRule_${_case} S)
+		GEM_ADD_CONVENTION_TEST(CheckFigureTitlesRule_${_case} SCRIPT CheckFigureTitles.cmake SIZE S
+			ARGS -DFIGURES=${_titles_dir}/${_case}.C)
 	ENDFOREACH()
 	SET_TESTS_PROPERTIES(CheckFigureTitlesRule_labelled PROPERTIES
 		PASS_REGULAR_EXPRESSION "one pad, two titles: the canvas label \"A figure\"")
@@ -1454,26 +1260,15 @@ IF (GEM_BUILD_TESTS)
 	# trees, and how a program is stamped with it. Need git, to make the work trees among them.
 	FIND_PACKAGE(Git QUIET)
 	IF (GIT_FOUND)
-		ADD_TEST(
-			NAME GemCommitSources
-			COMMAND ${CMAKE_COMMAND} -DSCRIPT=${PROJECT_SOURCE_DIR}/CMakeModules/GemCommit.cmake
-				-DGIT=${GIT_EXECUTABLE} -DWORK=${CMAKE_BINARY_DIR}/GemCommitSources
-				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckGemCommit.cmake
-		)
-		SET_TESTS_PROPERTIES(GemCommitSources PROPERTIES LABELS "conventions" TIMEOUT 60)
-		GEM_TEST_SIZE(GemCommitSources S)
+		GEM_ADD_CONVENTION_TEST(GemCommitSources SCRIPT CheckGemCommit.cmake SIZE S
+			ARGS -DSCRIPT=${PROJECT_SOURCE_DIR}/CMakeModules/GemCommit.cmake -DGIT=${GIT_EXECUTABLE}
+			-DWORK=${CMAKE_BINARY_DIR}/GemCommitSources)
 		# How GEM_STAMP_PROGRAM (GemProgramStamp.cmake) stamps a user's program, in made-up
 		# projects (configured, not compiled).
-		ADD_TEST(
-			NAME GemProgramStamp
-			COMMAND ${CMAKE_COMMAND} -DMODULE=${PROJECT_SOURCE_DIR}/CMakeModules/GemProgramStamp.cmake
-				-DGIT=${GIT_EXECUTABLE} -DCXX_COMPILER=${CMAKE_CXX_COMPILER}
-				-DWORK=${CMAKE_BINARY_DIR}/GemProgramStamp
-				-DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION}
-				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckGemProgramStamp.cmake
-		)
-		SET_TESTS_PROPERTIES(GemProgramStamp PROPERTIES LABELS "conventions" TIMEOUT 120)
-		GEM_TEST_SIZE(GemProgramStamp M)
+		GEM_ADD_CONVENTION_TEST(GemProgramStamp SCRIPT CheckGemProgramStamp.cmake SIZE M
+			ARGS -DMODULE=${PROJECT_SOURCE_DIR}/CMakeModules/GemProgramStamp.cmake -DGIT=${GIT_EXECUTABLE}
+			-DCXX_COMPILER=${CMAKE_CXX_COMPILER} -DWORK=${CMAKE_BINARY_DIR}/GemProgramStamp
+			-DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION})
 	ELSE ()
 		MESSAGE(STATUS "GemCommitSources and GemProgramStamp not registered: git not found")
 	ENDIF ()
@@ -1487,24 +1282,12 @@ IF (GEM_BUILD_TESTS)
 	ELSE ()
 		SET(_launcher "")
 	ENDIF ()
-	ADD_TEST(
-		NAME GemMpiTestDirectories
-		COMMAND ${CMAKE_COMMAND} -DRUNNER=${GEM_MPI_TEST_RUNNER}
-			-DWORK=${CMAKE_BINARY_DIR}/GemMpiTestDirectories ${_launcher}
-			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckMpiTestDirectories.cmake
-	)
-	SET_TESTS_PROPERTIES(GemMpiTestDirectories PROPERTIES LABELS "conventions" TIMEOUT 60)
-	GEM_TEST_SIZE(GemMpiTestDirectories S)
+	GEM_ADD_CONVENTION_TEST(GemMpiTestDirectories SCRIPT CheckMpiTestDirectories.cmake SIZE S
+		ARGS -DRUNNER=${GEM_MPI_TEST_RUNNER} -DWORK=${CMAKE_BINARY_DIR}/GemMpiTestDirectories ${_launcher})
 	IF (MPIEXEC_EXECUTABLE)
-		ADD_TEST(
-			NAME GemMpiTestsRegistered
-			COMMAND ${CMAKE_COMMAND} -DCTEST=${CMAKE_CTEST_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR}
-				-DMPIEXEC=${MPIEXEC_EXECUTABLE} -DRUNNER=${GEM_MPI_TEST_RUNNER}
-				-DMARGIN=${GEM_MPI_TEST_MARGIN}
-				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckMpiTestRegistrations.cmake
-		)
-		SET_TESTS_PROPERTIES(GemMpiTestsRegistered PROPERTIES LABELS "conventions" TIMEOUT 60)
-		GEM_TEST_SIZE(GemMpiTestsRegistered S)
+		GEM_ADD_CONVENTION_TEST(GemMpiTestsRegistered SCRIPT CheckMpiTestRegistrations.cmake SIZE S
+			ARGS -DCTEST=${CMAKE_CTEST_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DMPIEXEC=${MPIEXEC_EXECUTABLE}
+			-DRUNNER=${GEM_MPI_TEST_RUNNER} -DMARGIN=${GEM_MPI_TEST_MARGIN})
 	ENDIF ()
 
 	# The release harness's own unit tests (ReleaseTests/tests). A Python 3 interpreter is an
@@ -1512,15 +1295,9 @@ IF (GEM_BUILD_TESTS)
 	# finds one. -B and PYTHONDONTWRITEBYTECODE: no __pycache__ is written into the source tree.
 	FIND_PACKAGE(Python3 COMPONENTS Interpreter QUIET)
 	IF (Python3_Interpreter_FOUND)
-		ADD_TEST(
-			NAME ReleaseHarnessUnitTests
-			COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1
-				${Python3_EXECUTABLE} -B -m unittest discover
-				-s ${PROJECT_SOURCE_DIR}/ReleaseTests/tests
-			WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-		)
-		SET_TESTS_PROPERTIES(ReleaseHarnessUnitTests PROPERTIES LABELS "harness")
-		GEM_TEST_SIZE(ReleaseHarnessUnitTests S)
+		GEM_REGISTER_TEST(ReleaseHarnessUnitTests LIBRARY harness SIZE S
+			COMMAND ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1 ${Python3_EXECUTABLE} -B -m unittest discover
+				-s ${PROJECT_SOURCE_DIR}/ReleaseTests/tests)
 	ELSE ()
 		MESSAGE(STATUS "ReleaseHarnessUnitTests not registered: no Python 3 interpreter found")
 	ENDIF ()

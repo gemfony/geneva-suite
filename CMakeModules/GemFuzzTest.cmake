@@ -62,6 +62,7 @@ FUNCTION(GEM_ADD_FUZZ_TEST)
 	SET(_library ${CMAKE_MATCH_1})
 	SET(_sanitizers -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined)
 
+	# Plain CMake: compiled and linked with the fuzzer and its sanitizers, never installed
 	ADD_EXECUTABLE(${arg_NAME} ${arg_SOURCE})
 	TARGET_COMPILE_OPTIONS(${arg_NAME} PRIVATE ${_sanitizers})
 	TARGET_LINK_OPTIONS(${arg_NAME} PRIVATE ${_sanitizers})

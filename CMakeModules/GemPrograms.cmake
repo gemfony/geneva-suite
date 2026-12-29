@@ -29,7 +29,7 @@
 #
 # A program of the tree and its test, each in one call. In-tree only: a program of a user links
 # Geneva::geneva and needs none of this. The test ProgramsAndTestsDeclared checks that no CMakeLists.txt
-# below libs/ declares one another way without saying why.
+# and no module of the build declares one another way without saying why.
 #
 # GEM_ADD_PROGRAM(<name> LIBRARY <library>
 #     [SOURCES <file>...] [INDIVIDUALS <individual>...] [LIBRARIES <target>...]
@@ -52,12 +52,18 @@
 #     [WORKING_DIRECTORY <directory>] [COMMAND <command>...])
 #
 #   Registers the test <name>, by default the program <name> without arguments, by default in the
-#   build directory of the caller. LIBRARY (or "conventions" or "install" for a test of the whole tree)
-#   and KIND (example, benchmark, docprogram, ...) become labels, SIZE the size label of GEM_TEST_SIZE.
+#   build directory of the caller. LIBRARY (or "conventions", "install" or "harness" for a test of the
+#   whole tree) and KIND (example, benchmark, docprogram, ...) become labels, SIZE the size label of GEM_TEST_SIZE.
 #   TIMEOUT is by default several times what a test of the size takes on a loaded host, so that only
 #   a hang reaches it. An argument of COMMAND may hold a ";", but no "[" without its "]": CMake would
 #   join it with the arguments behind it. GEM_ADD_BEST_OF_TEST, GEM_ADD_MPI_TEST, GEM_ADD_FUZZ_TEST and
 #   GEM_ADD_COMPILE_FAIL_TEST register their tests through it.
+#
+# GEM_ADD_CONVENTION_TEST(<name> SCRIPT <script> SIZE <S|M|L|XL> [ARGS <argument>...] ...)
+#
+#   Registers a test of the whole tree that runs "cmake <argument>... -P <script>", a script in
+#   CMakeModules. LIBRARY is "conventions" unless given; it and further arguments go to
+#   GEM_REGISTER_TEST.
 #
 # GEM_ADD_CATCH2_TEST(<name> LIBRARY <library> SIZE <S|M|L|XL>
 #     [SOURCES <file>...] [LIBRARIES <target>...] [SPEC <test spec>])
@@ -88,7 +94,7 @@ MACRO(_GEM_CHECK_CALL _function _name)
 		ENDIF()
 	ENDFOREACH()
 	IF(NOT arg_LIBRARY IN_LIST GEM_LIBRARIES
-			AND NOT ("${_function}" STREQUAL "GEM_REGISTER_TEST" AND arg_LIBRARY MATCHES "^(conventions|install)$"))
+			AND NOT ("${_function}" STREQUAL "GEM_REGISTER_TEST" AND arg_LIBRARY MATCHES "^(conventions|install|harness)$"))
 		MESSAGE(FATAL_ERROR "${_function}(${_name}): there is no library \"${arg_LIBRARY}\"")
 	ENDIF()
 ENDMACRO()
@@ -102,6 +108,7 @@ FUNCTION(GEM_ADD_PROGRAM _name)
 	ENDIF()
 	LIST(TRANSFORM arg_INDIVIDUALS APPEND "-obj")
 
+	# Plain CMake: this is the function that declares the programs
 	ADD_EXECUTABLE(${_name} ${arg_SOURCES})
 	# An object library that registers types stands before the libraries it registers them with
 	TARGET_LINK_LIBRARIES(${_name} PRIVATE
@@ -133,10 +140,23 @@ FUNCTION(GEM_REGISTER_TEST _name)
 	IF(NOT arg_TIMEOUT)
 		SET(arg_TIMEOUT "${GEM_TIMEOUT_${arg_SIZE}}")
 	ENDIF()
+	# Plain CMake: this is the function that registers the tests
 	ADD_TEST(NAME ${_name} COMMAND ${arg_COMMAND} WORKING_DIRECTORY ${arg_WORKING_DIRECTORY})
 	SET_TESTS_PROPERTIES(${_name} PROPERTIES
 		LABELS "${arg_LIBRARY};${arg_KIND}" TIMEOUT "${arg_TIMEOUT}" ${arg_PROPERTIES})
 	GEM_TEST_SIZE(${_name} "${arg_SIZE}")
+ENDFUNCTION()
+
+FUNCTION(GEM_ADD_CONVENTION_TEST _name)
+	CMAKE_PARSE_ARGUMENTS(PARSE_ARGV 1 arg "" "SCRIPT;LIBRARY" "ARGS")
+	IF(NOT arg_LIBRARY)
+		SET(arg_LIBRARY conventions)
+	ENDIF()
+	IF(NOT EXISTS "${PROJECT_SOURCE_DIR}/CMakeModules/${arg_SCRIPT}" OR NOT arg_SCRIPT)
+		MESSAGE(FATAL_ERROR "GEM_ADD_CONVENTION_TEST(${_name}): there is no CMakeModules/${arg_SCRIPT}")
+	ENDIF()
+	GEM_REGISTER_TEST(${_name} LIBRARY ${arg_LIBRARY} ${arg_UNPARSED_ARGUMENTS}
+		COMMAND ${CMAKE_COMMAND} ${arg_ARGS} -P ${PROJECT_SOURCE_DIR}/CMakeModules/${arg_SCRIPT})
 ENDFUNCTION()
 
 FUNCTION(GEM_ADD_CATCH2_TEST _name)

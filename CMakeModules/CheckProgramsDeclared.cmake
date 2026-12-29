@@ -27,34 +27,42 @@
 #
 ################################################################################
 #
-# Driver for the test ProgramsAndTestsDeclared: every program and test of a library is declared
+# Driver for the test ProgramsAndTestsDeclared: every program and test of the tree is declared
 # through GEM_ADD_PROGRAM, GEM_REGISTER_TEST or a function that uses them (GemPrograms.cmake),
 # which give it its library's link line and a test its owner, size and time limit.
 #
-# The driver reads the CMakeLists.txt files under SOURCE_DIR and fails, naming file and target, on a
-# call of ADD_EXECUTABLE or ADD_TEST. A program that is really different keeps plain CMake and says
-# why on the line above the call: "# Plain CMake: <reason>". A file that calls PROJECT() is a project of
-# its own, built with an installed Geneva, and is not read.
+# The driver reads the top-level CMakeLists.txt, those under libs/ and the modules of the build
+# (CMakeModules/*.cmake but for the drivers Check*.cmake, some of which write projects of their own) and
+# fails, naming file and target, on a call of ADD_EXECUTABLE or ADD_TEST. A program that is really
+# different keeps plain CMake and says why on the line above the call: "# Plain CMake: <reason>". A file
+# below libs/ that calls PROJECT() is a project of its own, built with an installed Geneva, and is not
+# read.
 #
 # Input (passed via -D):
-#   SOURCE_DIR   the libs/ directory
+#   SOURCE_DIR   the top of the source tree
 #
 ################################################################################
 
 IF(NOT SOURCE_DIR)
-	MESSAGE(FATAL_ERROR "CheckProgramsDeclared.cmake needs -DSOURCE_DIR=<the libs directory>")
+	MESSAGE(FATAL_ERROR "CheckProgramsDeclared.cmake needs -DSOURCE_DIR=<the top of the sources>")
 ENDIF()
 
 SET(_plain "(ADD_EXECUTABLE|ADD_TEST|add_executable|add_test)")
 SET(_n_declared 0)
 SET(_problems "")
-FILE(GLOB_RECURSE _files RELATIVE "${SOURCE_DIR}" "${SOURCE_DIR}/CMakeLists.txt")
+FILE(GLOB_RECURSE _files RELATIVE "${SOURCE_DIR}" "${SOURCE_DIR}/libs/CMakeLists.txt")
+FILE(GLOB _modules RELATIVE "${SOURCE_DIR}" "${SOURCE_DIR}/CMakeModules/*.cmake")
+LIST(FILTER _modules EXCLUDE REGEX "/Check[^/]*$")
+IF(NOT _files OR NOT _modules)
+	MESSAGE(FATAL_ERROR "No CMake files of the libraries or no modules under ${SOURCE_DIR}: the search is broken")
+ENDIF()
+LIST(APPEND _files CMakeLists.txt ${_modules})
 FOREACH(_file IN LISTS _files)
 	FILE(READ "${SOURCE_DIR}/${_file}" _text)
-	IF(_text MATCHES "\n(PROJECT|project)[ \t]*\\(")
+	IF(_file MATCHES "^libs/" AND _text MATCHES "\n(PROJECT|project)[ \t]*\\(")
 		CONTINUE()
 	ENDIF()
-	STRING(REGEX MATCHALL "GEM_(ADD_PROGRAM|REGISTER_TEST|ADD_CATCH2_TEST)\\(" _declared "${_text}")
+	STRING(REGEX MATCHALL "GEM_(ADD_PROGRAM|REGISTER_TEST|ADD_CATCH2_TEST|ADD_CONVENTION_TEST)\\(" _declared "${_text}")
 	LIST(LENGTH _declared _n)
 	MATH(EXPR _n_declared "${_n_declared} + ${_n}")
 	STRING(REGEX REPLACE "\n[ \t]*# Plain CMake: [^\n]+\n[ \t]*${_plain}" "" _text "${_text}")
