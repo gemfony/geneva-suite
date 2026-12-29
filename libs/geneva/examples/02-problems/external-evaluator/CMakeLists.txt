@@ -38,7 +38,6 @@ ADD_SUBDIRECTORY (evaluator)
 # started through its "#!/usr/bin/env python3" shebang. A Python 3 interpreter is therefore a genuine
 # external dependency of the tests (not of the build), so they are registered only where configure
 # time finds one; everything else about them is unconditional (Inv 9).
-FIND_PACKAGE ( Python3 COMPONENTS Interpreter QUIET )
 IF ( Python3_Interpreter_FOUND )
 	# The path through the external program -- its setup, an evaluation per individual and the archive
 	# step at the end -- is what the test checks, and a few iterations cover it (Inv 22): a settings

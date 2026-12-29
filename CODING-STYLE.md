@@ -392,9 +392,9 @@ may only fall (test `GenomeThisMembersCapped`).
 A name that does not yet follow the rules carries the marker
 `NOLINTNEXTLINE(readability-identifier-naming): frozen public name (CODING-STYLE 4.4)` (or a `NOLINTBEGIN` /
 `NOLINTEND` pair around several). The test `FrozenNameMarkersCapped` counts these markers under `libs/` and
-fails when there are more than the ceiling kept beside the test in `CMakeLists.txt`: a new name follows the
-rules instead of carrying a marker, and a change that aligns names lowers the ceiling to the new count, down
-to 0 -- or to markers each of which states why its name stays.
+fails when there are more than the ceiling kept beside the test in `CMakeModules/GemConventionTests.cmake`: a
+new name follows the rules instead of carrying a marker, and a change that aligns names lowers the ceiling to
+the new count, down to 0 -- or to markers each of which states why its name stays.
 
 ### 4.5 Short, telling names
 

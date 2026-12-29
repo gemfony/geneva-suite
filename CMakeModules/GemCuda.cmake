@@ -33,6 +33,9 @@
 #
 ################################################################################
 
+GEM_NEEDS(GEM_HAP_PUBLIC_DEFINE GemOptions)
+GEM_NEEDS(GEM_SANITIZER GemInstrumentation)
+
 # Probe for an optional CUDA toolchain.  If nvcc is found, CUDA examples and
 # benchmarks are added to the build automatically; if not, the rest of the
 # build proceeds as pure C++.  GEM_USE_CUDA_RNG remains a separate opt-in
@@ -48,10 +51,9 @@
 function(_gem_detect_driver_cuda_version out_var)
     set(_ver "")
 
-    find_program(_gem_nvidia_smi nvidia-smi)
-    if(_gem_nvidia_smi)
+    if(GEM_NVIDIA_SMI)
         execute_process(
-            COMMAND "${_gem_nvidia_smi}" -q
+            COMMAND "${GEM_NVIDIA_SMI}" -q
             OUTPUT_VARIABLE _smi_out
             ERROR_QUIET
             RESULT_VARIABLE _smi_res)
@@ -64,15 +66,12 @@ function(_gem_detect_driver_cuda_version out_var)
     endif()
 
     if((NOT _ver) AND TARGET CUDA::cuda_driver)
-        set(_probe "${CMAKE_BINARY_DIR}/CMakeFiles/gem_cuda_driver_probe.cpp")
-        file(WRITE "${_probe}"
-            "#include <cuda.h>\n#include <cstdio>\n"
-            "int main(){int v=0; if(cuInit(0)!=CUDA_SUCCESS) return 2;"
-            " if(cuDriverGetVersion(&v)!=CUDA_SUCCESS) return 3;"
-            " std::printf(\"%d.%d\\n\", v/1000, (v%1000)/10); return 0;}\n")
         try_run(_run_res _comp_res
-            "${CMAKE_BINARY_DIR}/CMakeFiles/gem_cuda_driver_probe"
-            "${_probe}"
+            SOURCE_FROM_CONTENT gem_cuda_driver_probe.cpp
+            "#include <cuda.h>\n#include <cstdio>\n\
+int main(){int v=0; if(cuInit(0)!=CUDA_SUCCESS) return 2;\
+ if(cuDriverGetVersion(&v)!=CUDA_SUCCESS) return 3;\
+ std::printf(\"%d.%d\\n\", v/1000, (v%1000)/10); return 0;}\n"
             LINK_LIBRARIES CUDA::cuda_driver
             RUN_OUTPUT_VARIABLE _run_out)
         if(_comp_res AND (_run_res EQUAL 0))
@@ -91,16 +90,11 @@ if(NOT GEM_SKIP_CUDA)
     # CUDAToolkit_ROOT from it so find_package(CUDAToolkit) locates the matching
     # headers and libraries.  Assumes the standard NVIDIA layout: <root>/bin/nvcc.
     if(DEFINED CMAKE_CUDA_COMPILER AND NOT DEFINED CUDAToolkit_ROOT)
-        get_filename_component(_gem_cuda_bindir "${CMAKE_CUDA_COMPILER}" DIRECTORY)
-        get_filename_component(_gem_cuda_root   "${_gem_cuda_bindir}"  DIRECTORY)
+        cmake_path(GET CMAKE_CUDA_COMPILER PARENT_PATH _gem_cuda_root)
+        cmake_path(GET _gem_cuda_root PARENT_PATH _gem_cuda_root)
         set(CUDAToolkit_ROOT "${_gem_cuda_root}"
             CACHE PATH "CUDA toolkit root (derived from CMAKE_CUDA_COMPILER)")
-        unset(_gem_cuda_bindir)
-        unset(_gem_cuda_root)
     endif()
-
-    # The minimum supported CUDA version (toolkit AND device driver) is GEM_MIN_CUDA_VERSION
-    # (CMakeModules/GemRequirements.cmake).
 
     include(CheckLanguage)
     check_language(CUDA)
@@ -112,6 +106,7 @@ if(NOT GEM_SKIP_CUDA)
         # NVRTC/PTX JIT with CUDA_ERROR_UNSUPPORTED_PTX_VERSION). If either check fails we AUTO-DISABLE
         # CUDA -- the rest of Geneva still builds -- and say so loudly, so the outcome is never silent.
         find_package(CUDAToolkit REQUIRED)
+        find_program(GEM_NVIDIA_SMI nvidia-smi)
 
         set(_gem_cuda_ok TRUE)
         set(_gem_cuda_disable_reason "")
@@ -170,27 +165,21 @@ else()
     message(STATUS "CUDA disabled (GEM_SKIP_CUDA=ON) — skipping all CUDA compilation")
 endif()
 
-# Resolve the two tri-state CUDA opt-ins (GEM_USE_CUDA_RNG, GEM_BUILD_WITH_CUDA_BACKEND)
-# into the NORMAL (non-cache) booleans the hap/courtier/geneva subdirectories gate on. Done here,
-# once, right after the shared CUDA detection above and before any ADD_SUBDIRECTORY, so the two
-# features stay independent yet share a single source of truth (the detection + SKIPALLCUDA).
-#
-#   _gem_cuda_available -> a usable CUDA toolkit was detected and not skipped
-#   value -> ON  (also 1/TRUE/YES/ON)   : require CUDA, FATAL_ERROR if unavailable
-#   value -> AUTO                       : enable iff a toolkit is available, else fall back
-#   value -> OFF (also 0/FALSE/NO/empty) : disabled
-#   anything else                       : FATAL_ERROR (must be auto|on|off)
+# The two tri-state CUDA opt-ins (GEM_USE_CUDA_RNG, GEM_BUILD_WITH_CUDA_BACKEND) resolved into the normal
+# booleans the directories of hap, courtier and geneva read, GEM_USE_CUDA_RNG_ENABLED and
+# GEM_CUDA_BACKEND_ENABLED (gem_resolve_tristate, GemOptions.cmake). Both are built where a usable toolkit
+# was detected above and not skipped.
 set(_gem_cuda_available FALSE)
 if((NOT GEM_SKIP_CUDA) AND CMAKE_CUDA_COMPILER)
     set(_gem_cuda_available TRUE)
 endif()
 
 # The CUDA features: GEM_SKIP_CUDA switches them off before anything else (with a warning for on)
-function(_gem_resolve_cuda_tristate in_var out_var label)
+function(_gem_resolve_cuda_tristate in_var out_var)
     if(GEM_SKIP_CUDA)
         string(TOUPPER "${${in_var}}" _v)
         if(_v MATCHES "^(1|TRUE|YES|ON)$")
-            message(WARNING "${label}=on but GEM_SKIP_CUDA=ON overrides it — ${label} disabled")
+            message(WARNING "${in_var}=on but GEM_SKIP_CUDA=ON overrides it — ${in_var} disabled")
         endif()
         set(${out_var} FALSE PARENT_SCOPE)
         return()
@@ -201,12 +190,12 @@ function(_gem_resolve_cuda_tristate in_var out_var label)
     else()
         set(_why "no CUDA toolkit was found")
     endif()
-    gem_resolve_tristate(${in_var} _resolved ${label} _gem_cuda_available "${_why}")
+    gem_resolve_tristate(${in_var} _resolved _gem_cuda_available "${_why}")
     set(${out_var} ${_resolved} PARENT_SCOPE)
 endfunction()
 
-_gem_resolve_cuda_tristate(GEM_USE_CUDA_RNG          GEM_USE_CUDA_RNG_ENABLED "GEM_USE_CUDA_RNG")
-_gem_resolve_cuda_tristate(GEM_BUILD_WITH_CUDA_BACKEND GEM_CUDA_BACKEND_ENABLED "GEM_BUILD_WITH_CUDA_BACKEND")
+_gem_resolve_cuda_tristate(GEM_USE_CUDA_RNG GEM_USE_CUDA_RNG_ENABLED)
+_gem_resolve_cuda_tristate(GEM_BUILD_WITH_CUDA_BACKEND GEM_CUDA_BACKEND_ENABLED)
 
 # Unified, no-surprise configure summary for the CUDA/GPU features.
 if(_gem_cuda_available)
@@ -239,14 +228,11 @@ message(STATUS "  Hap-RNG(USECUDARNG=${GEM_USE_CUDA_RNG}) -> ${_gem_rng_summary}
 # Whether this host has a CUDA device at configure time (nvidia-smi lists one). Tests that need a
 # device are registered only then (GEM_CUDA_DEVICE_FOUND); the condition is detected here, once.
 set(GEM_CUDA_DEVICE_FOUND OFF)
-if(_gem_cuda_available)
-    find_program(GEM_NVIDIA_SMI nvidia-smi)
-    if(GEM_NVIDIA_SMI)
-        execute_process(COMMAND ${GEM_NVIDIA_SMI} -L OUTPUT_VARIABLE _gem_devices
-            RESULT_VARIABLE _gem_rc ERROR_QUIET)
-        if(_gem_rc EQUAL 0 AND _gem_devices MATCHES "GPU [0-9]+:")
-            set(GEM_CUDA_DEVICE_FOUND ON)
-        endif()
+if(_gem_cuda_available AND GEM_NVIDIA_SMI)
+    execute_process(COMMAND ${GEM_NVIDIA_SMI} -L OUTPUT_VARIABLE _gem_devices
+        RESULT_VARIABLE _gem_rc ERROR_QUIET)
+    if(_gem_rc EQUAL 0 AND _gem_devices MATCHES "GPU [0-9]+:")
+        set(GEM_CUDA_DEVICE_FOUND ON)
     endif()
 endif()
 message(STATUS "  CUDA device on this host: ${GEM_CUDA_DEVICE_FOUND}")

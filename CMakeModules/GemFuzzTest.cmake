@@ -31,7 +31,7 @@
 #                   LIBRARIES <target>...)
 #
 # Registers a libFuzzer target and a short run of it as a test -- in a build with
-# GEM_BUILD_FUZZ_TESTS (top-level CMakeLists.txt, clang only); in any other build it does nothing.
+# GEM_BUILD_FUZZ_TESTS (GemInstrumentation.cmake, clang only); in any other build it does nothing.
 # The program <name> is <file> compiled and linked with -fsanitize=fuzzer,address,undefined (any
 # undefined behaviour ends the run), linked to the LIBRARIES. The libraries are built as the build
 # says; the fuzzer is guided by the code <file> compiles itself, which for header templates (the

@@ -37,7 +37,7 @@ GEM_COPY_ADAPTION_FILE ( GFunctionIndividual ${INSTALL_PREFIX_DATA}/examples/GMP
 # program under the launcher CMake detected (1 master + 3 workers) rather than as a plain binary --
 # the same shape as the courtier MPI tests. The whole directory is already conditional on
 # the MPI consumer (geneva/examples/CMakeLists.txt), which with tests needs the MPI launcher
-# MPIEXEC_EXECUTABLE (GEM_MPI_CONSUMER_ENABLED, top-level CMakeLists.txt).
+# MPIEXEC_EXECUTABLE (GEM_MPI_CONSUMER_ENABLED, GemMpi.cmake).
 #
 # --max_iterations caps the run at 5 iterations; the example's own default is 200, which takes half a
 # minute and verifies nothing the first few iterations do not (Inv 22).

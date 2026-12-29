@@ -48,7 +48,7 @@
 # (the speed-up checks do) ends them by its own limits, before the bound. The
 # other arguments are those of GEM_REGISTER_TEST (GemPrograms.cmake); PROPERTIES PROCESSORS <ranks>
 # tells "ctest -j" that the entry is not one process but <ranks> of them. The tests
-# GemMpiTestDirectories and GemMpiTestsRegistered (top-level CMakeLists.txt) check the script
+# GemMpiTestDirectories and GemMpiTestsRegistered (GemConventionTests.cmake) check the script
 # and that every entry that names the launcher is registered here.
 #
 ################################################################################

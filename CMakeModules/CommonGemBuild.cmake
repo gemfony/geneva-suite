@@ -29,13 +29,13 @@
 
 #
 # This module sets up the build of the Geneva collection itself. It is not
-# installed: a project outside the tree uses find_package(Geneva).
+# installed: a project outside the tree uses find_package(Geneva). Included after GemOptions,
+# GemInstrumentation, whose flags stand before those set here, and GemInstallLayout, which its summary
+# names.
 #
 
-################################################################################
-# The switches of the build are declared, with their defaults, in the top-level CMakeLists.txt;
-# the build type (CMAKE_BUILD_TYPE, else Debug) is decided by VALIDATE_BUILD_TYPE
-# (IdentifySystemParameters.cmake)
+GEM_NEEDS(GEM_SANITIZER GemInstrumentation)
+GEM_NEEDS(INFO_INSTALL_PREFIX GemInstallLayout)
 
 ###############################################################################
 # Include host and compiler identification functions
@@ -117,9 +117,8 @@ IF (GEM_BUILD_TESTS)
 	MESSAGE("")
 ENDIF()
 
-# The MQTT transport (GEM_BUILD_WITH_MQTT_CONSUMER: on|off, declared in the top-level
-# CMakeLists.txt) needs Boost.MQTT5, part of Boost since 1.88 and so of every Boost Geneva accepts. Resolved here into
-# GEM_MQTT_CONSUMER_ENABLED.
+# The MQTT transport (GEM_BUILD_WITH_MQTT_CONSUMER: on|off) needs Boost.MQTT5, part of Boost since 1.88
+# and so of every Boost Geneva accepts. Resolved here into GEM_MQTT_CONSUMER_ENABLED.
 IF(NOT GEM_BUILD_WITH_MQTT_CONSUMER MATCHES "^([Oo][Nn]|[Oo][Ff][Ff]|1|0|[Tt][Rr][Uu][Ee]|[Ff][Aa][Ll][Ss][Ee])$")
 	MESSAGE(FATAL_ERROR "GEM_BUILD_WITH_MQTT_CONSUMER (genevaConfig.gcfg: BUILDMQTTCONSUMER) is on or "
 		"off, not '${GEM_BUILD_WITH_MQTT_CONSUMER}'")
@@ -137,14 +136,10 @@ ELSE()
 	MESSAGE(STATUS "MQTT consumer: not built (GEM_BUILD_WITH_MQTT_CONSUMER=off)")
 ENDIF()
 
-# MPI for C++ (and, with tests, its launcher MPIEXEC_EXECUTABLE, on which every MPI test
-# registration relies) was found where the top-level CMakeLists.txt resolves the MPI consumer
-# into GEM_MPI_CONSUMER_ENABLED.
-
 ################################################################################
 # The names of the Geneva libraries: the six of the collection, their layers and their link order
 # come from the table in GemLibraries.cmake
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemLibraries.cmake)
+INCLUDE(GemLibraries)
 # Courtier's MPI library: built only with the MPI consumer; holds the process's one MPI
 # environment (libs/courtier/src/mpi). Nothing that does not use MPI links it.
 SET ( COURTIER_MPI_LIBNAME      "gemfony-courtier-mpi" )
@@ -205,81 +200,35 @@ MESSAGE ("========================================\n")
 # a CMakeLists. No DEPENDS list has to be kept by hand: anything added under
 # the directory is picked up automatically.
 
-FUNCTION(_GEM_COLLECT_TARGETS_RECURSIVE _out_var _dir)
-	GET_PROPERTY(_subdirs DIRECTORY "${_dir}" PROPERTY SUBDIRECTORIES)
-	GET_PROPERTY(_targets DIRECTORY "${_dir}" PROPERTY BUILDSYSTEM_TARGETS)
-	SET(_acc "")
-	# Skip targets that opt out of the aggregate (GEM_EXCLUDE_FROM_AGGREGATE): opt-in maintenance
-	# targets (e.g. config-reference, which regenerates a version-controlled tree) must not run as part
-	# of a normal build.
-	FOREACH(_t ${_targets})
-		GET_TARGET_PROPERTY(_excl ${_t} GEM_EXCLUDE_FROM_AGGREGATE)
-		IF(NOT _excl)
-			LIST(APPEND _acc ${_t})
+INCLUDE(GemCollectTargets)
+FUNCTION(GEM_AGGREGATE_TARGET _name)
+	GEM_COLLECT_TARGETS(_targets "${CMAKE_CURRENT_SOURCE_DIR}")
+	# Without the targets that opt out (GEM_EXCLUDE_FROM_AGGREGATE): opt-in maintenance targets (e.g.
+	# config-reference, which regenerates a version-controlled tree) must not run as part of a normal build
+	SET(_collected "")
+	FOREACH(_t IN LISTS _targets)
+		GET_TARGET_PROPERTY(_excluded ${_t} GEM_EXCLUDE_FROM_AGGREGATE)
+		IF(NOT _excluded)
+			LIST(APPEND _collected ${_t})
 		ENDIF()
 	ENDFOREACH()
-	FOREACH(_sub ${_subdirs})
-		_GEM_COLLECT_TARGETS_RECURSIVE(_child "${_sub}")
-		LIST(APPEND _acc ${_child})
-	ENDFOREACH()
-	SET(${_out_var} "${_acc}" PARENT_SCOPE)
-ENDFUNCTION()
-
-FUNCTION(GEM_AGGREGATE_TARGET _name)
-	_GEM_COLLECT_TARGETS_RECURSIVE(_collected "${CMAKE_CURRENT_SOURCE_DIR}")
-	IF(_collected)
-		LIST(REMOVE_DUPLICATES _collected)
-	ENDIF()
 	ADD_CUSTOM_TARGET("${_name}" DEPENDS ${_collected}
 		COMMENT "Building all auto-collected targets for \"${_name}\".")
 ENDFUNCTION()
 
 ###############################################################################
-# Build-time config materialization (GEM_MATERIALIZE_CONFIGS). The function body lives in the
-# shared, installable GemConfigMaterialization.cmake so the SAME mechanism is available to an
-# out-of-tree project that consumes an installed Geneva via find_package(Geneva) (the installed
-# GenevaConfig.cmake includes the same file).
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemConfigMaterialization.cmake)
-
-###############################################################################
-# The stamp of a user's program (GEM_STAMP_PROGRAM), shared with the installed package like
-# the materialization above. The in-tree examples and benchmarks are not stamped: they are
-# Geneva's own tree, whose commit the HELLO names already.
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemProgramStamp.cmake)
-
-###############################################################################
-# The test-size label helper (GEM_TEST_SIZE). In-tree only: it is about how THIS suite is
-# scheduled, not about anything an installed Geneva exposes.
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemTestSize.cmake)
-
-###############################################################################
-# A program of the tree and its test, each in one call (GEM_ADD_PROGRAM, GEM_REGISTER_TEST,
-# GEM_ADD_CATCH2_TEST). In-tree only, like the size labels.
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemPrograms.cmake)
-
-###############################################################################
-# The pkg-config files of the installation (GEM_INSTALL_PKGCONFIG_FILES)
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemPkgConfig.cmake)
-
-###############################################################################
-# The registration of a test that starts MPI jobs (GEM_ADD_MPI_TEST): a directory of its own
-# for Open MPI's shared-memory files. In-tree only, like the size labels.
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemMpiTest.cmake)
-
-###############################################################################
-# The registration of a test that a mistake does not compile (GEM_ADD_COMPILE_FAIL_TEST). In-tree
-# only, like the size labels.
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemCompileFailTest.cmake)
-
-###############################################################################
-# The registration of a libFuzzer program and a short run of it (GEM_ADD_FUZZ_TEST). In-tree only,
-# like the size labels.
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemFuzzTest.cmake)
-
-###############################################################################
-# The check that a library's programs link only the library's own closure
-# (gem_check_link_closure). In-tree only, like the size labels.
-INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemLinkClosure.cmake)
+# The functions that declare what is built, tested and installed. Each file says at its top what it offers;
+# GemConfigMaterialization and GemProgramStamp are installed with the CMake package as well, so that a
+# project outside the tree has them too.
+INCLUDE(GemConfigMaterialization)   # GEM_MATERIALIZE_CONFIGS
+INCLUDE(GemProgramStamp)            # GEM_STAMP_PROGRAM
+INCLUDE(GemTestSize)                # GEM_TEST_SIZE
+INCLUDE(GemPrograms)                # GEM_ADD_PROGRAM, GEM_REGISTER_TEST, GEM_ADD_CONVENTION_TEST, GEM_ADD_CATCH2_TEST
+INCLUDE(GemPkgConfig)               # GEM_INSTALL_PKGCONFIG_FILES
+INCLUDE(GemMpiTest)                 # GEM_ADD_MPI_TEST
+INCLUDE(GemCompileFailTest)         # GEM_ADD_COMPILE_FAIL_TEST
+INCLUDE(GemFuzzTest)                # GEM_ADD_FUZZ_TEST
+INCLUDE(GemLinkClosure)             # gem_check_link_closure
 
 ###############################################################################
 # Runtime-loadable / compiled-in individual packaging helpers

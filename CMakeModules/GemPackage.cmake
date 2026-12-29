@@ -33,6 +33,11 @@
 #
 ################################################################################
 
+GEM_NEEDS(GEM_VERSION_PACKAGE GemVersion)
+IF(NOT TARGET gemfony-geneva)
+	MESSAGE(FATAL_ERROR "GemPackage.cmake comes after the directories of the libraries, whose targets it exports")
+ENDIF()
+
 # Installed CMake config-file package.
 #
 # This is the modern, preferred way for downstream projects to consume an
@@ -59,23 +64,6 @@ INSTALL(
 	DESTINATION ${GEM_INSTALL_CMAKEDIR}
 	FILE GenevaTargets.cmake
 )
-
-# Record whether this install was built with the MPI consumer: Geneva::courtier-mpi (and the MPI
-# module) then carry MPI::MPI_CXX in their interface, and the config package must find MPI for it.
-IF (GEM_MPI_CONSUMER_ENABLED)
-	SET(GEM_INSTALLED_WITH_MPI TRUE)
-ELSE ()
-	SET(GEM_INSTALLED_WITH_MPI FALSE)
-ENDIF ()
-
-# Record whether this install was built with the CUDA backend: it is then compiled into
-# Geneva::courtier. Its header is installed in any case (Inv 19), so a program can tell only from
-# this variable whether using it will link.
-IF (GEM_CUDA_BACKEND_ENABLED)
-	SET(GEM_INSTALLED_WITH_CUDA_BACKEND TRUE)
-ELSE ()
-	SET(GEM_INSTALLED_WITH_CUDA_BACKEND FALSE)
-ENDIF ()
 
 # The list GENEVA_LIBRARIES of the package, and what the head of its file says of each library
 LIST(TRANSFORM GEM_LIBNAMES REPLACE "^gemfony-" "Geneva::" OUTPUT_VARIABLE GEM_EXPORTED_LIBRARIES)
@@ -188,7 +176,7 @@ FOREACH(_gem_component IN LISTS GEM_BOOST_LIBS)
 	STRING(REPLACE "_" "-" _gem_component "${_gem_component}")
 	STRING(APPEND _gem_deb_depends ", libboost-${_gem_component}-dev (>= ${GEM_MIN_BOOST_VERSION})")
 ENDFOREACH()
-IF(GEM_INSTALLED_WITH_MPI)
+IF(GEM_MPI_CONSUMER_ENABLED)
 	STRING(APPEND _gem_deb_depends ", libopenmpi-dev")
 	STRING(APPEND _gem_rpm_requires ", openmpi-devel")
 ENDIF()

@@ -33,11 +33,16 @@
 #
 ################################################################################
 
+GEM_NEEDS(GEM_HAP_PUBLIC_DEFINE GemOptions)
+IF(DEFINED GEM_CUDA_DEVICE_FOUND)
+	MESSAGE(FATAL_ERROR "GemInstrumentation.cmake comes before GemCuda, because it may switch CUDA off")
+ENDIF()
+
 # Coverage: ON instruments all libraries, tests and programs with clang's source-based coverage;
 # the target "coverage" then runs the tests without the XL ones, reports the line coverage of each
-# library and fails when it fell below docs/coverage-baseline.txt (CMakeModules/RunCoverage.cmake). Costs run time; leave OFF for normal builds. CUDA
-# is switched off: its programs link through the CUDA host compiler, which lacks clang's profile
-# runtime. Set here, before the CUDA detection below.
+# library and fails when it fell below docs/coverage-baseline.txt (CMakeModules/RunCoverage.cmake).
+# Costs run time; leave OFF for normal builds. CUDA is switched off: its programs link through the CUDA
+# host compiler, which lacks clang's profile runtime.
 option(GEM_BUILD_WITH_COVERAGE "Instrument all libraries and tests for clang source-based coverage" OFF)
 IF (GEM_BUILD_WITH_COVERAGE)
 	IF (NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -45,8 +50,8 @@ IF (GEM_BUILD_WITH_COVERAGE)
 			"the C++ compiler is ${CMAKE_CXX_COMPILER_ID}. Choose COMPILER=\"clang\" in genevaConfig.gcfg.")
 	ENDIF ()
 	# The LLVM tools of the compiler's release: first from the directory clang really lives in.
-	GET_FILENAME_COMPONENT(_gem_clang_dir "${CMAKE_CXX_COMPILER}" REALPATH)
-	GET_FILENAME_COMPONENT(_gem_clang_dir "${_gem_clang_dir}" DIRECTORY)
+	FILE(REAL_PATH "${CMAKE_CXX_COMPILER}" _gem_clang_dir)
+	CMAKE_PATH(GET _gem_clang_dir PARENT_PATH _gem_clang_dir)
 	FIND_PROGRAM(GEM_LLVM_PROFDATA llvm-profdata HINTS "${_gem_clang_dir}")
 	FIND_PROGRAM(GEM_LLVM_COV llvm-cov HINTS "${_gem_clang_dir}")
 	IF (NOT GEM_LLVM_PROFDATA OR NOT GEM_LLVM_COV)
@@ -63,20 +68,14 @@ IF (GEM_BUILD_WITH_COVERAGE)
 	# The programs and libraries of the build, whose coverage mappings llvm-cov reads: written when
 	# every directory has been processed.
 	FUNCTION(_gem_write_coverage_objects)
-		SET(_dirs "${PROJECT_SOURCE_DIR}")
 		SET(_files "")
-		WHILE (_dirs)
-			LIST(POP_FRONT _dirs _dir)
-			GET_PROPERTY(_sub DIRECTORY "${_dir}" PROPERTY SUBDIRECTORIES)
-			LIST(APPEND _dirs ${_sub})
-			GET_PROPERTY(_targets DIRECTORY "${_dir}" PROPERTY BUILDSYSTEM_TARGETS)
-			FOREACH (_t IN LISTS _targets)
-				GET_TARGET_PROPERTY(_type ${_t} TYPE)
-				IF (_type MATCHES "^(EXECUTABLE|SHARED_LIBRARY|MODULE_LIBRARY)$")
-					LIST(APPEND _files "$<TARGET_FILE:${_t}>")
-				ENDIF ()
-			ENDFOREACH ()
-		ENDWHILE ()
+		GEM_COLLECT_TARGETS(_targets "${PROJECT_SOURCE_DIR}")
+		FOREACH (_t IN LISTS _targets)
+			GET_TARGET_PROPERTY(_type ${_t} TYPE)
+			IF (_type MATCHES "^(EXECUTABLE|SHARED_LIBRARY|MODULE_LIBRARY)$")
+				LIST(APPEND _files "$<TARGET_FILE:${_t}>")
+			ENDIF ()
+		ENDFOREACH ()
 		LIST(JOIN _files "\n" _content)
 		FILE(GENERATE OUTPUT "${PROJECT_BINARY_DIR}/CMakeFiles/gem-coverage-objects.txt"
 			CONTENT "${_content}\n")
@@ -105,7 +104,7 @@ ENDIF ()
 # -fsanitize, and MPI internals flood ThreadSanitizer. The caller (build.sh)
 # forces GEM_SKIP_CUDA=ON and GEM_BUILD_WITH_MPI_CONSUMER=off when a
 # sanitizer is selected; we hard-fail here if CUDA is not skipped (the MPI
-# consumer refuses a sanitizer build where it is resolved, above).
+# consumer refuses a sanitizer build where it is resolved, GemMpi.cmake).
 SET(GEM_SANITIZER "none" CACHE STRING
     "Build with a sanitizer: none | thread | address | undefined (default: none)")
 SET_PROPERTY(CACHE GEM_SANITIZER PROPERTY STRINGS none thread address undefined)

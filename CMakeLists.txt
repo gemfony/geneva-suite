@@ -46,40 +46,28 @@ include(${PROJECT_SOURCE_DIR}/CMakeModules/GemRequirements.cmake)
 
 ################################################################################
 # The subjects of the build, one module each. The order matters: each module says at its top what must
-# have run before it.
+# have run before it, and ends the configure where it did not.
 SET(CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/CMakeModules")
 
-INCLUDE(GemOptions)
-INCLUDE(GemInstrumentation)
+# GEM_NEEDS(<variable> <who sets it>): called by a module, ends the configure if <variable> is not set yet
+FUNCTION(GEM_NEEDS _variable _source)
+	IF(NOT DEFINED ${_variable})
+		MESSAGE(FATAL_ERROR "${CMAKE_CURRENT_LIST_FILE} comes after ${_source}, which sets ${_variable}: "
+			"see the order in the top-level CMakeLists.txt")
+	ENDIF()
+ENDFUNCTION()
+
+INCLUDE(GemOptions)           # the switches of the build
+INCLUDE(GemInstrumentation)   # coverage, sanitizers, fuzz tests; excludes CUDA and MPI
 INCLUDE(GemCuda)
 INCLUDE(GemMpi)
-INCLUDE(GemVersion)
+INCLUDE(GemVersion)           # and the commit of the sources
 INCLUDE(GemInstallLayout)
-INCLUDE(CommonGemBuild)
-
-################################################################################
-# Test sizes.
-#
-# EVERY test is registered -- there is no flag that hides one (a disabled test is a
-# red that was hidden rather than diagnosed). What decides whether a given run
-# includes a test is its measured SIZE, carried as a CTest label: S (< 1 s),
-# M (1-10 s), L (10-60 s), XL (> 60 s). Every registered test carries exactly one,
-# assigned with GEM_TEST_SIZE (CMakeModules/GemTestSize.cmake).
-#
-# The other labels -- the owning library, `example`, `benchmark` -- are descriptive
-# and never decide anything. A benchmark is a program whose purpose is a
-# convergence- or throughput-scale measurement; that it is currently also XL is a
-# fact about its configuration, not about its name.
-#
-# The size rule, how to measure one, and the commands that select by size are
-# documented in one place, the "Running the test suite" section of INSTALL.
-# Conditional registration remains reserved for a real, configure-time-detected
-# dependency (an MPI launcher, a Python interpreter, a CUDA backend build), never
-# for parking a failure.
+INCLUDE(CommonGemBuild)       # compiler, Boost, the table of the libraries, the functions that declare targets and tests
 
 ################################################################################
 # Custom target for building all the libraries but no examples nor tests
-ADD_CUSTOM_TARGET( "core"               DEPENDS ${GEM_LIBNAMES}           COMMENT "Building all the Geneva libraries.")
+ADD_CUSTOM_TARGET( "core" DEPENDS ${GEM_LIBNAMES} COMMENT "Building all the Geneva libraries.")
 
 ################################################################################
 # Add sub-directories
@@ -88,15 +76,15 @@ ADD_CUSTOM_TARGET( "core"               DEPENDS ${GEM_LIBNAMES}           COMMEN
 ADD_SUBDIRECTORY (licenses)
 ADD_SUBDIRECTORY (scripts)
 
-# Enable CTest before any subdirectory's add_test() runs: common/ (and the
-# upcoming per-library subtrees) own their own tests/ subdirectories, so
-# enable_testing() must be in scope before those add_subdirectory calls or
-# their add_test() invocations are silently dropped.
+# Before any directory with tests is added: a test registered earlier is silently dropped
 IF (GEM_BUILD_TESTS)
 	INCLUDE(CTest)
 ENDIF ()
 
-# Doxygen, for the target doc-<library> of every library (GEM_ADD_LIBRARY)
+# The tools that only some targets and tests need, each looked for once; where one is missing, a message
+# says which tests are not registered. Doxygen also builds the target doc-<library> of every library.
+FIND_PACKAGE (Python3 COMPONENTS Interpreter QUIET)
+FIND_PACKAGE (Git QUIET)
 FIND_PACKAGE (Doxygen)
 IF (DOXYGEN_FOUND)
 	MESSAGE (STATUS "Doxygen found (${DOXYGEN_VERSION}); per-library 'doc-<lib>' targets and the aggregated 'doc' target are available.")

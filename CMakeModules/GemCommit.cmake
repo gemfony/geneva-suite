@@ -41,7 +41,7 @@
 #
 # The script writes a C++ source that defines Gem::Common::gemCommit() (common/GGemCommit.hpp)
 # and is compiled into the common library. It writes the file only if its content changes, so that
-# an unchanged id rebuilds nothing. The top-level CMakeLists.txt runs it at configure time (a tree
+# an unchanged id rebuilds nothing. GemVersion.cmake runs it at configure time (a tree
 # without an id does not configure), and libs/common/src/CMakeLists.txt at every build (a commit
 # made after the configure is seen).
 #

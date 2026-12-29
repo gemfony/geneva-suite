@@ -36,8 +36,8 @@
 #   - ${PROJECT_SOURCE_DIR}/<name> or ${CMAKE_SOURCE_DIR}/<name>, in any of them;
 #   - ${<VAR>}/<name> in any of them, where some CMake file passes the top of the sources to a
 #     script as -D<VAR>=${PROJECT_SOURCE_DIR} (or ${CMAKE_SOURCE_DIR});
-#   - <name> as a word outside comments in the top-level CMakeLists.txt, where a relative path
-#     starts at the top of the sources.
+#   - <name> as a word outside comments in the top-level CMakeLists.txt or a module that it includes
+#     by its name, where a relative path starts at the top of the sources.
 # A name with a wildcard or a variable in it is no single entry and is not counted. What a tool
 # reads by itself (a configuration file it looks up) is seen only when its path is passed
 # explicitly. .dockerignore is read in the form it has: "*", then "!<name>" lines for single
@@ -107,14 +107,22 @@ FOREACH(_file IN LISTS _cmake_files)
 	ENDFOREACH()
 ENDFOREACH()
 
-# Relative paths in the top-level CMakeLists.txt: the top-level entries that it names as a word
+# Relative paths in the top-level CMakeLists.txt and its modules: the top-level entries named as a word
 FILE(GLOB _entries RELATIVE "${SOURCE_DIR}" "${SOURCE_DIR}/*")
-STRING(REGEX REPLACE "(^|\n)[ \t]*#[^\n]*" "\\1" _top "${_content_CMakeLists.txt}")
-FOREACH(_entry IN LISTS _entries)
-	STRING(REGEX REPLACE "([][.+*?^$()|\\\\])" "\\\\\\1" _escaped "${_entry}")
-	IF(_top MATCHES "(^|[ \t\r\n(\"])${_escaped}(/|[ \t\r\n)\"]|$)")
-		LIST(APPEND _read "${_entry}|CMakeLists.txt")
-	ENDIF()
+STRING(REGEX MATCHALL "\nINCLUDE\\(Gem[A-Za-z]+" _top_files "${_content_CMakeLists.txt}")
+LIST(TRANSFORM _top_files REPLACE "\nINCLUDE\\((.*)" "CMakeModules/\\1.cmake")
+IF(NOT _top_files)
+	MESSAGE(FATAL_ERROR "The top-level CMakeLists.txt includes no module: the search is broken.")
+ENDIF()
+LIST(APPEND _top_files CMakeLists.txt)
+FOREACH(_file IN LISTS _top_files)
+	STRING(REGEX REPLACE "(^|\n)[ \t]*#[^\n]*" "\\1" _top "${_content_${_file}}")
+	FOREACH(_entry IN LISTS _entries)
+		STRING(REGEX REPLACE "([][.+*?^$()|\\\\])" "\\\\\\1" _escaped "${_entry}")
+		IF(_top MATCHES "(^|[ \t\r\n(\"])${_escaped}(/|[ \t\r\n)\"]|$)")
+			LIST(APPEND _read "${_entry}|${_file}")
+		ENDIF()
+	ENDFOREACH()
 ENDFOREACH()
 
 SET(_missing "")

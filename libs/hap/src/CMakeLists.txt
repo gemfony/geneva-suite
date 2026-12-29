@@ -52,7 +52,7 @@ ENDIF ()
 GEM_ADD_LIBRARY(hap SOURCES ${HAPSOURCES})
 
 # Default-source selection for the Gem::Hap::GRandom alias (see HAP_RANDOM_SOURCE and
-# GEM_HAP_PUBLIC_DEFINE in the top-level CMakeLists). The macro is PUBLIC so every consumer of
+# GEM_HAP_PUBLIC_DEFINE in GemOptions.cmake). The macro is PUBLIC so every consumer of
 # <hap/GRandomT.hpp> sees the same GRandom; 'queue' defines nothing (the header defaults to QUEUE),
 # keeping the common case macro-free.
 IF(GEM_HAP_PUBLIC_DEFINE)
@@ -67,7 +67,6 @@ MESSAGE(STATUS "Hap: default GRandom source = ${HAP_RANDOM_SOURCE}")
 # libraries. cuRAND is part of the (optional) NVIDIA CUDA Toolkit the user
 # provides; it is never vendored into the source tree.
 IF(GEM_USE_CUDA_RNG_ENABLED)
-	FIND_PACKAGE(CUDAToolkit REQUIRED)
 	TARGET_COMPILE_DEFINITIONS(${HAP_LIBNAME} PRIVATE HAP_USE_CUDA=1)
 	TARGET_LINK_LIBRARIES(${HAP_LIBNAME} PRIVATE CUDA::curand CUDA::cudart)
 ENDIF()

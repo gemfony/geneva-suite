@@ -43,7 +43,6 @@ INSTALL ( TARGETS geneva-optimize EXPORT GenevaTargets DESTINATION ${CMAKE_INSTA
 # interpreter, as example external-evaluator's), and refuses a plain name that names no shipped
 # module. Each run takes a second or two: it shows that the machinery runs, not that it converges.
 IF ( GEM_BUILD_TESTS )
-	FIND_PACKAGE ( Python3 COMPONENTS Interpreter QUIET )
 	IF ( Python3_Interpreter_FOUND )
 		GEM_REGISTER_TEST(GenevaOptimizeExternalProgram LIBRARY geneva KIND apps SIZE S
 			COMMAND ${CMAKE_COMMAND}

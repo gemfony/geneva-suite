@@ -48,7 +48,7 @@ SET(COMMUNICATIONSOURCES
 
 # The batch consumer (headers only, batch/) is always built. Its CUDA backend is optional and is
 # folded into this one courtier library, built only when GEM_CUDA_BACKEND_ENABLED, which a usable
-# CUDA toolkit implies (top-level CMakeLists.txt): NVRTC + the driver API, no nvcc compilation
+# CUDA toolkit implies (GemCuda.cmake): NVRTC + the driver API, no nvcc compilation
 # here. The CUDA headers are confined to these .cpp, so they do not leak into courtier's public
 # interface; the backend joins the backend registry when the library is loaded.
 IF (GEM_CUDA_BACKEND_ENABLED)

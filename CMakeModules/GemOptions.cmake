@@ -28,27 +28,29 @@
 #
 ################################################################################
 #
-# The switches of the build, each declared once, with its help and its default. Included first, after
-# PROJECT(); the C++ standard library, chosen here, is also put on the compile line here.
+# The switches of the build, each declared once, with its help and its default. The defaults are those
+# of scripts/genevaConfig.gcfg, so that a direct cmake call builds what build.sh builds without a .gcfg
+# (test DirectConfigureAsDefaultConfig compares them). Coverage, the sanitizers and the fuzz tests are
+# declared in GemInstrumentation.cmake, next to what they do; the build type is CMAKE_BUILD_TYPE, Debug
+# by default (IdentifySystemParameters.cmake).
+#
+# Included first, right after PROJECT(). GEM_STDLIB takes effect here: its flag stands on the command line
+# of everything that follows.
 #
 ################################################################################
 
-# The switches of the build, each declared once, with its help and its default. The defaults are
-# those of scripts/genevaConfig.gcfg, so that a direct cmake call builds what build.sh builds
-# without a .gcfg (test DirectConfigureAsDefaultConfig compares them). The build type is
-# CMAKE_BUILD_TYPE, Debug by default (VALIDATE_BUILD_TYPE, IdentifySystemParameters.cmake); the
-# switches of CUDA, the consumers, the random source, the sanitizer and coverage are declared
-# below, next to what they configure.
+GEM_NEEDS(PROJECT_NAME "PROJECT()")
+
 option(GEM_BUILD_TESTS "Build the tests" ON)
 option(GEM_BUILD_EXAMPLES "Build the examples" ON)
 option(GEM_BUILD_BENCHMARKS "Build the benchmarks" ON)
-# The MPI consumer: auto (the default; built when it can be, see GEM_MPI_CONSUMER_ENABLED below),
+# The MPI consumer: auto (the default; built when it can be, see GemMpi.cmake),
 # on (required) or off
 set(GEM_BUILD_WITH_MPI_CONSUMER "auto" CACHE STRING "Build the MPI consumer (the 'mpi' mnemonic): auto|on|off")
 set_property(CACHE GEM_BUILD_WITH_MPI_CONSUMER PROPERTY STRINGS auto on off)
 # The installation: below CMAKE_INSTALL_PREFIX, /opt/geneva unless one is given, with paths relative
 # to it, so that it can be moved; or, when all four INSTALL_PREFIX_* are given, in these absolute
-# directories (CMakeModules/CommonGemBuild.cmake).
+# directories (GemInstallLayout.cmake).
 IF(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
 	SET(CMAKE_INSTALL_PREFIX /opt/geneva CACHE PATH "Where Geneva is installed" FORCE)
 ENDIF()
@@ -63,7 +65,7 @@ SET(INSTALL_PREFIX_DATA "" CACHE PATH "With the other INSTALL_PREFIX_*: the dire
 option(GEM_SKIP_CUDA "Disable all CUDA compilation" OFF)
 
 # By default Geneva only enables CUDA-dependent code when the build host's GPU driver actually
-# supports the required CUDA version (see GEM_MIN_CUDA_VERSION below) -- a 13.3 toolkit paired with
+# supports the required CUDA version (see GEM_MIN_CUDA_VERSION, GemRequirements.cmake) -- a 13.3 toolkit paired with
 # an older driver compiles but fails at runtime in the NVRTC/PTX JIT, so that combination is
 # auto-disabled. Set GEM_FORCE_CUDA=ON to bypass the DEVICE check and build CUDA code whenever a
 # sufficiently new toolkit is present, regardless of the build host's driver -- intended for build
@@ -75,7 +77,7 @@ option(GEM_FORCE_CUDA "Enable CUDA code on a new-enough toolkit even if the buil
 #   auto -> use CUDA when a toolkit is present (and GEM_SKIP_CUDA is OFF), else the SIMD/CPU engine
 #   on   -> require CUDA (FATAL_ERROR if no toolkit / SKIPALLCUDA)
 #   off  -> never use CUDA for the RNG
-# Resolved below into the normal boolean GEM_USE_CUDA_RNG_ENABLED used downstream.
+# Resolved in GemCuda.cmake into the normal boolean GEM_USE_CUDA_RNG_ENABLED used downstream.
 set(GEM_USE_CUDA_RNG "auto" CACHE STRING "Use CUDA for RNG in Hap: auto|on|off")
 set_property(CACHE GEM_USE_CUDA_RNG PROPERTY STRINGS auto on off)
 
@@ -88,7 +90,7 @@ set_property(CACHE GEM_USE_CUDA_RNG PROPERTY STRINGS auto on off)
 #   auto -> build the backend when a CUDA toolkit is present (and GEM_SKIP_CUDA is OFF), else off
 #   on   -> require CUDA (FATAL_ERROR if no toolkit / SKIPALLCUDA)
 #   off  -> never build the CUDA backend
-# Resolved below into the normal boolean GEM_CUDA_BACKEND_ENABLED used downstream.
+# Resolved in GemCuda.cmake into the normal boolean GEM_CUDA_BACKEND_ENABLED used downstream.
 set(GEM_BUILD_WITH_CUDA_BACKEND "auto" CACHE STRING "Build the CUDA backend of the batch consumer into courtier (backend 'cuda'): auto|on|off")
 set_property(CACHE GEM_BUILD_WITH_CUDA_BACKEND PROPERTY STRINGS auto on off)
 
@@ -148,12 +150,12 @@ if(NOT HAP_RANDOM_SOURCE STREQUAL "queue")
 	string(TOUPPER "HAP_DEFAULT_SOURCE_${HAP_RANDOM_SOURCE}=1" GEM_HAP_PUBLIC_DEFINE)
 endif()
 
-# gem_resolve_tristate(<in_var> <out_var> <label> <available> <why_not>): resolves the auto|on|off
+# gem_resolve_tristate(<in_var> <out_var> <available> <why_not>): resolves the auto|on|off
 # cache STRING <in_var> (1/TRUE/YES/ON and 0/FALSE/NO/OFF/empty are taken as on and off as well)
 # into the normal boolean <out_var>. <available> says whether the feature can be built; <why_not>
 # says why not, for the messages: on without it stops the configure, auto without it says so in a
 # STATUS line, any other value stops the configure.
-function(gem_resolve_tristate in_var out_var label available why_not)
+function(gem_resolve_tristate in_var out_var available why_not)
     string(TOUPPER "${${in_var}}" _v)
     if(_v MATCHES "^(1|TRUE|YES|ON)$")
         set(_v "ON")
@@ -162,19 +164,19 @@ function(gem_resolve_tristate in_var out_var label available why_not)
     endif()
     if(_v STREQUAL "ON")
         if(NOT ${available})
-            message(FATAL_ERROR "${label}=on, but ${why_not}; set ${label}=auto|off otherwise")
+            message(FATAL_ERROR "${in_var}=on, but ${why_not}; set ${in_var}=auto|off otherwise")
         endif()
         set(${out_var} TRUE PARENT_SCOPE)
     elseif(_v STREQUAL "AUTO")
         if(${available})
             set(${out_var} TRUE PARENT_SCOPE)
         else()
-            message(STATUS "${label}=auto: not built, ${why_not}")
+            message(STATUS "${in_var}=auto: not built, ${why_not}")
             set(${out_var} FALSE PARENT_SCOPE)
         endif()
     elseif(_v STREQUAL "OFF")
         set(${out_var} FALSE PARENT_SCOPE)
     else()
-        message(FATAL_ERROR "${label} must be auto|on|off, got '${${in_var}}'")
+        message(FATAL_ERROR "${in_var} must be auto|on|off, got '${${in_var}}'")
     endif()
 endfunction()

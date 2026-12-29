@@ -33,6 +33,9 @@
 #
 ################################################################################
 
+GEM_NEEDS(GEM_HAP_PUBLIC_DEFINE GemOptions)
+GEM_NEEDS(GEM_SANITIZER GemInstrumentation)
+
 # The MPI consumer (GEM_BUILD_WITH_MPI_CONSUMER) resolved into GEM_MPI_CONSUMER_ENABLED, which every
 # part of the build reads. It can be built when MPI for C++ is found and, with tests, its launcher
 # (MPIEXEC_EXECUTABLE, which FindMPI does not require but which runs the MPI tests and examples: a
@@ -42,7 +45,7 @@
 set(_gem_mpi_available FALSE)
 set(_gem_mpi_why "")
 string(TOUPPER "${GEM_BUILD_WITH_MPI_CONSUMER}" _gem_mpi_choice)
-if(DEFINED GEM_SANITIZER AND NOT GEM_SANITIZER STREQUAL "none")
+if(NOT GEM_SANITIZER STREQUAL "none")
     set(_gem_mpi_why "a sanitizer build (GEM_SANITIZER=${GEM_SANITIZER}) excludes MPI")
 elseif(NOT _gem_mpi_choice MATCHES "^(0|FALSE|NO|OFF)$")
     find_package(MPI QUIET COMPONENTS CXX)
@@ -54,5 +57,5 @@ elseif(NOT _gem_mpi_choice MATCHES "^(0|FALSE|NO|OFF)$")
         set(_gem_mpi_available TRUE)
     endif()
 endif()
-gem_resolve_tristate(GEM_BUILD_WITH_MPI_CONSUMER GEM_MPI_CONSUMER_ENABLED "GEM_BUILD_WITH_MPI_CONSUMER"
+gem_resolve_tristate(GEM_BUILD_WITH_MPI_CONSUMER GEM_MPI_CONSUMER_ENABLED
     _gem_mpi_available "${_gem_mpi_why}")

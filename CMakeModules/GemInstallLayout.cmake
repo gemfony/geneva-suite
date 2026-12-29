@@ -33,6 +33,8 @@
 #
 ################################################################################
 
+GEM_NEEDS(GEM_HAP_PUBLIC_DEFINE GemOptions)
+
 # Set the installation locations. Programs for users (libs/geneva/apps) go to
 # CMAKE_INSTALL_BINDIR, <prefix>/bin by default, in either layout below.
 
