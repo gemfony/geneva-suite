@@ -49,23 +49,7 @@ IF(GEM_USE_CUDA_RNG_ENABLED)
 	)
 ENDIF ()
 
-ADD_LIBRARY ( ${HAP_LIBNAME} SHARED ${HAPSOURCES} )
-
-SET_TARGET_PROPERTIES(
-    ${HAP_LIBNAME}
-    PROPERTIES
-    VERSION ${GEM_VERSION}
-	EXPORT_NAME hap
-)
-
-# Export the include directory. The C++ standard is selected centrally in
-# CMakeModules/CommonGemBuild.cmake.
-TARGET_INCLUDE_DIRECTORIES(
-    ${HAP_LIBNAME}
-    PUBLIC
-    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/libs/hap/include>
-    $<INSTALL_INTERFACE:${INSTALL_PREFIX_INCLUDES}>
-)
+GEM_ADD_LIBRARY(hap SOURCES ${HAPSOURCES})
 
 # Default-source selection for the Gem::Hap::GRandom alias (see HAP_RANDOM_SOURCE and
 # GEM_HAP_PUBLIC_DEFINE in the top-level CMakeLists). The macro is PUBLIC so every consumer of
@@ -75,9 +59,6 @@ IF(GEM_HAP_PUBLIC_DEFINE)
 	TARGET_COMPILE_DEFINITIONS(${HAP_LIBNAME} PUBLIC ${GEM_HAP_PUBLIC_DEFINE})
 ENDIF()
 MESSAGE(STATUS "Hap: default GRandom source = ${HAP_RANDOM_SOURCE}")
-
-# Inter-library dependency: hap builds on common (and through it on weft).
-TARGET_LINK_LIBRARIES(${HAP_LIBNAME} PUBLIC ${COMMON_LIBNAME})
 
 # When CUDA RNG is enabled at build time, the producer can refill containers on
 # the GPU via the cuRAND host API at run time (only when a device is actually
@@ -136,8 +117,3 @@ ELSE ()
 		"xoshiro256++ refill. On x86-64 this means the compiler cannot generate AVX2 code; on "
 		"other architectures it is expected." )
 ENDIF ()
-
-################################################################################
-# Install the library and register it in the GenevaTargets export set, so that
-# the exported package config resolves gemfony-hap for whatever links it.
-INSTALL ( TARGETS ${HAP_LIBNAME} EXPORT GenevaTargets DESTINATION ${INSTALL_PREFIX_LIBS} )

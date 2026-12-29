@@ -32,25 +32,7 @@
 # shared object so Weft builds and installs uniformly with the other libraries.
 # GJsonArchive.cpp holds the JSON archive's long double text for a standard
 # library without an exact std::to_chars / std::from_chars of it.
-SET ( WEFTSOURCES
-	GJsonArchive.cpp
-	GWeft.cpp
-)
-
-set_source_files_properties(
-    ${WEFTSOURCES}
-    PROPERTIES
-    LANGUAGE CXX
-)
-
-ADD_LIBRARY ( ${WEFT_LIBNAME} SHARED ${WEFTSOURCES} )
-
-SET_TARGET_PROPERTIES(
-    ${WEFT_LIBNAME}
-    PROPERTIES
-    VERSION ${GEM_VERSION}
-	EXPORT_NAME weft
-)
+GEM_ADD_LIBRARY(weft SOURCES GJsonArchive.cpp GWeft.cpp)
 
 # Stamp the full version string (incl. any pre-release tag) into the library so
 # Gem::Weft::version() reports it without reaching for Gem::Common's version macros.
@@ -67,16 +49,6 @@ IF(GEM_STDLIB STREQUAL "libc++")
 	TARGET_LINK_OPTIONS(${WEFT_LIBNAME} INTERFACE -stdlib=libc++)
 ENDIF()
 
-# Publish the include directory through the target so that both the in-tree build
-# and downstream consumers (via the exported Geneva::weft target) pick up the Weft
-# headers. PUBLIC so the requirement propagates to every library that links weft.
-TARGET_INCLUDE_DIRECTORIES(
-    ${WEFT_LIBNAME}
-    PUBLIC
-    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/libs/weft/include>
-    $<INSTALL_INTERFACE:${INSTALL_PREFIX_INCLUDES}>
-)
-
 # Weft is the dependency-free foundation layer: it links NOTHING from Geneva.
 # Its only external dependency is Boost.JSON, used by the JSON codec. The C++ standard is selected
 # centrally in CMakeModules/CommonGemBuild.cmake.
@@ -85,5 +57,3 @@ TARGET_LINK_LIBRARIES(
     PUBLIC
     Boost::json
 )
-
-INSTALL ( TARGETS ${WEFT_LIBNAME} EXPORT GenevaTargets DESTINATION ${INSTALL_PREFIX_LIBS} )

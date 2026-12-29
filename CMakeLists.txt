@@ -755,6 +755,9 @@ ELSE ()
 	SET(GEM_INSTALLED_WITH_CUDA_BACKEND FALSE)
 ENDIF ()
 
+# The list GENEVA_LIBRARIES of the package
+LIST(TRANSFORM GEM_LIBNAMES REPLACE "^gemfony-" "Geneva::" OUTPUT_VARIABLE GEM_EXPORTED_LIBRARIES)
+
 # Generate GenevaConfig.cmake from the template. PATH_VARS / INSTALL_DESTINATION
 # allow the file to be relocatable.
 CONFIGURE_PACKAGE_CONFIG_FILE(

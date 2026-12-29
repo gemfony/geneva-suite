@@ -66,4 +66,10 @@ ENDIF ()
 # Per-library Doxygen target (doc-hap).
 ADD_SUBDIRECTORY ( doc )
 
+# hap, its programs and the libraries they are built with link of the collection only hap and what it
+# builds on.
+IF ( GEM_BUILD_TESTS )
+	gem_check_link_closure ( HapProgramsLinkOnlyHap LIBRARY hap DIRECTORIES src tests examples docprograms benchmarks )
+ENDIF ()
+
 GEM_AGGREGATE_TARGET( "hap-all" )

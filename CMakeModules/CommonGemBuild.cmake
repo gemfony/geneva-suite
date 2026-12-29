@@ -150,13 +150,9 @@ ENDIF()
 # into GEM_MPI_CONSUMER_ENABLED.
 
 ################################################################################
-# The names of the Geneva libraries
-
-SET ( WEFT_LIBNAME              "gemfony-weft" )
-SET ( COMMON_LIBNAME            "gemfony-common" )
-SET ( DIETRICH_LIBNAME          "gemfony-dietrich" )
-SET ( HAP_LIBNAME               "gemfony-hap" )
-SET ( COURTIER_LIBNAME          "gemfony-courtier" )
+# The names of the Geneva libraries: the six of the collection, their layers and their link order
+# come from the table in GemLibraries.cmake
+INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemLibraries.cmake)
 # Courtier's MPI library: built only with the MPI consumer; holds the process's one MPI
 # environment (libs/courtier/src/mpi). Nothing that does not use MPI links it.
 SET ( COURTIER_MPI_LIBNAME      "gemfony-courtier-mpi" )
@@ -165,27 +161,11 @@ SET ( COURTIER_MPI_LIBNAME      "gemfony-courtier-mpi" )
 # time; when disabled, no CUDA code is compiled into courtier. There is no separate CUDA library. The
 # MPI consumer, by contrast, lives in a module of its own (GENEVA_MPI_LIBNAME below), because MPI is
 # a library not every machine has.
-SET ( GENEVA_LIBNAME            "gemfony-geneva" )
 # Geneva's MPI module: built only with the MPI consumer, and loaded at run time (libs/geneva/src)
 SET ( GENEVA_MPI_LIBNAME        "gemfony-geneva-mpi" )
 # The sample individuals live in Gem::Geneva::Individuals under geneva/{include,src}/individuals/ and are
 # packaged next to it (object libraries and loadable modules, libs/geneva/src/CMakeLists.txt),
 # not compiled into gemfony-geneva. There is no separate individuals library.
-
-# The order of the entries is important, as it translates to the linking
-# order in TARGET_LINK_LIBRARIES() later: every library comes before the ones it
-# builds on. geneva builds on courtier, hap and dietrich, three peers that each
-# build on common and so on weft; common builds on weft (the standalone
-# serialization engine, the deepest layer), so weft links LAST, after common.
-SET (
-		GEM_LIBNAMES
-		${GENEVA_LIBNAME}
-		${COURTIER_LIBNAME}
-		${HAP_LIBNAME}
-		${DIETRICH_LIBNAME}
-		${COMMON_LIBNAME}
-		${WEFT_LIBNAME}
-)
 
 # This variable contains the library names.
 # The function TARGET_LINK_LIBRARIES() can use either variant.

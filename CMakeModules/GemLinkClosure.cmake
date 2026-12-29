@@ -30,9 +30,11 @@
 # The link closure of a library's programs: a test that fails when a program of a library, or a
 # library its programs are built with, links a library outside that library's own closure.
 #
-#     gem_check_link_closure(<test name> FORBID <regex> DIRECTORIES <dirs...>)
+#     gem_check_link_closure(<test name> LIBRARY <library>|FORBID <regex> DIRECTORIES <dirs...>)
 #
-# called at the end of a library's CMakeLists.txt, after its subdirectories were added. It walks the
+# LIBRARY forbids every library of the collection that <library> does not build on (the table in
+# GemLibraries.cmake), FORBID the libraries whose names match <regex>. The function is called at the
+# end of a library's CMakeLists.txt, after its subdirectories were added. It walks the
 # given directories (relative to the calling one; a directory that was not added, as tests/ in a
 # build without tests, is left out) and their subdirectories, reads the link libraries of every
 # executable and library defined there, follows them through the libraries of this build (their
@@ -71,9 +73,16 @@ FUNCTION(_gem_link_closure_targets dir out)
 ENDFUNCTION()
 
 FUNCTION(gem_check_link_closure test_name)
-	CMAKE_PARSE_ARGUMENTS(PARSE_ARGV 1 arg "" "FORBID" "DIRECTORIES")
+	CMAKE_PARSE_ARGUMENTS(PARSE_ARGV 1 arg "" "LIBRARY;FORBID" "DIRECTORIES")
+	IF(arg_LIBRARY IN_LIST GEM_LIBRARIES)
+		SET(_others ${GEM_LIBRARIES})
+		LIST(REMOVE_ITEM _others ${GEM_CLOSURE_${arg_LIBRARY}})
+		LIST(JOIN _others "|" _others)
+		SET(arg_FORBID "^gemfony-(${_others})")
+	ENDIF()
 	IF(NOT arg_FORBID OR NOT arg_DIRECTORIES OR arg_UNPARSED_ARGUMENTS)
-		MESSAGE(FATAL_ERROR "gem_check_link_closure(<test name> FORBID <regex> DIRECTORIES <dirs...>)")
+		MESSAGE(FATAL_ERROR "gem_check_link_closure(<test name> "
+			"LIBRARY <library>|FORBID <regex> DIRECTORIES <dirs...>)")
 	ENDIF()
 
 	# The directories that were added below the calling one

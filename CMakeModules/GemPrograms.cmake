@@ -37,8 +37,8 @@
 #
 #   Declares the executable <name>, from <name>.cpp or the SOURCES.
 #   LIBRARY      the library it belongs to: weft, common, hap, dietrich, courtier or geneva. It is linked
-#                with what that library builds on, and with nothing else of the tree, so that the
-#                program also shows that the library needs no more.
+#                with what that library builds on (GEM_LINKS_<library>, GemLibraries.cmake), and with
+#                nothing else of the tree, so that the program also shows that the library needs no more.
 #   INDIVIDUALS  problems compiled in through their object libraries (GFunctionIndividual, ...).
 #   LIBRARIES    further targets to link.
 #   INSTALL      the directory it is installed to, below the data directory of the installation.
@@ -68,14 +68,6 @@
 #   program are registered with GEM_REGISTER_TEST.
 #
 ################################################################################
-
-# What a program of each library links: the library, then the ones it builds on, in link order
-SET(GEM_LINKS_weft ${WEFT_LIBNAME} Boost::json)
-SET(GEM_LINKS_common ${COMMON_LIBNAME} ${WEFT_LIBNAME} ${Boost_LIBRARIES})
-SET(GEM_LINKS_hap ${HAP_LIBNAME} ${GEM_LINKS_common})
-SET(GEM_LINKS_dietrich ${DIETRICH_LIBNAME} ${GEM_LINKS_common})
-SET(GEM_LINKS_courtier ${COURTIER_LIBNAME} ${GEM_LINKS_common})
-SET(GEM_LINKS_geneva ${GENEVA_LIBRARIES} ${Boost_LIBRARIES})
 
 SET(GEM_TIMEOUT_S 120)
 SET(GEM_TIMEOUT_M 300)
