@@ -175,7 +175,8 @@ private:
      * spinning for ever.
      */
     void getNewRandomContainer() {
-        while(not(p_ = grf_->getNewRandomContainer())) {
+        p_ = grf_->getNewRandomContainer();
+        while(not p_) {
             if(grf_->finalized()) {
                 throw Gem::Common::GException(
                     Gem::Common::GErrorStreamer()
@@ -184,6 +185,7 @@ private:
                     << "no further random-number containers will be produced." << '\n'
                 );
             }
+            p_ = grf_->getNewRandomContainer();
         }
     }
 
