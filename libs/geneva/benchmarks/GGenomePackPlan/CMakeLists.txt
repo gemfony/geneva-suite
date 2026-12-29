@@ -27,17 +27,9 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GGenomePackPlan )
-
-ADD_EXECUTABLE(${EXECUTABLENAME} GGenomePackPlan.cpp)
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
+GEM_ADD_PROGRAM(GGenomePackPlan LIBRARY geneva
+	INSTALL benchmarks/geneva/PerformanceTests/GGenomePackPlan)
 
 # A short run checks that the program works; measurements need a Release build and the defaults
-ADD_TEST(NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME} 40 64 10)
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;benchmark" TIMEOUT 120)
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/geneva/PerformanceTests/${EXECUTABLENAME} )
+GEM_REGISTER_TEST(GGenomePackPlan LIBRARY geneva KIND benchmark SIZE S
+	COMMAND GGenomePackPlan 40 64 10)

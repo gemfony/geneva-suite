@@ -27,23 +27,6 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GParallelisationOverhead )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GParallelisationOverhead.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
-
 # config-overrides.json makes the run times comparable: every run gets the same fixed budget of 10
 # iterations, with the stall criterion off (the library default halts after 20 iterations without
 # improvement, so each run would end by chance, after 20 to 80 iterations, and the line through the
@@ -51,7 +34,8 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 # iterations than the first (GSpeedupMeasurement.hpp). The file also holds the short evaluation
 # times of the serial reference, whose line is extrapolated to the longer ones. GSubClientOverhead
 # overlays the same file, so that a reference of either program serves the other.
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/benchmarks/geneva/PerformanceTests/${EXECUTABLENAME}/config )
+GEM_ADD_PROGRAM(GParallelisationOverhead LIBRARY geneva
+	INSTALL benchmarks/geneva/PerformanceTests/GParallelisationOverhead CONFIGS)
 
 # A throughput-scale run that measures the overhead of parallel execution against a deliberately
 # delayed evaluation, so it takes minutes, not seconds. A run is 10 iterations of the population of
@@ -66,35 +50,26 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/benchmarks/ge
 # margin, or a slower or busier machine trips the clock and reports a defect that is not there.
 # Two runs: the serial reference first (it stores its line in the working directory), then the
 # measurement, which reads it.
-ADD_TEST(NAME ${EXECUTABLENAME}Reference COMMAND ${EXECUTABLENAME} --reference)
-SET_TESTS_PROPERTIES(${EXECUTABLENAME}Reference PROPERTIES
-		LABELS "geneva;benchmark" TIMEOUT 600 FIXTURES_SETUP ${EXECUTABLENAME}ReferenceLine)
-GEM_TEST_SIZE(${EXECUTABLENAME}Reference XL)
-ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES
-		LABELS "geneva;benchmark" TIMEOUT 600 FIXTURES_REQUIRED ${EXECUTABLENAME}ReferenceLine)
-GEM_TEST_SIZE(${EXECUTABLENAME} XL)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/geneva/PerformanceTests/${EXECUTABLENAME} )
+GEM_REGISTER_TEST(GParallelisationOverheadReference LIBRARY geneva KIND benchmark SIZE XL
+	TIMEOUT 600
+	PROPERTIES FIXTURES_SETUP GParallelisationOverheadReferenceLine
+	COMMAND GParallelisationOverhead --reference)
+GEM_REGISTER_TEST(GParallelisationOverhead LIBRARY geneva KIND benchmark SIZE XL TIMEOUT 600
+	PROPERTIES FIXTURES_REQUIRED GParallelisationOverheadReferenceLine)
 
 # Draws the speed-up tables of several runs (for example of two consumers) into one figure. It reads
 # result tables only and needs nothing of Geneva but the plotting library.
-ADD_EXECUTABLE(GSpeedupFigure GSpeedupFigure.cpp)
-TARGET_LINK_LIBRARIES(GSpeedupFigure ${DIETRICH_LIBNAME} ${COMMON_LIBNAME} ${Boost_LIBRARIES})
-INSTALL ( TARGETS GSpeedupFigure DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/geneva/PerformanceTests/${EXECUTABLENAME} )
+GEM_ADD_PROGRAM(GSpeedupFigure LIBRARY dietrich
+	INSTALL benchmarks/geneva/PerformanceTests/GParallelisationOverhead)
 
 # The check of the serial reference (GSpeedupMeasurement.hpp): a reference on one worker is accepted,
 # one whose evaluations ran on two workers is refused.
 IF (GEM_BUILD_TESTS)
-	ADD_EXECUTABLE(GSpeedupMeasurementTests GSpeedupMeasurementTests.cpp)
-	TARGET_LINK_LIBRARIES(GSpeedupMeasurementTests
-		${GENEVA_LIBRARIES} ${Boost_LIBRARIES} Catch2::Catch2WithMain)
+	GEM_ADD_PROGRAM(GSpeedupMeasurementTests LIBRARY geneva LIBRARIES Catch2::Catch2WithMain)
 	FILE(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/check-measurement)
-	ADD_TEST(NAME GSpeedupMeasurementTests COMMAND GSpeedupMeasurementTests
-		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/check-measurement)
-	SET_TESTS_PROPERTIES(GSpeedupMeasurementTests PROPERTIES
-		LABELS "geneva;benchmark" TIMEOUT 120 PROCESSORS 2)
-	GEM_TEST_SIZE(GSpeedupMeasurementTests S)
+	GEM_REGISTER_TEST(GSpeedupMeasurementTests LIBRARY geneva KIND benchmark SIZE S
+		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/check-measurement
+		PROPERTIES PROCESSORS 2)
 ENDIF ()
 
 # The tools around this benchmark are checked with short runs (they are not measurements): the
@@ -108,80 +83,66 @@ IF (Python3_Interpreter_FOUND)
 	SET(SPEEDUP_TOOLS_CHECK ${CMAKE_COMMAND} -E env PYTHONDONTWRITEBYTECODE=1
 		${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/testSpeedupTools.py)
 
-	ADD_TEST(NAME GSpeedupFigureMeans
+	GEM_REGISTER_TEST(GSpeedupFigureMeans LIBRARY geneva KIND benchmark SIZE S
 		COMMAND ${SPEEDUP_TOOLS_CHECK} figure $<TARGET_FILE:GSpeedupFigure>
 			${CMAKE_CURRENT_BINARY_DIR}/check-figure)
-	SET_TESTS_PROPERTIES(GSpeedupFigureMeans PROPERTIES LABELS "geneva;benchmark" TIMEOUT 60)
-	GEM_TEST_SIZE(GSpeedupFigureMeans S)
 
-	ADD_TEST(NAME ${EXECUTABLENAME}RunWithClients
-		COMMAND ${SPEEDUP_TOOLS_CHECK} run $<TARGET_FILE:${EXECUTABLENAME}>
+	GEM_REGISTER_TEST(GParallelisationOverheadRunWithClients LIBRARY geneva KIND benchmark SIZE L
+		PROPERTIES PROCESSORS 3 FIXTURES_SETUP GParallelisationOverheadSharedReference
+		COMMAND ${SPEEDUP_TOOLS_CHECK} run $<TARGET_FILE:GParallelisationOverhead>
 			${CMAKE_CURRENT_BINARY_DIR}/check-run-websocket websocket)
-	SET_TESTS_PROPERTIES(${EXECUTABLENAME}RunWithClients PROPERTIES
-		LABELS "geneva;benchmark" TIMEOUT 300 PROCESSORS 3
-		FIXTURES_SETUP ${EXECUTABLENAME}SharedReference)
-	GEM_TEST_SIZE(${EXECUTABLENAME}RunWithClients L)
 
 	# The server waits for its clients before its first run (--wait_for_clients): a client started
 	# seconds after the other is waited for, one client too few ends the server at the limit.
-	ADD_TEST(NAME ${EXECUTABLENAME}ClientGate
-		COMMAND ${SPEEDUP_TOOLS_CHECK} gate $<TARGET_FILE:${EXECUTABLENAME}>
+	GEM_REGISTER_TEST(GParallelisationOverheadClientGate LIBRARY geneva KIND benchmark SIZE L
+		PROPERTIES PROCESSORS 3 FIXTURES_REQUIRED GParallelisationOverheadSharedReference
+		COMMAND ${SPEEDUP_TOOLS_CHECK} gate $<TARGET_FILE:GParallelisationOverhead>
 			${CMAKE_CURRENT_BINARY_DIR}/check-gate ${CMAKE_CURRENT_BINARY_DIR}/check-run-websocket)
-	SET_TESTS_PROPERTIES(${EXECUTABLENAME}ClientGate PROPERTIES
-		LABELS "geneva;benchmark" TIMEOUT 300 PROCESSORS 3
-		FIXTURES_REQUIRED ${EXECUTABLENAME}SharedReference)
-	GEM_TEST_SIZE(${EXECUTABLENAME}ClientGate L)
 
 	# A check that starts MPI jobs refuses to run without MPIRUN instead of taking a launcher from
 	# PATH, which GemMpiTestsRegistered could not see.
-	ADD_TEST(NAME SpeedupToolsLauncherRequired
+	GEM_REGISTER_TEST(SpeedupToolsLauncherRequired LIBRARY geneva KIND benchmark SIZE S
+		PROPERTIES PASS_REGULAR_EXPRESSION "FAILED: MPIRUN is not set"
 		COMMAND ${CMAKE_COMMAND} -E env --unset=MPIRUN ${SPEEDUP_TOOLS_CHECK} groups
 			${CMAKE_CURRENT_BINARY_DIR}/no-program
 			${CMAKE_CURRENT_BINARY_DIR}/check-launcher-required)
-	SET_TESTS_PROPERTIES(SpeedupToolsLauncherRequired PROPERTIES LABELS "geneva;benchmark" TIMEOUT 60
-		PASS_REGULAR_EXPRESSION "FAILED: MPIRUN is not set")
-	GEM_TEST_SIZE(SpeedupToolsLauncherRequired S)
 
 	# A job that runs into its limit is ended, and the failure carries its output and what still
 	# ran: a rare hang leaves its evidence
-	ADD_TEST(NAME SpeedupToolsBoundedOutput COMMAND ${SPEEDUP_TOOLS_CHECK} bounded)
-	SET_TESTS_PROPERTIES(SpeedupToolsBoundedOutput PROPERTIES LABELS "geneva;benchmark" TIMEOUT 60)
-	GEM_TEST_SIZE(SpeedupToolsBoundedOutput S)
+	GEM_REGISTER_TEST(SpeedupToolsBoundedOutput LIBRARY geneva KIND benchmark SIZE S
+		COMMAND ${SPEEDUP_TOOLS_CHECK} bounded)
 
-	ADD_TEST(NAME ${EXECUTABLENAME}ShortReferenceRefused
-		COMMAND ${SPEEDUP_TOOLS_CHECK} refusal $<TARGET_FILE:${EXECUTABLENAME}>
+	GEM_REGISTER_TEST(GParallelisationOverheadShortReferenceRefused LIBRARY geneva KIND benchmark
+		SIZE S
+		PROPERTIES PROCESSORS 3
+		COMMAND ${SPEEDUP_TOOLS_CHECK} refusal $<TARGET_FILE:GParallelisationOverhead>
 			${CMAKE_CURRENT_BINARY_DIR}/check-refusal)
-	SET_TESTS_PROPERTIES(${EXECUTABLENAME}ShortReferenceRefused PROPERTIES
-		LABELS "geneva;benchmark" TIMEOUT 300 PROCESSORS 3)
-	GEM_TEST_SIZE(${EXECUTABLENAME}ShortReferenceRefused S)
 
 	# The same run with the MQTT consumer, against the broker of courtier's tests (its fixture,
 	# libs/courtier/tests/UnitTests): a server and two clients, selected with --consumer mqtt
 	IF (GEM_MQTT_CONSUMER_ENABLED AND GEM_MQTT_TEST_BROKER_DIR)
-		ADD_TEST(NAME ${EXECUTABLENAME}RunWithMQTTClients
+		GEM_REGISTER_TEST(GParallelisationOverheadRunWithMQTTClients LIBRARY geneva KIND benchmark
+			SIZE M
+			PROPERTIES PROCESSORS 3 FIXTURES_REQUIRED "GParallelisationOverheadSharedReference;courtier_mqtt_broker"
 			COMMAND ${CMAKE_COMMAND} -E env GEM_MQTT_TEST_BROKER_DIR=${GEM_MQTT_TEST_BROKER_DIR}
-				${SPEEDUP_TOOLS_CHECK} run $<TARGET_FILE:${EXECUTABLENAME}>
+				${SPEEDUP_TOOLS_CHECK} run $<TARGET_FILE:GParallelisationOverhead>
 				${CMAKE_CURRENT_BINARY_DIR}/check-run-mqtt mqtt
 				${CMAKE_CURRENT_BINARY_DIR}/check-run-websocket)
-		SET_TESTS_PROPERTIES(${EXECUTABLENAME}RunWithMQTTClients PROPERTIES
-			LABELS "geneva;benchmark" TIMEOUT 300 PROCESSORS 3
-			FIXTURES_REQUIRED "${EXECUTABLENAME}SharedReference;courtier_mqtt_broker")
-		GEM_TEST_SIZE(${EXECUTABLENAME}RunWithMQTTClients M)
 	ELSE ()
-		MESSAGE(STATUS "${EXECUTABLENAME}RunWithMQTTClients not registered: no MQTT consumer or test broker")
+		MESSAGE(STATUS "GParallelisationOverheadRunWithMQTTClients not registered: no MQTT consumer or test broker")
 	ENDIF ()
 
 	IF (GEM_MPI_CONSUMER_ENABLED)
-		GEM_ADD_MPI_TEST(NAME ${EXECUTABLENAME}RunWithMPIClients LIBRARY geneva KIND benchmark
+		GEM_ADD_MPI_TEST(NAME GParallelisationOverheadRunWithMPIClients LIBRARY geneva KIND benchmark
 			SIZE M TIMEOUT 300
-			PROPERTIES PROCESSORS 3 FIXTURES_REQUIRED ${EXECUTABLENAME}SharedReference
+			PROPERTIES PROCESSORS 3 FIXTURES_REQUIRED GParallelisationOverheadSharedReference
 			COMMAND ${CMAKE_COMMAND} -E env
 				"MPIRUN=${MPIEXEC_EXECUTABLE} ${MPIEXEC_PREFLAGS} ${MPIEXEC_NUMPROC_FLAG}"
-				${SPEEDUP_TOOLS_CHECK} run $<TARGET_FILE:${EXECUTABLENAME}>
+				${SPEEDUP_TOOLS_CHECK} run $<TARGET_FILE:GParallelisationOverhead>
 				${CMAKE_CURRENT_BINARY_DIR}/check-run-mpi mpi
 				${CMAKE_CURRENT_BINARY_DIR}/check-run-websocket)
 	ELSE ()
-		MESSAGE(STATUS "${EXECUTABLENAME}RunWithMPIClients not registered: no MPI consumer or launcher")
+		MESSAGE(STATUS "GParallelisationOverheadRunWithMPIClients not registered: no MPI consumer or launcher")
 	ENDIF ()
 ELSE ()
 	MESSAGE(STATUS "The checks of the speed-up tools are not registered: no Python 3 interpreter found")
