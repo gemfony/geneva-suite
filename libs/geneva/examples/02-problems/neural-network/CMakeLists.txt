@@ -90,16 +90,17 @@ INSTALL ( DIRECTORY ${_nn_data_dir}/ DESTINATION ${INSTALL_PREFIX_DATA}/examples
 GEM_COPY_ADAPTION_FILE ( GNeuralNetworkIndividual )
 
 # At most 100 iterations for the two tests below: a run that ends on the stall criterion alone takes 120
-# to 900 of them, minutes under a sanitizer, and passed the bound of the tests within 55 if at all. The
-# file leaves the other keys at the defaults of the evolutionary algorithm, as the example does.
+# to 900 of them, minutes under a sanitizer. The file leaves the other keys at the defaults of the
+# evolutionary algorithm, as the example does.
 SET ( _test_settings ${CMAKE_CURRENT_BINARY_DIR}/test-settings/ea-100-iterations.json )
 FILE ( WRITE ${_test_settings} "{ \"max_iterations\": { \"value\": 100 } }\n" )
 SET ( _test_algorithm "ea(settings=${_test_settings}, adaption=GNeuralNetworkIndividual.json)" )
 
 # The run trains against ./DataSets/hyper_sphere.dat (materialized above).
-# The result is checked: one of 3 runs ends with a best result of at most 300 (the training error; a
-# run starts at about 500-600).
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 300
+# The result is checked: one of 6 runs ends with a best result of at most 300 (the training error; a
+# run starts at 320 to 1450, about 510 in the median). After 100 iterations about one run in eight is
+# still above the bound.
+GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 6 BEST_BELOW 300
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 	COMMAND ${EXECUTABLENAME} -a "${_test_algorithm}")
 SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 300
@@ -111,7 +112,7 @@ GEM_TEST_SIZE(${EXECUTABLENAME} M)
 # materialized above; the test fails if the default names a file this example does not write. It
 # shares the working directory with the run above, hence the lock.
 # The result is checked as above.
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME}-module ATTEMPTS 3 BEST_BELOW 300
+GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME}-module ATTEMPTS 6 BEST_BELOW 300
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GNeuralNetworkIndividual>
 		-a "${_test_algorithm}")
