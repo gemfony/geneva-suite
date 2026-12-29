@@ -38,6 +38,10 @@ GENEVA_DECLARE_MODULE(GLoadableParaboloid
 	MODE    load
 	GLUE    GLoadableParaboloidModule.cpp)
 
+# The adaption file of the example, beside the programs: a Gauss adaptor with a start sigma of half
+# the range, given with the algorithm, -a "ea(adaption=GLoadableParaboloidAdaption.json)"
+CONFIGURE_FILE ( GLoadableParaboloidAdaption.json ${CMAKE_CURRENT_BINARY_DIR}/GLoadableParaboloidAdaption.json COPYONLY )
+
 # Module-ABI smoke test: geneva-optimize dlopen()s the just-built individual module through the real
 # loader path and optimizes it. This is also the empirical check that the module and process share ONE set of
 # singletons / one serialization registry.
@@ -48,18 +52,9 @@ GENEVA_DECLARE_MODULE(GLoadableParaboloid
 # halts it after a few dozen iterations in well under a second, so it costs the suite nothing (Inv
 # 22). The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with
 # its minimum 0).
-# The adaption file of the example, beside the programs: a Gauss adaptor with a start sigma of half
-# the range, given with the algorithm, -a "ea(adaption=GLoadableParaboloidAdaption.json)"
-CONFIGURE_FILE ( GLoadableParaboloidAdaption.json ${CMAKE_CURRENT_BINARY_DIR}/GLoadableParaboloidAdaption.json COPYONLY )
-
-GEM_ADD_BEST_OF_TEST(NAME GLoadableIndividual ATTEMPTS 3 BEST_BELOW 1e-2
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST(NAME GLoadableIndividual SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
 	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GLoadableParaboloid>
 		-a "ea(adaption=GLoadableParaboloidAdaption.json)")
-# A dlopen smoke test that hangs (rather than fails) would otherwise stall the gate for CTest's 25-minute
-# default; a sub-second run gets a generous but finite bound.
-SET_TESTS_PROPERTIES(GLoadableIndividual PROPERTIES LABELS "geneva;example" TIMEOUT 120)
-GEM_TEST_SIZE(GLoadableIndividual S)
 
 # No cuRAND error text on stderr at exit (the GCudaRNG teardown in hap/src/GCUDARng.cpp). At process
 # exit the CUDA runtime unloads while the GRandomFactory's producer threads may still be refilling
@@ -70,17 +65,13 @@ GEM_TEST_SIZE(GLoadableIndividual S)
 # reappears in ANY run. Registered only when the CUDA RNG backend is built -- the defect cannot
 # occur otherwise -- which is a real, configure-time-detected condition.
 IF(GEM_USE_CUDA_RNG_ENABLED)
-	ADD_TEST(
-		NAME GCudaRngShutdownNoise
+	GEM_REGISTER_TEST(GCudaRngShutdownNoise LIBRARY geneva KIND example SIZE M
 		COMMAND ${CMAKE_COMMAND}
 			-DBIN=$<TARGET_FILE:geneva-optimize>
 			-DMODULE=$<TARGET_FILE:GLoadableParaboloid>
 			-DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}
 			-DRUNS=20
-			-P ${CMAKE_CURRENT_SOURCE_DIR}/CheckNoCudaShutdownNoise.cmake
-	)
-	SET_TESTS_PROPERTIES(GCudaRngShutdownNoise PROPERTIES LABELS "geneva;example" TIMEOUT 600)
-	GEM_TEST_SIZE(GCudaRngShutdownNoise M)
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/CheckNoCudaShutdownNoise.cmake)
 ENDIF()
 
 INSTALL(TARGETS GLoadableParaboloid

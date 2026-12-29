@@ -27,28 +27,10 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GDependentConstraints )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GDependentConstraints.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		# GFunctionIndividual is not in the geneva library; compiled in via its object library (before the
-		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
-		GFunctionIndividual-obj
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
-
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
+GEM_ADD_PROGRAM(GDependentConstraints LIBRARY geneva INDIVIDUALS GFunctionIndividual
+	INSTALL examples/GDependentConstraints CONFIGS)
+# The adaption file shipped for GFunctionIndividual, beside the program
+GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
 
 # End-to-end test on the materialized configuration, whose evaluation policy (config/config-overrides.json)
 # lets the constraints act: the stall criterion halts the run in well under a second. The result is
@@ -56,13 +38,5 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EX
 # two-dimensional parabola has its minimum 0 outside the constraints; inside them (x + y in
 # [0.95, 1)) its smallest value is 0.45125, at x = y = 0.475. Most runs end below 0.475, about one in
 # eight above 0.5.
-# The adaption file shipped for GFunctionIndividual, beside the program
-GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
-
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 0.5
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMAND ${EXECUTABLENAME} -a "ea(adaption=GFunctionIndividual.json)")
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+GEM_ADD_BEST_OF_TEST(NAME GDependentConstraints SIZE S ATTEMPTS 3 BEST_BELOW 0.5
+	COMMAND GDependentConstraints -a "ea(adaption=GFunctionIndividual.json)")

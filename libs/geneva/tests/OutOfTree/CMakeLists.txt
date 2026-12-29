@@ -40,6 +40,7 @@
 SET_PROPERTY ( DIRECTORY PROPERTY COMPILE_DEFINITIONS "" )
 SET_PROPERTY ( DIRECTORY PROPERTY INCLUDE_DIRECTORIES "" )
 
+# Plain CMake: GEM_ADD_PROGRAM would link more than a program outside the tree names
 ADD_EXECUTABLE ( GenevaMpiModuleProbe MpiModuleProbe/GenevaMpiModuleProbe.cpp )
 TARGET_LINK_LIBRARIES ( GenevaMpiModuleProbe
 	PRIVATE ${COURTIER_MPI_LIBNAME} ${GENEVA_LIBNAME} )
@@ -47,8 +48,4 @@ ADD_DEPENDENCIES ( GenevaMpiModuleProbe ${GENEVA_MPI_LIBNAME} ) # loaded at run 
 
 # The probe loads the "mpi" consumer from the module next to libgemfony-geneva and exits with 0 if
 # that worked. It initializes no MPI, so it needs no launcher.
-ADD_TEST ( NAME GenevaMpiModuleProbe
-	COMMAND $<TARGET_FILE:GenevaMpiModuleProbe>
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
-SET_TESTS_PROPERTIES ( GenevaMpiModuleProbe PROPERTIES LABELS "geneva" TIMEOUT 120 )
-GEM_TEST_SIZE ( GenevaMpiModuleProbe S )
+GEM_REGISTER_TEST(GenevaMpiModuleProbe LIBRARY geneva SIZE S)

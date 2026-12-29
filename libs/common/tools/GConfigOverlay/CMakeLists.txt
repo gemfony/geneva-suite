@@ -30,12 +30,6 @@
 # GConfigOverlay: a small build-time tool that overlays a per-directory config-overrides.json onto
 # materialized configuration files (the build-time invocation of Gem::Common::applyConfigOverrides).
 # It is core build infrastructure, so it is built unconditionally with the Common library.
-
-SET ( EXECUTABLENAME GConfigOverlay )
-
-ADD_EXECUTABLE ( ${EXECUTABLENAME} GConfigOverlay.cpp )
-
-TARGET_LINK_LIBRARIES ( ${EXECUTABLENAME} ${COMMON_LIBNAME} ${Boost_LIBRARIES} )
-
 # A build-time helper only (configs are materialized+overlaid at build time; install copies the already
 # materialized directory), so it is deliberately not part of the install set.
+GEM_ADD_PROGRAM(GConfigOverlay LIBRARY common)

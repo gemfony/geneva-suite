@@ -28,70 +28,25 @@
 ################################################################################
 
 ################################################################################
-# Helper: declare a Weft-library Catch2 test executable. Each call
-#
-#     gem_weft_test(<exe-name> <size> <source-files...>)
-#
-# creates an executable, links it against ONLY gemfony-weft + Boost.JSON +
-# Catch2::Catch2WithMain (deliberately NOT the rest of the Geneva libraries), so
-# these tests double as a standing proof that Weft is self-contained: if a test
-# accidentally reached into common it would fail to link. Each is registered with
-# CTest under the "weft" label plus its size label, installed, and appended to the
-# `tests-weft-unit` aggregate target.
-#
-# <size> is S, M, L or XL, measured -- see the "Running the test suite" section of
-# INSTALL. It is a required argument on purpose: a new test cannot be added without
-# saying what it costs, because the size is what decides whether a gate runs it.
+# The unit tests of weft, one per production feature. They link only weft, Boost.JSON and Catch2, not
+# the rest of the libraries, so they also show that weft needs none of them.
 
-SET(_GEM_WEFT_TEST_TARGETS "")
-
-FUNCTION(gem_weft_test name size)
-	ADD_EXECUTABLE(${name} ${ARGN})
-
-	TARGET_LINK_LIBRARIES(${name}
-		${WEFT_LIBNAME}
-		Boost::json
-		Catch2::Catch2WithMain
-	)
-
-	ADD_TEST(${name} ${name})
-	SET_TESTS_PROPERTIES(${name} PROPERTIES LABELS "weft")
-	GEM_TEST_SIZE(${name} ${size})
-	INSTALL(TARGETS ${name}
-		DESTINATION ${INSTALL_PREFIX_DATA}/tests/weft/UnitTests)
-
-	# Append to the parent-scope aggregate list.
-	SET(_GEM_WEFT_TEST_TARGETS "${_GEM_WEFT_TEST_TARGETS};${name}"
-		PARENT_SCOPE)
-ENDFUNCTION()
-
-################################################################################
-# Test executables — one per production feature, alphabetical.
-
-gem_weft_test(GAllocationHookTests         S  GAllocationHookTests.cpp)
-gem_weft_test(GBinaryArchiveTests          S  GBinaryArchiveTests.cpp)
-gem_weft_test(GByteOrderTests              S  GByteOrderTests.cpp)
-gem_weft_test(GArchiveMalformedInputTests  S  GArchiveMalformedInputTests.cpp)
-gem_weft_test(GArchiveTypeCatalogueTests   S  GArchiveTypeCatalogueTests.cpp)
-gem_weft_test(GJsonArchiveTests            S  GJsonArchiveTests.cpp)
+GEM_ADD_CATCH2_TEST(GAllocationHookTests LIBRARY weft SIZE S)
+GEM_ADD_CATCH2_TEST(GArchiveMalformedInputTests LIBRARY weft SIZE S)
+GEM_ADD_CATCH2_TEST(GArchiveTypeCatalogueTests LIBRARY weft SIZE S)
+GEM_ADD_CATCH2_TEST(GBinaryArchiveTests LIBRARY weft SIZE S)
+GEM_ADD_CATCH2_TEST(GByteOrderTests LIBRARY weft SIZE S)
+GEM_ADD_CATCH2_TEST(GJsonArchiveTests LIBRARY weft SIZE S)
 # The case that needs a C locale with a decimal comma installed on the host is hidden in the
 # executable and runs as an entry of its own: without such a locale Catch2 skips it and ends with 4,
 # which CTest shows as "Not Run" rather than as a pass
-ADD_TEST(NAME GJsonArchiveTests_c-locale COMMAND GJsonArchiveTests "[c-locale]")
-SET_TESTS_PROPERTIES(GJsonArchiveTests_c-locale PROPERTIES LABELS "weft" SKIP_RETURN_CODE 4)
-GEM_TEST_SIZE(GJsonArchiveTests_c-locale S)
-gem_weft_test(GPolymorphicRegistryTests    S  GPolymorphicRegistryTests.cpp)
-gem_weft_test(GUtf8Tests                  S  GUtf8Tests.cpp)
-gem_weft_test(GWeftErrorTests              S  GWeftErrorTests.cpp)
-
+GEM_REGISTER_TEST(GJsonArchiveTests_c-locale LIBRARY weft SIZE S
+	COMMAND GJsonArchiveTests "[c-locale]"
+	PROPERTIES SKIP_RETURN_CODE 4)
 # One case of the registry tests registers and reads types on several threads
-FIND_PACKAGE ( Threads REQUIRED )
-TARGET_LINK_LIBRARIES ( GPolymorphicRegistryTests Threads::Threads )
+FIND_PACKAGE(Threads REQUIRED)
+GEM_ADD_CATCH2_TEST(GPolymorphicRegistryTests LIBRARY weft SIZE S LIBRARIES Threads::Threads)
+GEM_ADD_CATCH2_TEST(GUtf8Tests LIBRARY weft SIZE S)
+GEM_ADD_CATCH2_TEST(GWeftErrorTests LIBRARY weft SIZE S)
 
-################################################################################
-# Aggregate `tests-weft-unit` target builds every Weft test exe at once.
-
-ADD_CUSTOM_TARGET( "tests-weft-unit"
-	DEPENDS ${_GEM_WEFT_TEST_TARGETS}
-	COMMENT "Building the unit tests for the \"weft\" library."
-)
+GEM_AGGREGATE_TARGET( "tests-weft-unit" )

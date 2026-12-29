@@ -46,12 +46,10 @@ ENDIF ()
 # courtier, hap, dietrich, common, weft -- ldd lists them all) may need the CUDA driver library at
 # load time, so that a CUDA build still starts on machines without an NVIDIA driver.
 IF ( GEM_CUDA_BACKEND_ENABLED )
-	ADD_TEST ( NAME GenevaNoDriverLink
+	GEM_REGISTER_TEST(GenevaNoDriverLink LIBRARY geneva SIZE S
 		COMMAND ${CMAKE_COMMAND}
 			"-DLIBS=$<TARGET_FILE:${GENEVA_LIBNAME}>"
-			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckNoDriverLink.cmake )
-	SET_TESTS_PROPERTIES ( GenevaNoDriverLink PROPERTIES LABELS "geneva" TIMEOUT 120 )
-	GEM_TEST_SIZE ( GenevaNoDriverLink S )
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckNoDriverLink.cmake)
 ENDIF ()
 
 # With the MPI consumer built: no Geneva library, and no ordinary Geneva program, may need the MPI
@@ -61,13 +59,11 @@ ENDIF ()
 # stands for the programs. ldd lists the whole closure, so hap, dietrich, common and weft are
 # covered with geneva.
 IF ( GEM_MPI_CONSUMER_ENABLED )
-	ADD_TEST ( NAME GenevaNoMpiLink
+	GEM_REGISTER_TEST(GenevaNoMpiLink LIBRARY geneva SIZE S
 		COMMAND ${CMAKE_COMMAND}
 			"-DLIBS=$<TARGET_FILE:${COURTIER_LIBNAME}>;$<TARGET_FILE:${GENEVA_LIBNAME}>;$<TARGET_FILE:GenevaStandardTests>"
 			"-DPATTERN=libmpi\\.so|libgemfony-courtier-mpi"
-			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckNoDriverLink.cmake )
-	SET_TESTS_PROPERTIES ( GenevaNoMpiLink PROPERTIES LABELS "geneva" TIMEOUT 120 )
-	GEM_TEST_SIZE ( GenevaNoMpiLink S )
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckNoDriverLink.cmake)
 ENDIF ()
 
 GEM_AGGREGATE_TARGET( "tests-geneva" )

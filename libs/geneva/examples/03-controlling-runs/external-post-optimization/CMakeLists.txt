@@ -27,20 +27,8 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GExternalPostOptimization )
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	GExternalPostOptimization.cpp
-)
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		# GFunctionIndividual is not in the geneva library; compiled in via its object library (before the
-		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
-		GFunctionIndividual-obj
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
+GEM_ADD_PROGRAM(GExternalPostOptimization LIBRARY geneva INDIVIDUALS GFunctionIndividual
+	INSTALL examples/GExternalPostOptimization CONFIGS)
 
 # The adaption file shipped for GFunctionIndividual, beside the program
 GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
@@ -50,7 +38,7 @@ GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
 CONFIGURE_FILE ( ${CMAKE_CURRENT_SOURCE_DIR}/post-optimization.json
 	${CMAKE_CURRENT_BINARY_DIR}/post-optimization.json COPYONLY )
 INSTALL ( FILES ${CMAKE_CURRENT_SOURCE_DIR}/post-optimization.json
-	DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GExternalPostOptimization )
 
 # One iteration of a population of 8 for the tests: a first iteration of the parabola scores 2 to 81
 # (example post-processing), and only individuals the external runs improved come below 1e-2
@@ -62,25 +50,18 @@ SET ( _test_expect "Evaluated again here, the best individuals have the fitness 
 
 # On threads: every individual is improved by a run of this program, started from it (one of 3
 # runs must end below 1e-2), and its best individuals have the fitness of their parameters
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST(NAME GExternalPostOptimization SIZE M ATTEMPTS 3 BEST_BELOW 1e-2
 	EXPECT "${_test_expect}"
-	COMMAND ${EXECUTABLENAME} --external_post_optimization -a "${_test_algorithm}")
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 300)
-GEM_TEST_SIZE(${EXECUTABLENAME} M)
+	COMMAND GExternalPostOptimization --external_post_optimization -a "${_test_algorithm}")
 
 # Distributed: a websocket server and two clients, processes of their own
 # (libs/courtier/docprograms/runServerAndClients.sh). The individuals are improved on the clients
 # and come back changed: the server's best lie below 1e-2, which nothing it sent reaches, and have
-# the fitness of their parameters when the server evaluates them again.
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME}_websocket ATTEMPTS 3 BEST_BELOW 1e-2
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+# the fitness of their parameters when the server evaluates them again. TIMEOUT 600: up to three
+# attempts, each within the limits of the script (150 s for a client).
+GEM_ADD_BEST_OF_TEST(NAME GExternalPostOptimization_websocket SIZE M ATTEMPTS 3 BEST_BELOW 1e-2
+	TIMEOUT 600 PROPERTIES PROCESSORS 3
 	EXPECT "${_test_expect}"
 	COMMAND ${PROJECT_SOURCE_DIR}/libs/courtier/docprograms/runServerAndClients.sh
-		$<TARGET_FILE:${EXECUTABLENAME}> websocket 2 - --external_post_optimization
+		$<TARGET_FILE:GExternalPostOptimization> websocket 2 - --external_post_optimization
 		-a "${_test_algorithm}")
-SET_TESTS_PROPERTIES(${EXECUTABLENAME}_websocket PROPERTIES LABELS "geneva;example" TIMEOUT 600
-	PROCESSORS 3)
-GEM_TEST_SIZE(${EXECUTABLENAME}_websocket M)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )

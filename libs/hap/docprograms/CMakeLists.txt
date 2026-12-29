@@ -38,17 +38,8 @@ SET ( _HAP_DOCPROGRAMS
 )
 
 FOREACH ( _dp ${_HAP_DOCPROGRAMS} )
-	ADD_EXECUTABLE ( hap_${_dp} ${_dp}.cpp )
-	# hap's own dependency closure only (hap <- common <- weft, in link order).
-	TARGET_LINK_LIBRARIES ( hap_${_dp} ${HAP_LIBNAME} ${COMMON_LIBNAME} ${WEFT_LIBNAME} ${Boost_LIBRARIES} )
-	# The program writes its plot files to the working directory, so it runs in the build
-	# tree and never in the source tree (Invariant 17).
-	ADD_TEST ( NAME hap_${_dp} COMMAND hap_${_dp}
-		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
-	SET_TESTS_PROPERTIES ( hap_${_dp} PROPERTIES LABELS "hap;docprogram" TIMEOUT 120 )
-	GEM_TEST_SIZE ( hap_${_dp} S )
-	INSTALL ( TARGETS hap_${_dp}
-		DESTINATION ${INSTALL_PREFIX_DATA}/docprograms/hap )
+	GEM_ADD_PROGRAM(hap_${_dp} LIBRARY hap SOURCES ${_dp}.cpp INSTALL docprograms/hap)
+	GEM_REGISTER_TEST(hap_${_dp} LIBRARY hap KIND docprogram SIZE S)
 ENDFOREACH ()
 
 # The figures of an earlier run are removed before the programs run, and every figure the manual
@@ -60,20 +51,16 @@ SET ( _HAP_DOCPROGRAM_FIGURES )
 FOREACH ( _figure gauss dgauss even evenwb discrete discretewb bitsimple bitprob )
 	LIST ( APPEND _HAP_DOCPROGRAM_FIGURES ${CMAKE_CURRENT_BINARY_DIR}/rng-${_figure}.C )
 ENDFOREACH ()
-ADD_TEST ( NAME hap_docprogram_figures_removed
-	COMMAND ${CMAKE_COMMAND} -E rm -f ${_HAP_DOCPROGRAM_FIGURES} )
-SET_TESTS_PROPERTIES ( hap_docprogram_figures_removed PROPERTIES LABELS "hap;docprogram"
-	FIXTURES_SETUP hap_docprogram_fresh )
-GEM_TEST_SIZE ( hap_docprogram_figures_removed S )
+GEM_REGISTER_TEST(hap_docprogram_figures_removed LIBRARY hap KIND docprogram SIZE S
+	COMMAND ${CMAKE_COMMAND} -E rm -f ${_HAP_DOCPROGRAM_FIGURES}
+	PROPERTIES FIXTURES_SETUP hap_docprogram_fresh)
 FOREACH ( _dp ${_HAP_DOCPROGRAMS} )
 	SET_PROPERTY ( TEST hap_${_dp} APPEND PROPERTY FIXTURES_REQUIRED hap_docprogram_fresh )
 	SET_PROPERTY ( TEST hap_${_dp} APPEND PROPERTY FIXTURES_SETUP hap_docprogram_figures )
 ENDFOREACH ()
 # sha256sum fails on a file that is not there.
-ADD_TEST ( NAME hap_docprogram_figures_written
-	COMMAND ${CMAKE_COMMAND} -E sha256sum ${_HAP_DOCPROGRAM_FIGURES} )
-SET_TESTS_PROPERTIES ( hap_docprogram_figures_written PROPERTIES LABELS "hap;docprogram"
-	FIXTURES_REQUIRED hap_docprogram_figures )
-GEM_TEST_SIZE ( hap_docprogram_figures_written S )
+GEM_REGISTER_TEST(hap_docprogram_figures_written LIBRARY hap KIND docprogram SIZE S
+	COMMAND ${CMAKE_COMMAND} -E sha256sum ${_HAP_DOCPROGRAM_FIGURES}
+	PROPERTIES FIXTURES_REQUIRED hap_docprogram_figures)
 
 GEM_AGGREGATE_TARGET( "docprograms-hap" )

@@ -27,38 +27,17 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GExternalEvaluator )
+GEM_ADD_PROGRAM(GExternalEvaluator LIBRARY geneva INDIVIDUALS GExternalEvaluatorIndividual
+	INSTALL examples/GExternalEvaluator CONFIGS)
+# The adaption file shipped for GExternalEvaluatorIndividual, beside the program
+GEM_COPY_ADAPTION_FILE ( GExternalEvaluatorIndividual )
 
-SET ( ${EXECUTABLENAME}_SRCS
-	GExternalEvaluator.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES}
-		# GExternalEvaluatorIndividual is not in the geneva library; this example compiles it in via
-		# its object library (the alternative to loading it as a module).
-		GExternalEvaluatorIndividual-obj)
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
-
-
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
 ADD_SUBDIRECTORY (evaluator)
 
 # This example delegates every evaluation to an EXTERNAL program -- the shipped evaluator/evaluator.py,
 # started through its "#!/usr/bin/env python3" shebang. A Python 3 interpreter is therefore a genuine
 # external dependency of the tests (not of the build), so they are registered only where configure
 # time finds one; everything else about them is unconditional (Inv 9).
-# The adaption file shipped for GExternalEvaluatorIndividual, beside the program
-GEM_COPY_ADAPTION_FILE ( GExternalEvaluatorIndividual )
-
 FIND_PACKAGE ( Python3 COMPONENTS Interpreter QUIET )
 IF ( Python3_Interpreter_FOUND )
 	# The path through the external program -- its setup, an evaluation per individual and the archive
@@ -68,16 +47,11 @@ IF ( Python3_Interpreter_FOUND )
 	# below that of its first iteration (the run starts at random values of a parabola).
 	SET ( _test_settings ${CMAKE_CURRENT_BINARY_DIR}/test-settings )
 	FILE ( WRITE ${_test_settings}/ea-5-iterations.json "{ \"max_iterations\": { \"value\": 5 } }\n" )
-	GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 IMPROVES
-		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-		COMMAND ${EXECUTABLENAME}
+	GEM_ADD_BEST_OF_TEST(NAME GExternalEvaluator SIZE M ATTEMPTS 3 IMPROVES
+		COMMAND GExternalEvaluator
 			-a "ea(settings=${_test_settings}/ea-5-iterations.json, adaption=GExternalEvaluatorIndividual.json)")
-	SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 300)
-	GEM_TEST_SIZE(${EXECUTABLENAME} M)
 ELSE ()
 	MESSAGE ( STATUS
 		"Example external-evaluator (GExternalEvaluator): no Python 3 interpreter found -- its end-to-end
 		test is not registered" )
 ENDIF ()
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )

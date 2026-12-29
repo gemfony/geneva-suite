@@ -27,31 +27,9 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GRandomWalk )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GRandomWalk.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		# GTestIndividual2 is a test individual (libs/geneva/tests/individuals); compiled in via its object library (before the
-		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
-		GTestIndividual2-obj
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
+GEM_ADD_PROGRAM(GRandomWalk LIBRARY geneva INDIVIDUALS GTestIndividual2
+	INSTALL tests/geneva/ManualTests/GRandomWalk)
 
 # The registered run draws the walks and fails when a bounded value leaves its range or a walk never
 # leaves its start (GRandomWalk.cpp says more).
-ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva" TIMEOUT 120)
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/geneva/ManualTests/${EXECUTABLENAME} )
+GEM_REGISTER_TEST(GRandomWalk LIBRARY geneva SIZE S)

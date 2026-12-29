@@ -35,83 +35,47 @@
 # is loaded at run time, so this target does not enable the CUDA language at build time: it builds
 # with an ordinary C++ toolchain.
 
-SET ( EXECUTABLENAME GCUDAOptBenchmark )
 # Only its source files are used, so the benchmark is built without the examples as well
 SET ( FUNCTION_GPU_DIR ${PROJECT_SOURCE_DIR}/libs/geneva/examples/05-gpu/function-gpu )
 
-ADD_EXECUTABLE ( ${EXECUTABLENAME}
-	GCUDAOptBenchmarkMain.cpp
-	GAlgorithmBenchmarkRunner.cpp
-	GBenchmarkResultWriter.cpp
-)
+# config/config-overrides.json: the batch consumer's CUDA backend and kernel path
+GEM_ADD_PROGRAM(GCUDAOptBenchmark LIBRARY geneva
+	SOURCES GCUDAOptBenchmarkMain.cpp GAlgorithmBenchmarkRunner.cpp GBenchmarkResultWriter.cpp
+	INDIVIDUALS GFunctionIndividual INSTALL benchmarks/GCUDAOptBenchmark CONFIGS)
 
-TARGET_INCLUDE_DIRECTORIES ( ${EXECUTABLENAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${FUNCTION_GPU_DIR} )
-
-# The Geneva libraries (the CUDA backend of the batch consumer + the libstdc++ ABI fix are folded
-# into gemfony-courtier when GEM_BUILD_WITH_CUDA_BACKEND is ON -- required for this benchmark to be
-# built at all, see geneva/benchmarks/CMakeLists.txt) and Boost.
-SET ( LIBRARIES_TO_LINK
-	${GENEVA_LIBRARIES}
-	${Boost_LIBRARIES}
-	# GFunctionIndividual is not in the geneva library; compiled in via its object library.
-	GFunctionIndividual-obj
-)
-
-TARGET_LINK_LIBRARIES ( ${EXECUTABLENAME} PRIVATE ${LIBRARIES_TO_LINK} )
-
-# CLion workaround: expose headers as a custom target so the IDE indexes them.
-SET ( GBENCHMARK_HEADERS
-	GBenchmarkRunResult.hpp
-	GAlgorithmBenchmarkRunner.hpp
-	GBenchmarkResultWriter.hpp
-)
-ADD_CUSTOM_TARGET ( CLION_GBENCHMARKCUDA_HEADERS SOURCES ${GBENCHMARK_HEADERS} )
+TARGET_INCLUDE_DIRECTORIES ( GCUDAOptBenchmark PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${FUNCTION_GPU_DIR} )
 
 # Runtime asset: the kernel, source that the program compiles at run time
-GEM_STAGE_KERNELS ( ${EXECUTABLENAME} ${FUNCTION_GPU_DIR}/kernels )
-
-# Materialize the configuration from code defaults at build time and overlay this benchmark's overrides
-# (config/config-overrides.json: the batch consumer's CUDA backend and kernel path), then install it.
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/benchmarks/${EXECUTABLENAME}/config )
+GEM_STAGE_KERNELS ( GCUDAOptBenchmark ${FUNCTION_GPU_DIR}/kernels )
 
 # The adaption file shipped for GFunctionIndividual, beside the program
-GEM_COPY_ADAPTION_FILE ( GFunctionIndividual ${INSTALL_PREFIX_DATA}/benchmarks/${EXECUTABLENAME} )
+GEM_COPY_ADAPTION_FILE ( GFunctionIndividual ${INSTALL_PREFIX_DATA}/benchmarks/GCUDAOptBenchmark )
 
 # The benchmark with its shipped configuration: 30 runs of each of three algorithms on the GPU, 3 s in
 # Release and 29 s in Debug on the development host. This directory exists only in a build with the CUDA
-# backend. The TIMEOUT leaves room for a slower host and a shared GPU.
-ADD_TEST ( ${EXECUTABLENAME} ${EXECUTABLENAME} )
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "geneva;benchmark" TIMEOUT 300 )
-GEM_TEST_SIZE(${EXECUTABLENAME} L)
+# backend.
+GEM_REGISTER_TEST(GCUDAOptBenchmark LIBRARY geneva KIND benchmark SIZE L)
 
 # The check of the runner's result: a short run on the default (CPU) consumer, no GPU needed.
 IF (GEM_BUILD_TESTS)
-	ADD_EXECUTABLE(GAlgorithmBenchmarkRunnerTests
-		GAlgorithmBenchmarkRunnerTests.cpp
-		GAlgorithmBenchmarkRunner.cpp
-	)
+	GEM_ADD_PROGRAM(GAlgorithmBenchmarkRunnerTests LIBRARY geneva
+		SOURCES GAlgorithmBenchmarkRunnerTests.cpp GAlgorithmBenchmarkRunner.cpp
+		INDIVIDUALS GFunctionIndividual LIBRARIES Catch2::Catch2WithMain)
 	TARGET_INCLUDE_DIRECTORIES(GAlgorithmBenchmarkRunnerTests PRIVATE
 		${CMAKE_CURRENT_SOURCE_DIR} ${FUNCTION_GPU_DIR})
 	TARGET_COMPILE_DEFINITIONS(GAlgorithmBenchmarkRunnerTests PRIVATE
 		GEM_FUNCTION_KERNEL="${FUNCTION_GPU_DIR}/kernels/function_eval.cu")
-	TARGET_LINK_LIBRARIES(GAlgorithmBenchmarkRunnerTests PRIVATE
-		${LIBRARIES_TO_LINK} Catch2::Catch2WithMain)
 	FILE(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/check-runner)
-	ADD_TEST(NAME GAlgorithmBenchmarkRunnerTests COMMAND GAlgorithmBenchmarkRunnerTests "~[gpu]"
-		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/check-runner)
-	SET_TESTS_PROPERTIES(GAlgorithmBenchmarkRunnerTests PROPERTIES
-		LABELS "geneva;benchmark" TIMEOUT 120)
-	GEM_TEST_SIZE(GAlgorithmBenchmarkRunnerTests S)
+	GEM_REGISTER_TEST(GAlgorithmBenchmarkRunnerTests LIBRARY geneva KIND benchmark SIZE S
+		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/check-runner
+		COMMAND GAlgorithmBenchmarkRunnerTests "~[gpu]")
 	# The kernel against the function on the CPU: only where this host has a CUDA device
 	IF (GEM_CUDA_DEVICE_FOUND)
-		ADD_TEST(NAME GBenchmarkKernelTests COMMAND GAlgorithmBenchmarkRunnerTests "[gpu]"
-			WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/check-runner)
-		SET_TESTS_PROPERTIES(GBenchmarkKernelTests PROPERTIES LABELS "geneva;benchmark" TIMEOUT 120)
-		GEM_TEST_SIZE(GBenchmarkKernelTests S)
+		GEM_REGISTER_TEST(GBenchmarkKernelTests LIBRARY geneva KIND benchmark SIZE S
+			WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/check-runner
+			COMMAND GAlgorithmBenchmarkRunnerTests "[gpu]")
 	ENDIF ()
 ENDIF ()
 
-INSTALL ( TARGETS ${EXECUTABLENAME}
-	DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/${EXECUTABLENAME} )
 INSTALL ( DIRECTORY ${FUNCTION_GPU_DIR}/kernels
-	DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/${EXECUTABLENAME} )
+	DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/GCUDAOptBenchmark )

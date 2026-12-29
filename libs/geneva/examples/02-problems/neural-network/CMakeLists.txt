@@ -27,30 +27,8 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GNeuralNetwork )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GNeuralNetwork.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES}
-		# GNeuralNetworkIndividual is not in the geneva library; this example compiles it in via its
-		# object library (the alternative to loading it as a module).
-		GNeuralNetworkIndividual-obj)
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK}
-		)
-
-
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
+GEM_ADD_PROGRAM(GNeuralNetwork LIBRARY geneva INDIVIDUALS GNeuralNetworkIndividual
+	INSTALL examples/GNeuralNetwork CONFIGS)
 
 # The four sample training sets are MATERIALIZED FROM CODE at build time -- the same model
 # GEM_MATERIALIZE_CONFIGS applies to configuration -- instead of being shipped as data files. This
@@ -63,19 +41,19 @@ SET ( _nn_data_sets 2000 )
 # Exist at configure time so the INSTALL(DIRECTORY) rule below is valid; the POST_BUILD steps
 # (re)populate it from code.
 FILE ( MAKE_DIRECTORY ${_nn_data_dir} )
-ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
+ADD_CUSTOM_COMMAND ( TARGET GNeuralNetwork POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E rm -rf ${_nn_data_dir}
 	COMMAND ${CMAKE_COMMAND} -E make_directory ${_nn_data_dir}
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMENT "Generating ${EXECUTABLENAME} sample training data from code"
+	COMMENT "Generating GNeuralNetwork sample training data from code"
 	VERBATIM )
 # The names are listed in the order of the TrainingDataType enumeration (HYPERCUBE=1 ... SINUS=4); each
 # run is routed through GemRunQuiet.cmake, so its output is replayed only if it fails.
 SET ( _nn_type 1 )
 FOREACH ( _nn_name hyper_cube hyper_sphere axis_centric sinus )
-	ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
+	ADD_CUSTOM_COMMAND ( TARGET GNeuralNetwork POST_BUILD
 		COMMAND ${CMAKE_COMMAND}
-			"-DRQ_CMD=$<TARGET_FILE:${EXECUTABLENAME}>|--training_data_file|./DataSets/${_nn_name}.dat|--training_data_type|${_nn_type}|--n_data_sets|${_nn_data_sets}"
+			"-DRQ_CMD=$<TARGET_FILE:GNeuralNetwork>|--training_data_file|./DataSets/${_nn_name}.dat|--training_data_type|${_nn_type}|--n_data_sets|${_nn_data_sets}"
 			"-DRQ_WD=${CMAKE_CURRENT_BINARY_DIR}"
 			"-DRQ_LOG=${CMAKE_CURRENT_BINARY_DIR}/dataset-${_nn_name}.log"
 			"-DRQ_DESC=Training-data generation for ${_nn_name}"
@@ -84,7 +62,7 @@ FOREACH ( _nn_name hyper_cube hyper_sphere axis_centric sinus )
 		VERBATIM )
 	MATH ( EXPR _nn_type "${_nn_type} + 1" )
 ENDFOREACH ()
-INSTALL ( DIRECTORY ${_nn_data_dir}/ DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/DataSets )
+INSTALL ( DIRECTORY ${_nn_data_dir}/ DESTINATION ${INSTALL_PREFIX_DATA}/examples/GNeuralNetwork/DataSets )
 
 # The adaption file shipped for GNeuralNetworkIndividual, beside the program
 GEM_COPY_ADAPTION_FILE ( GNeuralNetworkIndividual )
@@ -100,34 +78,23 @@ SET ( _test_algorithm "ea(settings=${_test_settings}, adaption=GNeuralNetworkInd
 # The result is checked: one of 6 runs ends with a best result of at most 300 (the training error; a
 # run starts at 320 to 1450, about 510 in the median). After 100 iterations about one run in eight is
 # still above the bound.
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 6 BEST_BELOW 300
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMAND ${EXECUTABLENAME} -a "${_test_algorithm}")
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 300
-	RESOURCE_LOCK GNeuralNetwork-workdir )
-GEM_TEST_SIZE(${EXECUTABLENAME} M)
+GEM_ADD_BEST_OF_TEST(NAME GNeuralNetwork SIZE M ATTEMPTS 6 BEST_BELOW 300
+	PROPERTIES RESOURCE_LOCK GNeuralNetwork-workdir
+	COMMAND GNeuralNetwork -a "${_test_algorithm}")
 
 # The same individual loaded as a module by the generic optimizer geneva-optimize. Nothing sets its
 # "training_data_file" option there, so it reads its default data file, ./DataSets/hyper_cube.dat,
 # materialized above; the test fails if the default names a file this example does not write. It
 # shares the working directory with the run above, hence the lock.
 # The result is checked as above.
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME}-module ATTEMPTS 6 BEST_BELOW 300
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST(NAME GNeuralNetwork-module SIZE M ATTEMPTS 6 BEST_BELOW 300
+	PROPERTIES RESOURCE_LOCK GNeuralNetwork-workdir
 	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GNeuralNetworkIndividual>
 		-a "${_test_algorithm}")
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}-module PROPERTIES LABELS "geneva;example" TIMEOUT 300
-	RESOURCE_LOCK GNeuralNetwork-workdir )
-GEM_TEST_SIZE(${EXECUTABLENAME}-module M)
 
 # A network of three inputs has no figure of its output; the run says that it wrote none. It shares
 # the working directory with the runs above, hence the lock.
-ADD_TEST ( NAME ${EXECUTABLENAME}-without-figure
-	COMMAND ${CMAKE_COMMAND} -DNN_EXE=$<TARGET_FILE:${EXECUTABLENAME}>
-		-P ${CMAKE_CURRENT_SOURCE_DIR}/RunWithoutFigure.cmake
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}-without-figure PROPERTIES LABELS "geneva;example"
-	TIMEOUT 300 RESOURCE_LOCK GNeuralNetwork-workdir )
-GEM_TEST_SIZE(${EXECUTABLENAME}-without-figure S)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+GEM_REGISTER_TEST(GNeuralNetwork-without-figure LIBRARY geneva KIND example SIZE S
+	PROPERTIES RESOURCE_LOCK GNeuralNetwork-workdir
+	COMMAND ${CMAKE_COMMAND} -DNN_EXE=$<TARGET_FILE:GNeuralNetwork>
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/RunWithoutFigure.cmake)

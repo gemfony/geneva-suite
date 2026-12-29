@@ -26,17 +26,10 @@
 # collection for a list of contributors and copyright information.
 #
 
-SET ( EXECUTABLENAME GSettingsUpdate )
-
-ADD_EXECUTABLE(${EXECUTABLENAME} GSettingsUpdate.cpp)
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME} ${COMMON_LIBNAME} ${Boost_LIBRARIES})
+GEM_ADD_PROGRAM(GSettingsUpdate LIBRARY common INSTALL examples/GSettingsUpdate)
 
 # The example runs from a working directory of its own (it writes ./config there)
 FILE(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/run)
-ADD_TEST(NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME}
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/run)
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "common;example" TIMEOUT 60
-	PASS_REGULAR_EXPRESSION "1024 x 600 pixels on \\(0.9, 0.9, 0.8\\); the file has the key height and no longer has the key font.*A colour of two values is refused")
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+GEM_REGISTER_TEST(GSettingsUpdate LIBRARY common KIND example SIZE S
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/run
+	PROPERTIES PASS_REGULAR_EXPRESSION "1024 x 600 pixels on \\(0.9, 0.9, 0.8\\); the file has the key height and no longer has the key font.*A colour of two values is refused")

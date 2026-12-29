@@ -30,19 +30,9 @@
 # Example parent-child-algorithm -- a program's own algorithm on GParentChildAlgorithm, run by
 # GOptimizer.
 
-SET ( EXECUTABLENAME GTournamentAlgorithm )
-
-ADD_EXECUTABLE(${EXECUTABLENAME} GTournamentAlgorithm.cpp)
-TARGET_LINK_LIBRARIES(${EXECUTABLENAME} ${GENEVA_LIBRARIES} ${Boost_LIBRARIES})
-
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
+GEM_ADD_PROGRAM(GTournamentAlgorithm LIBRARY geneva INSTALL examples/GTournamentAlgorithm CONFIGS)
 
 # The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
 # minimum 0, from the start 48).
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMAND ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+GEM_ADD_BEST_OF_TEST(NAME GTournamentAlgorithm SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
+	COMMAND GTournamentAlgorithm)

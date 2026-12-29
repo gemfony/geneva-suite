@@ -27,22 +27,4 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GLoggerTest )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GLoggerTest.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		${COMMON_LIBNAME}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/common/ManualTests/${EXECUTABLENAME} )
+GEM_ADD_PROGRAM(GLoggerTest LIBRARY common INSTALL tests/common/ManualTests/GLoggerTest)

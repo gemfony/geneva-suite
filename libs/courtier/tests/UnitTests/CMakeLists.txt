@@ -27,81 +27,32 @@
 #
 ################################################################################
 
-# courtier's own closure only (CourtierProgramsLinkOnlyCourtier): the work items of the test support,
-# courtier (and through it common and weft), Boost and Catch2
-SET(LIBRARIES_TO_LINK
-		courtier-test-support
-		${COURTIER_LIBNAME}
-		${Boost_LIBRARIES}
-		Catch2::Catch2WithMain)
-
-
-# Helper: declare a Courtier Catch2 test executable
-#
-#     gem_courtier_test(<exe-name> <size> <source-files...>)
-#
-# register it with CTest under the "courtier" label plus its size label, install it, and add
-# it to the tests-courtier-unit aggregate.
-#
-# <size> is S, M, L or XL, measured -- see the "Running the test suite" section of INSTALL. It
-# is a required argument on purpose: a new test cannot be added without saying what it costs,
-# because the size is what decides whether a gate runs it.
-#
-# An optional "SPEC <test spec>" before the sources makes the entry run only the Catch2 test cases
-# the spec selects (see gem_courtier_test_entry() for a second entry of the same executable).
-# Every entry ends after this many seconds at most, as the tree's other tests do with their TIMEOUT
-# (ctest's default is 1500 s): a test that hangs instead of failing is ended in reasonable time.
-# Generous, for the sanitizer builds and a loaded host.
-SET(GEM_COURTIER_TEST_TIMEOUT 600)
-
-FUNCTION(gem_courtier_test name size)
-	CMAKE_PARSE_ARGUMENTS(PARSE_ARGV 2 arg "" "SPEC" "")
-	ADD_EXECUTABLE(${name} ${arg_UNPARSED_ARGUMENTS})
-	TARGET_LINK_LIBRARIES(${name} ${LIBRARIES_TO_LINK})
-	ADD_TEST(NAME ${name} COMMAND $<TARGET_FILE:${name}> ${arg_SPEC})
-	SET_TESTS_PROPERTIES(${name} PROPERTIES LABELS "courtier" TIMEOUT ${GEM_COURTIER_TEST_TIMEOUT})
-	GEM_TEST_SIZE(${name} ${size})
-	INSTALL(TARGETS ${name} DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/UnitTests)
-ENDFUNCTION()
-
-# Helper: a further CTest entry of an executable declared with gem_courtier_test(), running the
-# test cases <spec> selects
-#
-#     gem_courtier_test_entry(<entry-name> <exe-name> <size> <spec>)
-#
-# The program is named by its target, so that an entry may run in a working directory of its own.
-FUNCTION(gem_courtier_test_entry entry exe size spec)
-	ADD_TEST(NAME ${entry} COMMAND $<TARGET_FILE:${exe}> ${spec})
-	SET_TESTS_PROPERTIES(${entry} PROPERTIES LABELS "courtier" TIMEOUT ${GEM_COURTIER_TEST_TIMEOUT})
-	GEM_TEST_SIZE(${entry} ${size})
-ENDFUNCTION()
-
-# Submission-path unit tests.
+# Every program here links courtier's own closure only (CourtierProgramsLinkOnlyCourtier).
 #
 # None of these needs a RESOURCE_LOCK under `ctest -j`, including those that really put a server on
 # the loopback interface: GCourtierWebsocketTests and its siblings construct their consumer with
 # port 0 and ask the bound socket for the port it actually got (port()), so the kernel hands every
 # concurrent instance a distinct ephemeral port. Keep it that way -- a test that hard-codes a port
 # number is the thing that would need serializing.
-gem_courtier_test(GWireBlobRegistryTests  S  GWireBlobRegistryTests.cpp)
-gem_courtier_test(GProcessableIdentityTests S  GProcessableIdentityTests.cpp)
-gem_courtier_test(GCommandContainerSerializationTests S  GCommandContainerSerializationTests.cpp)
-gem_courtier_test(GProcessingStatusTests    S  GProcessingStatusTests.cpp)
-gem_courtier_test(GCourtierPolicyTests      S  GCourtierPolicyTests.cpp)
-gem_courtier_test(GCourtierRepairTests      S  GCourtierRepairTests.cpp GSimNetTestSupport.hpp)
-gem_courtier_test(GCourtierConsumerConfigTests S  GCourtierConsumerConfigTests.cpp
-	GLateCapacityTestSupport.hpp GLateReturnTestSupport.hpp)
-gem_courtier_test(GCourtierTimeoutTests     L  SPEC "~[stoprequest]" GCourtierTimeoutTests.cpp GSimNetTestSupport.hpp)
+GEM_ADD_CATCH2_TEST(GWireBlobRegistryTests LIBRARY courtier SIZE S)
+GEM_ADD_CATCH2_TEST(GProcessableIdentityTests LIBRARY courtier SIZE S)
+GEM_ADD_CATCH2_TEST(GCommandContainerSerializationTests LIBRARY courtier SIZE S)
+GEM_ADD_CATCH2_TEST(GProcessingStatusTests LIBRARY courtier SIZE S)
+GEM_ADD_CATCH2_TEST(GCourtierPolicyTests LIBRARY courtier SIZE S)
+GEM_ADD_CATCH2_TEST(GCourtierRepairTests LIBRARY courtier SIZE S)
+GEM_ADD_CATCH2_TEST(GCourtierConsumerConfigTests LIBRARY courtier SIZE S)
+GEM_ADD_CATCH2_TEST(GCourtierTimeoutTests LIBRARY courtier SIZE L SPEC "~[stoprequest]")
 # The case that ends in a stop request of its process
-gem_courtier_test_entry(GCourtierNoClientLeftTests GCourtierTimeoutTests S "[stoprequest]")
-gem_courtier_test(GCourtierConcurrencyTests S  GCourtierConcurrencyTests.cpp GSimNetTestSupport.hpp)
-gem_courtier_test(GCourtierClientTests      M  GCourtierClientTests.cpp)
-gem_courtier_test(GCourtierWebsocketTests   M  GCourtierWebsocketTests.cpp GTcpRelay.hpp)
+GEM_REGISTER_TEST(GCourtierNoClientLeftTests LIBRARY courtier SIZE S
+	COMMAND GCourtierTimeoutTests "[stoprequest]")
+GEM_ADD_CATCH2_TEST(GCourtierConcurrencyTests LIBRARY courtier SIZE S)
+GEM_ADD_CATCH2_TEST(GCourtierClientTests LIBRARY courtier SIZE M)
+GEM_ADD_CATCH2_TEST(GCourtierWebsocketTests LIBRARY courtier SIZE M)
 # L: one case waits out the handshake limit of 30 s that bounds a close without keep-alive
-gem_courtier_test(GCourtierWebsocketPeerTests L  GCourtierWebsocketPeerTests.cpp)
-gem_courtier_test(GCourtierWebsocketTransportTests S  GCourtierWebsocketTransportTests.cpp)
+GEM_ADD_CATCH2_TEST(GCourtierWebsocketPeerTests LIBRARY courtier SIZE L)
+GEM_ADD_CATCH2_TEST(GCourtierWebsocketTransportTests LIBRARY courtier SIZE S)
 # The end of a run on the websocket transport: every client is told, within a bound
-gem_courtier_test(GCourtierWebsocketStopTests M  GCourtierWebsocketStopTests.cpp)
+GEM_ADD_CATCH2_TEST(GCourtierWebsocketStopTests LIBRARY courtier SIZE M)
 # The rules of GPeerI.hpp on the in-process pair of GInProcessPeer.hpp (a header of this
 # directory, used by later tests of the roles as their transport), on the MPI transport's ends
 # over the in-memory stand-in for MPI (GMPIFakeCalls.hpp) and, where courtier has it, on the MQTT
@@ -116,30 +67,26 @@ IF(GEM_MQTT_CONSUMER_ENABLED AND GEM_MOSQUITTO_EXECUTABLE)
 ELSE()
 	SET(_gem_rules_size S)
 ENDIF()
-gem_courtier_test(GCourtierPeerRulesTests ${_gem_rules_size} GCourtierPeerRulesTests.cpp GInProcessPeer.hpp
-	GInProcessTestSupport.hpp GMPIFakeCalls.hpp GPeerTestRole.hpp GMqttTestSupport.hpp)
-gem_courtier_test(GCourtierPeerSessionTests S  GCourtierPeerSessionTests.cpp GInProcessPeer.hpp
-	GInProcessTestSupport.hpp)
-gem_courtier_test(GCourtierPeerConsumerTests S  GCourtierPeerConsumerTests.cpp GInProcessPeer.hpp
-	GInProcessTestSupport.hpp)
-gem_courtier_test(GCourtierPeerClientTests  M  SPEC "~[programidentity]" GCourtierPeerClientTests.cpp
-	GInProcessPeer.hpp GInProcessTestSupport.hpp)
+GEM_ADD_CATCH2_TEST(GCourtierPeerRulesTests LIBRARY courtier SIZE ${_gem_rules_size})
+GEM_ADD_CATCH2_TEST(GCourtierPeerSessionTests LIBRARY courtier SIZE S)
+GEM_ADD_CATCH2_TEST(GCourtierPeerConsumerTests LIBRARY courtier SIZE S)
+GEM_ADD_CATCH2_TEST(GCourtierPeerClientTests LIBRARY courtier SIZE M SPEC "~[programidentity]")
 # The identity of the program is one per process and is set by the case this entry runs
-gem_courtier_test_entry(GCourtierPeerClientProgramTests GCourtierPeerClientTests S "[programidentity]")
-gem_courtier_test(GCourtierLifecycleTests   M  GCourtierLifecycleTests.cpp)
+GEM_REGISTER_TEST(GCourtierPeerClientProgramTests LIBRARY courtier SIZE S
+	COMMAND GCourtierPeerClientTests "[programidentity]")
+GEM_ADD_CATCH2_TEST(GCourtierLifecycleTests LIBRARY courtier SIZE M)
 # The launcher (courtier/GLauncherT.hpp) with consumer modules of its own (launcher/): the default
 # consumer, help, a malformed command line, the refusals, a choice in main() against the command
 # line. The program is linked with exported symbols, so that a module shares its catalogue. Under
 # --update_configs the parser rewrites configuration files for the rest of the process: that case
 # runs in an entry of its own.
-gem_courtier_test(GCourtierLauncherTests S SPEC "~[refresh]" GCourtierLauncherTests.cpp
-	launcher/GLauncherTestSupport.hpp)
-gem_courtier_test_entry(GCourtierLauncherRefreshTests GCourtierLauncherTests S "[refresh]")
+GEM_ADD_CATCH2_TEST(GCourtierLauncherTests LIBRARY courtier SIZE S SPEC "~[refresh]")
 # It writes and checks the configuration files below its working directory (./config): a directory
 # of its own, so that it sees only the files it wrote and no other entry removes them meanwhile
 FILE(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/launcher-refresh)
-SET_TESTS_PROPERTIES(GCourtierLauncherRefreshTests PROPERTIES
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/launcher-refresh)
+GEM_REGISTER_TEST(GCourtierLauncherRefreshTests LIBRARY courtier SIZE S
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/launcher-refresh
+	COMMAND GCourtierLauncherTests "[refresh]")
 SET_TARGET_PROPERTIES(GCourtierLauncherTests PROPERTIES ENABLE_EXPORTS ON)
 FOREACH(_module threads needy foreign)
 	STRING(SUBSTRING ${_module} 0 1 _first)
@@ -159,7 +106,7 @@ TARGET_COMPILE_DEFINITIONS(GCourtierLauncherTests PRIVATE
 	GEM_LAUNCHER_TEST_MODULE_DIR="$<TARGET_FILE_DIR:gem_launcher_test_threads>"
 	GEM_LAUNCHER_TEST_FOREIGN_MODULE="$<TARGET_FILE:gem_launcher_test_foreign>")
 # The batch consumer on the launcher: its need of a marshaller for the item type (no backend is used)
-gem_courtier_test(GCourtierLauncherBatchTests S GCourtierLauncherBatchTests.cpp)
+GEM_ADD_CATCH2_TEST(GCourtierLauncherBatchTests LIBRARY courtier SIZE S)
 SET_TARGET_PROPERTIES(GCourtierLauncherBatchTests PROPERTIES ENABLE_EXPORTS ON)
 ADD_LIBRARY(gem_launcher_batch MODULE launcher/GLauncherBatchModule.cpp)
 SET_TARGET_PROPERTIES(gem_launcher_batch PROPERTIES PREFIX "lib" OUTPUT_NAME gem_launcher_batch_batch)
@@ -177,30 +124,27 @@ TARGET_COMPILE_DEFINITIONS(GCourtierLauncherBatchTests PRIVATE
 	GEM_LAUNCHER_TEST_BACKEND_MODULE="$<TARGET_FILE:gem_launcher_backend>")
 # run() returns only once no evaluation of the client runs any more, also when it is asked to close
 # while one runs
-gem_courtier_test(GCourtierClientRunEndTests M  GCourtierClientRunEndTests.cpp)
+GEM_ADD_CATCH2_TEST(GCourtierClientRunEndTests LIBRARY courtier SIZE M)
 # The TCP relay that stands between a client and its server in the tests of a lost connection
-gem_courtier_test(GTcpRelayTests            S  GTcpRelayTests.cpp GTcpRelay.hpp)
+GEM_ADD_CATCH2_TEST(GTcpRelayTests LIBRARY courtier SIZE S)
 # A result that a client carries from one server process to another is dropped there; the first
 # server runs in a process of its own (the helper below), because a server tells the items of
 # another process from its own by a salt drawn once per process
-ADD_EXECUTABLE(GCourtierHelperServer GCourtierHelperServer.cpp)
-TARGET_LINK_LIBRARIES(GCourtierHelperServer courtier-test-support ${COURTIER_LIBNAME} ${Boost_LIBRARIES})
-gem_courtier_test(GCourtierForeignResultTests M GCourtierForeignResultTests.cpp GTcpRelay.hpp)
+GEM_ADD_PROGRAM(GCourtierHelperServer LIBRARY courtier LIBRARIES courtier-test-support)
+GEM_ADD_CATCH2_TEST(GCourtierForeignResultTests LIBRARY courtier SIZE M)
 TARGET_COMPILE_DEFINITIONS(GCourtierForeignResultTests
 	PRIVATE GCOURTIER_HELPER_SERVER="$<TARGET_FILE:GCourtierHelperServer>")
 ADD_DEPENDENCIES(GCourtierForeignResultTests GCourtierHelperServer)
 # The MPI poll on an in-memory stand-in for MPI (GMPIFakeCalls.hpp): no mpirun, and so also in the
 # build with ThreadSanitizer, which has no MPI
-gem_courtier_test(GCourtierMpiPollCoreTests M  GCourtierMpiPollCoreTests.cpp GMPIFakeCalls.hpp
-	GInProcessTestSupport.hpp)
+GEM_ADD_CATCH2_TEST(GCourtierMpiPollCoreTests LIBRARY courtier SIZE M)
 # The MPI transport's ends, listener and connector on the same stand-in
-gem_courtier_test(GCourtierMpiPeerTests     M  GCourtierMpiPeerTests.cpp GMPIFakeCalls.hpp
-	GInProcessTestSupport.hpp GPeerTestRole.hpp)
-gem_courtier_test(GCourtierWebsocketLivenessTests L  SPEC "~[slowcodec]" GCourtierWebsocketLivenessTests.cpp
-	GTcpRelay.hpp)
+GEM_ADD_CATCH2_TEST(GCourtierMpiPeerTests LIBRARY courtier SIZE M)
+GEM_ADD_CATCH2_TEST(GCourtierWebsocketLivenessTests LIBRARY courtier SIZE L SPEC "~[slowcodec]")
 # A connection survives a message that takes one end three ping intervals to encode or decode: six
 # cases of 4 to 7 s, in an entry of their own so that neither entry grows beyond L
-gem_courtier_test_entry(GCourtierWebsocketCodecLivenessTests GCourtierWebsocketLivenessTests L "[slowcodec]")
+GEM_REGISTER_TEST(GCourtierWebsocketCodecLivenessTests LIBRARY courtier SIZE L
+	COMMAND GCourtierWebsocketLivenessTests "[slowcodec]")
 
 # The MQTT transport, against a broker of the tests' own: tests/mqttTestBroker.sh starts a mosquitto
 # on a free port of the loopback interface and ends it by its pid (a CTest fixture; never the host's
@@ -217,10 +161,9 @@ IF(GEM_MQTT_CONSUMER_ENABLED)
 			STRING(TOUPPER ${_first} _first)
 			STRING(SUBSTRING ${_action} 1 -1 _rest)
 			SET(_entry GCourtierMqttBroker${_first}${_rest})
-			ADD_TEST(NAME ${_entry} COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/../mqttTestBroker.sh ${_action}
-				${GEM_MOSQUITTO_EXECUTABLE} ${GEM_MQTT_TEST_BROKER_DIR})
-			SET_TESTS_PROPERTIES(${_entry} PROPERTIES LABELS "courtier" TIMEOUT 60)
-			GEM_TEST_SIZE(${_entry} S)
+			GEM_REGISTER_TEST(${_entry} LIBRARY courtier SIZE S
+				COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/../mqttTestBroker.sh ${_action}
+					${GEM_MOSQUITTO_EXECUTABLE} ${GEM_MQTT_TEST_BROKER_DIR})
 		ENDFOREACH()
 		SET_TESTS_PROPERTIES(GCourtierMqttBrokerStart PROPERTIES FIXTURES_SETUP courtier_mqtt_broker)
 		SET_TESTS_PROPERTIES(GCourtierMqttBrokerStop PROPERTIES FIXTURES_CLEANUP courtier_mqtt_broker)
@@ -234,15 +177,13 @@ IF(GEM_MQTT_CONSUMER_ENABLED)
 			GCOURTIER_MQTT_BROKER_SCRIPT="${CMAKE_CURRENT_SOURCE_DIR}/../mqttTestBroker.sh"
 			GCOURTIER_MOSQUITTO="${GEM_MOSQUITTO_EXECUTABLE}")
 		# L: about 11 s, of which 6 s wait out the limit of a broker that does not answer
-		gem_courtier_test(GCourtierMqttTransportTests L GCourtierMqttTransportTests.cpp GMqttTestSupport.hpp
-			GTcpRelay.hpp)
+		GEM_ADD_CATCH2_TEST(GCourtierMqttTransportTests LIBRARY courtier SIZE L)
 		TARGET_COMPILE_DEFINITIONS(GCourtierMqttTransportTests PRIVATE ${_mqtt_test_definitions})
 		SET_PROPERTY(TEST GCourtierMqttTransportTests APPEND PROPERTY FIXTURES_REQUIRED courtier_mqtt_broker)
 		# The MQTT consumer and its client when a process comes late or goes (a client before its
 		# server, a client that dies, a server that dies, the broker that restarts): about 20 s of
 		# waiting for limits
-		gem_courtier_test(GCourtierMqttConsumerTests L GCourtierMqttConsumerTests.cpp GMqttTestSupport.hpp
-			GTcpRelay.hpp)
+		GEM_ADD_CATCH2_TEST(GCourtierMqttConsumerTests LIBRARY courtier SIZE L)
 		TARGET_COMPILE_DEFINITIONS(GCourtierMqttConsumerTests PRIVATE ${_mqtt_test_definitions})
 		SET_PROPERTY(TEST GCourtierMqttConsumerTests APPEND PROPERTY FIXTURES_REQUIRED courtier_mqtt_broker)
 		# The rules of GPeerI.hpp on the MQTT transport too
@@ -262,11 +203,9 @@ IF(GEM_MQTT_CONSUMER_ENABLED)
 				"MQTT transport: a close loses nothing while the broker lags behind")
 			SET(_case_GCourtierMqttConsumerTests "MQTT consumer: a run goes on when its broker restarts")
 			FOREACH(_exe GCourtierMqttTransportTests GCourtierMqttConsumerTests)
-				ADD_TEST(NAME ${_exe}UnderRunc
+				GEM_REGISTER_TEST(${_exe}UnderRunc LIBRARY courtier SIZE M
+					PROPERTIES FIXTURES_REQUIRED courtier_mqtt_broker
 					COMMAND ${GEM_AA_EXEC} -p runc -- $<TARGET_FILE:${_exe}> "${_case_${_exe}}")
-				SET_TESTS_PROPERTIES(${_exe}UnderRunc PROPERTIES LABELS "courtier"
-					TIMEOUT ${GEM_COURTIER_TEST_TIMEOUT} FIXTURES_REQUIRED courtier_mqtt_broker)
-				GEM_TEST_SIZE(${_exe}UnderRunc M)
 			ENDFOREACH()
 		ELSE()
 			MESSAGE(STATUS "The MQTT tests under AppArmor's label runc are not registered: "
@@ -279,25 +218,25 @@ ENDIF()
 
 # The batch consumer's own logic, exercised against stand-in backends: it needs no device and no
 # program, and is built in every build.
-gem_courtier_test(GCourtierBatchConsumerTests S SPEC "~[configfiles]" GCourtierBatchConsumerTests.cpp GSimNetTestSupport.hpp)
+GEM_ADD_CATCH2_TEST(GCourtierBatchConsumerTests LIBRARY courtier SIZE S SPEC "~[configfiles]")
 # The configuration files the batch consumer's provider writes (./config): in a directory of its own
-gem_courtier_test_entry(GCourtierBatchConfigFileTests GCourtierBatchConsumerTests S "[configfiles]")
 FILE(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/batch-config-files)
-SET_TESTS_PROPERTIES(GCourtierBatchConfigFileTests PROPERTIES
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/batch-config-files)
+GEM_REGISTER_TEST(GCourtierBatchConfigFileTests LIBRARY courtier SIZE S
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/batch-config-files
+	COMMAND GCourtierBatchConsumerTests "[configfiles]")
 # The program backend, with a tiny evaluator program the build makes: no interpreter is needed
-ADD_EXECUTABLE(GBatchTestEvaluator programs/GBatchTestEvaluator.cpp)
-TARGET_LINK_LIBRARIES(GBatchTestEvaluator ${COMMON_LIBNAME} ${Boost_LIBRARIES})
-gem_courtier_test(GCourtierProgramBackendTests S GCourtierProgramBackendTests.cpp)
+GEM_ADD_PROGRAM(GBatchTestEvaluator LIBRARY common SOURCES programs/GBatchTestEvaluator.cpp)
+GEM_ADD_CATCH2_TEST(GCourtierProgramBackendTests LIBRARY courtier SIZE S)
 ADD_DEPENDENCIES(GCourtierProgramBackendTests GBatchTestEvaluator)
 TARGET_COMPILE_DEFINITIONS(GCourtierProgramBackendTests PRIVATE
 	GEM_BATCH_TEST_EVALUATOR="$<TARGET_FILE:GBatchTestEvaluator>")
 # The CUDA backend, built only with it. The cases tagged [device] run kernels on a device:
 # registered only where this host has one.
 IF(GEM_CUDA_BACKEND_ENABLED)
-	gem_courtier_test(GCourtierCudaBackendTests S GCourtierCudaBackendTests.cpp SPEC "~[device]")
+	GEM_ADD_CATCH2_TEST(GCourtierCudaBackendTests LIBRARY courtier SIZE S SPEC "~[device]")
 	IF(GEM_CUDA_DEVICE_FOUND)
-		gem_courtier_test_entry(GCourtierCudaDeviceTests GCourtierCudaBackendTests S "[device]")
+		GEM_REGISTER_TEST(GCourtierCudaDeviceTests LIBRARY courtier SIZE S
+			COMMAND GCourtierCudaBackendTests "[device]")
 	ENDIF()
 ENDIF()
 
@@ -306,28 +245,23 @@ ENDIF()
 # 0); the fatal scenario must end with 1 and say why it ended (../CheckJobEnds.cmake), so that an
 # unrelated failure -- an unknown scenario, a malformed command line, another exception -- is red,
 # and so is a regression that prints the message but returns ("returned without terminating").
-ADD_EXECUTABLE(GCourtierFatalExerciser GCourtierFatalExerciser.cpp)
-TARGET_LINK_LIBRARIES(GCourtierFatalExerciser ${LIBRARIES_TO_LINK})
-INSTALL(TARGETS GCourtierFatalExerciser
-		DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/UnitTests)
+GEM_ADD_PROGRAM(GCourtierFatalExerciser LIBRARY courtier LIBRARIES courtier-test-support
+	INSTALL tests/courtier/UnitTests)
 
-ADD_TEST(NAME GCourtierFatal_ok COMMAND GCourtierFatalExerciser --scenario=ok)
-SET_TESTS_PROPERTIES(GCourtierFatal_ok PROPERTIES LABELS "courtier")
-GEM_TEST_SIZE(GCourtierFatal_ok S)
+GEM_REGISTER_TEST(GCourtierFatal_ok LIBRARY courtier SIZE S
+	COMMAND GCourtierFatalExerciser --scenario=ok)
 
 SET(_fatal_message_fatal-oversized-batch
 	"FATAL: GNetworkedConsumerT::dispatch_(): a batch of 16777217 items exceeds the maximum")
 FOREACH(scenario fatal-oversized-batch)
-	ADD_TEST(NAME GCourtierFatal_${scenario}
-			COMMAND ${CMAKE_COMMAND}
-				"-DCOMMAND=$<TARGET_FILE:GCourtierFatalExerciser>;--scenario=${scenario}"
-				-DEXPECT_EXIT=1
-				"-DEXPECT=${_fatal_message_${scenario}}"
-				"-DREFUSE=returned without terminating"
-				-DLIMIT=60
-				-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
-	SET_TESTS_PROPERTIES(GCourtierFatal_${scenario} PROPERTIES LABELS "courtier")
-	GEM_TEST_SIZE(GCourtierFatal_${scenario} S)
+	GEM_REGISTER_TEST(GCourtierFatal_${scenario} LIBRARY courtier SIZE S
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierFatalExerciser>;--scenario=${scenario}"
+			-DEXPECT_EXIT=1
+			"-DEXPECT=${_fatal_message_${scenario}}"
+			"-DREFUSE=returned without terminating"
+			-DLIMIT=60
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 ENDFOREACH()
 
 # The end grace of a networked client: once the run is over, a client waits a second for its
@@ -335,122 +269,99 @@ ENDFOREACH()
 # -- and ends its process if a function in it still runs, after the grace and the time an external
 # program is given to end: with exit code 0 after the announced end of the run, 1 after its server
 # was lost.
-ADD_EXECUTABLE(GCourtierClientEndGraceExerciser GCourtierClientEndGraceExerciser.cpp)
-TARGET_LINK_LIBRARIES(GCourtierClientEndGraceExerciser ${LIBRARIES_TO_LINK})
-INSTALL(TARGETS GCourtierClientEndGraceExerciser
-		DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/UnitTests)
-ADD_TEST(NAME GCourtierClientEndGrace_program
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=program"
-			-DEXPECT_EXIT=zero
-			"-DEXPECT=their external programs are asked to stop;was ended by a stop request;the client returned"
-			-DLIMIT=50
-			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GCourtierClientEndGrace_program PROPERTIES LABELS "courtier")
-GEM_TEST_SIZE(GCourtierClientEndGrace_program S)
-ADD_TEST(NAME GCourtierClientEndGrace_halt-then-lost
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=halt-then-lost"
-			-DEXPECT_EXIT=zero
-			"-DEXPECT=the run is taken for over;their external programs are asked to stop;was ended by a stop request;the client returned"
-			-DLIMIT=50
-			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GCourtierClientEndGrace_halt-then-lost PROPERTIES LABELS "courtier")
-GEM_TEST_SIZE(GCourtierClientEndGrace_halt-then-lost M)
+GEM_ADD_PROGRAM(GCourtierClientEndGraceExerciser LIBRARY courtier LIBRARIES courtier-test-support
+	INSTALL tests/courtier/UnitTests)
+GEM_REGISTER_TEST(GCourtierClientEndGrace_program LIBRARY courtier SIZE S
+	COMMAND ${CMAKE_COMMAND}
+		"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=program"
+		-DEXPECT_EXIT=zero
+		"-DEXPECT=their external programs are asked to stop;was ended by a stop request;the client returned"
+		-DLIMIT=50
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+GEM_REGISTER_TEST(GCourtierClientEndGrace_halt-then-lost LIBRARY courtier SIZE M
+	COMMAND ${CMAKE_COMMAND}
+		"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=halt-then-lost"
+		-DEXPECT_EXIT=zero
+		"-DEXPECT=the run is taken for over;their external programs are asked to stop;was ended by a stop request;the client returned"
+		-DLIMIT=50
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 # The program backend's evaluation program and a stop request: ended by default, run to its end
 # when end_on_stop_request is off
 FOREACH(_stop IN ITEMS stop-default stop-off)
-	ADD_TEST(NAME GCourtierProgramStop_${_stop}
-			COMMAND ${CMAKE_COMMAND}
-				"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=${_stop}"
-				-DEXPECT_EXIT=zero "-DEXPECT=the evaluation took" -DLIMIT=30
-				-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
-	SET_TESTS_PROPERTIES(GCourtierProgramStop_${_stop} PROPERTIES LABELS "courtier")
-	GEM_TEST_SIZE(GCourtierProgramStop_${_stop} S)
+	GEM_REGISTER_TEST(GCourtierProgramStop_${_stop} LIBRARY courtier SIZE S
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=${_stop}"
+			-DEXPECT_EXIT=zero "-DEXPECT=the evaluation took" -DLIMIT=30
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 ENDFOREACH()
 # A stop request on a client is its own halt: an evaluation whose program it ended returns no error,
 # the client ends, and another client evaluates the item
-ADD_TEST(NAME GCourtierClientStop
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=client-stop"
-			-DEXPECT_EXIT=zero
-			"-DEXPECT=the stopped client returned;the stopped client ended;no error reached the server"
-			-DLIMIT=60
-			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GCourtierClientStop PROPERTIES LABELS "courtier")
-GEM_TEST_SIZE(GCourtierClientStop M)
-ADD_TEST(NAME GCourtierClientEndGrace_function
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function"
-			-DEXPECT_EXIT=zero
-			"-DEXPECT=their external programs are asked to stop;whose results are not needed any more still run"
-			"-DREFUSE=the client returned"
-			-DLIMIT=60
-			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GCourtierClientEndGrace_function PROPERTIES LABELS "courtier")
-GEM_TEST_SIZE(GCourtierClientEndGrace_function M)
+GEM_REGISTER_TEST(GCourtierClientStop LIBRARY courtier SIZE M
+	COMMAND ${CMAKE_COMMAND}
+		"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=client-stop"
+		-DEXPECT_EXIT=zero
+		"-DEXPECT=the stopped client returned;the stopped client ended;no error reached the server"
+		-DLIMIT=60
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+GEM_REGISTER_TEST(GCourtierClientEndGrace_function LIBRARY courtier SIZE M
+	COMMAND ${CMAKE_COMMAND}
+		"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function"
+		-DEXPECT_EXIT=zero
+		"-DEXPECT=their external programs are asked to stop;whose results are not needed any more still run"
+		"-DREFUSE=the client returned"
+		-DLIMIT=60
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 # A client that leaves its process after the end of the run first writes its last lines and removes
 # the run directories of its evaluations
-ADD_TEST(NAME GCourtierClientEndGrace_function-child
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function-child"
-			-DEXPECT_EXIT=zero
-			"-DEXPECT=the evaluation's run directory;the child left no run directory"
-			-DLIMIT=60
-			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GCourtierClientEndGrace_function-child PROPERTIES LABELS "courtier")
-GEM_TEST_SIZE(GCourtierClientEndGrace_function-child M)
+GEM_REGISTER_TEST(GCourtierClientEndGrace_function-child LIBRARY courtier SIZE M
+	COMMAND ${CMAKE_COMMAND}
+		"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function-child"
+		-DEXPECT_EXIT=zero
+		"-DEXPECT=the evaluation's run directory;the child left no run directory"
+		-DLIMIT=60
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 # A client that leaves its process after the end of the run ends the external programs of its
 # evaluations first, also one that a stop request does not end: none outlives it
-ADD_TEST(NAME GCourtierClientEndGrace_program-off-child
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=program-off-child"
-			-DEXPECT_EXIT=zero
-			"-DEXPECT=whose results are not needed any more still run;the external program ended with the client"
-			-DLIMIT=90
-			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GCourtierClientEndGrace_program-off-child PROPERTIES LABELS "courtier")
-GEM_TEST_SIZE(GCourtierClientEndGrace_program-off-child M)
+GEM_REGISTER_TEST(GCourtierClientEndGrace_program-off-child LIBRARY courtier SIZE M
+	COMMAND ${CMAKE_COMMAND}
+		"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=program-off-child"
+		-DEXPECT_EXIT=zero
+		"-DEXPECT=whose results are not needed any more still run;the external program ended with the client"
+		-DLIMIT=90
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 # So does one that ignores SIGTERM: it is killed when its grace is over
-ADD_TEST(NAME GCourtierClientEndGrace_program-stubborn-child
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=program-stubborn-child"
-			-DEXPECT_EXIT=zero
-			"-DEXPECT=whose results are not needed any more still run;the external program ended with the client"
-			-DLIMIT=90
-			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GCourtierClientEndGrace_program-stubborn-child PROPERTIES LABELS "courtier")
-GEM_TEST_SIZE(GCourtierClientEndGrace_program-stubborn-child M)
+GEM_REGISTER_TEST(GCourtierClientEndGrace_program-stubborn-child LIBRARY courtier SIZE M
+	COMMAND ${CMAKE_COMMAND}
+		"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=program-stubborn-child"
+		-DEXPECT_EXIT=zero
+		"-DEXPECT=whose results are not needed any more still run;the external program ended with the client"
+		-DLIMIT=90
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 # A program that has ended is not waited for when the process leaves, and no further one starts
-ADD_TEST(NAME GCourtierProgramFinished
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=program-finished"
-			-DEXPECT_EXIT=zero "-DEXPECT=nothing was waited for;no further program started" -DLIMIT=30
-			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GCourtierProgramFinished PROPERTIES LABELS "courtier")
-GEM_TEST_SIZE(GCourtierProgramFinished S)
-ADD_TEST(NAME GCourtierClientEndGrace_function-lost
-		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function-lost"
-			-DEXPECT_EXIT=1
-			"-DEXPECT=the run is taken for over;the server was lost and;the client has ended. Processed"
-			"-DREFUSE=the client returned"
-			-DLIMIT=60
-			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
-SET_TESTS_PROPERTIES(GCourtierClientEndGrace_function-lost PROPERTIES LABELS "courtier")
-GEM_TEST_SIZE(GCourtierClientEndGrace_function-lost M)
+GEM_REGISTER_TEST(GCourtierProgramFinished LIBRARY courtier SIZE S
+	COMMAND ${CMAKE_COMMAND}
+		"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=program-finished"
+		-DEXPECT_EXIT=zero "-DEXPECT=nothing was waited for;no further program started" -DLIMIT=30
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+GEM_REGISTER_TEST(GCourtierClientEndGrace_function-lost LIBRARY courtier SIZE M
+	COMMAND ${CMAKE_COMMAND}
+		"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function-lost"
+		-DEXPECT_EXIT=1
+		"-DEXPECT=the run is taken for over;the server was lost and;the client has ended. Processed"
+		"-DREFUSE=the client returned"
+		-DLIMIT=60
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 
 # The MPI consumer fixes its rank layout at launch, so it is exercised as a multi-process program
 # under mpirun (1 master + 2 workers, unless an entry says otherwise) rather than as an in-process
 # Catch2 test. Every entry runs the items without a time limit (the default): an item that is lost
 # makes the entry hang until ctest ends it.
 IF(GEM_MPI_CONSUMER_ENABLED)
-	ADD_EXECUTABLE(GCourtierMpiExerciser GCourtierMpiExerciser.cpp)
 	# The exercisers build the MPI consumer and its client directly, so they -- and only they -- link
 	# courtier's MPI library and MPI.
-	TARGET_LINK_LIBRARIES(GCourtierMpiExerciser ${LIBRARIES_TO_LINK} ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX)
-	INSTALL(TARGETS GCourtierMpiExerciser
-			DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/UnitTests)
+	GEM_ADD_PROGRAM(GCourtierMpiExerciser LIBRARY courtier
+		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX
+		INSTALL tests/courtier/UnitTests)
 
 	# Helper: one entry of the exerciser
 	#
@@ -467,12 +378,11 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 		IF(NOT arg_TIMEOUT)
 			SET(arg_TIMEOUT 120)
 		ENDIF()
-		GEM_ADD_MPI_TEST(NAME ${entry} TIMEOUT ${arg_TIMEOUT}
-				COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${ranks}
-						${MPIEXEC_PREFLAGS} $<TARGET_FILE:GCourtierMpiExerciser> --scenario=${scenario}
-						${arg_UNPARSED_ARGUMENTS} ${MPIEXEC_POSTFLAGS})
-		SET_TESTS_PROPERTIES(${entry} PROPERTIES LABELS "courtier" PROCESSORS ${ranks})
-		GEM_TEST_SIZE(${entry} M)
+		GEM_ADD_MPI_TEST(NAME ${entry} LIBRARY courtier SIZE M TIMEOUT ${arg_TIMEOUT}
+			PROPERTIES PROCESSORS ${ranks}
+			COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${ranks}
+				${MPIEXEC_PREFLAGS} $<TARGET_FILE:GCourtierMpiExerciser> --scenario=${scenario}
+				${arg_UNPARSED_ARGUMENTS} ${MPIEXEC_POSTFLAGS})
 	ENDFUNCTION()
 
 	# Every item makes the full master->client->master round trip.
@@ -513,34 +423,30 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 	gem_courtier_mpi_scenario(GCourtierMpiStopClientLeftTest 3 stop-client-left --leave_after=20)
 	# A client whose evaluation never ends leaves its process after its end grace. It finalizes MPI
 	# first: the job ends with the exit code 0, instead of being ended by the launcher as failed.
-	GEM_ADD_MPI_TEST(NAME GCourtierMpiStopHangingTest TIMEOUT 60
-			COMMAND ${CMAKE_COMMAND}
-				"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};2;${MPIEXEC_PREFLAGS};$<TARGET_FILE:GCourtierMpiExerciser>;--scenario=stop-hanging;${MPIEXEC_POSTFLAGS}"
-				-DEXPECT_EXIT=zero
-				"-DEXPECT=OK: stop-hanging;whose results are not needed any more still run"
-				-DLIMIT=40
-				-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
-	SET_TESTS_PROPERTIES(GCourtierMpiStopHangingTest PROPERTIES LABELS "courtier" PROCESSORS 2)
-	GEM_TEST_SIZE(GCourtierMpiStopHangingTest M)
+	GEM_ADD_MPI_TEST(NAME GCourtierMpiStopHangingTest LIBRARY courtier SIZE M TIMEOUT 60
+		PROPERTIES PROCESSORS 2
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};2;${MPIEXEC_PREFLAGS};$<TARGET_FILE:GCourtierMpiExerciser>;--scenario=stop-hanging;${MPIEXEC_POSTFLAGS}"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=OK: stop-hanging;whose results are not needed any more still run"
+			-DLIMIT=40
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 
 	# The binding of the MPI transport's calls to MPI (GMPICalls, courtier's MPI library) on two ranks:
 	# messages of three tags and lengths arrive in order, every send completes, a send is given up.
-	ADD_EXECUTABLE(GCourtierMpiCallsExerciser GCourtierMpiCallsExerciser.cpp)
-	TARGET_LINK_LIBRARIES(GCourtierMpiCallsExerciser ${LIBRARIES_TO_LINK} ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX)
-	INSTALL(TARGETS GCourtierMpiCallsExerciser
-			DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/UnitTests)
-	GEM_ADD_MPI_TEST(NAME GCourtierMpiCallsTest TIMEOUT 60
-			COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2
-					${MPIEXEC_PREFLAGS} $<TARGET_FILE:GCourtierMpiCallsExerciser> ${MPIEXEC_POSTFLAGS})
-	SET_TESTS_PROPERTIES(GCourtierMpiCallsTest PROPERTIES LABELS "courtier" PROCESSORS 2)
-	GEM_TEST_SIZE(GCourtierMpiCallsTest M)
+	GEM_ADD_PROGRAM(GCourtierMpiCallsExerciser LIBRARY courtier
+		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX
+		INSTALL tests/courtier/UnitTests)
+	GEM_ADD_MPI_TEST(NAME GCourtierMpiCallsTest LIBRARY courtier SIZE M TIMEOUT 60
+		PROPERTIES PROCESSORS 2
+		COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2
+			${MPIEXEC_PREFLAGS} $<TARGET_FILE:GCourtierMpiCallsExerciser> ${MPIEXEC_POSTFLAGS})
 	# Sends that are given up and never received do not keep MPI from finalizing: both ranks end.
-	GEM_ADD_MPI_TEST(NAME GCourtierMpiGivenUpSendsTest TIMEOUT 20
-			COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2
-					${MPIEXEC_PREFLAGS} $<TARGET_FILE:GCourtierMpiCallsExerciser> ${MPIEXEC_POSTFLAGS}
-					--never-received)
-	SET_TESTS_PROPERTIES(GCourtierMpiGivenUpSendsTest PROPERTIES LABELS "courtier" PROCESSORS 2)
-	GEM_TEST_SIZE(GCourtierMpiGivenUpSendsTest M)
+	GEM_ADD_MPI_TEST(NAME GCourtierMpiGivenUpSendsTest LIBRARY courtier SIZE M TIMEOUT 20
+		PROPERTIES PROCESSORS 2
+		COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2
+			${MPIEXEC_PREFLAGS} $<TARGET_FILE:GCourtierMpiCallsExerciser> ${MPIEXEC_POSTFLAGS}
+			--never-received)
 
 	# A process that ends on an error nobody handles ends the whole MPI job, at once and with the
 	# exit code 1, while the other ranks wait for it (the fatal report, common/GFatalReport.hpp;
@@ -548,11 +454,9 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 	# same while main() holds the MPI environment (an unwinding would finalize MPI and wait for the
 	# other ranks), and an exception out of a thread other than main's. A std::terminate() with no
 	# exception in flight, an internal fault, ends the job with the line and an abort instead.
-	ADD_EXECUTABLE(GCourtierMpiFatalEndExerciser GCourtierMpiFatalEndExerciser.cpp)
-	TARGET_LINK_LIBRARIES(GCourtierMpiFatalEndExerciser ${LIBRARIES_TO_LINK} ${COURTIER_MPI_LIBNAME}
-		${Boost_LIBRARIES} MPI::MPI_CXX)
-	INSTALL(TARGETS GCourtierMpiFatalEndExerciser
-			DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/UnitTests)
+	GEM_ADD_PROGRAM(GCourtierMpiFatalEndExerciser LIBRARY courtier
+		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX
+		INSTALL tests/courtier/UnitTests)
 	SET(_dir ${CMAKE_CURRENT_BINARY_DIR}/fatal-end)
 	FILE(MAKE_DIRECTORY ${_dir})
 	FOREACH(_scenario config holder thread fault)
@@ -571,17 +475,15 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 		IF(NOT _scenario STREQUAL "config")
 			STRING(APPEND _name "_${_scenario}")
 		ENDIF()
-		GEM_ADD_MPI_TEST(NAME ${_name} TIMEOUT 60
-				COMMAND ${CMAKE_COMMAND}
-					"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};3;${MPIEXEC_PREFLAGS};$<TARGET_FILE:GCourtierMpiFatalEndExerciser>;${MPIEXEC_POSTFLAGS};${_scenario}"
-					-DEXPECT_EXIT=${_exit}
-					"-DEXPECT=${_expect};${_end}"
-					"-DREFUSE=terminate called;FAIL"
-					-DLIMIT=30
-					-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake
-				WORKING_DIRECTORY ${_dir})
-		SET_TESTS_PROPERTIES(${_name} PROPERTIES LABELS "courtier" PROCESSORS 3)
-		GEM_TEST_SIZE(${_name} M)
+		GEM_ADD_MPI_TEST(NAME ${_name} LIBRARY courtier SIZE M TIMEOUT 60 WORKING_DIRECTORY ${_dir}
+			PROPERTIES PROCESSORS 3
+			COMMAND ${CMAKE_COMMAND}
+				"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};3;${MPIEXEC_PREFLAGS};$<TARGET_FILE:GCourtierMpiFatalEndExerciser>;${MPIEXEC_POSTFLAGS};${_scenario}"
+				-DEXPECT_EXIT=${_exit}
+				"-DEXPECT=${_expect};${_end}"
+				"-DREFUSE=terminate called;FAIL"
+				-DLIMIT=30
+				-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 	ENDFOREACH()
 
 	# Signs of life over real MPI (a keep-alive of 1 s; ../CheckJobEnds.cmake: a non-zero end, what
@@ -601,58 +503,49 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 			SET(_expect "found its submitter silent")
 			SET(_ranks 2)
 		ENDIF()
-		GEM_ADD_MPI_TEST(NAME GCourtierMpiSilent_${_scenario} TIMEOUT 60
-				COMMAND ${CMAKE_COMMAND}
-					"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};${_ranks};${MPIEXEC_PREFLAGS};$<TARGET_FILE:GCourtierMpiExerciser>;--scenario=${_scenario};${MPIEXEC_POSTFLAGS}"
-					-DEXPECT_EXIT=nonzero
-					"-DEXPECT=${_expect};MPI_Finalize would wait for them: the job is ended"
-					-DLIMIT=30
-					-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake
-				WORKING_DIRECTORY ${_dir})
-		SET_TESTS_PROPERTIES(GCourtierMpiSilent_${_scenario} PROPERTIES LABELS "courtier" PROCESSORS ${_ranks})
-		GEM_TEST_SIZE(GCourtierMpiSilent_${_scenario} M)
+		GEM_ADD_MPI_TEST(NAME GCourtierMpiSilent_${_scenario} LIBRARY courtier SIZE M TIMEOUT 60
+			WORKING_DIRECTORY ${_dir}
+			PROPERTIES PROCESSORS ${_ranks}
+			COMMAND ${CMAKE_COMMAND}
+				"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};${_ranks};${MPIEXEC_PREFLAGS};$<TARGET_FILE:GCourtierMpiExerciser>;--scenario=${_scenario};${MPIEXEC_POSTFLAGS}"
+				-DEXPECT_EXIT=nonzero
+				"-DEXPECT=${_expect};MPI_Finalize would wait for them: the job is ended"
+				-DLIMIT=30
+				-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 	ENDFOREACH()
 
 	# The MPI transport's ends over real MPI: a client rank is told when the submitter's end for it
 	# ends without a close of its role (the end of the listener's work, a session that cannot be
 	# made). A client that is not told waits for ever: the time limit ends the entry then.
-	ADD_EXECUTABLE(GCourtierMpiPeerExerciser GCourtierMpiPeerExerciser.cpp GPeerTestRole.hpp
-		GInProcessTestSupport.hpp)
-	TARGET_LINK_LIBRARIES(GCourtierMpiPeerExerciser ${LIBRARIES_TO_LINK} ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX)
-	INSTALL(TARGETS GCourtierMpiPeerExerciser
-			DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/UnitTests)
+	GEM_ADD_PROGRAM(GCourtierMpiPeerExerciser LIBRARY courtier
+		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX
+		INSTALL tests/courtier/UnitTests)
 	FOREACH(scenario end-of-work session-fails)
-		GEM_ADD_MPI_TEST(NAME GCourtierMpiPeer_${scenario} TIMEOUT 60
-				COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 3
-						${MPIEXEC_PREFLAGS} $<TARGET_FILE:GCourtierMpiPeerExerciser> --scenario=${scenario}
-						${MPIEXEC_POSTFLAGS})
-		SET_TESTS_PROPERTIES(GCourtierMpiPeer_${scenario} PROPERTIES LABELS "courtier" PROCESSORS 3)
-		GEM_TEST_SIZE(GCourtierMpiPeer_${scenario} M)
+		GEM_ADD_MPI_TEST(NAME GCourtierMpiPeer_${scenario} LIBRARY courtier SIZE M TIMEOUT 60
+			PROPERTIES PROCESSORS 3
+			COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 3
+				${MPIEXEC_PREFLAGS} $<TARGET_FILE:GCourtierMpiPeerExerciser> --scenario=${scenario}
+				${MPIEXEC_POSTFLAGS})
 	ENDFOREACH()
 
 	# Large-payload variant: each work item far exceeds 20 KB, so this covers the
 	# dynamically-sized (MPI_Iprobe + MPI_Get_count) receive path.
-	ADD_EXECUTABLE(GCourtierMpiLargePayloadExerciser GCourtierMpiLargePayloadExerciser.cpp)
-	TARGET_LINK_LIBRARIES(GCourtierMpiLargePayloadExerciser ${LIBRARIES_TO_LINK} ${COURTIER_MPI_LIBNAME}
-			MPI::MPI_CXX)
-	INSTALL(TARGETS GCourtierMpiLargePayloadExerciser
-			DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/UnitTests)
-	GEM_ADD_MPI_TEST(NAME GCourtierMpiLargePayloadTest TIMEOUT 120
-			COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 3
-					${MPIEXEC_PREFLAGS} $<TARGET_FILE:GCourtierMpiLargePayloadExerciser> ${MPIEXEC_POSTFLAGS})
-	SET_TESTS_PROPERTIES(GCourtierMpiLargePayloadTest PROPERTIES LABELS "courtier" PROCESSORS 3)
-	GEM_TEST_SIZE(GCourtierMpiLargePayloadTest M)
+	GEM_ADD_PROGRAM(GCourtierMpiLargePayloadExerciser LIBRARY courtier
+		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX
+		INSTALL tests/courtier/UnitTests)
+	GEM_ADD_MPI_TEST(NAME GCourtierMpiLargePayloadTest LIBRARY courtier SIZE M TIMEOUT 120
+		PROPERTIES PROCESSORS 3
+		COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 3
+			${MPIEXEC_PREFLAGS} $<TARGET_FILE:GCourtierMpiLargePayloadExerciser> ${MPIEXEC_POSTFLAGS})
 
 	# The MPI cascade (courtier/mpi/GMPICascade.hpp) under mpirun, with real MPI. The program links
 	# courtier's MPI library and MPI only -- nothing of Geneva (GCourtierMpiCascadeTestNoGeneva, in
 	# ../CMakeLists.txt) -- and exports its symbols, so that its watch of MPI calls
 	# (GMPICallWatch.cpp) also sees the calls made inside courtier's MPI library.
-	ADD_EXECUTABLE(GCourtierMpiCascadeTest GCourtierMpiCascadeTest.cpp GMPICallWatch.cpp GMPICallWatch.hpp)
-	TARGET_LINK_LIBRARIES(GCourtierMpiCascadeTest courtier-test-support ${COURTIER_MPI_LIBNAME} ${Boost_LIBRARIES}
-		MPI::MPI_CXX)
-	SET_TARGET_PROPERTIES(GCourtierMpiCascadeTest PROPERTIES ENABLE_EXPORTS TRUE)
-	INSTALL(TARGETS GCourtierMpiCascadeTest
-			DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/UnitTests)
+	GEM_ADD_PROGRAM(GCourtierMpiCascadeTest LIBRARY courtier
+		SOURCES GCourtierMpiCascadeTest.cpp GMPICallWatch.cpp
+		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX
+		INSTALL tests/courtier/UnitTests EXPORTS)
 
 	# Helper: an entry that runs one scenario of GCourtierMpiCascadeTest and judges how the job ends
 	# (../CheckJobEnds.cmake: exit code, texts, a bound of 60 s)
@@ -686,17 +579,16 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 			ENDIF()
 		ENDIF()
 		# Also the entry without the launcher (it makes no MPI call): one way to register them all
-		GEM_ADD_MPI_TEST(NAME ${entry} TIMEOUT 90
-				COMMAND ${CMAKE_COMMAND}
-					"-DCOMMAND=${_command}"
-					-DEXPECT_EXIT=${expect_exit}
-					"-DEXPECT=${_expect}"
-					"-DREFUSE=${arg_REFUSE}"
-					-DLIMIT=60
-					-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake
-				WORKING_DIRECTORY ${_dir})
-		SET_TESTS_PROPERTIES(${entry} PROPERTIES LABELS "courtier" PROCESSORS ${ranks})
-		GEM_TEST_SIZE(${entry} ${size})
+		GEM_ADD_MPI_TEST(NAME ${entry} LIBRARY courtier SIZE ${size} TIMEOUT 90
+			WORKING_DIRECTORY ${_dir}
+			PROPERTIES PROCESSORS ${ranks}
+			COMMAND ${CMAKE_COMMAND}
+				"-DCOMMAND=${_command}"
+				-DEXPECT_EXIT=${expect_exit}
+				"-DEXPECT=${_expect}"
+				"-DREFUSE=${arg_REFUSE}"
+				-DLIMIT=60
+				-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 	ENDFUNCTION()
 
 	# The roles, groups and rounds of the two layouts; a member's second serve() returns at once

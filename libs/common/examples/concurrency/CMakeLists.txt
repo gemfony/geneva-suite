@@ -28,31 +28,10 @@
 ################################################################################
 
 # A runnable tour of the Gem::Common::Concurrency shared primitives -- living documentation of the
-# intended call patterns. Extended as each primitive lands.
+# intended call patterns.
 
-SET ( EXECUTABLENAME GConcurrencyPrimitives )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GConcurrencyPrimitives.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		${COMMON_LIBNAME}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
+GEM_ADD_PROGRAM(GConcurrencyPrimitives LIBRARY common INSTALL examples/GConcurrencyPrimitives)
 
 # A tour of the shared concurrency primitives -- each demo uses a handful of items and threads, so the
 # whole walkthrough returns in well under a second.
-ADD_TEST(NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME}
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "common;example" TIMEOUT 120)
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+GEM_REGISTER_TEST(GConcurrencyPrimitives LIBRARY common KIND example SIZE S)

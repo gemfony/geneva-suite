@@ -27,30 +27,9 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GMetaOptimizer )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GMetaOptimizer.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES}
-		# The program form's umbrella and the tuned individual are not in the geneva library; compiled
-		# in via their object libraries (the in-process umbrella is a header-only template over the latter).
-		GMetaOptimizerProgramIndividual-obj
-		GFunctionIndividual-obj)
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
-
-
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
+GEM_ADD_PROGRAM(GMetaOptimizer LIBRARY geneva
+	INDIVIDUALS GMetaOptimizerProgramIndividual GFunctionIndividual INSTALL examples/GMetaOptimizer
+	CONFIGS)
 
 # A meta-optimization is an optimization whose every EVALUATION is itself a full optimization run, so
 # its cost is the product of three budgets. The code defaults multiply out to a run of well over ten
@@ -65,32 +44,26 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EX
 # The result is checked: one of 3 runs ends with a best result of at most 1e-2 (the best result of
 # the inner runs on a parabola with its minimum 0). On an idle host about one run in eight ends
 # above 1e-3, and under the load of a parallel ctest more; every run seen ended below 1e-2.
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMAND ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 300
-	FIXTURES_REQUIRED GMetaOptimizer_fresh FIXTURES_SETUP GMetaOptimizer_figure)
-GEM_TEST_SIZE(${EXECUTABLENAME} M)
+GEM_ADD_BEST_OF_TEST(NAME GMetaOptimizer SIZE M ATTEMPTS 3 BEST_BELOW 1e-2
+	PROPERTIES FIXTURES_REQUIRED GMetaOptimizer_fresh FIXTURES_SETUP GMetaOptimizer_figure
+	COMMAND GMetaOptimizer)
 
 # The progress figure of the run titles the curve of the best result as such. The figure of an
 # earlier run is removed first, so that only this run's counts.
-ADD_TEST(NAME GMetaOptimizerFigureRemoved
+GEM_REGISTER_TEST(GMetaOptimizerFigureRemoved LIBRARY geneva KIND example SIZE S
+	PROPERTIES FIXTURES_SETUP GMetaOptimizer_fresh
 	COMMAND ${CMAKE_COMMAND} -E rm -f ${CMAKE_CURRENT_BINARY_DIR}/records/meta_optimization.C)
-SET_TESTS_PROPERTIES(GMetaOptimizerFigureRemoved PROPERTIES LABELS "geneva;example"
-	FIXTURES_SETUP GMetaOptimizer_fresh)
-GEM_TEST_SIZE(GMetaOptimizerFigureRemoved S)
-ADD_TEST(NAME GMetaOptimizerBestTitle
+GEM_REGISTER_TEST(GMetaOptimizerBestTitle LIBRARY geneva KIND example SIZE S
+	PROPERTIES FIXTURES_REQUIRED GMetaOptimizer_figure
+		PASS_REGULAR_EXPRESSION "SetTitle[(]\"Best result as a function of the iteration\"[)]"
 	COMMAND ${CMAKE_COMMAND} -E cat ${CMAKE_CURRENT_BINARY_DIR}/records/meta_optimization.C)
-SET_TESTS_PROPERTIES(GMetaOptimizerBestTitle PROPERTIES LABELS "geneva;example"
-	FIXTURES_REQUIRED GMetaOptimizer_figure
-	PASS_REGULAR_EXPRESSION "SetTitle[(]\"Best result as a function of the iteration\"[)]")
-GEM_TEST_SIZE(GMetaOptimizerBestTitle S)
 
 # A meta-run is a batch job like any other: job 1 ends by its iteration limit (limit) or on the batch
 # warning SIGUSR1 (an interrupted meta-iteration is dropped, the final checkpoint holds the state
 # before it), job 2 goes on from the final checkpoint with --checkpoint (checkpointRestart.sh says what it
 # requires). The meta level is the program's default algorithm, built from the configured EA, so the
 # script passes no -a ("+ea"); the example's configuration keeps every sub-run short.
+# TIMEOUT 150: above the limits of the script, 60 s for each of the two jobs.
 # The in-process tuning description of the tests: a small population, so that a sub-run is cheap
 FILE ( GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/config/GMetaOptimizerInProcessTuning.json CONTENT "{
   \"knobs\": [
@@ -108,14 +81,11 @@ SET_PROPERTY ( GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS
 SET ( META_RESTART_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/checkpoint-restart )
 FILE ( MAKE_DIRECTORY ${META_RESTART_WORKDIR} )
 FOREACH ( _mode IN ITEMS limit USR1 )
-	ADD_TEST ( NAME ${EXECUTABLENAME}Restart-${_mode}
+	GEM_REGISTER_TEST(GMetaOptimizerRestart-${_mode} LIBRARY geneva KIND example SIZE S
+		TIMEOUT 150 WORKING_DIRECTORY ${META_RESTART_WORKDIR}
 		COMMAND ${PROJECT_SOURCE_DIR}/libs/geneva/tests/checkpointRestart.sh ${_mode} 3 +ea json
 			config/GEvolutionaryAlgorithm.json checkpoints ${CMAKE_CURRENT_BINARY_DIR}/config
-			-- $<TARGET_FILE:${EXECUTABLENAME}>
-		WORKING_DIRECTORY ${META_RESTART_WORKDIR} )
-	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}Restart-${_mode} PROPERTIES LABELS "geneva;example"
-		TIMEOUT 150 )
-	GEM_TEST_SIZE ( ${EXECUTABLENAME}Restart-${_mode} S )
+			-- $<TARGET_FILE:GMetaOptimizer>)
 ENDFOREACH ()
 
 # The same in the process mode (--tune_program): every sub-optimization is a run of example
@@ -141,14 +111,11 @@ FILE ( GENERATE OUTPUT ${PROGRAM_MODE_CONFIG}/GMetaOptimizerTuning.json CONTENT 
 SET_PROPERTY ( GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS
 	${PROGRAM_MODE_CONFIG}/GMetaOptimizerTuning.json )
 FOREACH ( _mode IN ITEMS limit USR1 )
-	ADD_TEST ( NAME ${EXECUTABLENAME}ProgramRestart-${_mode}
+	GEM_REGISTER_TEST(GMetaOptimizerProgramRestart-${_mode} LIBRARY geneva KIND example SIZE M
+		WORKING_DIRECTORY ${META_RESTART_WORKDIR}
 		COMMAND ${PROJECT_SOURCE_DIR}/libs/geneva/tests/checkpointRestart.sh ${_mode} 3 +ea json
 			config/GEvolutionaryAlgorithm.json checkpoints ${PROGRAM_MODE_CONFIG}
-			-- $<TARGET_FILE:${EXECUTABLENAME}> --tune_program
-		WORKING_DIRECTORY ${META_RESTART_WORKDIR} )
-	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}ProgramRestart-${_mode} PROPERTIES
-		LABELS "geneva;example" TIMEOUT 150 )
-	GEM_TEST_SIZE ( ${EXECUTABLENAME}ProgramRestart-${_mode} M )
+			-- $<TARGET_FILE:GMetaOptimizer> --tune_program)
 ENDFOREACH ()
 
 # A stop request during the first meta-iteration: the program it tunes asks for the stop itself,
@@ -167,12 +134,7 @@ FILE ( GENERATE OUTPUT ${FIRST_STOP_DIR}/config/GMetaOptimizerTuning.json CONTEN
 FILE ( WRITE ${FIRST_STOP_DIR}/config/GEvolutionaryAlgorithm.json "{ \"population\": { \"size\": { \"value\": 8 }, \"n_parents\": { \"value\": 2 } }, \"checkpoint\": { \"interval\": { \"value\": 1 } } }\n" )
 SET_PROPERTY ( GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS
 	${FIRST_STOP_DIR}/config/GMetaOptimizerTuning.json ${FIRST_STOP_DIR}/config/GEvolutionaryAlgorithm.json )
-ADD_TEST ( NAME ${EXECUTABLENAME}ProgramStopInFirstIteration
+GEM_REGISTER_TEST(GMetaOptimizerProgramStopInFirstIteration LIBRARY geneva KIND example SIZE S
+	WORKING_DIRECTORY ${FIRST_STOP_DIR}
 	COMMAND sh -c "d=$(mktemp -d \"$PWD/run-XXXXXX\") && cp -r config \"$d\"/ && cd \"$d\" && timeout -k 10 60 \"$1\" --tune_program > run.log 2>&1 && grep -q 'stopped before anything was evaluated' run.log && test ! -e checkpoints && cd .. && rm -r \"$d\""
-		sh $<TARGET_FILE:${EXECUTABLENAME}>
-	WORKING_DIRECTORY ${FIRST_STOP_DIR} )
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}ProgramStopInFirstIteration PROPERTIES
-	LABELS "geneva;example" TIMEOUT 90 )
-GEM_TEST_SIZE ( ${EXECUTABLENAME}ProgramStopInFirstIteration S )
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+		sh $<TARGET_FILE:GMetaOptimizer>)

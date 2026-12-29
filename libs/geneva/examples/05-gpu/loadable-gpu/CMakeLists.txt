@@ -35,18 +35,6 @@
 # enabled at build time -- an ordinary C++ toolchain builds it and the backend/kernel are selected
 # at run time via config/GBatchConsumer.json and config/GCUDABackend.json.
 
-# Headers, listed for CLion indexing.
-SET(GLOADABLEGPU_INCLUDES
-	GGPUParaboloid.hpp
-	GGPUParaboloidMarshaller.hpp
-)
-ADD_CUSTOM_TARGET(CLION_EXAMPLE22_HEADERS SOURCES ${GLOADABLEGPU_INCLUDES})
-
-SET(LIBRARIES_TO_LINK
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-
 # (1) The loadable GPU-problem module -> libGGPUParaboloid.so. It carries the individual, its evaluation marshaller,
 # the individual's archive tag and a TWO-contribution manifest entry point. GENEVA_DECLARE_MODULE
 # with MODE load is kind-agnostic -- it builds a shared MODULE that links none of the Geneva libraries (resolving their
@@ -56,11 +44,9 @@ GENEVA_DECLARE_MODULE(GGPUParaboloid
 	MODE    load
 	GLUE    GGPUParaboloidModule.cpp)
 
-# (2) The generic optimizer -> loads the GPU problem at runtime. ENABLE_EXPORTS so a module loaded RTLD_GLOBAL
+# (2) The generic optimizer -> loads the GPU problem at runtime. EXPORTS so a module loaded RTLD_GLOBAL
 # resolves against one symbol namespace (single archive registry + single Geneva singletons).
-ADD_EXECUTABLE(GGPUParaboloidOptimizer GGPUParaboloidOptimizer.cpp)
-SET_TARGET_PROPERTIES(GGPUParaboloidOptimizer PROPERTIES ENABLE_EXPORTS TRUE)
-TARGET_LINK_LIBRARIES(GGPUParaboloidOptimizer ${LIBRARIES_TO_LINK})
+GEM_ADD_PROGRAM(GGPUParaboloidOptimizer LIBRARY geneva INSTALL examples/GLoadableGPU EXPORTS)
 
 # Runtime asset: the kernel, source that the program compiles at run time
 GEM_STAGE_KERNELS(GGPUParaboloidOptimizer ${CMAKE_CURRENT_SOURCE_DIR}/kernels)
@@ -73,6 +59,10 @@ ADD_DEPENDENCIES(GGPUParaboloidOptimizer GGPUParaboloid)
 GEM_MATERIALIZE_CONFIGS(GGPUParaboloidOptimizer
 	${INSTALL_PREFIX_DATA}/examples/GLoadableGPU/config
 	--module $<TARGET_FILE:GGPUParaboloid>)
+
+# The adaption file of the example, beside the programs: a Gauss adaptor with a start sigma of half
+# the range, given with the algorithm, -a "ea(adaption=GGPUParaboloidAdaption.json)"
+CONFIGURE_FILE ( GGPUParaboloidAdaption.json ${CMAKE_CURRENT_BINARY_DIR}/GGPUParaboloidAdaption.json COPYONLY )
 
 # Device-free module-ABI smoke test: the generic optimizer dlopen()s the module through the real loader path
 # and optimizes the loaded individual on the CPU (--consumer threads uses the individual's own evaluate()). This
@@ -88,34 +78,24 @@ GEM_MATERIALIZE_CONFIGS(GGPUParaboloidOptimizer
 # (a sandbox, a CI container) still gates the module ABI instead of reporting a device problem as an
 # ABI failure. The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a
 # parabola with its minimum 0).
-# The adaption file of the example, beside the programs: a Gauss adaptor with a start sigma of half
-# the range, given with the algorithm, -a "ea(adaption=GGPUParaboloidAdaption.json)"
-CONFIGURE_FILE ( GGPUParaboloidAdaption.json ${CMAKE_CURRENT_BINARY_DIR}/GGPUParaboloidAdaption.json COPYONLY )
-
-GEM_ADD_BEST_OF_TEST(NAME GLoadableGPU_CPU ATTEMPTS 3 BEST_BELOW 1e-2
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST(NAME GLoadableGPU_CPU SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
 	COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer threads
 		-a "ea(adaption=GGPUParaboloidAdaption.json)")
-SET_TESTS_PROPERTIES(GLoadableGPU_CPU PROPERTIES LABELS "geneva;example" TIMEOUT 120)
-GEM_TEST_SIZE(GLoadableGPU_CPU S)
 
 # The same run on the device (--consumer batch): registered only where this host has a CUDA device at
 # configure time (GEM_CUDA_DEVICE_FOUND). It is checked like the CPU run, and the output must name the
 # cuda backend, so a run that did not evaluate on the device fails.
 IF(GEM_CUDA_DEVICE_FOUND)
-	GEM_ADD_BEST_OF_TEST(NAME GLoadableGPU_GPU ATTEMPTS 3 BEST_BELOW 1e-2
-		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+	GEM_ADD_BEST_OF_TEST(NAME GLoadableGPU_GPU SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
 		EXPECT "GBatchConsumerT using the 'cuda' backend"
 		COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer batch
 			-a "ea(adaption=GGPUParaboloidAdaption.json)")
-	SET_TESTS_PROPERTIES(GLoadableGPU_GPU PROPERTIES LABELS "geneva;example" TIMEOUT 120)
-	GEM_TEST_SIZE(GLoadableGPU_GPU S)
 ELSE()
 	MESSAGE(STATUS "Example loadable-gpu: no CUDA device found on this host (nvidia-smi -L) -- its GPU test "
 		"GLoadableGPU_GPU is not registered")
 ENDIF()
 
-INSTALL(TARGETS GGPUParaboloidOptimizer GGPUParaboloid
+INSTALL(TARGETS GGPUParaboloid
 	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GLoadableGPU)
 INSTALL(DIRECTORY kernels
 	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GLoadableGPU)

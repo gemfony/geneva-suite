@@ -27,28 +27,11 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GPluggableOptimizationMonitors )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GPluggableOptimizationMonitors.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		# GFunctionIndividual is not in the geneva library; compiled in via its object library (before the
-		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
-		GFunctionIndividual-obj
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
-
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
+GEM_ADD_PROGRAM(GPluggableOptimizationMonitors LIBRARY geneva CONFIGS
+	INDIVIDUALS GFunctionIndividual
+	INSTALL examples/GPluggableOptimizationMonitors)
+# The adaption file shipped for GFunctionIndividual, beside the program
+GEM_COPY_ADAPTION_FILE(GFunctionIndividual)
 
 # End-to-end test on the materialized default configuration: the stall criterion halts the run in well
 # under a second, and every pluggable monitor of the example is registered and exercised on the way,
@@ -57,15 +40,8 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EX
 # 71 in 15 runs, and ended below 3e-4 in all of them) and leaves a table of every monitor the
 # options switch on, with at least one row (--log_all, --monitor_adaptions, --log_sigma,
 # --monitor_timings, in this order).
-# The adaption file shipped for GFunctionIndividual, beside the program
-GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
-
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST(NAME GPluggableOptimizationMonitors SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
 	FILES records/all_solutions.csv records/n_adaptions.csv records/adaptor_properties.csv
 		records/processing_times.csv
-	COMMAND ${EXECUTABLENAME} -a "ea(adaption=GFunctionIndividual.json)" --monitor_spec "d(0, -10, 10)" --log_all --monitor_adaptions --log_sigma --monitor_timings)
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+	COMMAND GPluggableOptimizationMonitors -a "ea(adaption=GFunctionIndividual.json)"
+		--monitor_spec "d(0, -10, 10)" --log_all --monitor_adaptions --log_sigma --monitor_timings)

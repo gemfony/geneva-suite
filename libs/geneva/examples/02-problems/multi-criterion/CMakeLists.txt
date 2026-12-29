@@ -82,11 +82,8 @@ ADD_CUSTOM_TARGET(GMultiCriterionParabolaConfigs ALL DEPENDS ${_mc_stamp})
 # this problem needs): the stall criterion halts the run in well under a second.
 # The result is checked: one of 3 runs ends with a best result of at most 1e-2 (its first criterion,
 # a parabola with its minimum 0).
-GEM_ADD_BEST_OF_TEST(NAME GMultiCriterionParabola ATTEMPTS 3 BEST_BELOW 1e-2
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST(NAME GMultiCriterionParabola SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
 	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GMultiCriterionParabolaIndividual>)
-SET_TESTS_PROPERTIES(GMultiCriterionParabola PROPERTIES LABELS "geneva;example" TIMEOUT 120)
-GEM_TEST_SIZE(GMultiCriterionParabola S)
 
 INSTALL ( TARGETS GMultiCriterionParabolaIndividual DESTINATION ${INSTALL_PREFIX_DATA}/examples/GMultiCriterionParabola )
 INSTALL ( DIRECTORY ${_mc_cfg_dir}/ DESTINATION ${INSTALL_PREFIX_DATA}/examples/GMultiCriterionParabola/config )

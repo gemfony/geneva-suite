@@ -31,58 +31,45 @@
 # consumer is (benchmarks/CMakeLists.txt). It shares the measurement with GParallelisationOverhead
 # (GSpeedupMeasurement.hpp there), which itself needs no MPI. The groups of processes are those of
 # courtier's MPI cascade (libgemfony-courtier-mpi).
-SET ( EXECUTABLENAME GSubClientOverhead )
 
 # The individual is free of MPI: it is compiled without MPI's include path, and its source refuses
 # to compile where an MPI header was included (directly, or through GSleepGroup.hpp), also where
 # mpi.h is on the compiler's own search path. A client with sub-clients evaluates it in its group
 # through the lead's item processor (GSubClientOverhead.cpp).
-ADD_LIBRARY(${EXECUTABLENAME}Individual OBJECT GSleepGroupIndividual.cpp)
-TARGET_LINK_LIBRARIES(${EXECUTABLENAME}Individual PRIVATE ${GENEVA_LIBRARIES})
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	GSubClientOverhead.cpp
-	GSleepGroup.cpp
-	$<TARGET_OBJECTS:${EXECUTABLENAME}Individual>
-)
-TARGET_INCLUDE_DIRECTORIES(${EXECUTABLENAME}
-	PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../GParallelisationOverhead)
+ADD_LIBRARY(GSubClientOverheadIndividual OBJECT GSleepGroupIndividual.cpp)
+TARGET_LINK_LIBRARIES(GSubClientOverheadIndividual PRIVATE ${GENEVA_LIBRARIES})
 
 # The cascade lives in courtier's MPI library. The MPI consumer of the submitter and of the leads is
 # Geneva's MPI module, which libgemfony-geneva loads at run time from its own directory: it is built
 # with the benchmark, not linked.
-TARGET_LINK_LIBRARIES(${EXECUTABLENAME}
-		${COURTIER_MPI_LIBNAME}
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES}
-		MPI::MPI_CXX)
+GEM_ADD_PROGRAM(GSubClientOverhead LIBRARY geneva
+	SOURCES GSubClientOverhead.cpp GSleepGroup.cpp $<TARGET_OBJECTS:GSubClientOverheadIndividual>
+	LIBRARIES ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX
+	INSTALL benchmarks/geneva/PerformanceTests/GSubClientOverhead CONFIGS)
+TARGET_INCLUDE_DIRECTORIES(GSubClientOverhead
+	PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../GParallelisationOverhead)
 
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME}
-	${INSTALL_PREFIX_DATA}/benchmarks/geneva/PerformanceTests/${EXECUTABLENAME}/config )
 # The fixed budget of the measurement and the evaluation times of the serial reference are held once,
 # in GParallelisationOverhead's config-overrides.json (its CMakeLists.txt says why), so that a
 # reference of either program serves the other; overlaid here after this program's materialization.
 # Its entries for GParallelisationOverhead's individual are skipped here.
 IF (TARGET GConfigOverlay)
-	ADD_CUSTOM_COMMAND(TARGET ${EXECUTABLENAME} POST_BUILD
+	ADD_CUSTOM_COMMAND(TARGET GSubClientOverhead POST_BUILD
 		COMMAND ${CMAKE_COMMAND}
 			"-DRQ_CMD=$<TARGET_FILE:GConfigOverlay>|${CMAKE_CURRENT_BINARY_DIR}/config|${CMAKE_CURRENT_SOURCE_DIR}/../GParallelisationOverhead/config/config-overrides.json"
 			"-DRQ_WD=${CMAKE_CURRENT_BINARY_DIR}"
 			"-DRQ_LOG=${CMAKE_CURRENT_BINARY_DIR}/config-overlay.log"
-			"-DRQ_DESC=Config-override overlay for ${EXECUTABLENAME}"
+			"-DRQ_DESC=Config-override overlay for GSubClientOverhead"
 			-P ${GEM_RUN_QUIET_SCRIPT}
-		COMMENT "Overlaying the speed-up measurement's configuration onto ${EXECUTABLENAME}'s"
+		COMMENT "Overlaying the speed-up measurement's configuration onto GSubClientOverhead's"
 		VERBATIM)
 ENDIF ()
 
 # A refused option, read before the launcher starts, ends the program with the message and the exit
 # code of the fatal report, not with an abort
-ADD_TEST(NAME ${EXECUTABLENAME}InvalidGroup COMMAND ${EXECUTABLENAME} --group 0
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME}InvalidGroup PROPERTIES
-	LABELS "geneva;benchmark" TIMEOUT 60
-	PASS_REGULAR_EXPRESSION "--group must be at least 1.*ends with the exit code 1")
-GEM_TEST_SIZE(${EXECUTABLENAME}InvalidGroup S)
+GEM_REGISTER_TEST(GSubClientOverheadInvalidGroup LIBRARY geneva KIND benchmark SIZE S
+	PROPERTIES PASS_REGULAR_EXPRESSION "--group must be at least 1.*ends with the exit code 1"
+	COMMAND GSubClientOverhead --group 0)
 
 # Both modes with two clients of two sub-clients each and a few iterations: every evaluation must
 # be done once, in a group of three, every process must end by itself, and both clients must use
@@ -97,22 +84,17 @@ IF (Python3_Interpreter_FOUND AND MPIEXEC_EXECUTABLE)
 		"MPIRUN=${MPIEXEC_EXECUTABLE} ${MPIEXEC_PREFLAGS} ${MPIEXEC_NUMPROC_FLAG}"
 		${Python3_EXECUTABLE} -B
 		${CMAKE_CURRENT_SOURCE_DIR}/../GParallelisationOverhead/testSpeedupTools.py)
-	SET(SUBCLIENT_CHECK ${SPEEDUP_TOOLS} subclients $<TARGET_FILE:${EXECUTABLENAME}>)
+	SET(SUBCLIENT_CHECK ${SPEEDUP_TOOLS} subclients $<TARGET_FILE:GSubClientOverhead>)
 
-	GEM_ADD_MPI_TEST(NAME ${EXECUTABLENAME}Websocket TIMEOUT 300
+	GEM_ADD_MPI_TEST(NAME GSubClientOverheadWebsocket LIBRARY geneva KIND benchmark SIZE M
+		TIMEOUT 300
+		PROPERTIES PROCESSORS 7 FIXTURES_SETUP GSubClientOverheadReference
 		COMMAND ${SUBCLIENT_CHECK} ${CMAKE_CURRENT_BINARY_DIR}/check-websocket websocket)
-	SET_TESTS_PROPERTIES(${EXECUTABLENAME}Websocket PROPERTIES
-		LABELS "geneva;benchmark" PROCESSORS 7
-		FIXTURES_SETUP ${EXECUTABLENAME}Reference)
-	GEM_TEST_SIZE(${EXECUTABLENAME}Websocket M)
 
-	GEM_ADD_MPI_TEST(NAME ${EXECUTABLENAME}MPI TIMEOUT 300
+	GEM_ADD_MPI_TEST(NAME GSubClientOverheadMPI LIBRARY geneva KIND benchmark SIZE M TIMEOUT 300
+		PROPERTIES PROCESSORS 7 FIXTURES_REQUIRED GSubClientOverheadReference
 		COMMAND ${SUBCLIENT_CHECK} ${CMAKE_CURRENT_BINARY_DIR}/check-mpi mpi
 			${CMAKE_CURRENT_BINARY_DIR}/check-websocket)
-	SET_TESTS_PROPERTIES(${EXECUTABLENAME}MPI PROPERTIES
-		LABELS "geneva;benchmark" PROCESSORS 7
-		FIXTURES_REQUIRED ${EXECUTABLENAME}Reference)
-	GEM_TEST_SIZE(${EXECUTABLENAME}MPI M)
 
 	# The websocket check again, with both client jobs on one Open MPI job id: they must not share
 	# Open MPI's shared memory, whose files are named after the job id (runWithClients.sh gives
@@ -121,40 +103,32 @@ IF (Python3_Interpreter_FOUND AND MPIEXEC_EXECUTABLE)
 	EXECUTE_PROCESS(COMMAND ${MPIEXEC_EXECUTABLE} --version
 		OUTPUT_VARIABLE LAUNCHER_VERSION ERROR_QUIET TIMEOUT 30)
 	IF (LAUNCHER_VERSION MATCHES "Open MPI")
-		GEM_ADD_MPI_TEST(NAME ${EXECUTABLENAME}SameJobId TIMEOUT 300
-			COMMAND ${SPEEDUP_TOOLS} samejobid $<TARGET_FILE:${EXECUTABLENAME}>
+		GEM_ADD_MPI_TEST(NAME GSubClientOverheadSameJobId LIBRARY geneva KIND benchmark SIZE M
+			TIMEOUT 300
+			PROPERTIES PROCESSORS 7 FIXTURES_REQUIRED GSubClientOverheadReference
+			COMMAND ${SPEEDUP_TOOLS} samejobid $<TARGET_FILE:GSubClientOverhead>
 				${CMAKE_CURRENT_BINARY_DIR}/check-same-job-id
 				${CMAKE_CURRENT_BINARY_DIR}/check-websocket)
-		SET_TESTS_PROPERTIES(${EXECUTABLENAME}SameJobId PROPERTIES
-			LABELS "geneva;benchmark" PROCESSORS 7
-			FIXTURES_REQUIRED ${EXECUTABLENAME}Reference)
-		GEM_TEST_SIZE(${EXECUTABLENAME}SameJobId M)
 	ELSE ()
 		MESSAGE(STATUS
-			"${EXECUTABLENAME}SameJobId not registered: the MPI launcher is not Open MPI's")
+			"GSubClientOverheadSameJobId not registered: the MPI launcher is not Open MPI's")
 	ENDIF ()
 
 	# runWithClients.sh, ended from outside while it measures (SIGINT, as Ctrl-C), ends the server,
 	# the clients and their MPI jobs: nothing it started may remain, nor the geneva-sm.* directory
 	# of their shared-memory files.
-	GEM_ADD_MPI_TEST(NAME ${EXECUTABLENAME}Interrupted TIMEOUT 180
-		COMMAND ${SPEEDUP_TOOLS} interrupt $<TARGET_FILE:${EXECUTABLENAME}>
+	GEM_ADD_MPI_TEST(NAME GSubClientOverheadInterrupted LIBRARY geneva KIND benchmark SIZE M
+		TIMEOUT 180
+		PROPERTIES PROCESSORS 7 FIXTURES_REQUIRED GSubClientOverheadReference
+		COMMAND ${SPEEDUP_TOOLS} interrupt $<TARGET_FILE:GSubClientOverhead>
 			${CMAKE_CURRENT_BINARY_DIR}/check-interrupted
 			${CMAKE_CURRENT_BINARY_DIR}/check-websocket)
-	SET_TESTS_PROPERTIES(${EXECUTABLENAME}Interrupted PROPERTIES
-		LABELS "geneva;benchmark" PROCESSORS 7
-		FIXTURES_REQUIRED ${EXECUTABLENAME}Reference)
-	GEM_TEST_SIZE(${EXECUTABLENAME}Interrupted M)
 
-	GEM_ADD_MPI_TEST(NAME ${EXECUTABLENAME}Groups TIMEOUT 360
-		COMMAND ${SPEEDUP_TOOLS} groups $<TARGET_FILE:${EXECUTABLENAME}>
+	GEM_ADD_MPI_TEST(NAME GSubClientOverheadGroups LIBRARY geneva KIND benchmark SIZE M TIMEOUT 360
+		PROPERTIES PROCESSORS 6
+		COMMAND ${SPEEDUP_TOOLS} groups $<TARGET_FILE:GSubClientOverhead>
 			${CMAKE_CURRENT_BINARY_DIR}/check-groups)
-	SET_TESTS_PROPERTIES(${EXECUTABLENAME}Groups PROPERTIES LABELS "geneva;benchmark" PROCESSORS 6)
-	GEM_TEST_SIZE(${EXECUTABLENAME}Groups M)
 ELSE ()
 	MESSAGE(STATUS
-		"The checks of ${EXECUTABLENAME} are not registered: no Python 3 or no MPI launcher")
+		"The checks of GSubClientOverhead are not registered: no Python 3 or no MPI launcher")
 ENDIF ()
-
-INSTALL ( TARGETS ${EXECUTABLENAME}
-	DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/geneva/PerformanceTests/${EXECUTABLENAME} )

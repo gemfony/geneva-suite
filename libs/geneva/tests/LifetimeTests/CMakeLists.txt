@@ -33,21 +33,14 @@
 # ends with 1 if the random-number factory was not destroyed -- its destructor finalizes it and joins
 # its producers. It runs in a directory of its own, because it writes its configuration files where
 # it starts.
-ADD_EXECUTABLE ( GLifetimeOrderTest GLifetimeOrderTest.cpp )
-TARGET_LINK_LIBRARIES ( GLifetimeOrderTest
-	GFunctionIndividual-obj
-	${GENEVA_LIBRARIES}
-	${Boost_LIBRARIES}
-)
+GEM_ADD_PROGRAM(GLifetimeOrderTest LIBRARY geneva INDIVIDUALS GFunctionIndividual)
 SET ( LIFETIME_ORDER_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/lifetime-order )
 FILE ( MAKE_DIRECTORY ${LIFETIME_ORDER_WORKDIR} )
-ADD_TEST ( NAME GLifetimeOrderTest
+GEM_REGISTER_TEST(GLifetimeOrderTest LIBRARY geneva SIZE S
+	WORKING_DIRECTORY ${LIFETIME_ORDER_WORKDIR}
 	COMMAND ${CMAKE_COMMAND}
 		-DCOMMAND=$<TARGET_FILE:GLifetimeOrderTest>
 		-DEXPECT_EXIT=zero
 		"-DEXPECT=OK: the factory was finalized and destroyed"
 		-DLIMIT=60
-		-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
-	WORKING_DIRECTORY ${LIFETIME_ORDER_WORKDIR} )
-SET_TESTS_PROPERTIES ( GLifetimeOrderTest PROPERTIES LABELS "geneva" TIMEOUT 120 )
-GEM_TEST_SIZE ( GLifetimeOrderTest S )
+		-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)

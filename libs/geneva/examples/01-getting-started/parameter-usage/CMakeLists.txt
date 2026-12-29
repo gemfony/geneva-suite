@@ -27,42 +27,16 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GParameterObjectUsagePatterns )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GParameterObjectUsagePatterns.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		# GFunctionIndividual is not in the geneva library; compiled in via its object library (before the
-		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
-		GFunctionIndividual-obj
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK}
-		)
-
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
+GEM_ADD_PROGRAM(GParameterObjectUsagePatterns LIBRARY geneva INDIVIDUALS GFunctionIndividual
+	INSTALL examples/GParameterObjectUsagePatterns CONFIGS)
 
 # A parameter-object walkthrough rather than an optimization: it runs a fixed script of usage patterns
 # and returns in well under a second, so it needs no budget of its own. Its result is what it prints:
 # the start values and bounds the builder calls of the script declare.
-ADD_TEST(NAME ${EXECUTABLENAME}
+GEM_REGISTER_TEST(GParameterObjectUsagePatterns LIBRARY geneva KIND example SIZE S
 	COMMAND ${CMAKE_COMMAND}
-		-DCOMMAND=$<TARGET_FILE:${EXECUTABLENAME}>
+		-DCOMMAND=$<TARGET_FILE:GParameterObjectUsagePatterns>
 		-DEXPECT_EXIT=zero
 		"-DEXPECT=double values (6): 1 0 0 0 0 0 ;double values (5): 0.5 0 0 0 0 ;int32  values (4): 0 4 4 4 ;bool   values (5): 1 0 0 0 0 ;double values (6): 3 3 0 0 0 0 ;Double bounds: [-10, 10] [-10, 10]"
 		-DLIMIT=60
-		-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+		-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)

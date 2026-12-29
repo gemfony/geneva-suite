@@ -27,28 +27,11 @@
 #
 ################################################################################
 
-SET(EXECUTABLENAME GMPIConsumer)
-
-SET(${EXECUTABLENAME}_SRCS
-        GMPIConsumer.cpp
-        )
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-        ${${EXECUTABLENAME}_SRCS}
-        )
-
-TARGET_LINK_LIBRARIES(${EXECUTABLENAME}
-        ${GENEVA_LIBRARIES}
-        ${Boost_LIBRARIES}
-        # GFunctionIndividual is not in the geneva library; compiled in via its object library.
-        GFunctionIndividual-obj
-        )
-
-
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
+GEM_ADD_PROGRAM(GMPIConsumer LIBRARY geneva INDIVIDUALS GFunctionIndividual
+	INSTALL examples/GMPIConsumer CONFIGS)
 
 # The adaption file shipped for GFunctionIndividual, beside the program
-GEM_COPY_ADAPTION_FILE ( GFunctionIndividual ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+GEM_COPY_ADAPTION_FILE ( GFunctionIndividual ${INSTALL_PREFIX_DATA}/examples/GMPIConsumer )
 
 # The MPI consumer fixes its rank layout at launch, so this example is exercised as a multi-process
 # program under the launcher CMake detected (1 master + 3 workers) rather than as a plain binary --
@@ -61,18 +44,12 @@ GEM_COPY_ADAPTION_FILE ( GFunctionIndividual ${INSTALL_PREFIX_DATA}/examples/${E
 # The result is checked (CMakeModules/GemRunBestOf.cmake): one of 3 jobs ends with a best result of
 # at most 10 on a parabola with its minimum 0 -- a working run gets from about 100 to below 1 in its
 # five iterations. The launcher's arguments reach the driver as one list.
-SET(_mpi_arguments ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} $<TARGET_FILE:${EXECUTABLENAME}>
+SET(_mpi_arguments ${MPIEXEC_NUMPROC_FLAG} 4 ${MPIEXEC_PREFLAGS} $<TARGET_FILE:GMPIConsumer>
         ${MPIEXEC_POSTFLAGS} --max_iterations 5)
 LIST(REMOVE_ITEM _mpi_arguments "")
 STRING(REPLACE ";" "$<SEMICOLON>" _mpi_arguments "${_mpi_arguments}")
-GEM_ADD_MPI_TEST(NAME ${EXECUTABLENAME} TIMEOUT 300
-        COMMAND ${CMAKE_COMMAND} -DPROGRAM=${MPIEXEC_EXECUTABLE} "-DARGS=${_mpi_arguments}"
-                -DATTEMPTS=3 -DBEST_BELOW=10 -P ${PROJECT_SOURCE_DIR}/CMakeModules/GemRunBestOf.cmake
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 #
-# PROCESSORS 4 tells the `ctest -j` scheduler what this entry really costs: one CTest slot but four
-# live ranks. Without it the scheduler counts it as one and oversubscribes the machine.
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" PROCESSORS 4)
-GEM_TEST_SIZE(${EXECUTABLENAME} M)
-
-INSTALL(TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME})
+GEM_ADD_MPI_TEST(NAME GMPIConsumer LIBRARY geneva KIND example SIZE M TIMEOUT 300
+	PROPERTIES PROCESSORS 4
+	COMMAND ${CMAKE_COMMAND} -DPROGRAM=${MPIEXEC_EXECUTABLE} "-DARGS=${_mpi_arguments}"
+		-DATTEMPTS=3 -DBEST_BELOW=10 -P ${PROJECT_SOURCE_DIR}/CMakeModules/GemRunBestOf.cmake)

@@ -27,32 +27,12 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GContainerTBenchmark )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GContainerTBenchmark.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		${COMMON_LIBNAME}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
+GEM_ADD_PROGRAM(GContainerTBenchmark LIBRARY common INSTALL benchmarks/common/GContainerTBenchmark)
 
 # The measurement -- the run with its defaults, about 60 s on the development host in Release and in
 # Debug alike (its phases run for a fixed time) -- is started by hand:
 #   ./GContainerTBenchmark
 # The registered run is the short one (--quick: every mode and container, 1000 elements, 5 s of
 # fuzzing), about 5 s.
-ADD_TEST ( NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME} --quick )
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "common;benchmark" TIMEOUT 120 )
-GEM_TEST_SIZE ( ${EXECUTABLENAME} M )
-
-INSTALL ( TARGETS ${EXECUTABLENAME}
-	DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/common/GContainerTBenchmark )
+GEM_REGISTER_TEST(GContainerTBenchmark LIBRARY common KIND benchmark SIZE M
+	COMMAND GContainerTBenchmark --quick)

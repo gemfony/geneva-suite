@@ -27,35 +27,9 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GResetToOptimizationStart )
-
-SET ( ${EXECUTABLENAME}_SRCS
-        GResetToOptimizationStart.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		# GFunctionIndividual is not in the geneva library; compiled in via its object library (before the
-		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
-		GFunctionIndividual-obj
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
-
-# Materialize the configuration files from code defaults at build time.
-GEM_MATERIALIZE_CONFIGS(${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config)
+GEM_ADD_PROGRAM(GResetToOptimizationStart LIBRARY geneva INDIVIDUALS GFunctionIndividual
+	INSTALL examples/GResetToOptimizationStart CONFIGS)
 
 # Runs a short fixed number of restarted optimizations on the materialized default configuration and
 # returns in well under a second; it fails when a reset leaves anything of the run before it.
-ADD_TEST(NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME}
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva" TIMEOUT 120)
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+GEM_REGISTER_TEST(GResetToOptimizationStart LIBRARY geneva SIZE S)

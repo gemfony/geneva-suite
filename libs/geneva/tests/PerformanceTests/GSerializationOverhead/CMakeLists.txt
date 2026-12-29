@@ -27,31 +27,9 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GSerializationOverhead )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GSerializationOverhead.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		# GTestIndividual2 is a test individual (../../individuals); compiled in via its object library (before the
-		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
-		GTestIndividual2-obj
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
+GEM_ADD_PROGRAM(GSerializationOverhead LIBRARY geneva INDIVIDUALS GTestIndividual2
+	INSTALL tests/geneva/PerformanceTests/GSerializationOverhead)
 
 # The registered run measures every size and structure once and fails when a round trip returns an
 # object that differs from the one written; the times are not checked.
-ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva" TIMEOUT 300)
-GEM_TEST_SIZE(${EXECUTABLENAME} M)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/geneva/PerformanceTests/${EXECUTABLENAME} )
+GEM_REGISTER_TEST(GSerializationOverhead LIBRARY geneva SIZE M)

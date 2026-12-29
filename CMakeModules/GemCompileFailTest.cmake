@@ -79,10 +79,8 @@ FUNCTION(GEM_ADD_COMPILE_FAIL_TEST)
 		ENDIF()
 		# Not part of the tests-<library> targets either: the case is meant not to compile
 		SET_TARGET_PROPERTIES(${_test} PROPERTIES GEM_EXCLUDE_FROM_AGGREGATE TRUE)
-		ADD_TEST(NAME ${_test}
+		GEM_REGISTER_TEST(${_test} LIBRARY ${_library} KIND compile-fail SIZE M
 			COMMAND ${CMAKE_COMMAND} -DBUILD_DIR=${CMAKE_BINARY_DIR} -DBUILD_TARGET=${_test}
 				-DKIND=${_kind} "-DEXPECT=${arg_EXPECT}" -P ${GEM_COMPILE_FAIL_RUNNER})
-		SET_TESTS_PROPERTIES(${_test} PROPERTIES LABELS "${_library};compile-fail")
-		GEM_TEST_SIZE(${_test} M)
 	ENDFOREACH()
 ENDFUNCTION()

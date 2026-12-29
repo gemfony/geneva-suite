@@ -45,11 +45,8 @@ GENEVA_DECLARE_MODULE(GFMinIndividual
 # the build directory). geneva-optimize is built in libs/geneva/apps.
 # The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
 # minimum 0).
-GEM_ADD_BEST_OF_TEST(NAME GFunctionMinimizer ATTEMPTS 3 BEST_BELOW 1e-2
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GFMinIndividual>)
 # Configs auto-create on the first run and the stall criterion halts it in well under a second.
-SET_TESTS_PROPERTIES(GFunctionMinimizer PROPERTIES LABELS "geneva;example" TIMEOUT 120)
-GEM_TEST_SIZE(GFunctionMinimizer S)
+GEM_ADD_BEST_OF_TEST(NAME GFunctionMinimizer SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
+	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GFMinIndividual>)
 
 INSTALL ( TARGETS GFMinIndividual DESTINATION ${INSTALL_PREFIX_DATA}/examples/GFunctionMinimizer )

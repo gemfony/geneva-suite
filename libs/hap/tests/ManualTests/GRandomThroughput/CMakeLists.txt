@@ -27,35 +27,12 @@
 #
 ################################################################################
 
-
-SET ( EXECUTABLENAME GRandomThroughput )
-
-SET ( ${EXECUTABLENAME}_SRCS
-    GRandomThroughput.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		${HAP_LIBNAME}
-		${COMMON_LIBNAME}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
+GEM_ADD_PROGRAM(GRandomThroughput LIBRARY hap INSTALL tests/hap/ManualTests/GRandomThroughput)
 
 # A benchmark: it prints the throughput of one source and checks nothing. Registered once per
 # source with a few cycles, it is a smoke run of each source's draw path in a process of its own (a
 # crash, a hang or an exception turns it red); the numbers it prints are no measurement.
 FOREACH ( _source queue local )
-	ADD_TEST ( NAME ${EXECUTABLENAME}_${_source}
-		COMMAND ${EXECUTABLENAME} --source ${_source} --cycles 20 --threads 2
-		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
-	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}_${_source} PROPERTIES LABELS "hap" )
-	GEM_TEST_SIZE ( ${EXECUTABLENAME}_${_source} S )
+	GEM_REGISTER_TEST(GRandomThroughput_${_source} LIBRARY hap SIZE S
+		COMMAND GRandomThroughput --source ${_source} --cycles 20 --threads 2)
 ENDFOREACH ()
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/hap/ManualTests/${EXECUTABLENAME} )

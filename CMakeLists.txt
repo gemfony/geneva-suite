@@ -824,33 +824,29 @@ IF (GEM_BUILD_TESTS)
 			-DBINDIR=${CMAKE_INSTALL_BINDIR}
 			-DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION})
 		# (Registered as an MPI test: the delay probe runs an MPI job under the build's launcher.)
-		GEM_ADD_MPI_TEST(
-			NAME GenevaInstalledPackageProbes
-			TIMEOUT 600
-			COMMAND ${CMAKE_COMMAND} ${_gem_installed_probe_args}
-				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckInstalledPackage.cmake
-		)
 		# The timeout guards against a hang only; how long the test may take is said by its size
 		# label. Most of its time is the compilation of the probes, in the build type of the tree:
 		# about 20 s on an idle host in a clang Debug build, about 75 s in a gcc RelWithDebInfo
 		# build, and up to 105 s under the load of a full "ctest -j10" in a Release build; on a host
 		# of 20 cores that ran two such test suites at once it went past 180 s. 600 s leave room for
 		# that load without letting a hang wait long.
-		SET_TESTS_PROPERTIES(GenevaInstalledPackageProbes PROPERTIES LABELS "install")
-		GEM_TEST_SIZE(GenevaInstalledPackageProbes L)
+		GEM_ADD_MPI_TEST(
+			NAME GenevaInstalledPackageProbes LIBRARY install SIZE L
+			TIMEOUT 600
+			COMMAND ${CMAKE_COMMAND} ${_gem_installed_probe_args}
+				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckInstalledPackage.cmake
+		)
 
 		# The installation with the four INSTALL_PREFIX_* locations set: the sources are configured
 		# once more with them, as a library-only build, which is built, installed and served to the
 		# same probes (CheckInstalledPackage.cmake, LAYOUT=absolute). It takes about 130 s on an idle
 		# host (clang Debug), most of it the second build; the timeout guards against a hang only.
 		GEM_ADD_MPI_TEST(
-			NAME GenevaInstalledAbsoluteLayout
+			NAME GenevaInstalledAbsoluteLayout LIBRARY install SIZE XL
 			TIMEOUT 1200
 			COMMAND ${CMAKE_COMMAND} ${_gem_installed_probe_args} -DLAYOUT=absolute
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckInstalledPackage.cmake
 		)
-		SET_TESTS_PROPERTIES(GenevaInstalledAbsoluteLayout PROPERTIES LABELS "install")
-		GEM_TEST_SIZE(GenevaInstalledAbsoluteLayout XL)
 	ELSE ()
 		MESSAGE(STATUS "GenevaInstalledPackageProbes and GenevaInstalledAbsoluteLayout not "
 			"registered: a sanitizer build (GEM_SANITIZER=${GEM_SANITIZER}) cannot serve "
@@ -1220,6 +1216,11 @@ IF (GEM_BUILD_TESTS)
 	)
 	SET_TESTS_PROPERTIES(SnippetMarkersPaired PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(SnippetMarkersPaired S)
+
+	# Every program and test below libs/ is declared through the functions of GemPrograms.cmake.
+	GEM_REGISTER_TEST(ProgramsAndTestsDeclared LIBRARY conventions SIZE S
+		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckProgramsDeclared.cmake)
 
 	# A NOLINT of cppcoreguidelines-special-member-functions sits on the class's name line, where
 	# clang-tidy reports the check (elsewhere it suppresses nothing).

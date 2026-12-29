@@ -42,8 +42,7 @@ GENEVA_DECLARE_MODULE(MyProblem
     GLUE    MyProblemModule.cpp)       # the glue TU above; into the module .so ONLY
 #! [guide-declare-individual]
 
-ADD_EXECUTABLE ( MyOptimizer MyOptimizer.cpp )
-TARGET_LINK_LIBRARIES ( MyOptimizer MyProblem-obj ${GENEVA_LIBRARIES} ${Boost_LIBRARIES} )
+GEM_ADD_PROGRAM(MyOptimizer LIBRARY geneva INDIVIDUALS MyProblem)
 #! [guide-stamp]
 GEM_STAMP_PROGRAM(MyOptimizer)                        # the commit of this project's sources
 GEM_STAMP_PROGRAM(MyOptimizer IDENTITY "release-7")   # or a text of one's own
@@ -52,26 +51,20 @@ GEM_STAMP_PROGRAM(MyOptimizer IDENTITY "release-7")   # or a text of one's own
 GEM_STAMP_PROGRAM(MyOptimizer IDENTITY "release-7-float")
 #! [guide-stamp-identity]
 
-ADD_EXECUTABLE ( geneva_guide_sections guide_sections.cpp )
-TARGET_LINK_LIBRARIES ( geneva_guide_sections ${GENEVA_LIBRARIES} ${Boost_LIBRARIES} )
+GEM_ADD_PROGRAM(geneva_guide_sections LIBRARY geneva SOURCES guide_sections.cpp)
 
 # The @code blocks of three class comments, which the same test compares with the regions of
 # class_comments.cpp
-ADD_EXECUTABLE ( geneva_class_comments class_comments.cpp )
-TARGET_LINK_LIBRARIES ( geneva_class_comments ${GENEVA_LIBRARIES} ${Boost_LIBRARIES} )
+GEM_ADD_PROGRAM(geneva_class_comments LIBRARY geneva SOURCES class_comments.cpp)
 
 # The programs run in the build tree, where they write their configuration files (Invariant 17);
 # MyOptimizer with the defaults of its algorithm, a short run.
 FOREACH ( _program geneva_guide_sections geneva_class_comments MyOptimizer )
-	ADD_TEST ( NAME ${_program} COMMAND ${_program} WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
-	SET_TESTS_PROPERTIES ( ${_program} PROPERTIES LABELS "geneva;docprogram" TIMEOUT 120
-		RESOURCE_LOCK geneva_guide_workdir )
-	GEM_TEST_SIZE ( ${_program} S )
+	GEM_REGISTER_TEST(${_program} LIBRARY geneva KIND docprogram SIZE S
+		PROPERTIES RESOURCE_LOCK geneva_guide_workdir)
 ENDFOREACH ()
 # The module the guide builds is loaded by the generic optimizer
-ADD_TEST ( NAME MyProblemModule
-	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:MyProblem>
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/module )
+GEM_REGISTER_TEST(MyProblemModule LIBRARY geneva KIND docprogram SIZE S
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/module
+	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:MyProblem>)
 FILE ( MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/module )
-SET_TESTS_PROPERTIES ( MyProblemModule PROPERTIES LABELS "geneva;docprogram" TIMEOUT 120 )
-GEM_TEST_SIZE ( MyProblemModule S )
