@@ -65,7 +65,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   run. `INSTALL` names the sizes and the commands.
 - **`scripts/build.sh` reads `scripts/genevaConfig.gcfg` first, then your `.gcfg`**, which overrides
   what it sets: a run without a `.gcfg` builds what `genevaConfig.gcfg` says (its built-in settings,
-  which differed, e.g. no MPI consumer, are gone), and a `.gcfg` may hold only what differs.
+  which differed, e.g. no MPI consumer, are gone), and a `.gcfg` may hold only what differs. The
+  presets it writes hold the same settings as its `cmake` call and use the preset schema 10.
 - **The build type is `CMAKE_BUILD_TYPE` alone** (`build.sh` passes `BUILDMODE` as it). The second
   name `GEM_BUILD_TYPE` (1.11: `GENEVA_BUILD_TYPE`) is refused with a message naming the
   replacement; a build directory configured with it is configured again

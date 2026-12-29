@@ -74,7 +74,7 @@ if [ $# -ge 1 ]; then
 	TIDY_DIR=""
 	for B in "$@"; do
 		CTEST=$(sed -n 's/^CMAKE_CTEST_COMMAND:[A-Z]*=//p' "$B/CMakeCache.txt" 2>/dev/null)
-		if [ -n "$CTEST" ] && (cd "$B" && "$CTEST" -N -R '^TidyClean$' | grep -q 'TidyClean$'); then
+		if [ -n "$CTEST" ] && "$CTEST" --test-dir "$B" -N -R '^TidyClean$' | grep -q 'TidyClean$'; then
 			TIDY_DIR=$B
 			break
 		fi
@@ -84,7 +84,7 @@ if [ $# -ge 1 ]; then
 		RED=1
 	else
 		TIDY_LOG=$TIDY_DIR/gate/TidyClean.log
-		if (cd "$TIDY_DIR" && "$CTEST" -R '^TidyClean$' --output-on-failure) > "$TIDY_LOG" 2>&1; then
+		if "$CTEST" --test-dir "$TIDY_DIR" -R '^TidyClean$' --output-on-failure > "$TIDY_LOG" 2>&1; then
 			echo "tidy: ok -- TidyClean in $TIDY_DIR ($TIDY_LOG)"
 		else
 			echo "tidy: RED -- TidyClean in $TIDY_DIR ($TIDY_LOG)"

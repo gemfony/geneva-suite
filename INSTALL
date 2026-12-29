@@ -245,7 +245,7 @@ Useful script options:
   --clean             return the build directory to a pristine state before
                       configuring
   --build             compile immediately after configuring, using all cores
-                      (make -j$(nproc))
+                      (cmake --build)
   --dryrun            print the exact cmake command that would be run, without
                       running it (handy for inspection or for an IDE)
   --generate-preset   write a CMakeUserPresets.json encoding the .gcfg settings,

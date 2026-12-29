@@ -33,6 +33,8 @@
 # what it sets. This driver compares the cmake calls build.sh --dryrun prints: without a .gcfg the
 # call is the one for genevaConfig.gcfg itself; a .gcfg that sets only the build mode changes only
 # the build type; one that empties BOOSTROOT drops the Boost prefix and leaves the search to CMake.
+# The preset that build.sh --generate-preset writes holds the settings of that call, a value with quotes
+# and backslashes included. In a configured directory, too, --dryrun with --build builds nothing.
 #
 # Input (passed via -D):
 #   SCRIPT     the path of scripts/build.sh
@@ -82,3 +84,39 @@ IF(_expected STREQUAL _none)
 	MESSAGE(FATAL_ERROR "the call without a .gcfg names no Boost prefix to drop:\n  ${_none}")
 ENDIF()
 _expect("a .gcfg with an empty BOOSTROOT leaves the Boost search to CMake" "${_system}" "${_expected}")
+
+# The same settings in the preset as in the call; the compilers stand there by their names, in the call by
+# their paths
+FILE(WRITE "${WORK_DIR}/preset.gcfg"
+	"CXXEXTRAFLAGS='-DNAME=\\\"a|b\\\" -Wextra'\nLINKEREXTRAFLAGS=\"-Wl,-O1\"\nCUDA_ROOT=\"/opt/no-cuda\"\nMPIROOT=\"/opt/mpi\"\n")
+_call(_with_flags preset.gcfg)
+EXECUTE_PROCESS(COMMAND "${SCRIPT}" --generate-preset preset.gcfg WORKING_DIRECTORY "${WORK_DIR}"
+	RESULT_VARIABLE _status OUTPUT_VARIABLE _out ERROR_VARIABLE _out)
+IF(NOT _status EQUAL 0)
+	MESSAGE(FATAL_ERROR "build.sh --generate-preset: status ${_status}:\n${_out}")
+ENDIF()
+FILE(READ "${WORK_DIR}/CMakeUserPresets.json" _json)
+STRING(JSON _variables GET "${_json}" configurePresets 0 cacheVariables)
+STRING(JSON _n LENGTH "${_variables}")
+MATH(EXPR _last "${_n} - 1")
+FOREACH(_i RANGE ${_last})
+	STRING(JSON _name MEMBER "${_variables}" ${_i})
+	STRING(JSON _value GET "${_variables}" ${_name} value)
+	STRING(FIND "${_with_flags} " " -D${_name}=${_value} " _at)
+	IF(_at EQUAL -1 AND NOT _name MATCHES "^CMAKE_C(XX)?_COMPILER$")
+		MESSAGE(FATAL_ERROR "The preset sets ${_name} to '${_value}', the cmake call does not:\n  ${_with_flags}")
+	ENDIF()
+ENDFOREACH()
+STRING(REGEX MATCHALL " -D[A-Za-z_]+=" _in_call "${_with_flags}")
+LIST(LENGTH _in_call _n_call)
+_expect("the preset holds as many settings as the cmake call" "${_n}" "${_n_call}")
+
+# A configured directory whose cmake fails when it is called
+FILE(MAKE_DIRECTORY "${WORK_DIR}/configured")
+FILE(WRITE "${WORK_DIR}/configured/CMakeCache.txt" "CMAKE_COMMAND:INTERNAL=false\n")
+EXECUTE_PROCESS(COMMAND "${SCRIPT}" --build --dryrun WORKING_DIRECTORY "${WORK_DIR}/configured"
+	RESULT_VARIABLE _status OUTPUT_VARIABLE _out ERROR_VARIABLE _out)
+_expect("--build --dryrun in a configured directory calls no cmake" "${_status}" "0")
+EXECUTE_PROCESS(COMMAND "${SCRIPT}" --build WORKING_DIRECTORY "${WORK_DIR}/configured"
+	RESULT_VARIABLE _status OUTPUT_VARIABLE _out ERROR_VARIABLE _out)
+_expect("--build in a configured directory ends with the status of the build" "${_status}" "1")
