@@ -27,24 +27,8 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GDataLogFigures )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GDataLogFigures.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-# Dietrich is a leaf peer on top of common; this validity harness links only those
-# two libraries (plus Boost), never hap / courtier / geneva.
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${DIETRICH_LIBNAME} ${COMMON_LIBNAME} ${Boost_LIBRARIES})
-
-ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "dietrich")
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
+GEM_ADD_PROGRAM(GDataLogFigures LIBRARY dietrich INSTALL tests/dietrich/ManualTests/GDataLogFigures)
+GEM_REGISTER_TEST(GDataLogFigures LIBRARY dietrich SIZE S)
 
 # Every test here -- this generator run plus each *Validity driver -- runs the SAME generator and
 # writes the same fixed output file names (result.C / result.gp / result.py / result.m /
@@ -59,16 +43,12 @@ GEM_TEST_SIZE(${EXECUTABLENAME} S)
 FUNCTION(FIGURE_VALIDITY_TEST _name _size _driver)
 	SET(_workdir ${CMAKE_CURRENT_BINARY_DIR}/validity/${_name})
 	FILE(MAKE_DIRECTORY ${_workdir})
-	ADD_TEST(
-		NAME ${_name}
+	GEM_REGISTER_TEST(${_name} LIBRARY dietrich SIZE ${_size}
 		COMMAND ${CMAKE_COMMAND}
-			-DGEN_EXE=$<TARGET_FILE:${EXECUTABLENAME}>
+			-DGEN_EXE=$<TARGET_FILE:GDataLogFigures>
 			-DWORKDIR=${_workdir}
 			${ARGN}
-			-P ${CMAKE_CURRENT_SOURCE_DIR}/${_driver}
-	)
-	SET_TESTS_PROPERTIES(${_name} PROPERTIES LABELS "dietrich")
-	GEM_TEST_SIZE(${_name} ${_size})
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/${_driver})
 ENDFUNCTION()
 
 # Optional ROOT-validity test: feed the generated macro to the real ROOT interpreter to confirm it is
@@ -173,5 +153,3 @@ IF(GEM_PYTHON3_EXECUTABLE AND GEM_NUMPY_RC EQUAL 0 AND GEM_MATPLOTLIB_RC EQUAL 0
 ELSE()
 	MESSAGE(STATUS "dietrich: render validity test skipped (python3, numpy and/or matplotlib not found)")
 ENDIF()
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/dietrich/ManualTests/${EXECUTABLENAME} )

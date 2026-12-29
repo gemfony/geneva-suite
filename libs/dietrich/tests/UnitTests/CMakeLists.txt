@@ -28,49 +28,7 @@
 ################################################################################
 
 ################################################################################
-# Helper: declare a Dietrich-library Catch2 test executable. Each call
-#
-#     gem_dietrich_test(<exe-name> <size> <source-files...>)
-#
-# creates an executable, links it against ONLY the dietrich + common libraries
-# (dietrich is a leaf peer on top of common; it must not pull in hap / courtier /
-# geneva), plus Boost + Catch2::Catch2WithMain, registers it with CTest under the
-# "dietrich" label plus its size label, installs it, and appends it to the
-# `tests-dietrich-unit` aggregate target.
-#
-# <size> is S, M, L or XL, measured -- see the "Running the test suite" section of
-# INSTALL. It is a required argument on purpose: a new test cannot be added without
-# saying what it costs, because the size is what decides whether a gate runs it.
+GEM_ADD_CATCH2_TEST(GDataLogTests LIBRARY dietrich SIZE S)
+GEM_ADD_CATCH2_TEST(GPlotSinkTests LIBRARY dietrich SIZE S)
 
-SET(_GEM_DIETRICH_TEST_TARGETS "")
-
-FUNCTION(gem_dietrich_test name size)
-	ADD_EXECUTABLE(${name} ${ARGN})
-
-	TARGET_LINK_LIBRARIES(${name}
-		${DIETRICH_LIBNAME} ${COMMON_LIBNAME} ${Boost_LIBRARIES} Catch2::Catch2WithMain)
-
-	ADD_TEST(${name} ${name})
-	SET_TESTS_PROPERTIES(${name} PROPERTIES LABELS "dietrich")
-	GEM_TEST_SIZE(${name} ${size})
-	INSTALL(TARGETS ${name}
-		DESTINATION ${INSTALL_PREFIX_DATA}/tests/dietrich/UnitTests)
-
-	# Append to the parent-scope aggregate list.
-	SET(_GEM_DIETRICH_TEST_TARGETS "${_GEM_DIETRICH_TEST_TARGETS};${name}"
-		PARENT_SCOPE)
-ENDFUNCTION()
-
-################################################################################
-# Test executables.
-
-gem_dietrich_test(GDataLogTests           S  GDataLogTests.cpp)
-gem_dietrich_test(GPlotSinkTests               S  GPlotSinkTests.cpp)
-
-################################################################################
-# Aggregate `tests-dietrich-unit` target builds every Dietrich test exe at once.
-
-ADD_CUSTOM_TARGET( "tests-dietrich-unit"
-	DEPENDS ${_GEM_DIETRICH_TEST_TARGETS}
-	COMMENT "Building the unit tests for the \"dietrich\" library."
-)
+GEM_AGGREGATE_TARGET( "tests-dietrich-unit" )

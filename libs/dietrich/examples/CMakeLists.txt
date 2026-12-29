@@ -34,45 +34,31 @@
 # on common -- never hap / courtier / geneva).
 ################################################################################
 
-SET ( _DIETRICH_EXAMPLES
-	quickstart       # the GDataLog API: one series -> every backend
-	gallery          # one multi-pad canvas: graphs + histograms
-	overlays         # a primary and an overlay series; CURVE vs SCATTER plot modes
-	functions        # formula-driven functions (ROOT-only capability)
-	external_render  # the CSV and NPZ backends for the external renderer
-	markers          # a marker with a label: a curve with its minimum marked
-)
-
-FOREACH ( _ex ${_DIETRICH_EXAMPLES} )
-	ADD_EXECUTABLE ( dietrich_${_ex} ${_ex}.cpp )
-	TARGET_LINK_LIBRARIES ( dietrich_${_ex}
-		${DIETRICH_LIBNAME} ${COMMON_LIBNAME} ${Boost_LIBRARIES} )
-	INSTALL ( TARGETS dietrich_${_ex}
-		DESTINATION ${INSTALL_PREFIX_DATA}/examples/dietrich )
-ENDFOREACH ()
-
-# Each example runs as a test (RunExample.cmake): it must end with status 0 and write every file the
-# examples README names for it, each holding the name of one of its plots. Every run takes well under
-# a second.
-FUNCTION ( DIETRICH_EXAMPLE_TEST _ex _files _label )
-	ADD_TEST (
-		NAME dietrich_${_ex}
+# DIETRICH_EXAMPLE(<name> <files> <text>): the program dietrich_<name> of <name>.cpp and its test
+# (RunExample.cmake): it must end with status 0 and write every file the examples README names for it,
+# each holding <text>, the name of one of its plots. Every run takes well under a second.
+FUNCTION(DIETRICH_EXAMPLE _ex _files _label)
+	GEM_ADD_PROGRAM(dietrich_${_ex} LIBRARY dietrich SOURCES ${_ex}.cpp INSTALL examples/dietrich)
+	GEM_REGISTER_TEST(dietrich_${_ex} LIBRARY dietrich KIND example SIZE S
 		COMMAND ${CMAKE_COMMAND}
 			-DEXE=$<TARGET_FILE:dietrich_${_ex}>
 			-DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}/run/${_ex}
 			-DFILES=${_files}
 			-DLABEL=${_label}
-			-P ${CMAKE_CURRENT_SOURCE_DIR}/RunExample.cmake
-	)
-	SET_TESTS_PROPERTIES ( dietrich_${_ex} PROPERTIES LABELS "dietrich;example" TIMEOUT 120 )
-	GEM_TEST_SIZE ( dietrich_${_ex} S )
-ENDFUNCTION ()
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/RunExample.cmake)
+ENDFUNCTION()
 
-DIETRICH_EXAMPLE_TEST ( quickstart
-	"quickstart.C,quickstart.gp,quickstart.py,quickstart.m,quickstart.csv" "sin(x)" )
-DIETRICH_EXAMPLE_TEST ( gallery "gallery.C,gallery.py,gallery.m" "2-d Gaussian" )
-DIETRICH_EXAMPLE_TEST ( overlays "overlays.C,overlays.gp" "fit: 2 sin(x)" )
-DIETRICH_EXAMPLE_TEST ( functions "functions.C" "cos(x)*sin(y)" )
-DIETRICH_EXAMPLE_TEST ( external_render "exported.csv,exported.npz" "y = x^2" )
-DIETRICH_EXAMPLE_TEST ( markers "markers.C,markers.gp,markers.py,markers.m,markers.csv"
-	"f(x) = (x - 1)^2 + 0.5" )
+# The GDataLog API: one series -> every backend
+DIETRICH_EXAMPLE(quickstart
+	"quickstart.C,quickstart.gp,quickstart.py,quickstart.m,quickstart.csv" "sin(x)")
+# One multi-pad canvas: graphs + histograms
+DIETRICH_EXAMPLE(gallery "gallery.C,gallery.py,gallery.m" "2-d Gaussian")
+# A primary and an overlay series; CURVE vs SCATTER plot modes
+DIETRICH_EXAMPLE(overlays "overlays.C,overlays.gp" "fit: 2 sin(x)")
+# Formula-driven functions (ROOT-only capability)
+DIETRICH_EXAMPLE(functions "functions.C" "cos(x)*sin(y)")
+# The CSV and NPZ backends for the external renderer
+DIETRICH_EXAMPLE(external_render "exported.csv,exported.npz" "y = x^2")
+# A marker with a label: a curve with its minimum marked
+DIETRICH_EXAMPLE(markers "markers.C,markers.gp,markers.py,markers.m,markers.csv"
+	"f(x) = (x - 1)^2 + 0.5")
