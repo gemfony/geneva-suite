@@ -23,6 +23,7 @@
 # the same text or the same truth value (1/ON/TRUE/YES and 0/OFF/FALSE/NO). Neither builds against
 # libc++ (STDLIB / GEM_STDLIB): on Linux the default is the compiler's own library, libstdc++, also
 # with clang; libc++ is used only when a .gcfg asks for it.
+# Configured once more, the tree must keep its cache as it is.
 # Inputs (via -D): SCRIPT (scripts/build.sh), SOURCE_DIR, WORK_DIR (removed and created anew),
 # CXX_COMPILER, BOOST_DIR.
 ################################################################################
@@ -88,3 +89,16 @@ IF(_differ)
 	MESSAGE(FATAL_ERROR "A direct cmake call differs from scripts/genevaConfig.gcfg:\n  ${_differ}")
 ENDIF()
 MESSAGE(STATUS "All ${_n} switches of a direct cmake call have the defaults of scripts/genevaConfig.gcfg")
+
+# Configured once more, the tree keeps its cache
+FILE(READ "${WORK_DIR}/tree/CMakeCache.txt" _first)
+EXECUTE_PROCESS(COMMAND ${CMAKE_COMMAND} "${WORK_DIR}/tree"
+	OUTPUT_FILE "${WORK_DIR}/configure-again.log" ERROR_FILE "${WORK_DIR}/configure-again.log"
+	RESULT_VARIABLE _rc)
+FILE(READ "${WORK_DIR}/tree/CMakeCache.txt" _second)
+IF(NOT _rc EQUAL 0 OR NOT _first STREQUAL _second)
+	FILE(WRITE "${WORK_DIR}/first-cache.txt" "${_first}")
+	MESSAGE(FATAL_ERROR "A repeated configure (status ${_rc}) changes the cache: compare "
+		"${WORK_DIR}/first-cache.txt with ${WORK_DIR}/tree/CMakeCache.txt")
+ENDIF()
+MESSAGE(STATUS "A repeated configure keeps the cache")
