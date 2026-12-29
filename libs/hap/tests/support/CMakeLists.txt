@@ -31,4 +31,4 @@
 # Test code, header only: neither installed nor exported. It links hap's own closure only.
 ADD_LIBRARY ( hap-test-support INTERFACE )
 TARGET_INCLUDE_DIRECTORIES ( hap-test-support INTERFACE ${CMAKE_CURRENT_SOURCE_DIR} )
-TARGET_LINK_LIBRARIES ( hap-test-support INTERFACE ${HAP_LIBNAME} ${COMMON_LIBNAME} )
+TARGET_LINK_LIBRARIES ( hap-test-support INTERFACE ${HAP_LIBNAME} )

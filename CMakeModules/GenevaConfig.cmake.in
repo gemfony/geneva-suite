@@ -33,13 +33,8 @@
 # the Boost dependency that Geneva exposes through its public interface and then
 # pulls in the exported imported targets:
 #
-#   Geneva::common      - utilities (logging, threads, serialization helpers)
-#   Geneva::dietrich    - plotting library (ROOT / gnuplot / matplotlib / data)
-#   Geneva::hap         - random number generation
-#   Geneva::courtier    - consumer-based parallelization framework
-#   Geneva::geneva      - core optimization library (links the others above)
-#
-# Linking Geneva::geneva transitively brings in the other four targets, the
+@GEM_EXPORTED_DESCRIPTIONS@#
+# Linking Geneva::geneva transitively brings in those of the layers beneath it, the
 # Geneva include directory, the required Boost components and the C++23
 # requirement. An installation built with the MPI consumer also has
 #
@@ -50,7 +45,11 @@
 # and Geneva's MPI module, libgemfony-geneva-mpi, which libgemfony-geneva loads
 # at run time; it is not a target, as no program links it.
 #
-# None of the five targets above needs MPI.
+# None of the libraries above but Geneva::courtier-mpi needs MPI.
+#
+# The program Geneva::geneva-optimize runs a module, for example in a test of the project:
+#
+#   add_test(NAME MyModule COMMAND Geneva::geneva-optimize --individual $<TARGET_FILE:MyModule>)
 #
 ################################################################################
 
@@ -105,14 +104,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/GemConfigMaterialization.cmake")
 # takes the commit, is installed next to it).
 include("${CMAKE_CURRENT_LIST_DIR}/GemProgramStamp.cmake")
 
-# GENEVA_LIBRARIES: all imported targets, for a project that links by
-# variable.
-set(GENEVA_LIBRARIES
-    Geneva::geneva
-    Geneva::courtier
-    Geneva::hap
-    Geneva::dietrich
-    Geneva::common
-)
+# GENEVA_LIBRARIES: the imported targets of all libraries, for a project that links by variable.
+set(GENEVA_LIBRARIES @GEM_EXPORTED_LIBRARIES@)
 
 check_required_components(Geneva)

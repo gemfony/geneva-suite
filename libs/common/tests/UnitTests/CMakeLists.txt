@@ -101,6 +101,8 @@ ENDIF()
 
 # A real module for GModuleLoaderTests, built with the recipe of a genuine one (it links no
 # library of the collection). Its path reaches the test as a compile definition.
+# The modules of this directory see common's headers, not geneva's.
+SET(_GENEVA_INDIVIDUAL_TARGET ${COMMON_LIBNAME})
 _geneva_add_individual_module(GTwoContributionsModule modules/GTwoContributionsModule.cpp)
 ADD_DEPENDENCIES(GModuleLoaderTests GTwoContributionsModule)
 # Modules with one defect of the manifest each (modules/GBrokenManifestModule.cpp, built once per

@@ -30,20 +30,15 @@
 # The out-of-tree probe (MpiModuleProbe/), built and run in the normal build with what a program
 # outside the tree gets and nothing else: the usage requirements of the targets it links, the same
 # ones its own CMakeLists.txt names as Geneva::courtier-mpi and Geneva::geneva.
-# The collection's own directory-level settings are taken away first: its compile definitions
-# (which no exported target carries) and its include
-# directories (Boost's and MPI's, which a program outside gets only through the targets). A header
-# that compiles only with one of them breaks this build, as it would break a user's. The probe
+# The collection's own compile definitions, which no exported target carries, are taken away first: a
+# header that compiles only with one of them breaks this build, as it would break a user's. The probe
 # itself is configured standalone against an installation by the release harness and the container
 # image build; this directory is added only when the MPI consumer is built.
 
 SET_PROPERTY ( DIRECTORY PROPERTY COMPILE_DEFINITIONS "" )
-SET_PROPERTY ( DIRECTORY PROPERTY INCLUDE_DIRECTORIES "" )
 
-# Plain CMake: GEM_ADD_PROGRAM would link more than a program outside the tree names
-ADD_EXECUTABLE ( GenevaMpiModuleProbe MpiModuleProbe/GenevaMpiModuleProbe.cpp )
-TARGET_LINK_LIBRARIES ( GenevaMpiModuleProbe
-	PRIVATE ${COURTIER_MPI_LIBNAME} ${GENEVA_LIBNAME} )
+GEM_ADD_PROGRAM(GenevaMpiModuleProbe LIBRARY geneva SOURCES MpiModuleProbe/GenevaMpiModuleProbe.cpp
+	LIBRARIES ${COURTIER_MPI_LIBNAME})
 ADD_DEPENDENCIES ( GenevaMpiModuleProbe ${GENEVA_MPI_LIBNAME} ) # loaded at run time, not linked
 
 # The probe loads the "mpi" consumer from the module next to libgemfony-geneva and exits with 0 if

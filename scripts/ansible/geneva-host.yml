@@ -89,7 +89,7 @@
     # cmake: Ubuntu 26.10 has 4.3, Geneva needs 4.0 or later (INSTALL)
     - name: Install the compilers and tools
       ansible.builtin.apt:
-        name: [ca-certificates, curl, git, make, cmake, g++, clang, catch2, rsync]
+        name: [ca-certificates, curl, git, make, cmake, g++, clang, catch2, pkgconf, rsync]
         install_recommends: false
         update_cache: true
 

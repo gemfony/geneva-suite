@@ -16,7 +16,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # Driver of the test TestsCarryOwner: every registered test of the build tree carries the label of
-# its owner -- the library it belongs to (weft, common, hap, dietrich, courtier, geneva) or, for a
+# its owner -- the library it belongs to (the table in GemLibraries.cmake) or, for a
 # test of the tree as a whole, conventions, install or harness (INSTALL, "Running the test suite").
 # The registrations are read from ctest --show-only=json-v1.
 # Inputs (via -D): CTEST (the ctest program), BUILD_DIR (the build tree).
@@ -28,7 +28,8 @@ FOREACH(_var CTEST BUILD_DIR)
 	ENDIF()
 ENDFOREACH()
 
-SET(_owners weft common hap dietrich courtier geneva conventions install harness)
+INCLUDE("${CMAKE_CURRENT_LIST_DIR}/GemLibraries.cmake")
+SET(_owners ${GEM_LIBRARIES} conventions install harness)
 LIST(JOIN _owners "|" _owner_regex)
 
 EXECUTE_PROCESS(COMMAND ${CTEST} --show-only=json-v1 WORKING_DIRECTORY ${BUILD_DIR}

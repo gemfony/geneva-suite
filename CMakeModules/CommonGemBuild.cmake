@@ -101,29 +101,21 @@ SET (
 		program_options
 )
 
-# Search for the required libraries
+# Search for the required libraries. Boost.Process is no part of GEM_BOOST_LIBS, which the installed
+# package asks for: only common uses it, privately (runExternalCommand).
 MESSAGE("Searching for Boost...\n")
 FIND_PACKAGE(
 		Boost
 		${GEM_MIN_BOOST_VERSION} REQUIRED
-		COMPONENTS ${GEM_BOOST_LIBS}
+		COMPONENTS ${GEM_BOOST_LIBS} process
 )
 MESSAGE("")
-
-# Boost.Process, which only common uses, privately (runExternalCommand). It is found apart from
-# GEM_BOOST_LIBS, as Boost's own BoostConfig.cmake finds a component, so that Boost_LIBRARIES --
-# which Geneva's programs link -- does not carry it and its dependencies (container, context,
-# date_time, exception); an installed Geneva's users need no Boost.Process package.
-GET_FILENAME_COMPONENT(_GEM_BOOST_CMAKEDIR "${Boost_DIR}" DIRECTORY)
-FIND_PACKAGE(boost_process ${Boost_VERSION} EXACT CONFIG REQUIRED HINTS "${_GEM_BOOST_CMAKEDIR}")
 
 IF (GEM_BUILD_TESTS)
 	MESSAGE("Searching for Catch2...\n")
 	FIND_PACKAGE(Catch2 3 REQUIRED)
 	MESSAGE("")
 ENDIF()
-
-INCLUDE_DIRECTORIES(${Boost_INCLUDE_DIRS})
 
 # The MQTT transport (GEM_BUILD_WITH_MQTT_CONSUMER: on|off, declared in the top-level
 # CMakeLists.txt) needs Boost.MQTT5, part of Boost since 1.88 and so of every Boost Geneva accepts. Resolved here into
@@ -150,13 +142,9 @@ ENDIF()
 # into GEM_MPI_CONSUMER_ENABLED.
 
 ################################################################################
-# The names of the Geneva libraries
-
-SET ( WEFT_LIBNAME              "gemfony-weft" )
-SET ( COMMON_LIBNAME            "gemfony-common" )
-SET ( DIETRICH_LIBNAME          "gemfony-dietrich" )
-SET ( HAP_LIBNAME               "gemfony-hap" )
-SET ( COURTIER_LIBNAME          "gemfony-courtier" )
+# The names of the Geneva libraries: the six of the collection, their layers and their link order
+# come from the table in GemLibraries.cmake
+INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemLibraries.cmake)
 # Courtier's MPI library: built only with the MPI consumer; holds the process's one MPI
 # environment (libs/courtier/src/mpi). Nothing that does not use MPI links it.
 SET ( COURTIER_MPI_LIBNAME      "gemfony-courtier-mpi" )
@@ -165,31 +153,11 @@ SET ( COURTIER_MPI_LIBNAME      "gemfony-courtier-mpi" )
 # time; when disabled, no CUDA code is compiled into courtier. There is no separate CUDA library. The
 # MPI consumer, by contrast, lives in a module of its own (GENEVA_MPI_LIBNAME below), because MPI is
 # a library not every machine has.
-SET ( GENEVA_LIBNAME            "gemfony-geneva" )
 # Geneva's MPI module: built only with the MPI consumer, and loaded at run time (libs/geneva/src)
 SET ( GENEVA_MPI_LIBNAME        "gemfony-geneva-mpi" )
 # The sample individuals live in Gem::Geneva::Individuals under geneva/{include,src}/individuals/ and are
 # packaged next to it (object libraries and loadable modules, libs/geneva/src/CMakeLists.txt),
 # not compiled into gemfony-geneva. There is no separate individuals library.
-
-# The order of the entries is important, as it translates to the linking
-# order in TARGET_LINK_LIBRARIES() later: every library comes before the ones it
-# builds on. geneva builds on courtier, hap and dietrich, three peers that each
-# build on common and so on weft; common builds on weft (the standalone
-# serialization engine, the deepest layer), so weft links LAST, after common.
-SET (
-		GEM_LIBNAMES
-		${GENEVA_LIBNAME}
-		${COURTIER_LIBNAME}
-		${HAP_LIBNAME}
-		${DIETRICH_LIBNAME}
-		${COMMON_LIBNAME}
-		${WEFT_LIBNAME}
-)
-
-# This variable contains the library names.
-# The function TARGET_LINK_LIBRARIES() can use either variant.
-SET ( GENEVA_LIBRARIES ${GEM_LIBNAMES} )
 
 ################################################################################
 # Set the installation locations. Programs for users (libs/geneva/apps) go to
@@ -350,6 +318,10 @@ INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemTestSize.cmake)
 # A program of the tree and its test, each in one call (GEM_ADD_PROGRAM, GEM_REGISTER_TEST,
 # GEM_ADD_CATCH2_TEST). In-tree only, like the size labels.
 INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemPrograms.cmake)
+
+###############################################################################
+# The pkg-config files of the installation (GEM_INSTALL_PKGCONFIG_FILES)
+INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemPkgConfig.cmake)
 
 ###############################################################################
 # The registration of a test that starts MPI jobs (GEM_ADD_MPI_TEST): a directory of its own

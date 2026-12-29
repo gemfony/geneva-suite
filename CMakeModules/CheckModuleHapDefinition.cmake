@@ -48,6 +48,12 @@ IF(NOT _rc EQUAL 0)
 	MESSAGE(FATAL_ERROR "The configure with HAP_RANDOM_SOURCE=local failed (${_rc}): ${WORK_DIR}/configure.log")
 ENDIF()
 
+# This configure switches the MPI consumer off: no MPI is looked for then
+FILE(STRINGS "${WORK_DIR}/tree/CMakeCache.txt" _mpi REGEX "^MPI_")
+IF(_mpi)
+	MESSAGE(FATAL_ERROR "GEM_BUILD_WITH_MPI_CONSUMER=OFF, but the configure looked for MPI:\n${_mpi}")
+ENDIF()
+
 # The Makefile generator writes one "command" line per translation unit; it names the object file
 # below CMakeFiles/<target>.dir/ and ends with "-c <source>".
 FILE(STRINGS "${WORK_DIR}/tree/compile_commands.json" _commands REGEX "\"command\":")
@@ -76,5 +82,10 @@ IF(_missing)
 	LIST(REMOVE_DUPLICATES _missing)
 	LIST(JOIN _missing ", " _missing)
 	MESSAGE(FATAL_ERROR "Compiled without hap's definition HAP_DEFAULT_SOURCE_LOCAL: ${_missing}")
+ENDIF()
+# The pkg-config file hands it to a program built without CMake
+FILE(READ "${WORK_DIR}/tree/pkgconfig/gemfony-hap.pc" _pc)
+IF(NOT _pc MATCHES "\nCflags: [^\n]*-DHAP_DEFAULT_SOURCE_LOCAL=1")
+	MESSAGE(FATAL_ERROR "gemfony-hap.pc lacks hap's definition HAP_DEFAULT_SOURCE_LOCAL:\n${_pc}")
 ENDIF()
 MESSAGE(STATUS "All ${_checked} translation units below libs/geneva/ carry hap's definition")

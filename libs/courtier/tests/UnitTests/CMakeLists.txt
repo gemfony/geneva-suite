@@ -360,7 +360,7 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 	# The exercisers build the MPI consumer and its client directly, so they -- and only they -- link
 	# courtier's MPI library and MPI.
 	GEM_ADD_PROGRAM(GCourtierMpiExerciser LIBRARY courtier
-		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX
+		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME}
 		INSTALL tests/courtier/UnitTests)
 
 	# Helper: one entry of the exerciser
@@ -435,7 +435,7 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 	# The binding of the MPI transport's calls to MPI (GMPICalls, courtier's MPI library) on two ranks:
 	# messages of three tags and lengths arrive in order, every send completes, a send is given up.
 	GEM_ADD_PROGRAM(GCourtierMpiCallsExerciser LIBRARY courtier
-		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX
+		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME}
 		INSTALL tests/courtier/UnitTests)
 	GEM_ADD_MPI_TEST(NAME GCourtierMpiCallsTest LIBRARY courtier SIZE M TIMEOUT 60
 		PROPERTIES PROCESSORS 2
@@ -455,7 +455,7 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 	# other ranks), and an exception out of a thread other than main's. A std::terminate() with no
 	# exception in flight, an internal fault, ends the job with the line and an abort instead.
 	GEM_ADD_PROGRAM(GCourtierMpiFatalEndExerciser LIBRARY courtier
-		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX
+		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME}
 		INSTALL tests/courtier/UnitTests)
 	SET(_dir ${CMAKE_CURRENT_BINARY_DIR}/fatal-end)
 	FILE(MAKE_DIRECTORY ${_dir})
@@ -518,7 +518,7 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 	# ends without a close of its role (the end of the listener's work, a session that cannot be
 	# made). A client that is not told waits for ever: the time limit ends the entry then.
 	GEM_ADD_PROGRAM(GCourtierMpiPeerExerciser LIBRARY courtier
-		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX
+		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME}
 		INSTALL tests/courtier/UnitTests)
 	FOREACH(scenario end-of-work session-fails)
 		GEM_ADD_MPI_TEST(NAME GCourtierMpiPeer_${scenario} LIBRARY courtier SIZE M TIMEOUT 60
@@ -531,7 +531,7 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 	# Large-payload variant: each work item far exceeds 20 KB, so this covers the
 	# dynamically-sized (MPI_Iprobe + MPI_Get_count) receive path.
 	GEM_ADD_PROGRAM(GCourtierMpiLargePayloadExerciser LIBRARY courtier
-		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX
+		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME}
 		INSTALL tests/courtier/UnitTests)
 	GEM_ADD_MPI_TEST(NAME GCourtierMpiLargePayloadTest LIBRARY courtier SIZE M TIMEOUT 120
 		PROPERTIES PROCESSORS 3
@@ -539,12 +539,12 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 			${MPIEXEC_PREFLAGS} $<TARGET_FILE:GCourtierMpiLargePayloadExerciser> ${MPIEXEC_POSTFLAGS})
 
 	# The MPI cascade (courtier/mpi/GMPICascade.hpp) under mpirun, with real MPI. The program links
-	# courtier's MPI library and MPI only -- nothing of Geneva (GCourtierMpiCascadeTestNoGeneva, in
-	# ../CMakeLists.txt) -- and exports its symbols, so that its watch of MPI calls
-	# (GMPICallWatch.cpp) also sees the calls made inside courtier's MPI library.
+	# courtier's MPI library and MPI, nothing of Geneva (CourtierProgramsLinkOnlyCourtier),
+	# and exports its symbols, so that its watch of MPI calls (GMPICallWatch.cpp) also sees the calls
+	# made inside courtier's MPI library.
 	GEM_ADD_PROGRAM(GCourtierMpiCascadeTest LIBRARY courtier
 		SOURCES GCourtierMpiCascadeTest.cpp GMPICallWatch.cpp
-		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX
+		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME}
 		INSTALL tests/courtier/UnitTests EXPORTS)
 
 	# Helper: an entry that runs one scenario of GCourtierMpiCascadeTest and judges how the job ends

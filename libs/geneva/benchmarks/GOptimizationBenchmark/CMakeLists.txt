@@ -37,7 +37,8 @@
 # These are the benchmark's own values, overlaid onto its own materialized configuration. Nothing about
 # the library defaults changes -- a fixed 1000-iteration budget with no stall halt is right here and
 # wrong nearly everywhere else (Inv 22).
-GEM_ADD_PROGRAM(GOptimizationBenchmark LIBRARY geneva INDIVIDUALS GFunctionIndividual
+GEM_ADD_PROGRAM(GOptimizationBenchmark LIBRARY geneva
+	SOURCES GOptimizationBenchmark.cpp GOptimizationBenchmarkConfig.hpp INDIVIDUALS GFunctionIndividual
 	INSTALL benchmarks/geneva/PerformanceTests/GOptimizationBenchmark CONFIGS)
 
 # The measurement itself -- nine dimensions from 2 to 512, ten runs each, 1000 iterations per run, about

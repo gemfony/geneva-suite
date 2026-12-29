@@ -59,7 +59,6 @@
 # "geneva-all" aggregate is picked up by gemfony-build-all at top level.
 ################################################################################
 
-ADD_SUBDIRECTORY ( include/geneva )
 ADD_SUBDIRECTORY ( src )
 
 # The programs installed into bin/ (geneva-optimize)
@@ -119,8 +118,5 @@ ENDIF ()
 # folded INTO gemfony-courtier when GEM_BUILD_WITH_CUDA_BACKEND is ON; there is no separate GPU
 # library. The CUDA backend is exercised by the GPU examples (05-gpu, with the Mona-Lisa problem)
 # and the GPU optimisation benchmark, all built only when the CUDA backend is.
-
-# Per-library Doxygen target (doc-geneva).
-ADD_SUBDIRECTORY ( doc )
 
 GEM_AGGREGATE_TARGET( "geneva-all" )

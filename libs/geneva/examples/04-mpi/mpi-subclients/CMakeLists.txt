@@ -31,7 +31,7 @@
 # to compile where an MPI header was included (directly, or through GParaboloidGroup.hpp), also
 # where mpi.h is on the compiler's own search path.
 ADD_LIBRARY(GMPISubClientsIndividual OBJECT GParaboloidGroupIndividual.cpp)
-TARGET_LINK_LIBRARIES(GMPISubClientsIndividual PRIVATE ${GENEVA_LIBRARIES})
+TARGET_LINK_LIBRARIES(GMPISubClientsIndividual PRIVATE ${GENEVA_LIBNAME})
 
 # The cascade lives in courtier's MPI library. The MPI consumer of the submitter and of the leads is
 # Geneva's MPI module, which libgemfony-geneva loads at run time from its own directory: it is built
@@ -39,7 +39,7 @@ TARGET_LINK_LIBRARIES(GMPISubClientsIndividual PRIVATE ${GENEVA_LIBRARIES})
 # config/config-overrides.json: a small population, so that a run is short (Inv 22)
 GEM_ADD_PROGRAM(GMPISubClients LIBRARY geneva
 	SOURCES GMPISubClients.cpp GParaboloidGroup.cpp $<TARGET_OBJECTS:GMPISubClientsIndividual>
-	LIBRARIES ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX INSTALL examples/GMPISubClients CONFIGS)
+	LIBRARIES ${COURTIER_MPI_LIBNAME} INSTALL examples/GMPISubClients CONFIGS)
 
 # The test's EA: the population of config-overrides.json, one iteration
 SET ( _test_ea ${CMAKE_CURRENT_BINARY_DIR}/test-settings/ea-1-iteration.json )

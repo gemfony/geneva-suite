@@ -68,43 +68,16 @@ ADD_CUSTOM_TARGET ( gem-commit
 )
 
 
-set_source_files_properties(
-    ${COMMONSOURCES}
-    PROPERTIES
-    LANGUAGE CXX
-)
-
-ADD_LIBRARY ( ${COMMON_LIBNAME} SHARED ${COMMONSOURCES} )
+GEM_ADD_LIBRARY(common SOURCES ${COMMONSOURCES})
 ADD_DEPENDENCIES ( ${COMMON_LIBNAME} gem-commit )
 
-SET_TARGET_PROPERTIES(
-    ${COMMON_LIBNAME}
-    PROPERTIES
-    VERSION ${GEM_VERSION}
-	EXPORT_NAME common
-)
-
-# Publish the include directory through the target so that both the in-tree
-# build and downstream consumers (via the exported Geneva::common target) pick
-# up the Geneva headers. PUBLIC so the requirement propagates to dependents.
-TARGET_INCLUDE_DIRECTORIES(
-    ${COMMON_LIBNAME}
-    PUBLIC
-    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/libs/common/include>
-    $<BUILD_INTERFACE:${GEM_COMMON_GENERATED_INCLUDES}>
-    $<INSTALL_INTERFACE:${INSTALL_PREFIX_INCLUDES}>
-)
+# In the build tree the generated headers lie in a directory of their own
+TARGET_SOURCES(${COMMON_LIBNAME} PUBLIC FILE_SET HEADERS BASE_DIRS ${GEM_COMMON_GENERATED_INCLUDES}
+	FILES ${GEM_COMMON_GENERATED_INCLUDES}/common/GGlobalDefines.hpp)
 
 # Propagate the Boost dependencies that appear in the public headers
-# (json/program_options; asio, header-only, in GThreadPoolAsio.hpp). The C++ standard is
-# selected centrally in CMakeModules/CommonGemBuild.cmake.
-TARGET_LINK_LIBRARIES(
-    ${COMMON_LIBNAME}
-    PUBLIC
-    ${WEFT_LIBNAME}
-    Boost::json
-    Boost::program_options
-)
+# (json/program_options; asio, header-only, in GThreadPoolAsio.hpp).
+TARGET_LINK_LIBRARIES(${COMMON_LIBNAME} PUBLIC Boost::json Boost::program_options)
 
 # runExternalCommand starts programs through Boost.Process v2. PRIVATE: no public header names it,
 # so programs that link common do not get Boost.Process's own dependencies (container, context,
@@ -140,5 +113,3 @@ IF(GEM_STDLIB_IS_LIBCXX AND CMAKE_EXE_EXPORTS_CXX_FLAG)
 	TARGET_LINK_OPTIONS(${COMMON_LIBNAME} INTERFACE
 		"$<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:${CMAKE_EXE_EXPORTS_CXX_FLAG}>")
 ENDIF()
-
-INSTALL ( TARGETS ${COMMON_LIBNAME} EXPORT GenevaTargets DESTINATION ${INSTALL_PREFIX_LIBS} )

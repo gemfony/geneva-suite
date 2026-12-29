@@ -30,8 +30,8 @@ Generated HTML / XML / tag files land in the **build tree**:
 
 ## What lives here
 
-- `CMakeLists.txt`  -- registers the `doc-weft` target
-- `README.md`       -- this file
+- `README.md` -- this file (the target `doc-weft` is declared by `GEM_ADD_LIBRARY`,
+  `CMakeModules/GemLibraries.cmake`)
 
 ## Settings notes
 

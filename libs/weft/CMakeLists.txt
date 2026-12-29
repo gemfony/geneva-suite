@@ -55,7 +55,6 @@
 # picked up by gemfony-build-all at top level.
 ################################################################################
 
-ADD_SUBDIRECTORY ( include/weft )
 ADD_SUBDIRECTORY ( src )
 
 IF ( GEM_BUILD_TESTS )
@@ -66,7 +65,10 @@ IF ( GEM_BUILD_EXAMPLES )
 	ADD_SUBDIRECTORY ( examples )
 ENDIF ()
 
-# Per-library Doxygen target (doc-weft).
-ADD_SUBDIRECTORY ( doc )
+# weft, its programs and the libraries they are built with link of the collection only weft and what it
+# builds on.
+IF ( GEM_BUILD_TESTS )
+	gem_check_link_closure ( WeftProgramsLinkOnlyWeft LIBRARY weft DIRECTORIES src tests examples )
+ENDIF ()
 
 GEM_AGGREGATE_TARGET( "weft-all" )

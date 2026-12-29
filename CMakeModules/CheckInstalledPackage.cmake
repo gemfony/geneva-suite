@@ -54,6 +54,11 @@
 #     geneva-optimize. A program linked by hand with -L, -l and
 #     -Wl,-rpath is run as well. INSTALL ("Finding the libraries at run time on
 #     Linux") states what these runs show; all of them run without LD_LIBRARY_PATH;
+#  3d. the pkg-config files name this installation, its layers and a version that orders a beta
+#     before its release; the Makefile that INSTALL shows ("Consuming Geneva from your own project")
+#     builds the example GQuickStart with nothing but them, and weft's example quickstart with
+#     gemfony-weft in place of gemfony-geneva, and both run. Without pkg-config or make this lane is
+#     left out, and a line "SKIPPED lane pkg-config: ..." of the output says so;
 #  3c. geneva-optimize lies in <prefix>/<CMAKE_INSTALL_BINDIR>, the individual modules shipped
 #     with Geneva in lib/, and the program runs the shipped GFunctionIndividual, named by its plain
 #     name, for two iterations;
@@ -78,7 +83,7 @@
 # CUDA), with headers, libraries, documentation and data in four directories of their own beside
 # CMAKE_INSTALL_PREFIX (which then holds bin/ only). That build is built and installed, not moved
 # (such an installation names its absolute directories, INSTALL says so), and the lanes ldd,
-# project template, programs and handlinked run against it; the config package is found through
+# project template, programs, handlinked and pkg-config run against it; the config package is found through
 # Geneva_DIR.
 #
 # The ldd check and steps 3 to 5 do not depend on each other. Each runs as a "lane": this script
@@ -105,6 +110,7 @@
 #   WITH_CUDA_BACKEND TRUE if the build has the CUDA backend
 #   HAP_DEFINE       hap's public compile definition (empty for the default source)
 #   GIT              the git executable (may be empty: the project template is then not stamped)
+#   PKG_CONFIG       the pkg-config executable (may be empty: the lane pkg-config is then left out)
 #   JOBS             parallel build jobs for each probe
 #   BINDIR           CMAKE_INSTALL_BINDIR of the build: where the programs are installed
 #   LAYOUT           "relative" (the default) or "absolute", see above
@@ -125,16 +131,16 @@ ELSEIF(NOT LAYOUT MATCHES "^(relative|absolute)$")
 ENDIF()
 
 # Where the lanes find the installation under ROOT: the prefix (bin/), the headers, the libraries
-# (with the config package) and the data.
+# (with the config package) and the data. The names hold a blank, as a user's directory may.
 MACRO(gip_layout_dirs)
 	IF(LAYOUT STREQUAL "absolute")
-		SET(GIP_PREFIX "${ROOT}/prefix")
-		SET(GIP_INCDIR "${ROOT}/headers")
-		SET(GIP_LIBDIR "${ROOT}/libraries")
-		SET(GIP_DOCDIR "${ROOT}/documentation")
-		SET(GIP_DATADIR "${ROOT}/data")
+		SET(GIP_PREFIX "${ROOT}/the prefix")
+		SET(GIP_INCDIR "${ROOT}/the headers")
+		SET(GIP_LIBDIR "${ROOT}/the libraries")
+		SET(GIP_DOCDIR "${ROOT}/the documentation")
+		SET(GIP_DATADIR "${ROOT}/the data")
 	ELSE()
-		SET(GIP_PREFIX "${ROOT}/moved")
+		SET(GIP_PREFIX "${ROOT}/moved here")
 		SET(GIP_INCDIR "${GIP_PREFIX}/include")
 		SET(GIP_LIBDIR "${GIP_PREFIX}/lib")
 		SET(GIP_DOCDIR "${GIP_PREFIX}")
@@ -340,8 +346,20 @@ FUNCTION(gip_lane_project_template)
 	# (common/testing/GStandardTests.hpp): it shows that the harness serves a project outside the tree.
 	gip_run("build the project template's unit test" "${ROOT}/project-template-test-build.log"
 		"${CMAKE_COMMAND}" --build "${ROOT}/project-template" -j ${JOBS} --target GStarterIndividualUnitTests)
-	gip_run("run the project template's unit test without LD_LIBRARY_PATH" "${ROOT}/project-template-test-run.log"
-		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH "${ROOT}/project-template/GStarterIndividualUnitTests")
+	# Its ctest runs that program and, through the imported target Geneva::geneva-optimize, its module
+	# (two iterations, by the configuration file the build wrote)
+	FILE(WRITE "${ROOT}/project-template/config/GEvolutionaryAlgorithm.json"
+		"{ \"max_iterations\": { \"value\": 2 } }\n")
+	GET_FILENAME_COMPONENT(_ctest "${CMAKE_COMMAND}" DIRECTORY)
+	gip_run("run the project template's tests without LD_LIBRARY_PATH" "${ROOT}/project-template-test-run.log"
+		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH "${_ctest}/ctest" --verbose
+		--test-dir "${ROOT}/project-template" --no-tests=error)
+	FILE(READ "${ROOT}/project-template-test-run.log" _out)
+	IF(NOT _out MATCHES "Test command: [^\n]*/${BINDIR}/geneva-optimize"
+			OR NOT _out MATCHES "tests passed.* out of 2")
+		MESSAGE(FATAL_ERROR "The project template's ctest did not run its unit test and its module with the "
+			"installed geneva-optimize:\n${_out}")
+	ENDIF()
 	# GStarter carries the commit of the project template's tree: its stamp sets it, and the stamp's
 	# object is linked into it. (The id is not looked for in the programs themselves: an
 	# optimizing compiler may build the string from immediate values instead of keeping it whole.)
@@ -423,6 +441,88 @@ FUNCTION(gip_lane_handlinked)
 		"-L${GIP_LIBDIR}" -lgemfony-common "-Wl,-rpath,${GIP_LIBDIR}")
 	gip_run("run it without LD_LIBRARY_PATH" "${ROOT}/handlinked-run.log"
 		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH "${ROOT}/handlinked/main")
+ENDFUNCTION()
+
+# 3d. The pkg-config files, and programs built by a Makefile with nothing but them.
+FUNCTION(gip_lane_pkg_config)
+	INCLUDE("${SOURCE_DIR}/CMakeModules/GemLibraries.cmake")
+	SET(ENV{PKG_CONFIG_PATH} "${GIP_LIBDIR}/pkgconfig")
+	SET(_log "${ROOT}/pkg-config.log")
+	# Sets <out> to what pkg-config answers
+	FUNCTION(gip_ask _out)
+		LIST(JOIN ARGN " " _question)
+		gip_run("pkg-config ${_question}" "${_log}" "${PKG_CONFIG}" --print-errors ${ARGN})
+		FILE(READ "${_log}" _answer)
+		STRING(STRIP "${_answer}" _answer)
+		SET(${_out} "${_answer}" PARENT_SCOPE)
+	ENDFUNCTION()
+	FOREACH(_lib IN LISTS GEM_LIBRARIES)
+		gip_ask(_ --validate gemfony-${_lib})
+		FOREACH(_dir libdir includedir)
+			gip_ask(_${_dir} --variable=${_dir} gemfony-${_lib})
+			STRING(REPLACE "\\ " " " _${_dir} "${_${_dir}}")
+			FILE(REAL_PATH "${_${_dir}}" _${_dir})
+		ENDFOREACH()
+		FILE(REAL_PATH "${GIP_LIBDIR}" _want_libdir)
+		FILE(REAL_PATH "${GIP_INCDIR}" _want_includedir)
+		IF(NOT _libdir STREQUAL _want_libdir OR NOT _includedir STREQUAL _want_includedir)
+			MESSAGE(FATAL_ERROR "gemfony-${_lib}.pc names the directories ${_libdir} and ${_includedir}, "
+				"the installation has ${_want_libdir} and ${_want_includedir}")
+		ENDIF()
+		# The library and what it builds on, no more and no less
+		gip_ask(_links --libs-only-l gemfony-${_lib})
+		STRING(REGEX MATCHALL "gemfony-[a-z-]+" _links "${_links}")
+		LIST(TRANSFORM GEM_CLOSURE_${_lib} PREPEND "gemfony-" OUTPUT_VARIABLE _want)
+		LIST(SORT _links)
+		LIST(SORT _want)
+		IF(NOT _links STREQUAL _want)
+			MESSAGE(FATAL_ERROR "gemfony-${_lib}.pc links \"${_links}\" of the collection, not \"${_want}\"")
+		ENDIF()
+	ENDFOREACH()
+	# What Geneva::common gives programs only, in a build against libc++, is on the link line
+	FILE(READ "${GIP_LIBDIR}/cmake/Geneva/GenevaTargets.cmake" _targets)
+	IF(_targets MATCHES "TARGET_PROPERTY:TYPE>,EXECUTABLE>:([^>]+)>")
+		SET(_flag "${CMAKE_MATCH_1}")
+		gip_ask(_libs --libs gemfony-common)
+		STRING(FIND "${_libs}" "${_flag}" _at)
+		IF(_at EQUAL -1)
+			MESSAGE(FATAL_ERROR "gemfony-common.pc does not name ${_flag}, which Geneva::common gives a program")
+		ENDIF()
+	ENDIF()
+	# A beta (2.0.0~beta3) comes before its release, a release satisfies its own number
+	gip_ask(_version --modversion gemfony-geneva)
+	STRING(REGEX MATCH "^[0-9.]+" _release "${_version}")
+	EXECUTE_PROCESS(COMMAND "${PKG_CONFIG}" --atleast-version=${_release} gemfony-geneva RESULT_VARIABLE _older)
+	IF(_version STREQUAL _release AND _older OR NOT _version STREQUAL _release AND NOT _older)
+		MESSAGE(FATAL_ERROR "pkg-config orders version ${_version} wrongly against ${_release}")
+	ENDIF()
+
+	# The Makefile of INSTALL: the indented block that begins with the variable comma
+	FILE(READ "${SOURCE_DIR}/INSTALL" _install)
+	STRING(REGEX MATCH "\n  comma := ,\n((  [^\n]*)?\n)+" _makefile "${_install}")
+	STRING(REPLACE "\n  " "\n" _makefile "${_makefile}")
+	IF(NOT _makefile MATCHES "GQuickStart: GQuickStart.cpp")
+		MESSAGE(FATAL_ERROR "INSTALL shows no Makefile that builds GQuickStart:\n${_makefile}")
+	ENDIF()
+	SET(_dir "${ROOT}/pkg-config")
+	FILE(COPY "${SOURCE_DIR}/libs/geneva/examples/01-getting-started/quickstart/GQuickStart.cpp"
+		DESTINATION "${_dir}/geneva")
+	FILE(COPY "${SOURCE_DIR}/libs/weft/examples/quickstart.cpp" DESTINATION "${_dir}/weft")
+	FILE(WRITE "${_dir}/geneva/Makefile" "${_makefile}")
+	STRING(REPLACE "gemfony-geneva" "gemfony-weft" _makefile "${_makefile}")
+	STRING(REPLACE "GQuickStart" "quickstart" _makefile "${_makefile}")
+	FILE(WRITE "${_dir}/weft/Makefile" "${_makefile}")
+	FOREACH(_program geneva/GQuickStart weft/quickstart)
+		GET_FILENAME_COMPONENT(_lib "${_program}" DIRECTORY)
+		gip_run("build ${_program} with INSTALL's Makefile" "${ROOT}/pkg-config-${_lib}-build.log"
+			"${MAKE}" -C "${_dir}/${_lib}" "CXX=${CXX_LAUNCHER} ${CXX_COMPILER}")
+		# (Up to three attempts: the search of GQuickStart is stochastic.)
+		gip_run("run ${_program} without LD_LIBRARY_PATH" "${ROOT}/pkg-config-${_lib}-run.log"
+			"${CMAKE_COMMAND}" -E chdir "${_dir}/${_lib}"
+			"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH
+			"${CMAKE_COMMAND}" "-DPROGRAM=${_dir}/${_program}" -DATTEMPTS=3
+			-P "${SOURCE_DIR}/CMakeModules/GemRunBestOf.cmake")
+	ENDFOREACH()
 ENDFUNCTION()
 
 # 4. The MPI module probe.
@@ -537,6 +637,8 @@ IF(DEFINED LANE)
 		gip_lane_programs()
 	ELSEIF(LANE STREQUAL "handlinked")
 		gip_lane_handlinked()
+	ELSEIF(LANE STREQUAL "pkg-config")
+		gip_lane_pkg_config()
 	ELSEIF(LANE STREQUAL "mpi-probe")
 		gip_lane_mpi_probe()
 	ELSEIF(LANE STREQUAL "delay-probe")
@@ -615,6 +717,13 @@ ELSE()
 	ENDIF()
 ENDIF()
 
+FIND_PROGRAM(MAKE NAMES make gmake)
+IF(PKG_CONFIG AND MAKE)
+	LIST(APPEND _lanes pkg-config)
+ELSE()
+	MESSAGE(STATUS "SKIPPED lane pkg-config: it needs pkg-config ('${PKG_CONFIG}') and make ('${MAKE}')")
+ENDIF()
+
 # The installation carries none of the collection's CMake modules outside the config package. The
 # modules that build the collection itself (CommonGemBuild.cmake and what it includes) are not
 # installed: a project outside the tree finds Geneva with find_package(Geneva), as the lanes below do.
@@ -627,7 +736,7 @@ ENDIF()
 # The ldd check of step 2 and steps 3 to 5: the lanes, all at the same time.
 SET(_lane_args "")
 FOREACH(_var BUILD_DIR SOURCE_DIR CXX_COMPILER CXX_LAUNCHER BUILD_TYPE BOOST_DIR CATCH2_DIR
-		WITH_MPI MPIEXEC_EXECUTABLE MPIEXEC_NUMPROC_FLAG MPIEXEC_PREFLAGS WITH_CUDA_BACKEND HAP_DEFINE GIT JOBS BINDIR ROOT LAYOUT CMAKE_MIN)
+		WITH_MPI MPIEXEC_EXECUTABLE MPIEXEC_NUMPROC_FLAG MPIEXEC_PREFLAGS WITH_CUDA_BACKEND HAP_DEFINE GIT PKG_CONFIG MAKE JOBS BINDIR ROOT LAYOUT CMAKE_MIN)
 	STRING(APPEND _lane_args " '-D${_var}=${${_var}}'")
 ENDFOREACH()
 STRING(APPEND _lane_args " '-DGENERATOR=${_generator}' -P '${CMAKE_CURRENT_LIST_FILE}'")

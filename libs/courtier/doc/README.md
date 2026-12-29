@@ -31,9 +31,8 @@ Generated HTML / XML / tag files land in the **build tree**:
 
 ## What lives here
 
-- `CMakeLists.txt`  -- registers the `doc-courtier` target and its
-                       `doc-weft` and `doc-common` dependencies
-- `README.md`       -- this file
+- `README.md` -- this file (the target `doc-courtier` is declared by `GEM_ADD_LIBRARY`,
+  `CMakeModules/GemLibraries.cmake`)
 
 Reserved for future Courtier-library manuals (consumer protocol,
 submission/return flow diagrams, MPI deployment notes, websocket

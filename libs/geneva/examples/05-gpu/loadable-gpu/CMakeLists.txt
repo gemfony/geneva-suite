@@ -42,6 +42,7 @@
 # flags) -- so it serves an individual-plus-marshaller module exactly as it serves any other.
 GENEVA_DECLARE_MODULE(GGPUParaboloid
 	MODE    load
+	SOURCES GGPUParaboloid.hpp GGPUParaboloidMarshaller.hpp
 	GLUE    GGPUParaboloidModule.cpp)
 
 # (2) The generic optimizer -> loads the GPU problem at runtime. EXPORTS so a module loaded RTLD_GLOBAL

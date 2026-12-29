@@ -67,33 +67,7 @@ IF (GEM_MQTT_CONSUMER_ENABLED)
             GMqttPeerTransport.cpp)
 ENDIF ()
 
-set_source_files_properties(
-        ${COMMUNICATIONSOURCES}
-        PROPERTIES
-        LANGUAGE CXX
-)
-
-ADD_LIBRARY(${COURTIER_LIBNAME} SHARED ${COMMUNICATIONSOURCES})
-
-SET_TARGET_PROPERTIES(
-        ${COURTIER_LIBNAME}
-        PROPERTIES
-        VERSION ${GEM_VERSION}
-        EXPORT_NAME courtier
-)
-
-# Export the include directory. The C++ standard is selected centrally in
-# CMakeModules/CommonGemBuild.cmake.
-TARGET_INCLUDE_DIRECTORIES(
-        ${COURTIER_LIBNAME}
-        PUBLIC
-        $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/libs/courtier/include>
-        $<INSTALL_INTERFACE:${INSTALL_PREFIX_INCLUDES}>
-)
-
-# Inter-library dependency: courtier builds on common (and through it on weft) -- not on hap, dietrich
-# or geneva (tests CourtierNeedsOnlyCommon and LibraryLayersRespected).
-TARGET_LINK_LIBRARIES(${COURTIER_LIBNAME} PUBLIC ${COMMON_LIBNAME})
+GEM_ADD_LIBRARY(courtier SOURCES ${COMMUNICATIONSOURCES})
 
 # The CUDA backend's device dependencies (CUDA driver/NVRTC) are implementation details of the
 # backend .cpp files -> link them PRIVATE so they do not leak into courtier's exported interface.
@@ -106,8 +80,6 @@ IF (GEM_CUDA_BACKEND_ENABLED)
     TARGET_LINK_LIBRARIES(${COURTIER_LIBNAME} PRIVATE CUDA::nvrtc ${CMAKE_DL_LIBS})
     MESSAGE(STATUS "${COURTIER_LIBNAME}: CUDA backend of the batch consumer enabled (NVRTC; CUDA driver loaded at run time)")
 ENDIF ()
-
-INSTALL(TARGETS ${COURTIER_LIBNAME} EXPORT GenevaTargets DESTINATION ${INSTALL_PREFIX_LIBS})
 
 ################################################################################
 # Courtier's MPI library (libgemfony-courtier-mpi, out of tree Geneva::courtier-mpi), built only

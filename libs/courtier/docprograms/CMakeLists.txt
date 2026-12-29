@@ -75,7 +75,7 @@ FOREACH ( _consumer ${_GRID_MINIMUM_CONSUMERS} )
 	INSTALL ( TARGETS ${_module} DESTINATION ${INSTALL_PREFIX_DATA}/docprograms/courtier )
 ENDFOREACH ()
 IF ( GEM_MPI_CONSUMER_ENABLED )
-	TARGET_LINK_LIBRARIES ( courtier_grid_minimum_mpi ${COURTIER_MPI_LIBNAME} )
+	TARGET_LINK_LIBRARIES ( courtier_grid_minimum_mpi PRIVATE ${COURTIER_MPI_LIBNAME} )
 ENDIF ()
 GEM_REGISTER_TEST(courtier_grid_minimum LIBRARY courtier KIND docprogram SIZE S)
 # A server and two clients, in a directory of their own: the logs and config/ of one run are not

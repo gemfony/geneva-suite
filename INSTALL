@@ -110,6 +110,9 @@ Optional:
    Boost.MQTT5, part of Boost since 1.88 and so of every Boost Geneva accepts;
    BUILDMQTTCONSUMER in genevaConfig.gcfg). Its tests start a mosquitto of their own (Debian/Ubuntu:
    the package mosquitto) and are registered when configure finds it.
+ - pkg-config, for programs that use an installed Geneva without CMake (see
+   "Consuming Geneva from your own project" below); the tests of the installed
+   package check its files when configure finds it.
  - A plotting viewer -- ROOT (http://root.cern), gnuplot, matplotlib or octave --
    to render the plot scripts that some examples emit. None of these is required to
    run Geneva or to produce the scripts, only to view them.
@@ -134,6 +137,7 @@ viewers for the scripts the examples emit:
 
 sudo apt-get install --no-install-recommends libopenmpi-dev openmpi-bin
 sudo apt-get install --no-install-recommends gnuplot octave python3-matplotlib
+sudo apt-get install --no-install-recommends pkgconf
 
 All of this -- the packages, the optional components, and Boost compiled as
 described in "Compiling Boost on Linux" below -- can also be installed with the
@@ -391,7 +395,8 @@ configure time -- example external-evaluator needs a Python 3 interpreter, and t
 build with the CUDA backend enabled. Configure says so for each one it leaves
 out, so a missing test always has a stated reason. The MPI consumer's tests
 need the MPI launcher (openmpi-bin): built with tests and without a launcher,
-the configure stops and says so.
+the MPI consumer is left out or, if it is required, the configure stops; either
+way configure says so.
 
 
 Building during development
@@ -518,7 +523,11 @@ An installed Geneva is best consumed through its CMake package:
 The imported targets are Geneva::common, Geneva::hap, Geneva::weft,
 Geneva::dietrich, Geneva::courtier and Geneva::geneva; linking Geneva::geneva
 pulls in the layers beneath it, the C++23
-requirement and the Boost dependency transitively.
+requirement and the Boost dependency transitively. The program geneva-optimize
+is the target Geneva::geneva-optimize, with which a project can test its module:
+
+  add_test(NAME myModule COMMAND Geneva::geneva-optimize
+           --individual $<TARGET_FILE:myModule>)
 
 An installation made without the separate INSTALL_PREFIX_* locations (the
 default) is relocatable: everything in it refers to the installation's own
@@ -530,6 +539,30 @@ libs/geneva/project-template/ is a working project of exactly this shape and the
 recommended starting point: it is not built by the in-tree build, it locates
 Geneva only through the installed package, and it can be copied out of the tree
 as-is. Its README has the step-by-step standalone build.
+
+A program built without CMake takes the same from pkg-config. The installation
+has one file per library in <libdir>/pkgconfig (gemfony-weft, gemfony-common,
+gemfony-hap, gemfony-dietrich, gemfony-courtier, gemfony-geneva); each names the
+C++ standard, the include directories and the libraries, those of the layers
+beneath it and Boost's included:
+
+  export PKG_CONFIG_PATH=/opt/geneva/lib/pkgconfig
+  g++ GQuickStart.cpp -o GQuickStart -Wl,-rpath,/opt/geneva/lib \
+      $(pkg-config --cflags --libs gemfony-geneva)
+
+The run path is your program's own (see "Finding the libraries at run time on
+Linux" above); with a Boost outside the system's directories it needs a second
+one, -Wl,-rpath,<Boost's library directory>. This Makefile takes both from
+pkg-config:
+
+  comma := ,
+  CXXFLAGS += $(shell pkg-config --cflags gemfony-geneva)
+  LDLIBS += $(shell pkg-config --libs gemfony-geneva)
+  LDFLAGS += $(patsubst -L%,-Wl$(comma)-rpath$(comma)%,$(shell pkg-config --libs-only-L gemfony-geneva))
+
+  GQuickStart: GQuickStart.cpp
+
+Against a Geneva built with libc++ the compiler is clang++.
 
 The package also brings GEM_STAMP_PROGRAM(<target> [IDENTITY <text>]), which
 stamps a program with the commit of your project's sources (taken from git at

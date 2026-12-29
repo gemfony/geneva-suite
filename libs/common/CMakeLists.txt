@@ -42,10 +42,13 @@
 # minimal build still only descends into include and src.
 ################################################################################
 
-# Where the headers generated from templates (common/GGlobalDefines.hpp) are written; a public
-# include directory of the library in the build tree (src/CMakeLists.txt)
+# Where the headers generated from templates are written; a public include directory of the library in
+# the build tree (src/CMakeLists.txt). GGlobalDefines.hpp is generated with the minimum Boost version of
+# CMakeModules/GemRequirements.cmake; the Geneva version is written in the template (see the comments
+# there for the encoding rules).
 SET ( GEM_COMMON_GENERATED_INCLUDES ${CMAKE_CURRENT_BINARY_DIR}/generated )
-ADD_SUBDIRECTORY ( include/common )
+CONFIGURE_FILE ( include/common/GGlobalDefines.hpp.in
+	${GEM_COMMON_GENERATED_INCLUDES}/common/GGlobalDefines.hpp @ONLY )
 
 # Whether the standard library's std::counting_semaphore can lose a wake-up, so that a thread blocked
 # in the experimental preallocated queue backend (QueueBackend::PREALLOCATED) may sleep for good: the
@@ -86,16 +89,10 @@ IF ( GEM_BUILD_BENCHMARKS )
 	ADD_SUBDIRECTORY ( benchmarks )
 ENDIF ()
 
-# Per-library Doxygen target (doc-common). The CMakeLists short-circuits
-# when Doxygen was not found.
-ADD_SUBDIRECTORY ( doc )
-
-# common's programs and the libraries they are built with link common only (and through it weft):
-# nothing of the libraries that build on it.
+# common, its programs and the libraries they are built with link of the collection only common and
+# what it builds on.
 IF ( GEM_BUILD_TESTS )
-	gem_check_link_closure ( CommonProgramsLinkOnlyCommon
-		FORBID "^gemfony-(hap|dietrich|courtier|geneva)"
-		DIRECTORIES tests examples docprograms benchmarks tools )
+	gem_check_link_closure ( CommonProgramsLinkOnlyCommon LIBRARY common DIRECTORIES src tests examples docprograms benchmarks tools )
 ENDIF ()
 
 # Self-contained aggregate over EVERYTHING in this lib's subtree (lib +

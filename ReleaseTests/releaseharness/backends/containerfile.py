@@ -40,8 +40,9 @@ CUDA_PACKAGE = "cuda-toolkit-13-3"
 def _packages(with_mpi: bool, with_cuda: bool) -> str:
     """The packages of the image: those INSTALL names for building Geneva on Debian/Ubuntu,
     and what the checks run besides (make, Doxygen and Graphviz for the documentation, the
-    mosquitto broker the MQTT tests and the MQTT check start, the locale definitions). The CUDA
-    variant adds the toolkit and libpng, which the CUDA example needs to read its image."""
+    mosquitto broker the MQTT tests and the MQTT check start, pkgconf for the test of the installed
+    pkg-config files, the locale definitions). The CUDA variant adds the toolkit and libpng, which
+    the CUDA example needs to read its image."""
     pkgs = [
         "ca-certificates",
         "git",
@@ -57,6 +58,7 @@ def _packages(with_mpi: bool, with_cuda: bool) -> str:
         "doxygen",
         "graphviz",
         "python3",
+        "pkgconf",
         "mosquitto",
         "locales",
     ]

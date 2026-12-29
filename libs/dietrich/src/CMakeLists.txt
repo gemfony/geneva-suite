@@ -27,7 +27,7 @@
 #
 ################################################################################
 
-SET ( DIETRICHSOURCES
+GEM_ADD_LIBRARY(dietrich SOURCES
 	GDataLog.cpp
 	GPlotPad.cpp
 	GPlotSink.cpp
@@ -37,38 +37,3 @@ SET ( DIETRICHSOURCES
 	GOctaveBackend.cpp
 	GDataExport.cpp
 )
-
-set_source_files_properties(
-    ${DIETRICHSOURCES}
-    PROPERTIES
-    LANGUAGE CXX
-)
-
-ADD_LIBRARY ( ${DIETRICH_LIBNAME} SHARED ${DIETRICHSOURCES} )
-
-SET_TARGET_PROPERTIES(
-    ${DIETRICH_LIBNAME}
-    PROPERTIES
-    VERSION ${GEM_VERSION}
-	EXPORT_NAME dietrich
-)
-
-# Publish the include directory through the target so that both the in-tree
-# build and downstream consumers (via the exported Geneva::dietrich target) pick
-# up the Dietrich headers. PUBLIC so the requirement propagates to dependents.
-TARGET_INCLUDE_DIRECTORIES(
-    ${DIETRICH_LIBNAME}
-    PUBLIC
-    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/libs/dietrich/include>
-    $<INSTALL_INTERFACE:${INSTALL_PREFIX_INCLUDES}>
-)
-
-# Dietrich depends ONLY on common (and the Boost components that appear in the
-# public plotting headers). It must NOT link hap, courtier or geneva.
-TARGET_LINK_LIBRARIES(
-    ${DIETRICH_LIBNAME}
-    PUBLIC
-    ${COMMON_LIBNAME}
-)
-
-INSTALL ( TARGETS ${DIETRICH_LIBNAME} EXPORT GenevaTargets DESTINATION ${INSTALL_PREFIX_LIBS} )

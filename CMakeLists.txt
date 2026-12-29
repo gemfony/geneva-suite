@@ -439,7 +439,7 @@ _gem_resolve_cuda_tristate(GEM_BUILD_WITH_CUDA_BACKEND GEM_CUDA_BACKEND_ENABLED 
 # rather than one whose tests cannot run, and says why.
 set(_gem_mpi_available FALSE)
 set(_gem_mpi_why "")
-string(TOUPPER "${GEM_MPI_CONSUMER_ENABLED}" _gem_mpi_choice)
+string(TOUPPER "${GEM_BUILD_WITH_MPI_CONSUMER}" _gem_mpi_choice)
 if(DEFINED GEM_SANITIZER AND NOT GEM_SANITIZER STREQUAL "none")
     set(_gem_mpi_why "a sanitizer build (GEM_SANITIZER=${GEM_SANITIZER}) excludes MPI")
 elseif(NOT _gem_mpi_choice MATCHES "^(0|FALSE|NO|OFF)$")
@@ -545,8 +545,12 @@ STRING(REGEX REPLACE "^-" "" VERSION_SUFFIX "${CMAKE_MATCH_1}")
 SET(GEM_VERSION ${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH})
 IF(VERSION_SUFFIX STREQUAL "")
 	SET(GEM_VERSION_FULL ${GEM_VERSION})
+	SET(GEM_VERSION_PACKAGE ${GEM_VERSION})
 ELSE()
 	SET(GEM_VERSION_FULL ${GEM_VERSION}-${VERSION_SUFFIX})
+	# The version of the binary packages and the pkg-config files: a pre-release tag follows a tilde,
+	# which dpkg, rpm and pkg-config sort before the release itself; rpm accepts no dash in a version
+	SET(GEM_VERSION_PACKAGE "${GEM_VERSION}~${VERSION_SUFFIX}")
 ENDIF()
 
 ################################################################################
@@ -642,17 +646,6 @@ IF(NOT _gem_commit_rc EQUAL 0)
 ENDIF()
 
 ################################################################################
-# Include directories, libraries
-
-INCLUDE_DIRECTORIES (
-	${PROJECT_SOURCE_DIR}/libs/weft/include
-	${PROJECT_SOURCE_DIR}/libs/common/include
-	${PROJECT_SOURCE_DIR}/libs/dietrich/include
-	${PROJECT_SOURCE_DIR}/libs/hap/include
-	${PROJECT_SOURCE_DIR}/libs/courtier/include
-	${PROJECT_SOURCE_DIR}/libs/geneva/include
-)
-
 # Custom target for building all the libraries but no examples nor tests
 ADD_CUSTOM_TARGET( "core"               DEPENDS ${GEM_LIBNAMES}           COMMENT "Building all the Geneva libraries.")
 
@@ -671,9 +664,7 @@ IF (GEM_BUILD_TESTS)
 	INCLUDE(CTest)
 ENDIF ()
 
-# Find Doxygen ONCE here so the per-library <lib>/doc/CMakeLists.txt files
-# can short-circuit when it is absent. DOXYGEN_FOUND propagates to all
-# subdirectories.
+# Doxygen, for the target doc-<library> of every library (GEM_ADD_LIBRARY)
 FIND_PACKAGE (Doxygen)
 IF (DOXYGEN_FOUND)
 	MESSAGE (STATUS "Doxygen found (${DOXYGEN_VERSION}); per-library 'doc-<lib>' targets and the aggregated 'doc' target are available.")
@@ -681,44 +672,26 @@ ELSE ()
 	MESSAGE (STATUS "Doxygen not found; the per-library doc targets and 'make doc' are disabled.")
 ENDIF ()
 
-# Self-contained per-library subtrees under libs/. The
-# layers: weft (the standalone serialization engine) at the bottom, common on
-# weft, dietrich, hap and courtier each on common and so on weft (three peers),
-# geneva on all of them; a library may include everything below it, also
-# transitively. A library is added after the ones it builds on, so that their
-# targets exist when it configures.
-ADD_SUBDIRECTORY (libs/weft)
-ADD_SUBDIRECTORY (libs/common)
-ADD_SUBDIRECTORY (libs/dietrich)
-ADD_SUBDIRECTORY (libs/hap)
-ADD_SUBDIRECTORY (libs/courtier)
-ADD_SUBDIRECTORY (libs/geneva)
+# Every library with its programs, after the ones it builds on (the table in GemLibraries.cmake), so
+# that their targets exist when it configures
+FOREACH (_gem_lib IN LISTS GEM_LIBRARIES)
+	ADD_SUBDIRECTORY (libs/${_gem_lib})
+ENDFOREACH ()
 
 # Once every target exists: a module whose target is gone leaves the build tree (a launcher would
 # still offer it by its file name)
 INCLUDE(GemRemoveStaleModules)
 CMAKE_LANGUAGE(DEFER CALL GEM_REMOVE_STALE_MODULES)
 
-# Geneva's headers are C++23, so every program that includes them is compiled as C++23 too: each
-# library carries the standard as a PUBLIC compile feature, which travels with its imported target
-# (Geneva::*) into a downstream project. The global CMAKE_CXX_STANDARD reaches only the targets of
-# this build, never a consumer of the installed package.
-FOREACH ( _gem_lib IN LISTS GEM_LIBNAMES )
-	TARGET_COMPILE_FEATURES ( ${_gem_lib} PUBLIC cxx_std_${CMAKE_CXX_STANDARD} )
-ENDFOREACH ()
-
 ################################################################################
 # Installed CMake config-file package.
 #
 # This is the modern, preferred way for downstream projects to consume an
-# installed Geneva: find_package(Geneva CONFIG REQUIRED) then link the imported
-# targets Geneva::weft / Geneva::common / Geneva::dietrich / Geneva::hap /
-# Geneva::courtier / Geneva::geneva.
+# installed Geneva: find_package(Geneva CONFIG REQUIRED) then link an imported
+# target Geneva::<library>.
 #
 # The exported targets carry their include directories ($<INSTALL_INTERFACE>),
-# their inter-library link dependencies (geneva -> courtier, hap, dietrich;
-# each of these -> common -> weft),
-# the C++23 requirement and the Boost dependency transitively. The config file
+# the libraries they build on, the C++23 requirement and the Boost dependency transitively. The config file
 # re-finds Boost so consumers do not have to.
 #
 # The cmake-config directory is placed next to the installed libraries
@@ -754,6 +727,13 @@ IF (GEM_CUDA_BACKEND_ENABLED)
 ELSE ()
 	SET(GEM_INSTALLED_WITH_CUDA_BACKEND FALSE)
 ENDIF ()
+
+# The list GENEVA_LIBRARIES of the package, and what the head of its file says of each library
+LIST(TRANSFORM GEM_LIBNAMES REPLACE "^gemfony-" "Geneva::" OUTPUT_VARIABLE GEM_EXPORTED_LIBRARIES)
+SET(GEM_EXPORTED_DESCRIPTIONS "")
+FOREACH (_gem_lib IN LISTS GEM_LIBRARIES)
+	STRING(APPEND GEM_EXPORTED_DESCRIPTIONS "#   Geneva::${_gem_lib} - ${GEM_DESCRIPTION_${_gem_lib}}\n")
+ENDFOREACH ()
 
 # Generate GenevaConfig.cmake from the template. PATH_VARS / INSTALL_DESTINATION
 # allow the file to be relocatable.
@@ -795,6 +775,9 @@ INSTALL(
 	DESTINATION ${GEM_INSTALL_CMAKEDIR}
 )
 
+# The same for a program built without CMake: <libdir>/pkgconfig/gemfony-<library>.pc
+GEM_INSTALL_PKGCONFIG_FILES()
+
 ################################################################################
 # The installation serves programs outside the tree: the build is installed into a fresh
 # directory, the installation is moved, and the project template, the MPI module probe, the delay probe and small
@@ -805,6 +788,11 @@ IF (GEM_BUILD_TESTS)
 	IF (GEM_SANITIZER STREQUAL "none")
 		# git makes the project template's copy a work tree of its own, whose commit its programs carry
 		FIND_PACKAGE(Git QUIET)
+		FIND_PACKAGE(PkgConfig QUIET)
+		IF(NOT PKG_CONFIG_EXECUTABLE)
+			MESSAGE(STATUS "The installed-package tests leave out the pkg-config files: pkg-config not found")
+			SET(PKG_CONFIG_EXECUTABLE "")
+		ENDIF()
 		SET(_gem_installed_probe_args
 			-DBUILD_DIR=${CMAKE_BINARY_DIR}
 			-DSOURCE_DIR=${PROJECT_SOURCE_DIR}
@@ -820,6 +808,7 @@ IF (GEM_BUILD_TESTS)
 			-DWITH_CUDA_BACKEND=${GEM_INSTALLED_WITH_CUDA_BACKEND}
 			-DHAP_DEFINE=${GEM_HAP_PUBLIC_DEFINE}
 			-DGIT=${GIT_EXECUTABLE}
+			-DPKG_CONFIG=${PKG_CONFIG_EXECUTABLE}
 			-DJOBS=4
 			-DBINDIR=${CMAKE_INSTALL_BINDIR}
 			-DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION})
@@ -1319,7 +1308,6 @@ IF (GEM_BUILD_TESTS)
 				-DBUILD_DIR=${CMAKE_BINARY_DIR}
 				-DSOURCE_DIR=${PROJECT_SOURCE_DIR}
 				-DALLOWED=${PROJECT_SOURCE_DIR}/CMakeModules/DoxygenWarningsAllowed.txt
-				-DLIBS=weft,common,hap,dietrich,courtier,geneva
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckDoxygenWarnings.cmake
 		)
 		SET_TESTS_PROPERTIES(DoxygenWarningsOnlyAllowed PROPERTIES LABELS "conventions")
@@ -1343,6 +1331,7 @@ IF (GEM_BUILD_TESTS)
 			--config-generator $<TARGET_FILE:GSimpleOptimizer> --cmake-modules ${_api_modules}
 			--package-config ${CMAKE_BINARY_DIR}/GenevaConfig.cmake
 			--exported-targets ${CMAKE_BINARY_DIR}/CMakeFiles/Export
+			--pkg-config ${CMAKE_BINARY_DIR}/pkgconfig
 			--build-config ${PROJECT_SOURCE_DIR}/scripts/genevaConfig.gcfg)
 		# The guide's code blocks and the @code blocks of three class comments are compared with the programs
 		# of libs/geneva/docprograms/guide/
@@ -1395,42 +1384,35 @@ IF (GEM_BUILD_TESTS)
 	ENDIF ()
 
 	# Every installed header compiles on its own (Inv 19: the installed header set is
-	# self-contained), so a user may include any one of them first. One translation unit per
-	# header, which includes only that header, in a target outside "all" that the test builds in
-	# parallel. The headers that need mpi.h, directly or through another header, need the MPI
-	# library, which only an MPI build has.
+	# self-contained), so a user may include any one of them first: CMake compiles a source per header,
+	# which includes only that header, in a target outside "all" that the test builds in parallel. One
+	# target stands for all libraries, because the headers below testing/ need Catch2's, too, and those
+	# that need mpi.h, directly or through another header, the MPI library, which only an MPI build has.
 	INCLUDE(GemHeadersNeedingMpi)
-	SET(_alone_dir ${CMAKE_BINARY_DIR}/HeadersCompileAlone)
-	SET(_alone_sources)
-	FOREACH(_lib IN ITEMS weft common hap dietrich courtier geneva)
-		FILE(GLOB_RECURSE _headers CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR}/libs/${_lib}/include
-			${PROJECT_SOURCE_DIR}/libs/${_lib}/include/*.hpp)
-		SET(_needing_mpi)
-		IF(NOT TARGET ${COURTIER_MPI_LIBNAME})
-			gem_headers_needing_mpi(${PROJECT_SOURCE_DIR}/libs/${_lib}/include _needing_mpi)
-		ENDIF()
-		FOREACH(_header IN LISTS _headers)
-			IF(_header IN_LIST _needing_mpi)
-				CONTINUE()
-			ENDIF()
-			STRING(REGEX REPLACE "\\.hpp$" ".cpp" _tu ${_alone_dir}/${_header})
-			FILE(CONFIGURE OUTPUT ${_tu} CONTENT "#include \"${_header}\"\n")
-			LIST(APPEND _alone_sources ${_tu})
-		ENDFOREACH()
-	ENDFOREACH()
-	ADD_LIBRARY(HeadersCompileAlone OBJECT EXCLUDE_FROM_ALL ${_alone_sources})
-	# The headers below testing/ include Catch2's, which are not in the compiler's own search path
-	# everywhere (Homebrew's prefix on macOS)
-	TARGET_LINK_LIBRARIES(HeadersCompileAlone PRIVATE $<COMPILE_ONLY:${GENEVA_LIBNAME}>
+	ADD_LIBRARY(HeadersCompileAlone INTERFACE)
+	TARGET_LINK_LIBRARIES(HeadersCompileAlone INTERFACE $<COMPILE_ONLY:${GENEVA_LIBNAME}>
 		$<COMPILE_ONLY:Catch2::Catch2>)
 	IF(TARGET ${COURTIER_MPI_LIBNAME})
-		TARGET_LINK_LIBRARIES(HeadersCompileAlone PRIVATE $<COMPILE_ONLY:${COURTIER_MPI_LIBNAME}>)
+		TARGET_LINK_LIBRARIES(HeadersCompileAlone INTERFACE $<COMPILE_ONLY:${COURTIER_MPI_LIBNAME}>)
 	ELSE()
 		MESSAGE(STATUS "HeadersCompileAlone leaves out the headers that need mpi.h: no MPI in this build")
 	ENDIF()
+	FOREACH(_lib IN LISTS GEM_LIBRARIES)
+		GET_TARGET_PROPERTY(_headers gemfony-${_lib} HEADER_SET)
+		GET_TARGET_PROPERTY(_dirs gemfony-${_lib} HEADER_DIRS)
+		IF(NOT TARGET ${COURTIER_MPI_LIBNAME})
+			SET(_include_dir ${PROJECT_SOURCE_DIR}/libs/${_lib}/include)
+			gem_headers_needing_mpi(${_include_dir} _needing_mpi)
+			LIST(TRANSFORM _needing_mpi PREPEND ${_include_dir}/)
+			LIST(REMOVE_ITEM _headers ${_needing_mpi})
+		ENDIF()
+		TARGET_SOURCES(HeadersCompileAlone INTERFACE FILE_SET HEADERS BASE_DIRS ${_dirs} FILES ${_headers})
+	ENDFOREACH()
+	SET_TARGET_PROPERTIES(HeadersCompileAlone PROPERTIES VERIFY_INTERFACE_HEADER_SETS TRUE)
 	ADD_TEST(
 		NAME HeadersCompileAlone
-		COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target HeadersCompileAlone --parallel 8
+		COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
+			--target HeadersCompileAlone_verify_interface_header_sets --parallel 8
 	)
 	SET_TESTS_PROPERTIES(HeadersCompileAlone PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(HeadersCompileAlone L)
@@ -1544,22 +1526,10 @@ IF (GEM_BUILD_TESTS)
 	ENDIF ()
 ENDIF ()
 
-# Tests / examples / benchmarks are gated and dispatched inside each library's
-# own CMakeLists.txt (common/, hap/, courtier/, geneva/). CTest is
-# enabled earlier (above ADD_SUBDIRECTORY (common)) so per-library add_test()
-# calls register.
-
 ################################################################################
-# Custom target for all compilable items in the distribution
-ADD_CUSTOM_TARGET(
-	"gemfony-build-all" DEPENDS
-	core
-	weft-all        # serialization lib + tests + examples
-	common-all      # lib + tests + examples + docprograms + benchmarks for the common library
-	dietrich-all    # plotting lib + tests (unit + validity gates)
-	hap-all         # lib + tests + examples + docprograms + benchmarks
-	courtier-all    # lib + tests + examples-stub + docprograms + benchmarks
-	geneva-all      # lib + tests + examples + benchmarks (the largest subtree)
+# Everything that can be compiled: <library>-all is a library with its programs and its documentation
+LIST (TRANSFORM GEM_LIBRARIES APPEND "-all" OUTPUT_VARIABLE _gem_all)
+ADD_CUSTOM_TARGET( "gemfony-build-all" DEPENDS core ${_gem_all}
 	COMMENT "Build the entire Gemfony library collection"
 )
 
@@ -1579,14 +1549,10 @@ SET ( INFORMATIONFILES
 INSTALL ( FILES ${INFORMATIONFILES} DESTINATION ${INSTALL_PREFIX_DOCS} )
 
 ################################################################################
-# Aggregated reference documentation: depends on every per-library doc-<lib>
-# target so `make doc` produces all six lib bundles with cross-references
-# wired via Doxygen TAGFILES (the per-library CMakeLists declares the
-# upstream tag-file dependencies, so ordering is automatic).
-#
+# The reference documentation of all libraries
 IF (DOXYGEN_FOUND)
-	ADD_CUSTOM_TARGET (doc
-		DEPENDS doc-weft doc-common doc-hap doc-dietrich doc-courtier doc-geneva
+	LIST (TRANSFORM GEM_LIBRARIES PREPEND "doc-" OUTPUT_VARIABLE _gem_docs)
+	ADD_CUSTOM_TARGET (doc DEPENDS ${_gem_docs}
 		COMMENT "Generating aggregated Doxygen documentation for all Geneva libraries."
 	)
 ENDIF ()
@@ -1619,14 +1585,11 @@ SET(CPACK_PACKAGE_CONTACT "The Geneva project <geneva@gemfony.eu>")
 SET(CPACK_PACKAGE_VERSION_MAJOR ${VERSION_MAJOR})
 SET(CPACK_PACKAGE_VERSION_MINOR ${VERSION_MINOR})
 SET(CPACK_PACKAGE_VERSION_PATCH ${VERSION_PATCH})
-# A pre-release tag follows a tilde, which dpkg and rpm both sort before the release itself; rpm
-# accepts no dash in a version.
-IF(VERSION_SUFFIX STREQUAL "")
-	SET(CPACK_PACKAGE_VERSION ${GEM_VERSION})
-ELSE()
-	SET(CPACK_PACKAGE_VERSION "${GEM_VERSION}~${VERSION_SUFFIX}")
-ENDIF()
+SET(CPACK_PACKAGE_VERSION ${GEM_VERSION_PACKAGE})
 SET(CPACK_PACKAGING_INSTALL_PREFIX "${CMAKE_INSTALL_PREFIX}")
+# The directories of a package do not follow the umask of whoever builds it
+SET(CPACK_INSTALL_DEFAULT_DIRECTORY_PERMISSIONS
+	OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
 
 # DEB specific variables. The Boost packages follow GEM_BOOST_LIBS (libboost-<component>-dev, "_"
 # written as "-"), beside libboost-dev for the headers.

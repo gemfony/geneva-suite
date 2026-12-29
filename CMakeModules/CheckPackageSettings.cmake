@@ -30,7 +30,8 @@
 # Driver for the test PackageSettings.
 #
 # Reads the CPackConfig.cmake that the configure wrote and checks what "cpack -G DEB" and
-# "cpack -G RPM" would make of it: a version that dpkg and rpm both accept, and dependencies on the
+# "cpack -G RPM" would make of it: a version that dpkg and rpm both accept, directories that only
+# their owner may write to, whatever the umask of the build is, and dependencies on the
 # distribution's Boost development packages of at least the Boost floor -- libboost-dev and one
 # libboost-<component>-dev per compiled component for DEB, boost-devel for RPM -- and on the Open
 # MPI development package exactly when the installation carries the MPI consumer.
@@ -51,6 +52,9 @@ INCLUDE("${CONFIG}")
 SET(_errors "")
 IF(NOT CPACK_PACKAGE_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+(~[A-Za-z0-9.]+)?$")
 	STRING(APPEND _errors "\n  version '${CPACK_PACKAGE_VERSION}' is not <major>.<minor>.<patch>[~<tag>]")
+ENDIF()
+IF(NOT CPACK_INSTALL_DEFAULT_DIRECTORY_PERMISSIONS OR CPACK_INSTALL_DEFAULT_DIRECTORY_PERMISSIONS MATCHES "GROUP_WRITE|WORLD_WRITE")
+	STRING(APPEND _errors "\n  the directories of a package follow the umask of the build or are writable to others")
 ENDIF()
 IF(NOT CPACK_DEBIAN_PACKAGE_SHLIBDEPS)
 	STRING(APPEND _errors "\n  DEB: the run-time libraries are not taken from dpkg-shlibdeps")

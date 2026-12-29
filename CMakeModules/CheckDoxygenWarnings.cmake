@@ -45,15 +45,16 @@
 #   BUILD_DIR    the top-level build directory (holds libs/<library>/doc/Doxyfile)
 #   SOURCE_DIR   the top-level source directory
 #   ALLOWED      the list of allowed warnings
-#   LIBS         the libraries in build order, separated by commas
 #
 ################################################################################
 
-FOREACH(_var DOXYGEN BUILD_DIR SOURCE_DIR ALLOWED LIBS)
+FOREACH(_var DOXYGEN BUILD_DIR SOURCE_DIR ALLOWED)
 	IF(NOT ${_var})
 		MESSAGE(FATAL_ERROR "CheckDoxygenWarnings.cmake needs -D${_var}=...")
 	ENDIF()
 ENDFOREACH()
+
+INCLUDE("${CMAKE_CURRENT_LIST_DIR}/GemLibraries.cmake")
 
 # Turns a text into a CMake list of its lines. Semicolons and brackets, which a CMake list does not
 # carry, are replaced by placeholders and restored by _restore().
@@ -85,10 +86,9 @@ FOREACH(_line IN LISTS _allowed_lines)
 ENDFOREACH()
 
 # Runs Doxygen for each library and collects its reports, normalized.
-STRING(REPLACE "," ";" _libs "${LIBS}")
 SET(_found "")
 SET(_problems "")
-FOREACH(_lib IN LISTS _libs)
+FOREACH(_lib IN LISTS GEM_LIBRARIES)
 	SET(_dir "${BUILD_DIR}/libs/${_lib}/doc")
 	IF(NOT EXISTS "${_dir}/Doxyfile")
 		MESSAGE(FATAL_ERROR "No Doxyfile in ${_dir}: configure the build with Doxygen available.")

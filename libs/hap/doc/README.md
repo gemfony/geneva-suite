@@ -30,9 +30,8 @@ Generated HTML / XML / tag files land in the **build tree**:
 
 ## What lives here
 
-- `CMakeLists.txt`  -- registers the `doc-hap` target and its `doc-weft`
-                       and `doc-common` dependencies
-- `README.md`       -- this file
+- `README.md` -- this file (the target `doc-hap` is declared by `GEM_ADD_LIBRARY`,
+  `CMakeModules/GemLibraries.cmake`)
 
 Reserved for future Hap-library manuals (e.g. an overview of the RNG
 hierarchy, CUDA setup notes, distribution-wrapper extension guide).
