@@ -70,9 +70,6 @@ IF ( GEM_BUILD_BENCHMARKS )
 	ADD_SUBDIRECTORY ( benchmarks )
 ENDIF ()
 
-# Per-library Doxygen target (doc-courtier).
-ADD_SUBDIRECTORY ( doc )
-
 # courtier, its programs and the libraries they are built with (its test support) link of the
 # collection only courtier and what it builds on.
 IF ( GEM_BUILD_TESTS )

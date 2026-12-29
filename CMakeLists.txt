@@ -675,9 +675,7 @@ IF (GEM_BUILD_TESTS)
 	INCLUDE(CTest)
 ENDIF ()
 
-# Find Doxygen ONCE here so the per-library <lib>/doc/CMakeLists.txt files
-# can short-circuit when it is absent. DOXYGEN_FOUND propagates to all
-# subdirectories.
+# Doxygen, for the target doc-<library> of every library (GEM_ADD_LIBRARY)
 FIND_PACKAGE (Doxygen)
 IF (DOXYGEN_FOUND)
 	MESSAGE (STATUS "Doxygen found (${DOXYGEN_VERSION}); per-library 'doc-<lib>' targets and the aggregated 'doc' target are available.")
@@ -685,18 +683,11 @@ ELSE ()
 	MESSAGE (STATUS "Doxygen not found; the per-library doc targets and 'make doc' are disabled.")
 ENDIF ()
 
-# Self-contained per-library subtrees under libs/. The
-# layers: weft (the standalone serialization engine) at the bottom, common on
-# weft, dietrich, hap and courtier each on common and so on weft (three peers),
-# geneva on all of them; a library may include everything below it, also
-# transitively. A library is added after the ones it builds on, so that their
-# targets exist when it configures.
-ADD_SUBDIRECTORY (libs/weft)
-ADD_SUBDIRECTORY (libs/common)
-ADD_SUBDIRECTORY (libs/dietrich)
-ADD_SUBDIRECTORY (libs/hap)
-ADD_SUBDIRECTORY (libs/courtier)
-ADD_SUBDIRECTORY (libs/geneva)
+# Every library with its programs, after the ones it builds on (the table in GemLibraries.cmake), so
+# that their targets exist when it configures
+FOREACH (_gem_lib IN LISTS GEM_LIBRARIES)
+	ADD_SUBDIRECTORY (libs/${_gem_lib})
+ENDFOREACH ()
 
 # Once every target exists: a module whose target is gone leaves the build tree (a launcher would
 # still offer it by its file name)
@@ -707,14 +698,11 @@ CMAKE_LANGUAGE(DEFER CALL GEM_REMOVE_STALE_MODULES)
 # Installed CMake config-file package.
 #
 # This is the modern, preferred way for downstream projects to consume an
-# installed Geneva: find_package(Geneva CONFIG REQUIRED) then link the imported
-# targets Geneva::weft / Geneva::common / Geneva::dietrich / Geneva::hap /
-# Geneva::courtier / Geneva::geneva.
+# installed Geneva: find_package(Geneva CONFIG REQUIRED) then link an imported
+# target Geneva::<library>.
 #
 # The exported targets carry their include directories ($<INSTALL_INTERFACE>),
-# their inter-library link dependencies (geneva -> courtier, hap, dietrich;
-# each of these -> common -> weft),
-# the C++23 requirement and the Boost dependency transitively. The config file
+# the libraries they build on, the C++23 requirement and the Boost dependency transitively. The config file
 # re-finds Boost so consumers do not have to.
 #
 # The cmake-config directory is placed next to the installed libraries
@@ -751,8 +739,12 @@ ELSE ()
 	SET(GEM_INSTALLED_WITH_CUDA_BACKEND FALSE)
 ENDIF ()
 
-# The list GENEVA_LIBRARIES of the package
+# The list GENEVA_LIBRARIES of the package, and what the head of its file says of each library
 LIST(TRANSFORM GEM_LIBNAMES REPLACE "^gemfony-" "Geneva::" OUTPUT_VARIABLE GEM_EXPORTED_LIBRARIES)
+SET(GEM_EXPORTED_DESCRIPTIONS "")
+FOREACH (_gem_lib IN LISTS GEM_LIBRARIES)
+	STRING(APPEND GEM_EXPORTED_DESCRIPTIONS "#   Geneva::${_gem_lib} - ${GEM_DESCRIPTION_${_gem_lib}}\n")
+ENDFOREACH ()
 
 # Generate GenevaConfig.cmake from the template. PATH_VARS / INSTALL_DESTINATION
 # allow the file to be relocatable.
@@ -1327,7 +1319,6 @@ IF (GEM_BUILD_TESTS)
 				-DBUILD_DIR=${CMAKE_BINARY_DIR}
 				-DSOURCE_DIR=${PROJECT_SOURCE_DIR}
 				-DALLOWED=${PROJECT_SOURCE_DIR}/CMakeModules/DoxygenWarningsAllowed.txt
-				-DLIBS=weft,common,hap,dietrich,courtier,geneva
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckDoxygenWarnings.cmake
 		)
 		SET_TESTS_PROPERTIES(DoxygenWarningsOnlyAllowed PROPERTIES LABELS "conventions")
@@ -1410,7 +1401,7 @@ IF (GEM_BUILD_TESTS)
 	INCLUDE(GemHeadersNeedingMpi)
 	SET(_alone_dir ${CMAKE_BINARY_DIR}/HeadersCompileAlone)
 	SET(_alone_sources)
-	FOREACH(_lib IN ITEMS weft common hap dietrich courtier geneva)
+	FOREACH(_lib IN LISTS GEM_LIBRARIES)
 		FILE(GLOB_RECURSE _headers CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR}/libs/${_lib}/include
 			${PROJECT_SOURCE_DIR}/libs/${_lib}/include/*.hpp)
 		SET(_needing_mpi)
@@ -1552,22 +1543,10 @@ IF (GEM_BUILD_TESTS)
 	ENDIF ()
 ENDIF ()
 
-# Tests / examples / benchmarks are gated and dispatched inside each library's
-# own CMakeLists.txt (common/, hap/, courtier/, geneva/). CTest is
-# enabled earlier (above ADD_SUBDIRECTORY (common)) so per-library add_test()
-# calls register.
-
 ################################################################################
-# Custom target for all compilable items in the distribution
-ADD_CUSTOM_TARGET(
-	"gemfony-build-all" DEPENDS
-	core
-	weft-all        # serialization lib + tests + examples
-	common-all      # lib + tests + examples + docprograms + benchmarks for the common library
-	dietrich-all    # plotting lib + tests (unit + validity gates)
-	hap-all         # lib + tests + examples + docprograms + benchmarks
-	courtier-all    # lib + tests + examples-stub + docprograms + benchmarks
-	geneva-all      # lib + tests + examples + benchmarks (the largest subtree)
+# Everything that can be compiled: <library>-all is a library with its programs and its documentation
+LIST (TRANSFORM GEM_LIBRARIES APPEND "-all" OUTPUT_VARIABLE _gem_all)
+ADD_CUSTOM_TARGET( "gemfony-build-all" DEPENDS core ${_gem_all}
 	COMMENT "Build the entire Gemfony library collection"
 )
 
@@ -1587,14 +1566,10 @@ SET ( INFORMATIONFILES
 INSTALL ( FILES ${INFORMATIONFILES} DESTINATION ${INSTALL_PREFIX_DOCS} )
 
 ################################################################################
-# Aggregated reference documentation: depends on every per-library doc-<lib>
-# target so `make doc` produces all six lib bundles with cross-references
-# wired via Doxygen TAGFILES (the per-library CMakeLists declares the
-# upstream tag-file dependencies, so ordering is automatic).
-#
+# The reference documentation of all libraries
 IF (DOXYGEN_FOUND)
-	ADD_CUSTOM_TARGET (doc
-		DEPENDS doc-weft doc-common doc-hap doc-dietrich doc-courtier doc-geneva
+	LIST (TRANSFORM GEM_LIBRARIES PREPEND "doc-" OUTPUT_VARIABLE _gem_docs)
+	ADD_CUSTOM_TARGET (doc DEPENDS ${_gem_docs}
 		COMMENT "Generating aggregated Doxygen documentation for all Geneva libraries."
 	)
 ENDIF ()

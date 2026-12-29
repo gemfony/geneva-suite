@@ -33,13 +33,7 @@
 # the Boost dependency that Geneva exposes through its public interface and then
 # pulls in the exported imported targets:
 #
-#   Geneva::weft        - serialization (binary and JSON archives)
-#   Geneva::common      - utilities (logging, threads, configuration files)
-#   Geneva::dietrich    - plotting library (ROOT / gnuplot / matplotlib / data)
-#   Geneva::hap         - random number generation
-#   Geneva::courtier    - consumer-based parallelization framework
-#   Geneva::geneva      - core optimization library (links the others above)
-#
+@GEM_EXPORTED_DESCRIPTIONS@#
 # Linking Geneva::geneva transitively brings in those of the layers beneath it, the
 # Geneva include directory, the required Boost components and the C++23
 # requirement. An installation built with the MPI consumer also has

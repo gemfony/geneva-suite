@@ -35,10 +35,8 @@ Generated HTML / XML / tag files land in the **build tree**:
 
 ## What lives here
 
-- `CMakeLists.txt`  -- registers the `doc-geneva` target and its
-                       `doc-weft` + `doc-common` + `doc-hap` +
-                       `doc-dietrich` + `doc-courtier` dependencies
-- `README.md`       -- this file
+- `README.md` -- this file (the target `doc-geneva` is declared by `GEM_ADD_LIBRARY`,
+  `CMakeModules/GemLibraries.cmake`)
 
 Reserved for future Geneva-library manuals: the `GOptimizer` workflow tutorial,
 the algorithm-chaining example walkthrough, the per-category CRTP-roots

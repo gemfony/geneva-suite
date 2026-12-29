@@ -539,9 +539,9 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 			${MPIEXEC_PREFLAGS} $<TARGET_FILE:GCourtierMpiLargePayloadExerciser> ${MPIEXEC_POSTFLAGS})
 
 	# The MPI cascade (courtier/mpi/GMPICascade.hpp) under mpirun, with real MPI. The program links
-	# courtier's MPI library and MPI only -- nothing of Geneva (GCourtierMpiCascadeTestNoGeneva, in
-	# ../CMakeLists.txt) -- and exports its symbols, so that its watch of MPI calls
-	# (GMPICallWatch.cpp) also sees the calls made inside courtier's MPI library.
+	# courtier's MPI library and MPI, nothing of Geneva (CourtierProgramsLinkOnlyCourtier),
+	# and exports its symbols, so that its watch of MPI calls (GMPICallWatch.cpp) also sees the calls
+	# made inside courtier's MPI library.
 	GEM_ADD_PROGRAM(GCourtierMpiCascadeTest LIBRARY courtier
 		SOURCES GCourtierMpiCascadeTest.cpp GMPICallWatch.cpp
 		LIBRARIES courtier-test-support ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX

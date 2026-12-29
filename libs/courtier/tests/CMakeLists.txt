@@ -35,20 +35,6 @@ ADD_SUBDIRECTORY ( UnitTests )
 ADD_SUBDIRECTORY ( CompileFail )
 ADD_SUBDIRECTORY ( Fuzz )
 
-# courtier builds on common only: neither the library nor courtier's MPI library needs a library of
-# hap, dietrich or geneva at load time.
-IF ( GEM_MPI_CONSUMER_ENABLED )
-	SET ( _courtier_libs $<TARGET_FILE:${COURTIER_LIBNAME}> $<TARGET_FILE:${COURTIER_MPI_LIBNAME}> )
-ELSE ()
-	SET ( _courtier_libs $<TARGET_FILE:${COURTIER_LIBNAME}> )
-ENDIF ()
-GEM_REGISTER_TEST(CourtierNeedsOnlyCommon LIBRARY courtier SIZE S
-	COMMAND ${CMAKE_COMMAND}
-		"-DLIBS=${_courtier_libs}"
-		"-DPATTERN=libgemfony-(hap|dietrich|geneva)"
-		"-DADVICE=courtier builds on common only: see the link of libs/courtier/src/CMakeLists.txt"
-		-P ${CMAKE_CURRENT_SOURCE_DIR}/CheckNoDriverLink.cmake)
-
 # With the CUDA backend of the batch consumer built in: courtier, which carries it, may not
 # need the CUDA driver library at load time, so that a CUDA build still starts on machines without
 # an NVIDIA driver. (ldd lists the whole closure, so common and weft are covered; hap and geneva
@@ -76,14 +62,6 @@ IF ( GEM_MPI_CONSUMER_ENABLED )
 			"-DLIBS=$<TARGET_FILE:${COURTIER_MPI_LIBNAME}>"
 			"-DPATTERN=libmpi\\.so"
 			-DEXPECT=present
-			-P ${CMAKE_CURRENT_SOURCE_DIR}/CheckNoDriverLink.cmake)
-
-	# The MPI cascade and its members need nothing of Geneva: its test program, which links
-	# courtier's MPI library, does not depend on a library of Geneva at load time.
-	GEM_REGISTER_TEST(GCourtierMpiCascadeTestNoGeneva LIBRARY courtier SIZE S
-		COMMAND ${CMAKE_COMMAND}
-			"-DLIBS=$<TARGET_FILE:GCourtierMpiCascadeTest>"
-			"-DPATTERN=libgemfony-geneva"
 			-P ${CMAKE_CURRENT_SOURCE_DIR}/CheckNoDriverLink.cmake)
 
 	# The driver of the cascade's entries counts a launcher that ends by a signal after the job as a

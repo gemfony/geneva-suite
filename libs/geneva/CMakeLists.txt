@@ -120,7 +120,4 @@ ENDIF ()
 # library. The CUDA backend is exercised by the GPU examples (05-gpu, with the Mona-Lisa problem)
 # and the GPU optimisation benchmark, all built only when the CUDA backend is.
 
-# Per-library Doxygen target (doc-geneva).
-ADD_SUBDIRECTORY ( doc )
-
 GEM_AGGREGATE_TARGET( "geneva-all" )

@@ -36,7 +36,7 @@
 #     [INSTALL <directory>] [CONFIGS] [EXPORTS])
 #
 #   Declares the executable <name>, from <name>.cpp or the SOURCES.
-#   LIBRARY      the library it belongs to: weft, common, hap, dietrich, courtier or geneva. It is linked
+#   LIBRARY      the library it belongs to (the table in GemLibraries.cmake). It is linked
 #                with what that library builds on (GEM_LINKS_<library>, GemLibraries.cmake), and with
 #                nothing else of the tree, so that the program also shows that the library needs no more.
 #   INDIVIDUALS  problems compiled in through their object libraries (GFunctionIndividual, ...).

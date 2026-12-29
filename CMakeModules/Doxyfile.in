@@ -1,26 +1,24 @@
-# Doxygen configuration for the @GEM_DOC_LIB_NAME@ library.
+# Doxygen configuration for the @_lib@ library.
 #
 # Minimal template -- only the keys that genuinely differ from Doxygen's
 # defaults are set here. New Doxygen versions add and rename tags; by NOT
 # enumerating every key we avoid "obsolete tag" warnings in a newer
 # Doxygen.
 #
-# The one template for all six libraries: each libs/<lib>/doc/CMakeLists.txt
-# configures it (configure_file) with its own values (GEM_DOC_LIB_NAME,
-# GEM_DOC_LIB_DESC, GEM_DOC_TAGFILES); everything else is shared.
+# The one template for all libraries, configured by GEM_ADD_LIBRARY (GemLibraries.cmake).
 
-PROJECT_NAME           = "Geneva -- @GEM_DOC_LIB_NAME@ library"
+PROJECT_NAME           = "Geneva -- @_lib@ library"
 PROJECT_NUMBER         = "@GEM_VERSION_FULL@"
-PROJECT_BRIEF          = "@GEM_DOC_LIB_DESC@"
+PROJECT_BRIEF          = "@GEM_DESCRIPTION@"
 
 # Sources to scan: the lib's own include/ and src/ trees.
-INPUT                  = @CMAKE_SOURCE_DIR@/libs/@GEM_DOC_LIB_NAME@/include \
-                         @CMAKE_SOURCE_DIR@/libs/@GEM_DOC_LIB_NAME@/src
+INPUT                  = @CMAKE_SOURCE_DIR@/libs/@_lib@/include \
+                         @CMAKE_SOURCE_DIR@/libs/@_lib@/src
 FILE_PATTERNS          = *.cpp *.hpp *.cu
 RECURSIVE              = YES
 
 # Output stays in the build tree (one per-lib subdir under build/).
-OUTPUT_DIRECTORY       = @CMAKE_CURRENT_BINARY_DIR@
+OUTPUT_DIRECTORY       = @GEM_DOC_DIR@
 GENERATE_HTML          = YES
 HTML_OUTPUT            = html
 GENERATE_LATEX         = NO
@@ -29,7 +27,7 @@ XML_OUTPUT             = xml
 
 # Tag file emitted for this lib (consumed by downstream libs for cross-refs)
 # and tag files consumed from upstream libs.
-GENERATE_TAGFILE       = @CMAKE_CURRENT_BINARY_DIR@/@GEM_DOC_LIB_NAME@.tag
+GENERATE_TAGFILE       = @GEM_DOC_DIR@/@_lib@.tag
 TAGFILES               = @GEM_DOC_TAGFILES@
 
 # Extract every member by default (templates + private methods are valuable

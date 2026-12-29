@@ -56,10 +56,6 @@ IF ( GEM_BUILD_EXAMPLES )
 	ADD_SUBDIRECTORY ( examples )
 ENDIF ()
 
-# Per-library Doxygen target (doc-dietrich). The CMakeLists short-circuits
-# when Doxygen was not found.
-ADD_SUBDIRECTORY ( doc )
-
 # dietrich, its programs and the libraries they are built with link of the collection only dietrich
 # and what it builds on.
 IF ( GEM_BUILD_TESTS )

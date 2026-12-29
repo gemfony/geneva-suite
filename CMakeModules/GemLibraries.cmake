@@ -43,7 +43,9 @@
 #   Declares the shared library gemfony-<library> with its version, its include directory
 #   (libs/<library>/include), the C++ standard, the libraries it builds on, its installation and its
 #   exported target Geneva::<library>. What only one library needs (Boost, CUDA, ...) its own
-#   CMakeLists.txt adds.
+#   CMakeLists.txt adds. Where Doxygen was found, doc-<library> builds its reference documentation from
+#   Doxyfile.in in libs/<library>/doc of the build tree, with links into the documentation of the
+#   libraries it builds on, which is built first.
 #
 ################################################################################
 
@@ -101,4 +103,25 @@ FUNCTION(GEM_ADD_LIBRARY _lib)
 	LIST(TRANSFORM GEM_BUILDS_ON_${_lib} PREPEND "gemfony-" OUTPUT_VARIABLE _below)
 	TARGET_LINK_LIBRARIES(${_target} PUBLIC ${_below})
 	INSTALL(TARGETS ${_target} EXPORT GenevaTargets DESTINATION ${INSTALL_PREFIX_LIBS})
+
+	IF(DOXYGEN_FOUND)
+		SET(GEM_DESCRIPTION "${GEM_DESCRIPTION_${_lib}}")
+		SET(GEM_DOC_DIR ${PROJECT_BINARY_DIR}/libs/${_lib}/doc)
+		SET(_beneath ${GEM_CLOSURE_${_lib}})
+		LIST(REMOVE_ITEM _beneath ${_lib})
+		# One text with blanks: Doxygen does not take a CMake list's semicolons
+		LIST(TRANSFORM _beneath REPLACE "(.+)"
+			"${PROJECT_BINARY_DIR}/libs/\\1/doc/\\1.tag=../../../\\1/doc/html" OUTPUT_VARIABLE GEM_DOC_TAGFILES)
+		LIST(JOIN GEM_DOC_TAGFILES " " GEM_DOC_TAGFILES)
+		CONFIGURE_FILE(${PROJECT_SOURCE_DIR}/CMakeModules/Doxyfile.in ${GEM_DOC_DIR}/Doxyfile @ONLY)
+		LIST(TRANSFORM _beneath PREPEND "doc-")
+		ADD_CUSTOM_TARGET(doc-${_lib}
+			COMMAND ${DOXYGEN_EXECUTABLE} ${GEM_DOC_DIR}/Doxyfile
+			WORKING_DIRECTORY ${GEM_DOC_DIR}
+			COMMENT "Generating the Doxygen documentation of ${_lib}"
+			VERBATIM)
+		IF(_beneath)
+			ADD_DEPENDENCIES(doc-${_lib} ${_beneath})
+		ENDIF()
+	ENDIF()
 ENDFUNCTION()

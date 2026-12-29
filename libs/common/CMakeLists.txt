@@ -86,10 +86,6 @@ IF ( GEM_BUILD_BENCHMARKS )
 	ADD_SUBDIRECTORY ( benchmarks )
 ENDIF ()
 
-# Per-library Doxygen target (doc-common). The CMakeLists short-circuits
-# when Doxygen was not found.
-ADD_SUBDIRECTORY ( doc )
-
 # common, its programs and the libraries they are built with link of the collection only common and
 # what it builds on.
 IF ( GEM_BUILD_TESTS )

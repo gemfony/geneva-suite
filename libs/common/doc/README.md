@@ -11,10 +11,8 @@ cd /your/build && make doc-common      # this library only
 cd /your/build && make doc             # all libraries (aggregator)
 ```
 
-`make doc` depends on `doc-weft`, `doc-common`, `doc-hap`, `doc-dietrich`,
-`doc-courtier` and `doc-geneva` (per-lib `CMakeLists.txt` declares the dependencies so
-Doxygen TAGFILES from upstream libs are available when downstream libs
-are documented).
+`make doc` builds the documentation of every library, each after that of the
+libraries it builds on, whose Doxygen tag files it reads.
 
 ## Output location
 
@@ -34,8 +32,8 @@ documentation links to Weft's.
 
 ## What lives here
 
-- `CMakeLists.txt`  -- registers the `doc-common` target
-- `README.md`       -- this file
+- `README.md` -- this file (the target `doc-common` is declared by `GEM_ADD_LIBRARY`,
+  `CMakeModules/GemLibraries.cmake`)
 
 Reserved for future Common-library manuals and design notes (markdown,
 images, design diagrams).

@@ -41,7 +41,6 @@
 #   hap/docprograms/         figure producers for the manual, each registered
 #                            as an S-size test
 #   hap/benchmarks/          GHapBenchmark
-#   hap/doc/                 the per-library Doxygen target (doc-hap)
 ################################################################################
 
 ADD_SUBDIRECTORY ( include/hap )
@@ -62,9 +61,6 @@ ENDIF ()
 IF ( GEM_BUILD_BENCHMARKS )
 	ADD_SUBDIRECTORY ( benchmarks )
 ENDIF ()
-
-# Per-library Doxygen target (doc-hap).
-ADD_SUBDIRECTORY ( doc )
 
 # hap, its programs and the libraries they are built with link of the collection only hap and what it
 # builds on.

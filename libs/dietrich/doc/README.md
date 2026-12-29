@@ -31,9 +31,8 @@ Generated HTML / XML / tag files land in the **build tree**:
 
 ## What lives here
 
-- `CMakeLists.txt`  -- registers the `doc-dietrich` target and its `doc-weft`
-                       and `doc-common` dependencies
-- `README.md`       -- this file
+- `README.md` -- this file (the target `doc-dietrich` is declared by `GEM_ADD_LIBRARY`,
+  `CMakeModules/GemLibraries.cmake`)
 
 ## Settings notes
 
