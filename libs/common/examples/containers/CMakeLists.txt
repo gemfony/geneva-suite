@@ -26,15 +26,8 @@
 # collection for a list of contributors and copyright information.
 #
 
-SET ( EXECUTABLENAME GContainerExample )
-
-ADD_EXECUTABLE(${EXECUTABLENAME} GContainerExample.cpp)
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME} ${COMMON_LIBNAME} ${Boost_LIBRARIES})
+GEM_ADD_PROGRAM(GContainerExample LIBRARY common INSTALL examples/GContainerExample)
 
 # Writes to the console only
-ADD_TEST(NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "common;example" TIMEOUT 60
-	PASS_REGULAR_EXPRESSION "A row after the cross-over: 1 1 2 2")
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+GEM_REGISTER_TEST(GContainerExample LIBRARY common KIND example SIZE S
+	PROPERTIES PASS_REGULAR_EXPRESSION "A row after the cross-over: 1 1 2 2")

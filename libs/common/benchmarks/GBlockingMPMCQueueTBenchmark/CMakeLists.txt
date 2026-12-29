@@ -27,23 +27,8 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GBlockingMPMCQueueTBenchmark )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GBlockingMPMCQueueTBenchmark.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		${COMMON_LIBNAME}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
+GEM_ADD_PROGRAM(GBlockingMPMCQueueTBenchmark LIBRARY common
+	INSTALL benchmarks/common/GBlockingMPMCQueueTBenchmark)
 
 # The measurement -- the full sweep up to 8 producers and 8 consumers, about 45 s on the development
 # host in Release and about 130 s in Debug -- is started by hand:
@@ -51,10 +36,6 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 #   ./GBlockingMPMCQueueTBenchmark --producers 8 --consumers 8 --items 50000000
 # The registered run is the short sweep (--quick), about 2 s in Debug. Every run checks that no item is
 # lost; a lost one prints "*** FAIL ***", which fails the test.
-ADD_TEST ( NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME} --quick )
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "common;benchmark" TIMEOUT 120 PROCESSORS 16
-	FAIL_REGULAR_EXPRESSION "\\*\\*\\* FAIL \\*\\*\\*" )
-GEM_TEST_SIZE ( ${EXECUTABLENAME} M )
-
-INSTALL ( TARGETS ${EXECUTABLENAME}
-	DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/common/GBlockingMPMCQueueTBenchmark )
+GEM_REGISTER_TEST(GBlockingMPMCQueueTBenchmark LIBRARY common KIND benchmark SIZE M
+	PROPERTIES PROCESSORS 16 FAIL_REGULAR_EXPRESSION "\\*\\*\\* FAIL \\*\\*\\*"
+	COMMAND GBlockingMPMCQueueTBenchmark --quick)

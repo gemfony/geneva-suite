@@ -27,24 +27,17 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GSettingsExample )
-
-ADD_EXECUTABLE(${EXECUTABLENAME} GSettingsExample.cpp)
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME} ${COMMON_LIBNAME} ${Boost_LIBRARIES})
+GEM_ADD_PROGRAM(GSettingsExample LIBRARY common INSTALL examples/GSettingsExample)
 
 # The example runs from a working directory of its own (it writes ./config there)
 FILE(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/run)
-ADD_TEST(NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME} --interval_min 30 --level
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/run)
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "common;example" TIMEOUT 60
-	PASS_REGULAR_EXPRESSION "every 30 min, at most 02:00:00, keeping 3 to 10 backups, compressed at level 9")
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
+GEM_REGISTER_TEST(GSettingsExample LIBRARY common KIND example SIZE S
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/run
+	PROPERTIES PASS_REGULAR_EXPRESSION "every 30 min, at most 02:00:00, keeping 3 to 10 backups, compressed at level 9"
+	COMMAND GSettingsExample --interval_min 30 --level)
 
 # A value its check() refuses ends the program with an error (it is not corrected)
-ADD_TEST(NAME ${EXECUTABLENAME}Refuses COMMAND ${EXECUTABLENAME} --level 12
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/run)
-SET_TESTS_PROPERTIES(${EXECUTABLENAME}Refuses PROPERTIES LABELS "common;example" TIMEOUT 60
-	WILL_FAIL TRUE DEPENDS ${EXECUTABLENAME})
-GEM_TEST_SIZE(${EXECUTABLENAME}Refuses S)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+GEM_REGISTER_TEST(GSettingsExampleRefuses LIBRARY common KIND example SIZE S
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/run
+	PROPERTIES WILL_FAIL TRUE DEPENDS GSettingsExample
+	COMMAND GSettingsExample --level 12)

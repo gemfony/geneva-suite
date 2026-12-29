@@ -27,23 +27,8 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GMPMCQueueBackendBenchmark )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GMPMCQueueBackendBenchmark.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		${COMMON_LIBNAME}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
+GEM_ADD_PROGRAM(GMPMCQueueBackendBenchmark LIBRARY common
+	INSTALL benchmarks/common/GMPMCQueueBackendBenchmark)
 
 # The measurement -- all three loads, about 5 minutes on the development host with -O2 and about 6 in
 # Debug -- is started by hand:
@@ -52,10 +37,6 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 # The registered run is the short form (--quick: the same rows, less work per row), about 12 s in
 # Debug. Every run checks that no item is lost; a lost one prints "*** FAIL ***", which fails the
 # test.
-ADD_TEST ( NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME} --quick )
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "common;benchmark" TIMEOUT 120 PROCESSORS 32
-	FAIL_REGULAR_EXPRESSION "\\*\\*\\* FAIL \\*\\*\\*" )
-GEM_TEST_SIZE ( ${EXECUTABLENAME} M )
-
-INSTALL ( TARGETS ${EXECUTABLENAME}
-	DESTINATION ${INSTALL_PREFIX_DATA}/benchmarks/common/GMPMCQueueBackendBenchmark )
+GEM_REGISTER_TEST(GMPMCQueueBackendBenchmark LIBRARY common KIND benchmark SIZE M
+	PROPERTIES PROCESSORS 32 FAIL_REGULAR_EXPRESSION "\\*\\*\\* FAIL \\*\\*\\*"
+	COMMAND GMPMCQueueBackendBenchmark --quick)

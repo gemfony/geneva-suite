@@ -39,26 +39,17 @@ SET ( _COMMON_DOCPROGRAMS
 )
 
 FOREACH ( _dp ${_COMMON_DOCPROGRAMS} )
-	ADD_EXECUTABLE ( common_${_dp} ${_dp}.cpp )
-	# common's own dependency closure only (common <- weft, in link order).
-	TARGET_LINK_LIBRARIES ( common_${_dp} ${COMMON_LIBNAME} ${WEFT_LIBNAME} ${Boost_LIBRARIES} )
+	GEM_ADD_PROGRAM(common_${_dp} LIBRARY common SOURCES ${_dp}.cpp INSTALL docprograms/common)
 	# The program writes records/ into the working directory, so it runs in the build tree and
 	# never in the source tree (Invariant 17).
-	ADD_TEST ( NAME common_${_dp} COMMAND common_${_dp}
-		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
-	SET_TESTS_PROPERTIES ( common_${_dp} PROPERTIES LABELS "common;docprogram" TIMEOUT 120 )
-	GEM_TEST_SIZE ( common_${_dp} S )
-	INSTALL ( TARGETS common_${_dp}
-		DESTINATION ${INSTALL_PREFIX_DATA}/docprograms/common )
+	GEM_REGISTER_TEST(common_${_dp} LIBRARY common KIND docprogram SIZE S)
 ENDFOREACH ()
 
 # The file of an earlier run is removed first, so a run neither backs it up nor leaves backups
 # behind in the build tree.
-ADD_TEST ( NAME common_docprogram_records_removed
-	COMMAND ${CMAKE_COMMAND} -E rm -f ${CMAKE_CURRENT_BINARY_DIR}/records/quotes.csv )
-SET_TESTS_PROPERTIES ( common_docprogram_records_removed PROPERTIES LABELS "common;docprogram"
-	FIXTURES_SETUP common_docprogram_fresh )
-GEM_TEST_SIZE ( common_docprogram_records_removed S )
+GEM_REGISTER_TEST(common_docprogram_records_removed LIBRARY common KIND docprogram SIZE S
+	PROPERTIES FIXTURES_SETUP common_docprogram_fresh
+	COMMAND ${CMAKE_COMMAND} -E rm -f ${CMAKE_CURRENT_BINARY_DIR}/records/quotes.csv)
 SET_PROPERTY ( TEST common_record_share_prices APPEND PROPERTY FIXTURES_REQUIRED
 	common_docprogram_fresh )
 
