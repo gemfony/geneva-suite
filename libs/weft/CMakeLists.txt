@@ -55,7 +55,6 @@
 # picked up by gemfony-build-all at top level.
 ################################################################################
 
-ADD_SUBDIRECTORY ( include/weft )
 ADD_SUBDIRECTORY ( src )
 
 IF ( GEM_BUILD_TESTS )

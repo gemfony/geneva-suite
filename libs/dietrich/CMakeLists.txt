@@ -44,7 +44,6 @@
 # descends into include and src.
 ################################################################################
 
-ADD_SUBDIRECTORY ( include/dietrich )
 ADD_SUBDIRECTORY ( src )
 ADD_SUBDIRECTORY ( scripts )
 

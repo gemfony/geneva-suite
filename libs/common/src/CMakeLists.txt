@@ -71,8 +71,9 @@ ADD_CUSTOM_TARGET ( gem-commit
 GEM_ADD_LIBRARY(common SOURCES ${COMMONSOURCES})
 ADD_DEPENDENCIES ( ${COMMON_LIBNAME} gem-commit )
 
-# In the build tree the generated headers (common/GGlobalDefines.hpp) lie in a directory of their own
-TARGET_INCLUDE_DIRECTORIES(${COMMON_LIBNAME} PUBLIC $<BUILD_INTERFACE:${GEM_COMMON_GENERATED_INCLUDES}>)
+# In the build tree the generated headers lie in a directory of their own
+TARGET_SOURCES(${COMMON_LIBNAME} PUBLIC FILE_SET HEADERS BASE_DIRS ${GEM_COMMON_GENERATED_INCLUDES}
+	FILES ${GEM_COMMON_GENERATED_INCLUDES}/common/GGlobalDefines.hpp)
 
 # Propagate the Boost dependencies that appear in the public headers
 # (json/program_options; asio, header-only, in GThreadPoolAsio.hpp).

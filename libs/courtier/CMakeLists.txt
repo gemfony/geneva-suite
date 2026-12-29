@@ -51,7 +51,6 @@
 # "courtier-all" aggregate is picked up by gemfony-build-all at top level.
 ################################################################################
 
-ADD_SUBDIRECTORY ( include/courtier )
 ADD_SUBDIRECTORY ( src )
 
 IF ( GEM_BUILD_TESTS )

@@ -42,10 +42,13 @@
 # minimal build still only descends into include and src.
 ################################################################################
 
-# Where the headers generated from templates (common/GGlobalDefines.hpp) are written; a public
-# include directory of the library in the build tree (src/CMakeLists.txt)
+# Where the headers generated from templates are written; a public include directory of the library in
+# the build tree (src/CMakeLists.txt). GGlobalDefines.hpp is generated with the minimum Boost version of
+# CMakeModules/GemRequirements.cmake; the Geneva version is written in the template (see the comments
+# there for the encoding rules).
 SET ( GEM_COMMON_GENERATED_INCLUDES ${CMAKE_CURRENT_BINARY_DIR}/generated )
-ADD_SUBDIRECTORY ( include/common )
+CONFIGURE_FILE ( include/common/GGlobalDefines.hpp.in
+	${GEM_COMMON_GENERATED_INCLUDES}/common/GGlobalDefines.hpp @ONLY )
 
 # Whether the standard library's std::counting_semaphore can lose a wake-up, so that a thread blocked
 # in the experimental preallocated queue backend (QueueBackend::PREALLOCATED) may sleep for good: the

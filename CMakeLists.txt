@@ -1384,42 +1384,35 @@ IF (GEM_BUILD_TESTS)
 	ENDIF ()
 
 	# Every installed header compiles on its own (Inv 19: the installed header set is
-	# self-contained), so a user may include any one of them first. One translation unit per
-	# header, which includes only that header, in a target outside "all" that the test builds in
-	# parallel. The headers that need mpi.h, directly or through another header, need the MPI
-	# library, which only an MPI build has.
+	# self-contained), so a user may include any one of them first: CMake compiles a source per header,
+	# which includes only that header, in a target outside "all" that the test builds in parallel. One
+	# target stands for all libraries, because the headers below testing/ need Catch2's, too, and those
+	# that need mpi.h, directly or through another header, the MPI library, which only an MPI build has.
 	INCLUDE(GemHeadersNeedingMpi)
-	SET(_alone_dir ${CMAKE_BINARY_DIR}/HeadersCompileAlone)
-	SET(_alone_sources)
-	FOREACH(_lib IN LISTS GEM_LIBRARIES)
-		FILE(GLOB_RECURSE _headers CONFIGURE_DEPENDS RELATIVE ${PROJECT_SOURCE_DIR}/libs/${_lib}/include
-			${PROJECT_SOURCE_DIR}/libs/${_lib}/include/*.hpp)
-		SET(_needing_mpi)
-		IF(NOT TARGET ${COURTIER_MPI_LIBNAME})
-			gem_headers_needing_mpi(${PROJECT_SOURCE_DIR}/libs/${_lib}/include _needing_mpi)
-		ENDIF()
-		FOREACH(_header IN LISTS _headers)
-			IF(_header IN_LIST _needing_mpi)
-				CONTINUE()
-			ENDIF()
-			STRING(REGEX REPLACE "\\.hpp$" ".cpp" _tu ${_alone_dir}/${_header})
-			FILE(CONFIGURE OUTPUT ${_tu} CONTENT "#include \"${_header}\"\n")
-			LIST(APPEND _alone_sources ${_tu})
-		ENDFOREACH()
-	ENDFOREACH()
-	ADD_LIBRARY(HeadersCompileAlone OBJECT EXCLUDE_FROM_ALL ${_alone_sources})
-	# The headers below testing/ include Catch2's, which are not in the compiler's own search path
-	# everywhere (Homebrew's prefix on macOS)
-	TARGET_LINK_LIBRARIES(HeadersCompileAlone PRIVATE $<COMPILE_ONLY:${GENEVA_LIBNAME}>
+	ADD_LIBRARY(HeadersCompileAlone INTERFACE)
+	TARGET_LINK_LIBRARIES(HeadersCompileAlone INTERFACE $<COMPILE_ONLY:${GENEVA_LIBNAME}>
 		$<COMPILE_ONLY:Catch2::Catch2>)
 	IF(TARGET ${COURTIER_MPI_LIBNAME})
-		TARGET_LINK_LIBRARIES(HeadersCompileAlone PRIVATE $<COMPILE_ONLY:${COURTIER_MPI_LIBNAME}>)
+		TARGET_LINK_LIBRARIES(HeadersCompileAlone INTERFACE $<COMPILE_ONLY:${COURTIER_MPI_LIBNAME}>)
 	ELSE()
 		MESSAGE(STATUS "HeadersCompileAlone leaves out the headers that need mpi.h: no MPI in this build")
 	ENDIF()
+	FOREACH(_lib IN LISTS GEM_LIBRARIES)
+		GET_TARGET_PROPERTY(_headers gemfony-${_lib} HEADER_SET)
+		GET_TARGET_PROPERTY(_dirs gemfony-${_lib} HEADER_DIRS)
+		IF(NOT TARGET ${COURTIER_MPI_LIBNAME})
+			SET(_include_dir ${PROJECT_SOURCE_DIR}/libs/${_lib}/include)
+			gem_headers_needing_mpi(${_include_dir} _needing_mpi)
+			LIST(TRANSFORM _needing_mpi PREPEND ${_include_dir}/)
+			LIST(REMOVE_ITEM _headers ${_needing_mpi})
+		ENDIF()
+		TARGET_SOURCES(HeadersCompileAlone INTERFACE FILE_SET HEADERS BASE_DIRS ${_dirs} FILES ${_headers})
+	ENDFOREACH()
+	SET_TARGET_PROPERTIES(HeadersCompileAlone PROPERTIES VERIFY_INTERFACE_HEADER_SETS TRUE)
 	ADD_TEST(
 		NAME HeadersCompileAlone
-		COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target HeadersCompileAlone --parallel 8
+		COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
+			--target HeadersCompileAlone_verify_interface_header_sets --parallel 8
 	)
 	SET_TESTS_PROPERTIES(HeadersCompileAlone PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(HeadersCompileAlone L)

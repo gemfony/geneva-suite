@@ -39,12 +39,12 @@
 #
 # GEM_ADD_LIBRARY(<library> SOURCES <file>...)
 #
-#   Declares the shared library gemfony-<library> with its version, its include directory
-#   (libs/<library>/include), the C++ standard, the libraries it builds on, its installation and its
-#   exported target Geneva::<library>. What only one library needs (Boost, CUDA, ...) its own
-#   CMakeLists.txt adds. Where Doxygen was found, doc-<library> builds its reference documentation from
-#   Doxyfile.in in libs/<library>/doc of the build tree, with links into the documentation of the
-#   libraries it builds on, which is built first.
+#   Declares the shared library gemfony-<library> with its version, its headers (the file set HEADERS:
+#   every .hpp below libs/<library>/include, which is its include directory), the C++ standard, the
+#   libraries it builds on, its installation and its exported target Geneva::<library>. What only one
+#   library needs (Boost, CUDA, ...) its own CMakeLists.txt adds. Where Doxygen was found,
+#   doc-<library> builds its reference documentation from Doxyfile.in in libs/<library>/doc of the
+#   build tree, with links into the documentation of the libraries it builds on, which is built first.
 #
 ################################################################################
 
@@ -95,12 +95,15 @@ FUNCTION(GEM_ADD_LIBRARY _lib)
 	# The headers need the standard, so it travels with the target into a user's project, which
 	# CMAKE_CXX_STANDARD of this build does not reach
 	TARGET_COMPILE_FEATURES(${_target} PUBLIC cxx_std_${CMAKE_CXX_STANDARD})
-	TARGET_INCLUDE_DIRECTORIES(${_target} PUBLIC
-		$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/libs/${_lib}/include>
-		$<INSTALL_INTERFACE:${INSTALL_PREFIX_INCLUDES}>)
+	# The whole header tree, so that what is installed can include whatever it names; a build looks for
+	# new headers
+	SET(_include_dir ${PROJECT_SOURCE_DIR}/libs/${_lib}/include)
+	FILE(GLOB_RECURSE _headers CONFIGURE_DEPENDS ${_include_dir}/*.hpp)
+	TARGET_SOURCES(${_target} PUBLIC FILE_SET HEADERS BASE_DIRS ${_include_dir} FILES ${_headers})
 	LIST(TRANSFORM GEM_BUILDS_ON_${_lib} PREPEND "gemfony-" OUTPUT_VARIABLE _below)
 	TARGET_LINK_LIBRARIES(${_target} PUBLIC ${_below})
-	INSTALL(TARGETS ${_target} EXPORT GenevaTargets DESTINATION ${INSTALL_PREFIX_LIBS})
+	INSTALL(TARGETS ${_target} EXPORT GenevaTargets DESTINATION ${INSTALL_PREFIX_LIBS}
+		FILE_SET HEADERS DESTINATION ${INSTALL_PREFIX_INCLUDES})
 
 	IF(DOXYGEN_FOUND)
 		SET(GEM_DESCRIPTION "${GEM_DESCRIPTION_${_lib}}")

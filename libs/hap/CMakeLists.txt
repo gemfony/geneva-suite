@@ -43,7 +43,6 @@
 #   hap/benchmarks/          GHapBenchmark
 ################################################################################
 
-ADD_SUBDIRECTORY ( include/hap )
 ADD_SUBDIRECTORY ( src )
 
 IF ( GEM_BUILD_TESTS )

@@ -59,7 +59,6 @@
 # "geneva-all" aggregate is picked up by gemfony-build-all at top level.
 ################################################################################
 
-ADD_SUBDIRECTORY ( include/geneva )
 ADD_SUBDIRECTORY ( src )
 
 # The programs installed into bin/ (geneva-optimize)
