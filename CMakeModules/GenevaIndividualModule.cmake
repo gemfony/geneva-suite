@@ -44,8 +44,8 @@
 #
 #   _GENEVA_INDIVIDUAL_TARGET
 #
-# (and _GENEVA_INDIVIDUAL_ABI_OPTIONS, the ABI-affecting compile options) to it (gemfony-geneva in the tree, Geneva::geneva from the installed package) before including this
-# file. The target need not exist yet: the name is resolved when the build system is generated. The
+# to it (gemfony-geneva in the tree, Geneva::geneva from the installed package) before including this
+# file, and _GENEVA_INDIVIDUAL_ABI_OPTIONS to the compile options a module must share with Geneva. The target need not exist yet: the name is resolved when the build system is generated. The
 # caller's own source directory (${CMAKE_CURRENT_SOURCE_DIR}) is added per invocation.
 #
 ################################################################################

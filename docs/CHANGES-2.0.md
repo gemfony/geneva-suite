@@ -1245,6 +1245,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   loadable-individual (`GGenericOptimizer`) and of the quickstart (`GStarterGenericOptimizer`) are
   removed; the module examples and the quickstart's module are run with `geneva-optimize`, and the
   quickstart installs its module into `lib/`.
+- **A module built with the installed package loads whatever build type its project has.**
+  `GENEVA_DECLARE_MODULE` compiles it with Geneva's optimisation level, `NDEBUG` and sanitizer, on
+  which the loader's compatibility check depends, and no longer with Geneva's warning flags or the
+  flags its builder added (`CXXEXTRAFLAGS`).
 - **A module load either succeeds or says exactly what is wrong with the module.** Two gates run
   before any of a module's C++ is touched: the toolchain-compatibility fingerprint
   (`GemCompat` — compiler, standard library, Boost, build-mode ABI switches and Geneva version,

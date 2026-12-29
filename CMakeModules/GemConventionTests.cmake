@@ -150,6 +150,12 @@ GEM_ADD_CONVENTION_TEST(ModulesSeeHapDefinition SCRIPT CheckModuleHapDefinition.
 	ARGS -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DWORK_DIR=${CMAKE_BINARY_DIR}/ModulesSeeHapDefinition
 	-DCXX_COMPILER=${CMAKE_CXX_COMPILER} -DBOOST_DIR=${Boost_DIR})
 
+# What a loadable module must share with Geneva, and nothing else, stands in the installed package
+# (CheckModuleAbiOptions.cmake configures the sources once more per case).
+GEM_ADD_CONVENTION_TEST(ModuleAbiOptions SCRIPT CheckModuleAbiOptions.cmake SIZE M
+	ARGS -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DWORK_DIR=${CMAKE_BINARY_DIR}/ModuleAbiOptions
+	-DCXX_COMPILER=${CMAKE_CXX_COMPILER} -DBOOST_DIR=${Boost_DIR})
+
 # Settings the build cannot honour stop the configure with a message that says what to do
 # (CheckConfigureRefuses.cmake configures the sources once more per case):
 # _gem_configure_refuses(<case> <arguments, separated by |> <regex the message matches>)

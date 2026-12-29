@@ -239,17 +239,32 @@ INCLUDE(GemLinkClosure)             # gem_check_link_closure
 # GenevaConfig.cmake Geneva::geneva.
 SET(_GENEVA_INDIVIDUAL_TARGET ${GENEVA_LIBNAME})
 
-# ABI-affecting compile options a loadable individual module MUST match: it links none of the Geneva
-# libraries, so it inherits none of their build flags and would otherwise pick up the consumer's toolchain
-# defaults. The axis that bites is _GLIBCXX_ASSERTIONS (part of the module-compat fingerprint's abi_flags):
-# on this stdlib it is toggled by the OPTIMISATION / _FORTIFY_SOURCE level (on at -O0, off at -O2+), NOT by
-# NDEBUG. So propagate Geneva's effective build-type compile flags (e.g. "-O3 -DNDEBUG" for Release) to the
-# module, which makes its _GLIBCXX_ASSERTIONS state -- and hence abi_flags -- match this Geneva regardless
-# of the consumer's own build type. (A sanitizer / _GLIBCXX_DEBUG build would be carried the same way, since
-# those flags are in the build-type flags too.)
-STRING(TOUPPER "${CMAKE_BUILD_TYPE}" _gi_bt_u)
+# The compile options a loadable module must share with this build. It links none of the Geneva libraries,
+# so it inherits none of their flags, and the loader refuses it when its build-mode switches (abi_flags,
+# common/GBuildFingerprint.hpp) differ from the library's:
+#   optimisation level  libstdc++ switches _GLIBCXX_ASSERTIONS on without optimisation and off with it
+#   NDEBUG              the checks in Geneva's headers (GEM_DEBUG_CHECK) are then those of the library
+#   -fsanitize=...      an instrumented library and another module do not fit; UndefinedBehaviorSanitizer
+#                       has no macro of its own, so its definition (GemInstrumentation.cmake) goes along
+#   _GLIBCXX_...        definitions that change libstdc++, _GLIBCXX_DEBUG for one
+# They are taken from the flags in effect, which are final here, with -O0 and no NDEBUG written out where
+# the flags say nothing, so that a user's Release module fits a Debug Geneva. Warning flags and other flags
+# of this build stay with it.
+STRING(TOUPPER "${CMAKE_BUILD_TYPE}" _gem_build_type)
 SEPARATE_ARGUMENTS(_GENEVA_INDIVIDUAL_ABI_OPTIONS UNIX_COMMAND
-	"${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${_gi_bt_u}}")
+	"-O0 -UNDEBUG ${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${_gem_build_type}}")
+LIST(FILTER _GENEVA_INDIVIDUAL_ABI_OPTIONS INCLUDE REGEX "^(-O.*|-[DU]NDEBUG|-fsanitize=.*|-[DU]_GLIBCXX_.*)$")
+IF(GEM_SANITIZER STREQUAL "undefined")
+	LIST(APPEND _GENEVA_INDIVIDUAL_ABI_OPTIONS -DGEM_ABI_UBSAN_ACTIVE=1)
+ENDIF()
+# Of several optimisation levels, or of -D and -U, the last one counts
+FOREACH(_kind "-O" "-[DU]NDEBUG")
+	SET(_of_kind ${_GENEVA_INDIVIDUAL_ABI_OPTIONS})
+	LIST(FILTER _of_kind INCLUDE REGEX "^${_kind}")
+	LIST(POP_BACK _of_kind _last)
+	LIST(FILTER _GENEVA_INDIVIDUAL_ABI_OPTIONS EXCLUDE REGEX "^${_kind}")
+	LIST(APPEND _GENEVA_INDIVIDUAL_ABI_OPTIONS ${_last})
+ENDFOREACH()
 
 INCLUDE(GenevaIndividualModule)
 
