@@ -626,8 +626,8 @@ def build_interface(modules, package, exported, program, build_config=None):
         found += [f"{package.name}: variable {variable}" for variable in
                   re.findall(rf"^\s*set\(({name.upper()}_\w+)", package.read_text(), re.M | re.I)]
     for targets in sorted(exported.glob("*/*Targets.cmake")) if exported else []:
-        found += [f"{targets.name}: {target} {kind.lower()}" for target, kind in
-                  re.findall(r"^add_library\((\S+) (\w+) IMPORTED\)", targets.read_text(), re.M)]
+        found += [f"{targets.name}: {target} {kind.lower() or 'executable'}" for target, kind in
+                  re.findall(r"^add_(?:library|executable)\((\S+) (\w*) ?IMPORTED\)", targets.read_text(), re.M)]
     if program:
         found.append(f"program {pathlib.Path(program).name}")
     if build_config:

@@ -34,8 +34,9 @@
 # program's own symbols (one archive registry, one set of Geneva's singletons).
 GEM_ADD_PROGRAM(geneva-optimize LIBRARY geneva SOURCES GenevaOptimize.cpp EXPORTS)
 
-# Into <prefix>/bin (CMAKE_INSTALL_BINDIR), also when the INSTALL_PREFIX_* locations are set
-INSTALL ( TARGETS geneva-optimize DESTINATION ${CMAKE_INSTALL_BINDIR} )
+# Into <prefix>/bin (CMAKE_INSTALL_BINDIR), also when the INSTALL_PREFIX_* locations are set. The
+# installed package names it Geneva::geneva-optimize, so that a project can run its module with it.
+INSTALL ( TARGETS geneva-optimize EXPORT GenevaTargets DESTINATION ${CMAKE_INSTALL_BINDIR} )
 
 # The program optimizes an external program through the shipped module, named by its plain name
 # (minimal-evaluator.py, a Python script: the test is registered where configure finds a Python 3

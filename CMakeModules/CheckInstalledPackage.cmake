@@ -346,8 +346,20 @@ FUNCTION(gip_lane_project_template)
 	# (common/testing/GStandardTests.hpp): it shows that the harness serves a project outside the tree.
 	gip_run("build the project template's unit test" "${ROOT}/project-template-test-build.log"
 		"${CMAKE_COMMAND}" --build "${ROOT}/project-template" -j ${JOBS} --target GStarterIndividualUnitTests)
-	gip_run("run the project template's unit test without LD_LIBRARY_PATH" "${ROOT}/project-template-test-run.log"
-		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH "${ROOT}/project-template/GStarterIndividualUnitTests")
+	# Its ctest runs that program and, through the imported target Geneva::geneva-optimize, its module
+	# (two iterations, by the configuration file the build wrote)
+	FILE(WRITE "${ROOT}/project-template/config/GEvolutionaryAlgorithm.json"
+		"{ \"max_iterations\": { \"value\": 2 } }\n")
+	GET_FILENAME_COMPONENT(_ctest "${CMAKE_COMMAND}" DIRECTORY)
+	gip_run("run the project template's tests without LD_LIBRARY_PATH" "${ROOT}/project-template-test-run.log"
+		"${CMAKE_COMMAND}" -E env --unset=LD_LIBRARY_PATH "${_ctest}/ctest" --verbose
+		--test-dir "${ROOT}/project-template" --no-tests=error)
+	FILE(READ "${ROOT}/project-template-test-run.log" _out)
+	IF(NOT _out MATCHES "${GIP_PREFIX}/${BINDIR}/geneva-optimize"
+			OR NOT _out MATCHES "tests passed.* out of 2")
+		MESSAGE(FATAL_ERROR "The project template's ctest did not run its unit test and its module with the "
+			"installed geneva-optimize:\n${_out}")
+	ENDIF()
 	# GStarter carries the commit of the project template's tree: its stamp sets it, and the stamp's
 	# object is linked into it. (The id is not looked for in the programs themselves: an
 	# optimizing compiler may build the string from immediate values instead of keeping it whole.)

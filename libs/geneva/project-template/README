@@ -73,6 +73,10 @@ project.
        <geneva-install-prefix>/bin/geneva-optimize --individual ./libGStarterIndividual.so \
            -a "ea(adaption=../GStarterAdaption.json)"
 
+   "ctest" in the build directory does the same: the test GStarterModule
+   names the program as Geneva::geneva-optimize, a target of Geneva's
+   CMake package.
+
    "make install" of this project removes that run path; to keep it,
    configure with -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON (the INSTALL file
    of Geneva, "Finding the libraries at run time on Linux", has the

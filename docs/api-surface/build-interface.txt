@@ -10,6 +10,7 @@ GenevaTargets.cmake: Geneva::courtier shared
 GenevaTargets.cmake: Geneva::courtier-mpi shared
 GenevaTargets.cmake: Geneva::dietrich shared
 GenevaTargets.cmake: Geneva::geneva shared
+GenevaTargets.cmake: Geneva::geneva-optimize executable
 GenevaTargets.cmake: Geneva::hap shared
 GenevaTargets.cmake: Geneva::weft shared
 genevaConfig.gcfg: setting BOOSTROOT

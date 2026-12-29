@@ -85,7 +85,7 @@ TARGET_COMPILE_FEATURES(GStarter PRIVATE cxx_std_23)
 INSTALL(TARGETS GStarter DESTINATION bin)
 
 # (2) The LOADABLE variant: the module libGStarterIndividual.so, run by the installed
-# generic optimizer of Geneva, which has no problem compiled in:
+# generic optimizer of Geneva, which has no problem compiled in (the test GStarterModule below):
 #   <geneva-install-prefix>/bin/geneva-optimize --individual ./libGStarterIndividual.so
 INSTALL(TARGETS GStarterIndividual DESTINATION lib)
 #! [quickstart-cmake-declare]
@@ -110,6 +110,16 @@ GEM_STAMP_PROGRAM(GStarter)
 GEM_MATERIALIZE_CONFIGS(GStarter bin/config)
 
 ################################################################################
+# The tests ("ctest" in the build directory).
+
+ENABLE_TESTING()
+
+# The module, run by the installed generic optimizer, which the Geneva package names
+# Geneva::geneva-optimize, with the project's adaption file and the configuration files in ./config
+ADD_TEST(NAME GStarterModule COMMAND Geneva::geneva-optimize
+	--individual $<TARGET_FILE:GStarterIndividual>
+	-a "ea(adaption=${CMAKE_CURRENT_SOURCE_DIR}/GStarterAdaption.json)")
+
 # Optional unit test.
 # The unit test runs the standard tests of the installed collection's harness
 # (common/testing/GStandardTests.hpp, found through Geneva::geneva's include
@@ -117,10 +127,6 @@ GEM_MATERIALIZE_CONFIGS(GStarter bin/config)
 # needs Catch2 v3 and nothing else; without Catch2 it is skipped with a notice.
 
 FIND_PACKAGE(Catch2 3 QUIET)
-
-# Unconditional, so that a build in which the test is skipped still answers
-# "ctest" with an empty test set rather than "no test configuration file found".
-ENABLE_TESTING()
 
 IF (Catch2_FOUND)
 	SET(TESTNAME GStarterIndividualUnitTests)

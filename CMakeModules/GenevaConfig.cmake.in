@@ -45,7 +45,11 @@
 # and Geneva's MPI module, libgemfony-geneva-mpi, which libgemfony-geneva loads
 # at run time; it is not a target, as no program links it.
 #
-# None of the targets above needs MPI.
+# None of the libraries above but Geneva::courtier-mpi needs MPI.
+#
+# The program Geneva::geneva-optimize runs a module, for example in a test of the project:
+#
+#   add_test(NAME MyModule COMMAND Geneva::geneva-optimize --individual $<TARGET_FILE:MyModule>)
 #
 ################################################################################
 
