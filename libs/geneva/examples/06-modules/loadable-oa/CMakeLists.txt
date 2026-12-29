@@ -32,20 +32,6 @@
 # via --module and has no algorithm compiled in (only the individual is compiled in). It is the OA
 # analogue of example loadable-individual's loadable individual.
 
-# Headers, listed for CLion indexing.
-SET(GLOADABLEOA_INCLUDES
-	GRandomSearch.hpp
-)
-ADD_CUSTOM_TARGET(CLION_EXAMPLE21_HEADERS SOURCES ${GLOADABLEOA_INCLUDES})
-
-SET(LIBRARIES_TO_LINK
-		# The individual (the parabola) is compiled in via its object library (before the Geneva/Boost
-		# libraries, the in-tree convention for an object library carrying archive registrations). The ALGORITHM is not
-		# compiled in -- it comes from --module.
-		GFunctionIndividual-obj
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
 # (1) The loadable OA module -> libGRandomSearch.so. It carries the algorithm + its archive tag + the
 # manifest entry point. GENEVA_DECLARE_MODULE with MODE load is kind-agnostic -- it builds
 # a shared MODULE that links none of the Geneva libraries (it resolves their symbols from the HOST PROCESS at
@@ -56,11 +42,11 @@ GENEVA_DECLARE_MODULE(GRandomSearch
 	SOURCES GRandomSearch.cpp
 	GLUE    GRandomSearchModule.cpp)
 
-# (2) The generic optimizer -> loads an algorithm at runtime. ENABLE_EXPORTS so a module loaded RTLD_GLOBAL
+# (2) The generic optimizer -> loads an algorithm at runtime. EXPORTS so a module loaded RTLD_GLOBAL
 # resolves against one symbol namespace (single archive registry + single Geneva singletons).
-ADD_EXECUTABLE(GLoadableOAOptimizer GLoadableOAOptimizer.cpp)
-SET_TARGET_PROPERTIES(GLoadableOAOptimizer PROPERTIES ENABLE_EXPORTS TRUE)
-TARGET_LINK_LIBRARIES(GLoadableOAOptimizer ${LIBRARIES_TO_LINK})
+# The individual (the parabola) is compiled in; the ALGORITHM is not, it comes from --module.
+GEM_ADD_PROGRAM(GLoadableOAOptimizer LIBRARY geneva INDIVIDUALS GFunctionIndividual
+	INSTALL examples/GLoadableOA EXPORTS)
 
 # Materialize the configuration from code defaults at build time. The loaded algorithm's own config
 # (GRandomSearch.json) only exists once the module is loaded, so materialize with the just-built module (and
@@ -86,14 +72,9 @@ GEM_ADD_BEST_OF_TEST(NAME GLoadableOA SIZE S ATTEMPTS 3 BEST_BELOW 0.5
 # refusal reaches the user through the terminate handler and the process aborts -- which ctest scores as a
 # hard failure no matter what PASS_REGULAR_EXPRESSION says. Piping into grep makes the pipeline's status
 # grep's, so the test passes exactly when the message is there.
-ADD_TEST(
-	NAME GLoadableOA_WrongRole
+GEM_REGISTER_TEST(GLoadableOA_WrongRole LIBRARY geneva KIND example SIZE S
 	COMMAND sh -c
-		"$<TARGET_FILE:GLoadableOAOptimizer> --individual $<TARGET_FILE:GRandomSearch> 2>&1 | grep -q 'carries no individual'"
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-)
-SET_TESTS_PROPERTIES(GLoadableOA_WrongRole PROPERTIES LABELS "geneva;example" TIMEOUT 120)
-GEM_TEST_SIZE(GLoadableOA_WrongRole S)
+		"$<TARGET_FILE:GLoadableOAOptimizer> --individual $<TARGET_FILE:GRandomSearch> 2>&1 | grep -q 'carries no individual'")
 
-INSTALL(TARGETS GLoadableOAOptimizer GRandomSearch
+INSTALL(TARGETS GRandomSearch
 	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GLoadableOA)

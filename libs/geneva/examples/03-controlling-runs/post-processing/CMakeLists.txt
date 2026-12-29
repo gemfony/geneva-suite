@@ -27,28 +27,8 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GPostProcessing )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GPostProcessing.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		# GFunctionIndividual is not in the geneva library; compiled in via its object library (before the
-		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
-		GFunctionIndividual-obj
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK}
-		)
-
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
+GEM_ADD_PROGRAM(GPostProcessing LIBRARY geneva INDIVIDUALS GFunctionIndividual
+	INSTALL examples/GPostProcessing CONFIGS)
 
 # The adaption file shipped for GFunctionIndividual, beside the program
 GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
@@ -57,8 +37,8 @@ GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
 # test below) at 10 iterations.
 # The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
 # minimum 0; the run starts at random values, 2.2 to 81 in 15 runs, and ended below 2e-4 in all).
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
-	COMMAND ${EXECUTABLENAME} -a "ea(adaption=GFunctionIndividual.json)")
+GEM_ADD_BEST_OF_TEST(NAME GPostProcessing SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
+	COMMAND GPostProcessing -a "ea(adaption=GFunctionIndividual.json)")
 
 # The same run with the post-processor: every evaluated individual is refined by the 10-iteration
 # evolutionary algorithm of config/GPostEvolutionaryAlgorithm.json (about 2 s in Debug). That the
@@ -66,9 +46,7 @@ GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
 # starts, after the run has started (the run without the post-processor states it once, before). The
 # refined individuals reach 2e-4 to 7e-3 already in the first iteration and ended below 5e-5 in ten
 # runs.
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME}-post SIZE M ATTEMPTS 3 BEST_BELOW 1e-2
+GEM_ADD_BEST_OF_TEST(NAME GPostProcessing-post SIZE M ATTEMPTS 3 BEST_BELOW 1e-2
 	EXPECT "Starting an optimization run with algorithm \"Evolutionary Algorithm\""
 		"Algorithm \"ea\": the automatic sigma_sigma is"
-	COMMAND ${EXECUTABLENAME} --use_post_processor -a "ea(adaption=GFunctionIndividual.json)")
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+	COMMAND GPostProcessing --use_post_processor -a "ea(adaption=GFunctionIndividual.json)")

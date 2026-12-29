@@ -27,43 +27,21 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GSimpleOptimizer )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GSimpleOptimizer.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		# GFunctionIndividual is not in the geneva library; compiled in via its object library (before the
-		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
-		GFunctionIndividual-obj
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK}
-		)
-
-# Materialize this example's configuration from the code defaults at build time (and overlay any
-# config/config-overrides.json), instead of copying a hand-maintained set of shipped config files.
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
+GEM_ADD_PROGRAM(GSimpleOptimizer LIBRARY geneva INDIVIDUALS GFunctionIndividual
+	INSTALL examples/GSimpleOptimizer CONFIGS)
 
 # The adaption file of the example joins the materialized configuration (after it, as POST_BUILD
 # steps run in order): -a "ea(adaption=config/GSimpleOptimizerAdaption.json)". The meta-optimizer's
 # process mode (example meta-optimizer) searches its numbers there.
-ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
+ADD_CUSTOM_COMMAND ( TARGET GSimpleOptimizer POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/GSimpleOptimizerAdaption.json
 		${CMAKE_CURRENT_BINARY_DIR}/config/GSimpleOptimizerAdaption.json )
 
 # End-to-end test on the materialized default configuration: the stall criterion halts the run after a
 # few dozen iterations, well inside a second. The result is checked: one of 3 runs ends with a best
 # result of at most 1e-2 (a parabola with its minimum 0).
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
-	COMMAND ${EXECUTABLENAME} -a "ea(adaption=config/GSimpleOptimizerAdaption.json)")
+GEM_ADD_BEST_OF_TEST(NAME GSimpleOptimizer SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
+	COMMAND GSimpleOptimizer -a "ea(adaption=config/GSimpleOptimizerAdaption.json)")
 
 # The key record_best_fitness of GOptimizer.json: off (the default) the run writes no
 # records/run_best_fitness.csv; on it records the best fitness of every reported iteration and of
@@ -76,13 +54,10 @@ FOREACH ( _record IN ITEMS false true )
 	ELSE ()
 		SET ( _check "test ! -e records/run_best_fitness.csv" )
 	ENDIF ()
-	ADD_TEST ( NAME ${EXECUTABLENAME}RecordBestFitness-${_record}
+	GEM_REGISTER_TEST(GSimpleOptimizerRecordBestFitness-${_record} LIBRARY geneva KIND example
+		SIZE S WORKING_DIRECTORY ${BEST_FITNESS_WORKDIR}
 		COMMAND sh -c "d=$(mktemp -d \"$PWD/run-XXXXXX\") && cd \"$d\" && mkdir config && printf '{ \"record_best_fitness\": { \"value\": ${_record} } }\\n' > config/GOptimizer.json && printf '{ \"max_iterations\": { \"value\": 3 } }\\n' > config/GEvolutionaryAlgorithm.json && \"$1\" > run.log 2>&1 && ${_check} && cd .. && rm -r \"$d\""
-			sh $<TARGET_FILE:${EXECUTABLENAME}>
-		WORKING_DIRECTORY ${BEST_FITNESS_WORKDIR} )
-	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}RecordBestFitness-${_record} PROPERTIES
-		LABELS "geneva;example" TIMEOUT 60 )
-	GEM_TEST_SIZE ( ${EXECUTABLENAME}RecordBestFitness-${_record} S )
+			sh $<TARGET_FILE:GSimpleOptimizer>)
 ENDFOREACH ()
 
 # A configuration file that cannot be applied ends the program with a clear message and the exit
@@ -92,17 +67,15 @@ ENDFOREACH ()
 SET ( CONFIG_ERROR_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/config-error )
 FILE ( WRITE ${CONFIG_ERROR_WORKDIR}/config/GOptimizer.json "{ \"n_random_number_threads\": 0 }\n" )
 SET_PROPERTY ( GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS ${CONFIG_ERROR_WORKDIR}/config/GOptimizer.json )
-ADD_TEST ( NAME ${EXECUTABLENAME}ConfigError
+GEM_REGISTER_TEST(GSimpleOptimizerConfigError LIBRARY geneva KIND example SIZE S
+	WORKING_DIRECTORY ${CONFIG_ERROR_WORKDIR}
 	COMMAND ${CMAKE_COMMAND}
-		-DCOMMAND=$<TARGET_FILE:${EXECUTABLENAME}>
+		-DCOMMAND=$<TARGET_FILE:GSimpleOptimizer>
 		-DEXPECT_EXIT=1
 		"-DEXPECT=Error: ;has the wrong form: 0;The program ends with the exit code 1"
 		"-DREFUSE=terminate called"
 		-DLIMIT=60
-		-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
-	WORKING_DIRECTORY ${CONFIG_ERROR_WORKDIR} )
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}ConfigError PROPERTIES LABELS "geneva;example" TIMEOUT 120 )
-GEM_TEST_SIZE ( ${EXECUTABLENAME}ConfigError S )
+		-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
 
 # A batch system warns a job before it ends it (Slurm: --signal=USR1@<s>). On SIGUSR1 or SIGHUP the
 # run must end after its current iteration with 0, report the stop request and leave a final
@@ -110,13 +83,10 @@ GEM_TEST_SIZE ( ${EXECUTABLENAME}ConfigError S )
 SET ( STOP_REQUEST_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/stop-request )
 FILE ( MAKE_DIRECTORY ${STOP_REQUEST_WORKDIR} )
 FOREACH ( _signal IN ITEMS USR1 HUP )
-	ADD_TEST ( NAME ${EXECUTABLENAME}StopOn${_signal}
+	GEM_REGISTER_TEST(GSimpleOptimizerStopOn${_signal} LIBRARY geneva KIND example SIZE S
+		WORKING_DIRECTORY ${STOP_REQUEST_WORKDIR}
 		COMMAND ${PROJECT_SOURCE_DIR}/libs/geneva/tests/checkpointRestart.sh ${_signal} 3 ea json
-			config/GEvolutionaryAlgorithm.json checkpoints -- $<TARGET_FILE:${EXECUTABLENAME}>
-		WORKING_DIRECTORY ${STOP_REQUEST_WORKDIR} )
-	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}StopOn${_signal} PROPERTIES LABELS "geneva;example"
-		TIMEOUT 120 )
-	GEM_TEST_SIZE ( ${EXECUTABLENAME}StopOn${_signal} S )
+			config/GEvolutionaryAlgorithm.json checkpoints -- $<TARGET_FILE:GSimpleOptimizer>)
 ENDFOREACH ()
 
 # A run of every algorithm is resumed from its checkpoint, as a batch job is started again: job 1
@@ -144,25 +114,17 @@ FOREACH ( _entry IN LISTS CHECKPOINT_RESUME_ALGORITHMS )
 	LIST ( GET _pair 0 _mnemonic )
 	LIST ( GET _pair 1 _class_name )
 	LIST ( APPEND _resumed_mnemonics ${_mnemonic} )
-	ADD_TEST ( NAME ${EXECUTABLENAME}CheckpointResume-${_mnemonic}
+	GEM_REGISTER_TEST(GSimpleOptimizerCheckpointResume-${_mnemonic} LIBRARY geneva KIND example
+		SIZE S WORKING_DIRECTORY ${CHECKPOINT_RESUME_WORKDIR}
 		COMMAND ${PROJECT_SOURCE_DIR}/libs/geneva/tests/checkpointRestart.sh limit 3 ${_mnemonic}
-			json,binary config/${_class_name}.json checkpoints -- $<TARGET_FILE:${EXECUTABLENAME}>
-		WORKING_DIRECTORY ${CHECKPOINT_RESUME_WORKDIR} )
-	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}CheckpointResume-${_mnemonic} PROPERTIES
-		LABELS "geneva;example" TIMEOUT 120 )
-	GEM_TEST_SIZE ( ${EXECUTABLENAME}CheckpointResume-${_mnemonic} S )
+			json,binary config/${_class_name}.json checkpoints -- $<TARGET_FILE:GSimpleOptimizer>)
 ENDFOREACH ()
 # The error estimation (errors) is one iteration that searches nothing: a run resumed from its final
 # checkpoint has no iteration left, so this test has nothing to compare for it. That its checkpoint holds
 # the estimate is checked by GenevaStandardTests ("The error estimation ... checkpoint").
 LIST ( APPEND _resumed_mnemonics errors )
-ADD_TEST ( NAME ${EXECUTABLENAME}CheckpointResumeCoversAll
-	COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:${EXECUTABLENAME}>
+GEM_REGISTER_TEST(GSimpleOptimizerCheckpointResumeCoversAll LIBRARY geneva KIND example SIZE S
+	WORKING_DIRECTORY ${CHECKPOINT_RESUME_WORKDIR}
+	COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:GSimpleOptimizer>
 		"-DLISTED=${_resumed_mnemonics}" "-DTESTS=checkpoint-resume tests"
-		-P ${PROJECT_SOURCE_DIR}/libs/geneva/tests/CheckEveryAlgorithmListed.cmake
-	WORKING_DIRECTORY ${CHECKPOINT_RESUME_WORKDIR} )
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}CheckpointResumeCoversAll PROPERTIES LABELS "geneva;example"
-	TIMEOUT 120 )
-GEM_TEST_SIZE ( ${EXECUTABLENAME}CheckpointResumeCoversAll S )
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+		-P ${PROJECT_SOURCE_DIR}/libs/geneva/tests/CheckEveryAlgorithmListed.cmake)

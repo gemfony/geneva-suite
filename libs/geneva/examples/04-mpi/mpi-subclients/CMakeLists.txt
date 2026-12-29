@@ -27,31 +27,20 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GMPISubClients )
-
 # The individual is free of MPI: it is compiled without MPI's include path, and its source refuses
 # to compile where an MPI header was included (directly, or through GParaboloidGroup.hpp), also
 # where mpi.h is on the compiler's own search path.
-ADD_LIBRARY(${EXECUTABLENAME}Individual OBJECT GParaboloidGroupIndividual.cpp)
-TARGET_LINK_LIBRARIES(${EXECUTABLENAME}Individual PRIVATE ${GENEVA_LIBRARIES})
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	GMPISubClients.cpp
-	GParaboloidGroup.cpp
-	$<TARGET_OBJECTS:${EXECUTABLENAME}Individual>
-)
+ADD_LIBRARY(GMPISubClientsIndividual OBJECT GParaboloidGroupIndividual.cpp)
+TARGET_LINK_LIBRARIES(GMPISubClientsIndividual PRIVATE ${GENEVA_LIBRARIES})
 
 # The cascade lives in courtier's MPI library. The MPI consumer of the submitter and of the leads is
 # Geneva's MPI module, which libgemfony-geneva loads at run time from its own directory: it is built
 # with the example, not linked.
-TARGET_LINK_LIBRARIES(${EXECUTABLENAME}
-		${COURTIER_MPI_LIBNAME}
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES}
-		MPI::MPI_CXX)
-
 # config/config-overrides.json: a small population, so that a run is short (Inv 22)
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
+GEM_ADD_PROGRAM(GMPISubClients LIBRARY geneva
+	SOURCES GMPISubClients.cpp GParaboloidGroup.cpp $<TARGET_OBJECTS:GMPISubClientsIndividual>
+	LIBRARIES ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX INSTALL examples/GMPISubClients CONFIGS)
+
 # The test's EA: the population of config-overrides.json, one iteration
 SET ( _test_ea ${CMAKE_CURRENT_BINARY_DIR}/test-settings/ea-1-iteration.json )
 FILE ( WRITE ${_test_ea}
@@ -63,13 +52,10 @@ FILE ( WRITE ${_test_ea}
 # must serve rounds, and the best result a group computed must equal the same sum computed on one
 # process (../../../courtier/tests/CheckJobEnds.cmake: exit code 0, the members' lines and the
 # program's line on the result, none with 0 rounds, a time limit).
-#
-# PROCESSORS 9 tells the `ctest -j` scheduler what this entry really costs: one CTest slot but nine
-# live ranks. Without it the scheduler counts it as one and oversubscribes the machine.
-GEM_ADD_MPI_TEST(NAME ${EXECUTABLENAME} LIBRARY geneva KIND example SIZE M TIMEOUT 180
+GEM_ADD_MPI_TEST(NAME GMPISubClients LIBRARY geneva KIND example SIZE M TIMEOUT 180
 	PROPERTIES PROCESSORS 9
 	COMMAND ${CMAKE_COMMAND}
-		"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};9;${MPIEXEC_PREFLAGS};$<TARGET_FILE:${EXECUTABLENAME}>;${MPIEXEC_POSTFLAGS};--consumer;mpi;-a;ea(settings=${_test_ea})"
+		"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};9;${MPIEXEC_PREFLAGS};$<TARGET_FILE:GMPISubClients>;${MPIEXEC_POSTFLAGS};--consumer;mpi;-a;ea(settings=${_test_ea})"
 		-DEXPECT_EXIT=zero
 		"-DEXPECT=Optimization finished;the same as on one process;member 1 served;member 2 served;member 3 served"
 		"-DREFUSE=served 0 rounds"
@@ -80,14 +66,12 @@ GEM_ADD_MPI_TEST(NAME ${EXECUTABLENAME} LIBRARY geneva KIND example SIZE M TIMEO
 # before GOptimizer prints the text and ends the process. Each rank runs in a directory of its own.
 SET(_help_dir ${CMAKE_CURRENT_BINARY_DIR}/help)
 FILE(MAKE_DIRECTORY ${_help_dir})
-GEM_ADD_MPI_TEST(NAME ${EXECUTABLENAME}Help LIBRARY geneva KIND example SIZE S TIMEOUT 60
+GEM_ADD_MPI_TEST(NAME GMPISubClientsHelp LIBRARY geneva KIND example SIZE S TIMEOUT 60
 	WORKING_DIRECTORY ${_help_dir}
 	PROPERTIES PROCESSORS 3
 	COMMAND ${CMAKE_COMMAND}
-		"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};3;${MPIEXEC_PREFLAGS};${PROJECT_SOURCE_DIR}/libs/geneva/tests/MPITests/runInRankDirectory.sh;$<TARGET_FILE:${EXECUTABLENAME}>;${MPIEXEC_POSTFLAGS};--consumer;mpi;--help"
+		"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};3;${MPIEXEC_PREFLAGS};${PROJECT_SOURCE_DIR}/libs/geneva/tests/MPITests/runInRankDirectory.sh;$<TARGET_FILE:GMPISubClients>;${MPIEXEC_POSTFLAGS};--consumer;mpi;--help"
 		-DEXPECT_EXIT=zero
 		-DEXPECT=Usage:
 		-DLIMIT=30
 		-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )

@@ -40,18 +40,6 @@ IF ( NOT PNG_FOUND )
 	RETURN ()
 ENDIF ()
 
-# Headers, listed for CLion indexing.
-SET ( MONALISAINCLUDES
-	GImageIndividual.hpp
-	GImageHelperFunctions.hpp
-	GImageMonitor.hpp
-	GImageScalar.hpp
-	GMonaLisaFlip.hpp
-	GMonaLisaProblem.hpp
-	GMonaLisaGPUMarshaller.hpp
-)
-ADD_CUSTOM_TARGET ( CLION_EXAMPLE15_HEADERS SOURCES ${MONALISAINCLUDES} )
-
 # (1) The loadable GPU-problem module -> libGImageIndividual.so. It carries the Mona-Lisa individual, its evaluation
 # marshaller, the individual's archive registration (GEM_REGISTER_ARCHIVABLE in the individual's
 # own cpp, a module's explicit line) and a TWO-contribution manifest entry point
@@ -66,32 +54,19 @@ GENEVA_DECLARE_MODULE(GImageIndividual
 
 # (2) The thin program -> loads the problem module at runtime. It names only the flat-genome base and the
 # loaded factory; the image I/O (target load + PNG output via GImageHelperFunctions.cpp) and the host-side
-# render math stay here (a generic optimizer cannot provide the image monitor / target). ENABLE_EXPORTS so a
+# render math stay here (a generic optimizer cannot provide the image monitor / target). EXPORTS so a
 # module loaded RTLD_GLOBAL resolves against one symbol namespace (single archive registry +
 # single Geneva singletons, incl. the shared MonaLisa target store).
-SET ( EXECUTABLENAME GCUDAWorker )
-ADD_EXECUTABLE ( ${EXECUTABLENAME}
-	GCUDAWorker.cpp
-	GImageHelperFunctions.cpp
-)
-SET_TARGET_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES ENABLE_EXPORTS TRUE )
-TARGET_INCLUDE_DIRECTORIES ( ${EXECUTABLENAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} )
+GEM_ADD_PROGRAM(GCUDAWorker LIBRARY geneva SOURCES GCUDAWorker.cpp GImageHelperFunctions.cpp
+	LIBRARIES PNG::PNG INSTALL examples/GCUDAWorker EXPORTS)
+TARGET_INCLUDE_DIRECTORIES ( GCUDAWorker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} )
 # The program's identity is the commit of its sources, so that a client of another build ends
 # (GEM_STAMP_PROGRAM, CMakeModules/GemProgramStamp.cmake)
-GEM_STAMP_PROGRAM ( ${EXECUTABLENAME} )
-
-# The Geneva libraries (the CUDA backend of the batch consumer is folded into gemfony-courtier
-# when GEM_BUILD_WITH_CUDA_BACKEND is ON -- which is required for this example to be built at all,
-# see geneva/examples/CMakeLists.txt), Boost and libpng.
-TARGET_LINK_LIBRARIES ( ${EXECUTABLENAME} PRIVATE
-	${GENEVA_LIBRARIES}
-	${Boost_LIBRARIES}
-	PNG::PNG
-)
+GEM_STAMP_PROGRAM ( GCUDAWorker )
 
 # Runtime assets: the kernel, source that the program compiles at run time, and the target images, which
 # rarely change, so a configure-time copy is fine for them
-GEM_STAGE_KERNELS ( ${EXECUTABLENAME} ${CMAKE_CURRENT_SOURCE_DIR}/kernels )
+GEM_STAGE_KERNELS ( GCUDAWorker ${CMAKE_CURRENT_SOURCE_DIR}/kernels )
 FILE ( COPY ${CMAKE_CURRENT_SOURCE_DIR}/pictures DESTINATION ${CMAKE_CURRENT_BINARY_DIR} )
 
 # Materialize the configuration from code defaults at build time and overlay this example's overrides
@@ -99,13 +74,13 @@ FILE ( COPY ${CMAKE_CURRENT_SOURCE_DIR}/pictures DESTINATION ${CMAKE_CURRENT_BIN
 # config only exists once the module is loaded, so materialize with the just-built module (and depend on
 # it so it exists first). This build-time run also loads the module under RTLD_NOW, so it doubles
 # as the smoke check that both contributions (individual + marshaller) resolve.
-ADD_DEPENDENCIES ( ${EXECUTABLENAME} GImageIndividual )
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GCUDAWorker/config
+ADD_DEPENDENCIES ( GCUDAWorker GImageIndividual )
+GEM_MATERIALIZE_CONFIGS ( GCUDAWorker ${INSTALL_PREFIX_DATA}/examples/GCUDAWorker/config
 	--module $<TARGET_FILE:GImageIndividual> )
 # The adaption file joins the materialized configuration (after it, as POST_BUILD steps run in
 # order), so that the key optimization_algorithms of GOptimizer.json finds it as config/GImageAdaption.json and
 # the meta-optimization's sub-runs get it with the other files
-ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
+ADD_CUSTOM_COMMAND ( TARGET GCUDAWorker POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/GImageAdaption.json
 		${CMAKE_CURRENT_BINARY_DIR}/config/GImageAdaption.json )
 # The overrides the external post-optimizer applies to the configuration of the process that
@@ -136,9 +111,9 @@ SET ( _test_settings ${CMAKE_CURRENT_BINARY_DIR}/test-settings )
 FOREACH ( _n 1 2 )
 	FILE ( WRITE ${_test_settings}/ea-${_n}-iterations.json "{ \"max_iterations\": { \"value\": ${_n} } }\n" )
 ENDFOREACH ()
-GEM_ADD_BEST_OF_TEST ( NAME GCUDAWorker_CPU SIZE M ATTEMPTS 3 IMPROVES
-	COMMAND ${EXECUTABLENAME} --module $<TARGET_FILE:GImageIndividual> --consumer threads
-		-a "ea(settings=${_test_settings}/ea-2-iterations.json, adaption=config/GImageAdaption.json)" )
+GEM_ADD_BEST_OF_TEST(NAME GCUDAWorker_CPU SIZE M ATTEMPTS 3 IMPROVES
+	COMMAND GCUDAWorker --module $<TARGET_FILE:GImageIndividual> --consumer threads
+		-a "ea(settings=${_test_settings}/ea-2-iterations.json, adaption=config/GImageAdaption.json)")
 
 # An invalid key in the program's own configuration file, which it reads before the launcher starts,
 # ends it with the message and the exit code of the fatal report, not with an abort
@@ -146,10 +121,10 @@ SET ( _invalid_dir ${CMAKE_CURRENT_BINARY_DIR}/invalid-config )
 FILE ( WRITE ${_invalid_dir}/config/GImageGeneral.json "{ \"no_such_key\": { \"value\": 1 } }\n" )
 SET_PROPERTY ( GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS
 	${_invalid_dir}/config/GImageGeneral.json )
-ADD_TEST ( NAME GCUDAWorker_InvalidConfig COMMAND ${EXECUTABLENAME} WORKING_DIRECTORY ${_invalid_dir} )
-SET_TESTS_PROPERTIES ( GCUDAWorker_InvalidConfig PROPERTIES LABELS "geneva;example" TIMEOUT 60
-	PASS_REGULAR_EXPRESSION "no_such_key.*ends with the exit code 1" )
-GEM_TEST_SIZE ( GCUDAWorker_InvalidConfig S )
+GEM_REGISTER_TEST(GCUDAWorker_InvalidConfig LIBRARY geneva KIND example SIZE S
+	WORKING_DIRECTORY ${_invalid_dir}
+	PROPERTIES PASS_REGULAR_EXPRESSION "no_such_key.*ends with the exit code 1"
+	COMMAND GCUDAWorker)
 
 # The Mona Lisa meta-optimization (README, "Meta-optimization"): the configuration directory of the
 # meta program (GMetaOptimizer --tune_program, example meta-optimizer), meta-optimization/config. Its
@@ -189,8 +164,9 @@ INSTALL ( CODE "
 # build tree's tuning description and the materialized configuration (hence the dependency on
 # GCUDAWorker), without running the program.
 IF ( GEM_BUILD_TESTS )
-	ADD_EXECUTABLE ( GImageIndividualTests GImageIndividualTests.cpp GImageIndividual.cpp
-		GImageHelperFunctions.cpp )
+	GEM_ADD_PROGRAM(GImageIndividualTests LIBRARY geneva
+		SOURCES GImageIndividualTests.cpp GImageIndividual.cpp GImageHelperFunctions.cpp
+		INDIVIDUALS GMetaOptimizerProgramIndividual LIBRARIES PNG::PNG Catch2::Catch2WithMain)
 	TARGET_INCLUDE_DIRECTORIES ( GImageIndividualTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} )
 	# The target image the problem-class tests evaluate against, the tuning description and the kernel
 	TARGET_COMPILE_DEFINITIONS ( GImageIndividualTests PRIVATE
@@ -198,20 +174,13 @@ IF ( GEM_BUILD_TESTS )
 		"GIMAGE_TEST_TUNING=\"${META_CONFIG}/GMetaOptimizerTuning.json\""
 		"GIMAGE_TEST_KERNEL=\"${CMAKE_CURRENT_SOURCE_DIR}/kernels/monalisa_eval.cu\"" )
 	ADD_DEPENDENCIES ( GImageIndividualTests GCUDAWorker )
-	TARGET_LINK_LIBRARIES ( GImageIndividualTests PRIVATE
-		${GENEVA_LIBRARIES} ${Boost_LIBRARIES} PNG::PNG Catch2::Catch2WithMain
-		GMetaOptimizerProgramIndividual-obj )
-	ADD_TEST ( NAME GImageIndividualTests COMMAND GImageIndividualTests "~[gpu]"
-		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
-	SET_TESTS_PROPERTIES ( GImageIndividualTests PROPERTIES LABELS "geneva;example" TIMEOUT 300 )
-	GEM_TEST_SIZE ( GImageIndividualTests M )
+	GEM_REGISTER_TEST(GImageIndividualTests LIBRARY geneva KIND example SIZE M
+		COMMAND GImageIndividualTests "~[gpu]")
 	# The kernel against the CPU score: registered only where this host has a CUDA device
 	IF ( GEM_CUDA_DEVICE_FOUND )
-		ADD_TEST ( NAME GImageIndividualGpuTests COMMAND GImageIndividualTests "[gpu]"
-			WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
 		# 50-80 s alone on an RTX 4090, past 120 s when a parallel build shares the host
-		SET_TESTS_PROPERTIES ( GImageIndividualGpuTests PROPERTIES LABELS "geneva;example" TIMEOUT 600 )
-		GEM_TEST_SIZE ( GImageIndividualGpuTests L )
+		GEM_REGISTER_TEST(GImageIndividualGpuTests LIBRARY geneva KIND example SIZE L
+			COMMAND GImageIndividualTests "[gpu]")
 	ENDIF ()
 ENDIF ()
 
@@ -222,13 +191,13 @@ ENDIF ()
 # scores -- fails the test as well. One generation covers the path (Inv 22); three clients rather
 # than one keep a Debug run of it below a minute.
 IF ( GEM_MPI_CONSUMER_ENABLED )
-	GEM_ADD_MPI_TEST ( NAME GCUDAWorker_NetworkedClient LIBRARY geneva KIND example SIZE M
+	GEM_ADD_MPI_TEST(NAME GCUDAWorker_NetworkedClient LIBRARY geneva KIND example SIZE M
 		TIMEOUT 300
 		PROPERTIES PROCESSORS 4 FAIL_REGULAR_EXPRESSION "no target image is loaded;Best fitness: 0[\r\n]"
 		COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 4
-			${MPIEXEC_PREFLAGS} $<TARGET_FILE:${EXECUTABLENAME}> ${MPIEXEC_POSTFLAGS}
+			${MPIEXEC_PREFLAGS} $<TARGET_FILE:GCUDAWorker> ${MPIEXEC_POSTFLAGS}
 			--module $<TARGET_FILE:GImageIndividual> --consumer mpi
-			-a "ea(settings=${_test_settings}/ea-1-iterations.json, adaption=config/GImageAdaption.json)" )
+			-a "ea(settings=${_test_settings}/ea-1-iterations.json, adaption=config/GImageAdaption.json)")
 ENDIF ()
 
 # A networked run with the external post-optimization on the device: a websocket server and one
@@ -240,21 +209,18 @@ ENDIF ()
 IF ( GEM_CUDA_DEVICE_FOUND )
 	FILE ( WRITE ${_test_settings}/ea-post-optimization.json
 		"{ \"max_iterations\": { \"value\": 1 }, \"population\": { \"size\": { \"value\": 2 }, \"n_parents\": { \"value\": 1 } } }\n" )
-	ADD_TEST ( NAME GCUDAWorker_ExternalPostOptimization
+	GEM_REGISTER_TEST(GCUDAWorker_ExternalPostOptimization LIBRARY geneva KIND example SIZE L
+		PROPERTIES PROCESSORS 2 ENVIRONMENT CLIENT_LOGS=1
 		COMMAND ${CMAKE_COMMAND}
-			"-DCOMMAND=${PROJECT_SOURCE_DIR}/libs/courtier/docprograms/runServerAndClients.sh;$<TARGET_FILE:${EXECUTABLENAME}>;websocket;1;-;--module;$<TARGET_FILE:GImageIndividual>;--external_post_optimization;-a;ea(settings=${_test_settings}/ea-post-optimization.json, adaption=config/GImageAdaption.json)"
+			"-DCOMMAND=${PROJECT_SOURCE_DIR}/libs/courtier/docprograms/runServerAndClients.sh;$<TARGET_FILE:GCUDAWorker>;websocket;1;-;--module;$<TARGET_FILE:GImageIndividual>;--external_post_optimization;-a;ea(settings=${_test_settings}/ea-post-optimization.json, adaption=config/GImageAdaption.json)"
 			-DEXPECT_EXIT=zero
 			"-DEXPECT=cuda-worker finished. Best fitness;the individual takes the program's best"
 			"-DREFUSE=failed with;ends early;without a result"
 			-DLIMIT=500
-			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
-		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
-	SET_TESTS_PROPERTIES ( GCUDAWorker_ExternalPostOptimization PROPERTIES
-		LABELS "geneva;example" PROCESSORS 2 TIMEOUT 600 ENVIRONMENT CLIENT_LOGS=1 )
-	GEM_TEST_SIZE ( GCUDAWorker_ExternalPostOptimization L )
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake)
 ENDIF ()
 
-INSTALL ( TARGETS ${EXECUTABLENAME} GImageIndividual
+INSTALL ( TARGETS GImageIndividual
 	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GCUDAWorker )
 INSTALL ( DIRECTORY kernels pictures
 	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GCUDAWorker )

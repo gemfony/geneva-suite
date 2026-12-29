@@ -27,33 +27,12 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GDirectSwarm )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GDirectSwarm.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		# GFunctionIndividual is not in the geneva library; compiled in via its object library (before the
-		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
-		GFunctionIndividual-obj
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
-
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
+GEM_ADD_PROGRAM(GDirectSwarm LIBRARY geneva INDIVIDUALS GFunctionIndividual
+	INSTALL examples/GDirectSwarm CONFIGS)
 
 # The algorithm is driven directly (no GOptimizer), on its own code defaults; the stall criterion
 # halts it in well under a second.
 # The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
 # minimum 0).
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
-	COMMAND ${EXECUTABLENAME})
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+GEM_ADD_BEST_OF_TEST(NAME GDirectSwarm SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
+	COMMAND GDirectSwarm)

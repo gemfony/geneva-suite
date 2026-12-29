@@ -27,28 +27,8 @@
 #
 ################################################################################
 
-SET ( EXECUTABLENAME GAlgorithmChaining )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GAlgorithmChaining.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		# GFunctionIndividual is not in the geneva library; compiled in via its object library (before the
-		# Geneva/Boost libraries, the in-tree convention for an object library carrying archive registrations).
-		GFunctionIndividual-obj
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK}
-		)
-
-GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
+GEM_ADD_PROGRAM(GAlgorithmChaining LIBRARY geneva INDIVIDUALS GFunctionIndividual
+	INSTALL examples/GAlgorithmChaining CONFIGS)
 
 # The adaption file shipped for GFunctionIndividual, beside the program
 GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
@@ -59,7 +39,5 @@ GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
 # the run starts at random values, 0.03 to 64 in ten runs, and ended below 1e-9), and the gradient
 # descent begins at the best the evolutionary algorithm reached (it did in all ten runs), which a
 # chain that does not hand its best individuals over misses.
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} SIZE S ATTEMPTS 3 BEST_BELOW 1e-2 HANDS_OVER
-	COMMAND ${EXECUTABLENAME})
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+GEM_ADD_BEST_OF_TEST(NAME GAlgorithmChaining SIZE S ATTEMPTS 3 BEST_BELOW 1e-2 HANDS_OVER
+	COMMAND GAlgorithmChaining)

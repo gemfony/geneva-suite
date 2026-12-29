@@ -27,51 +27,20 @@
 #
 ################################################################################
 
-SET(DEPENDENCIES
-		GQuickStart
-		GSimpleOptimizer
-		GParaboloid2D
-		GParameterObjectUsagePatterns
-		GMultiCriterionParabola
-		GDirectEA
-		GDirectGSA
-		GDirectSwarm
-		GFunctionMinimizer
-		GPostProcessing
-		GExternalPostOptimization
-		GNeuralNetwork
-		GMetaOptimizer
-		GTournamentAlgorithm
-		GExternalEvaluator
-		GPluggableOptimizationMonitors
-		GDependentConstraints
-		GAlgorithmChaining
-		GLoadableParaboloid)
-
-IF(GEM_MPI_CONSUMER_ENABLED)
-	SET(DEPENDENCIES
-			${DEPENDENCIES}
-			GMPIConsumer
-			GMPISubClients)
-ENDIF()
-
-IF(GEM_CUDA_BACKEND_ENABLED)
-	SET(DEPENDENCIES
-		${DEPENDENCIES}
-		GCUDAWorker)
-ENDIF()
-
-# GEM_ADD_BEST_OF_TEST(NAME <name> SIZE <S|M|L|XL> ATTEMPTS <n> BEST_BELOW <value>|IMPROVES [HANDS_OVER]
-#                      [TIMEOUT <seconds>] [PROPERTIES <property> <value>...]
-#                      [EXPECT <text>...] [FILES <file>...]
-#                      COMMAND <program> [<argument>...]): a ctest entry of an example, run in the build
-# directory of the caller, that checks the example's result, not only its exit code: one of <n> runs must end with 0 and
-# report a best result of at most <value> -- or, for a run too short to come near an optimum, a best
-# result below that of its first iteration --, contain every EXPECT text in the order given and leave
-# every one of FILES (relative to that directory) with more than one line, and with HANDS_OVER let each
-# algorithm of a chain begin no worse than the best the one before it reached;
-# CMakeModules/GemRunBestOf.cmake says how the result is read. The search is stochastic, hence
-# several runs (Invariant 18). A program given as a target name is run from its target file.
+# GEM_ADD_BEST_OF_TEST(NAME <name> SIZE <S|M|L|XL> ATTEMPTS <n>
+#     BEST_BELOW <value>|IMPROVES [HANDS_OVER] [EXPECT <text>...] [FILES <file>...]
+#     [TIMEOUT <seconds>] [PROPERTIES <property> <value>...]
+#     COMMAND <program> [<argument>...])
+#
+#   The test of an example, run in the build directory of the caller, that checks the example's
+#   result, not only its exit code: one of <n> runs must end with 0 and report a best result of at
+#   most <value> -- or, for a run too short to come near an optimum, a best result below that of its
+#   first iteration --, contain every EXPECT text in the order given and leave every one of FILES
+#   (relative to that directory) with more than one line, and with HANDS_OVER let each algorithm of a
+#   chain begin no worse than the best the one before it reached; CMakeModules/GemRunBestOf.cmake says
+#   how the result is read. The search is stochastic, hence several runs (Invariant 18). A program
+#   given as a target name is run from its target file. SIZE, TIMEOUT and PROPERTIES are those of
+#   GEM_REGISTER_TEST (CMakeModules/GemPrograms.cmake).
 FUNCTION(GEM_ADD_BEST_OF_TEST)
 	CMAKE_PARSE_ARGUMENTS(_t "IMPROVES;HANDS_OVER" "NAME;SIZE;ATTEMPTS;BEST_BELOW;TIMEOUT"
 		"PROPERTIES;COMMAND;EXPECT;FILES" ${ARGN})
@@ -149,14 +118,12 @@ IF(TARGET GSimpleOptimizer)
 	# aggregate build target so a normal build never runs it.
 	SET_TARGET_PROPERTIES(config-reference PROPERTIES GEM_EXCLUDE_FROM_AGGREGATE TRUE)
 
-	ADD_TEST(NAME ConfigReferenceUnchanged
-			COMMAND ${CMAKE_COMMAND}
-					-DBIN=$<TARGET_FILE:GSimpleOptimizer> -DGEN=${CMAKE_BINARY_DIR}/ConfigReferenceUnchanged
-					-DDEST=${_config_reference_dir} -DMODE=check
-					"-DACCEPT=cmake --build ${CMAKE_BINARY_DIR} --target config-reference"
-					-P ${_config_reference_drv})
-	SET_TESTS_PROPERTIES(ConfigReferenceUnchanged PROPERTIES LABELS "conventions" TIMEOUT 120)
-	GEM_TEST_SIZE(ConfigReferenceUnchanged S)
+	GEM_REGISTER_TEST(ConfigReferenceUnchanged LIBRARY conventions SIZE S
+		COMMAND ${CMAKE_COMMAND}
+			-DBIN=$<TARGET_FILE:GSimpleOptimizer> -DGEN=${CMAKE_BINARY_DIR}/ConfigReferenceUnchanged
+			-DDEST=${_config_reference_dir} -DMODE=check
+			"-DACCEPT=cmake --build ${CMAKE_BINARY_DIR} --target config-reference"
+			-P ${_config_reference_drv})
 ENDIF()
 
 GEM_AGGREGATE_TARGET( "examples-geneva" )
