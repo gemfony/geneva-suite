@@ -85,20 +85,19 @@ ENDIF()
 # python3 is present AND `python3 -c "import matplotlib"` succeeds; skipped gracefully otherwise.
 # matplotlib renders reliably headless via its Agg backend (no display/xvfb needed), so the check keys
 # off a produced (non-trivial) PNG, a zero exit code AND the absence of a Python traceback / error.
-FIND_PROGRAM(GEM_PYTHON3_EXECUTABLE NAMES python3)
-IF(GEM_PYTHON3_EXECUTABLE)
+IF(Python3_EXECUTABLE)
 	EXECUTE_PROCESS(
-		COMMAND ${GEM_PYTHON3_EXECUTABLE} -c "import matplotlib"
+		COMMAND ${Python3_EXECUTABLE} -c "import matplotlib"
 		RESULT_VARIABLE GEM_MATPLOTLIB_RC
 		OUTPUT_QUIET ERROR_QUIET
 	)
 ELSE()
 	SET(GEM_MATPLOTLIB_RC 1)
 ENDIF()
-IF(GEM_PYTHON3_EXECUTABLE AND GEM_MATPLOTLIB_RC EQUAL 0)
+IF(Python3_EXECUTABLE AND GEM_MATPLOTLIB_RC EQUAL 0)
 	FIGURE_VALIDITY_TEST(GDataLogMatplotlibValidity S RunMatplotlibValidity.cmake
-		-DPYTHON_EXE=${GEM_PYTHON3_EXECUTABLE})
-	MESSAGE(STATUS "dietrich: matplotlib validity test ENABLED (python3=${GEM_PYTHON3_EXECUTABLE})")
+		-DPYTHON_EXE=${Python3_EXECUTABLE})
+	MESSAGE(STATUS "dietrich: matplotlib validity test ENABLED (python3=${Python3_EXECUTABLE})")
 ELSE()
 	MESSAGE(STATUS "dietrich: matplotlib validity test skipped (python3 and/or matplotlib not found)")
 ENDIF()
@@ -121,21 +120,20 @@ ENDIF()
 # their writer) is correct in BOTH formats -- the binary numpy .npz (built by hand) and the CSV. The check
 # loads the .npz with numpy.load() and asserts a known series' shape and a couple of values round-trip
 # BIT-EXACTLY, then parses a couple of CSV values back. Enabled only when python3 is present AND
-# `python3 -c "import numpy"` succeeds; skipped gracefully otherwise. (GEM_PYTHON3_EXECUTABLE is found
-# above by the matplotlib block.)
-IF(GEM_PYTHON3_EXECUTABLE)
+# `python3 -c "import numpy"` succeeds; skipped gracefully otherwise.
+IF(Python3_EXECUTABLE)
 	EXECUTE_PROCESS(
-		COMMAND ${GEM_PYTHON3_EXECUTABLE} -c "import numpy"
+		COMMAND ${Python3_EXECUTABLE} -c "import numpy"
 		RESULT_VARIABLE GEM_NUMPY_RC
 		OUTPUT_QUIET ERROR_QUIET
 	)
 ELSE()
 	SET(GEM_NUMPY_RC 1)
 ENDIF()
-IF(GEM_PYTHON3_EXECUTABLE AND GEM_NUMPY_RC EQUAL 0)
+IF(Python3_EXECUTABLE AND GEM_NUMPY_RC EQUAL 0)
 	FIGURE_VALIDITY_TEST(GDataLogDataValidity S RunDataValidity.cmake
-		-DPYTHON_EXE=${GEM_PYTHON3_EXECUTABLE})
-	MESSAGE(STATUS "dietrich: data validity test ENABLED (python3=${GEM_PYTHON3_EXECUTABLE})")
+		-DPYTHON_EXE=${Python3_EXECUTABLE})
+	MESSAGE(STATUS "dietrich: data validity test ENABLED (python3=${Python3_EXECUTABLE})")
 ELSE()
 	MESSAGE(STATUS "dietrich: data validity test skipped (python3 and/or numpy not found)")
 ENDIF()
@@ -145,11 +143,11 @@ ENDIF()
 # figure -- i.e. that rendering can live entirely outside the C++ library. Enabled only when python3 +
 # numpy + matplotlib are all present; skipped gracefully otherwise. Keys off a produced (non-trivial) PNG,
 # a zero exit code AND the absence of a Python traceback.
-IF(GEM_PYTHON3_EXECUTABLE AND GEM_NUMPY_RC EQUAL 0 AND GEM_MATPLOTLIB_RC EQUAL 0)
+IF(Python3_EXECUTABLE AND GEM_NUMPY_RC EQUAL 0 AND GEM_MATPLOTLIB_RC EQUAL 0)
 	FIGURE_VALIDITY_TEST(GDataLogRenderValidity M RunRenderValidity.cmake
 		-DRENDER_PY=${CMAKE_SOURCE_DIR}/libs/dietrich/scripts/gem_plot_render.py
-		-DPYTHON_EXE=${GEM_PYTHON3_EXECUTABLE})
-	MESSAGE(STATUS "dietrich: render validity test ENABLED (python3=${GEM_PYTHON3_EXECUTABLE})")
+		-DPYTHON_EXE=${Python3_EXECUTABLE})
+	MESSAGE(STATUS "dietrich: render validity test ENABLED (python3=${Python3_EXECUTABLE})")
 ELSE()
 	MESSAGE(STATUS "dietrich: render validity test skipped (python3, numpy and/or matplotlib not found)")
 ENDIF()
