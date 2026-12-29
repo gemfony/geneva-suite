@@ -38,8 +38,11 @@
 #   Requires come from the table in GemLibraries.cmake, everything else from the targets: the
 #   standard, the public definitions and options, and what a library links besides the collection
 #   (Boost), whose own flags are named because Boost has no .pc files. Directories the compiler and the
-#   linker search anyway are left out. Like the CMake package the files name an installation relative to
-#   themselves, or the absolute INSTALL_PREFIX_* directories.
+#   linker search anyway are left out. An option that a target passes to programs only (the export of
+#   their symbols in a build against libc++) is named; it changes nothing where a shared library is
+#   linked. Like the CMake package the files name an installation relative to themselves, or the
+#   absolute INSTALL_PREFIX_* directories. A blank in a directory is written "\ ", as pkg-config itself
+#   writes it in ${pcfiledir}.
 #
 #   A file says what compiling and linking need. A run path is left to the program (INSTALL).
 #
@@ -52,13 +55,15 @@ ENDFUNCTION()
 
 FUNCTION(GEM_INSTALL_PKGCONFIG_FILES)
 	SET(_destination "${INSTALL_PREFIX_LIBS}/pkgconfig")
+	STRING(REPLACE " " "\\ " _libdir "${INSTALL_PREFIX_LIBS}")
+	STRING(REPLACE " " "\\ " _includedir "${INSTALL_PREFIX_INCLUDES}")
 	IF(IS_ABSOLUTE "${INSTALL_PREFIX_LIBS}")
-		SET(_dirs "libdir=${INSTALL_PREFIX_LIBS}\nincludedir=${INSTALL_PREFIX_INCLUDES}\n")
+		SET(_dirs "libdir=${_libdir}\nincludedir=${_includedir}\n")
 	ELSE()
 		FILE(RELATIVE_PATH _up "/${_destination}" "/")
 		STRING(REGEX REPLACE "/$" "" _up "${_up}")
 		STRING(CONCAT _dirs "prefix=\${pcfiledir}/${_up}\n"
-			"libdir=\${prefix}/${INSTALL_PREFIX_LIBS}\nincludedir=\${prefix}/${INSTALL_PREFIX_INCLUDES}\n")
+			"libdir=\${prefix}/${_libdir}\nincludedir=\${prefix}/${_includedir}\n")
 	ENDIF()
 	LIST(JOIN CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES "," _system_includes)
 	LIST(JOIN CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES "," _system_libdirs)
@@ -72,6 +77,7 @@ FUNCTION(GEM_INSTALL_PKGCONFIG_FILES)
 				SET(_own_${_property} "")
 			ENDIF()
 		ENDFOREACH()
+		STRING(REPLACE "$<TARGET_PROPERTY:TYPE>" "EXECUTABLE" _own_LINK_OPTIONS "${_own_LINK_OPTIONS}")
 		SET(_includes "")
 		SET(_libdirs "")
 		SET(_names "")
@@ -83,8 +89,8 @@ FUNCTION(GEM_INSTALL_PKGCONFIG_FILES)
 			LIST(APPEND _libdirs "$<TARGET_LINKER_FILE_DIR:${_external}>")
 			LIST(APPEND _names "$<PATH:GET_STEM,$<TARGET_LINKER_FILE:${_external}>>")
 		ENDFOREACH()
-		_gem_pc_flags(_includes "-I" "$<REMOVE_DUPLICATES:$<LIST:REMOVE_ITEM,${_includes},${_system_includes}>>")
-		_gem_pc_flags(_libdirs "-L" "$<REMOVE_DUPLICATES:$<LIST:REMOVE_ITEM,${_libdirs},${_system_libdirs}>>")
+		_gem_pc_flags(_includes "-I" "$<LIST:TRANSFORM,$<REMOVE_DUPLICATES:$<LIST:REMOVE_ITEM,${_includes},${_system_includes}>>,REPLACE, ,\\\\ >")
+		_gem_pc_flags(_libdirs "-L" "$<LIST:TRANSFORM,$<REMOVE_DUPLICATES:$<LIST:REMOVE_ITEM,${_libdirs},${_system_libdirs}>>,REPLACE, ,\\\\ >")
 		_gem_pc_flags(_names "-l" "$<LIST:TRANSFORM,${_names},REPLACE,^lib,>")
 		_gem_pc_flags(_definitions "-D" "${_own_COMPILE_DEFINITIONS}")
 		_gem_pc_flags(_options "" "${_own_COMPILE_OPTIONS}")

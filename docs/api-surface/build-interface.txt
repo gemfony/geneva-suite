@@ -42,4 +42,10 @@ genevaConfig.gcfg: setting USECUDARNG
 genevaConfig.gcfg: setting VERBOSEMAKEFILE
 genevaConfig.gcfg: setting WITHCOVERAGE
 genevaConfig.gcfg: setting WITHFUZZTESTS
+pkg-config gemfony-common
+pkg-config gemfony-courtier
+pkg-config gemfony-dietrich
+pkg-config gemfony-geneva
+pkg-config gemfony-hap
+pkg-config gemfony-weft
 program geneva-optimize

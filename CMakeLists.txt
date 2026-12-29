@@ -1331,6 +1331,7 @@ IF (GEM_BUILD_TESTS)
 			--config-generator $<TARGET_FILE:GSimpleOptimizer> --cmake-modules ${_api_modules}
 			--package-config ${CMAKE_BINARY_DIR}/GenevaConfig.cmake
 			--exported-targets ${CMAKE_BINARY_DIR}/CMakeFiles/Export
+			--pkg-config ${CMAKE_BINARY_DIR}/pkgconfig
 			--build-config ${PROJECT_SOURCE_DIR}/scripts/genevaConfig.gcfg)
 		# The guide's code blocks and the @code blocks of three class comments are compared with the programs
 		# of libs/geneva/docprograms/guide/

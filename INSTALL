@@ -557,9 +557,7 @@ pkg-config:
 
   GQuickStart: GQuickStart.cpp
 
-Against a Geneva built with libc++ the compiler is clang++, and the program
-exports its symbols (add -rdynamic), so that it and the modules it loads at run
-time agree on their types.
+Against a Geneva built with libc++ the compiler is clang++.
 
 The package also brings GEM_STAMP_PROGRAM(<target> [IDENTITY <text>]), which
 stamps a program with the commit of your project's sources (taken from git at
