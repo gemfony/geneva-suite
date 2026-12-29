@@ -44,10 +44,8 @@ SET(LIBRARIES_TO_LINK
 		# its object library (the alternative to loading it as a module).
 		GExternalEvaluatorIndividual-obj)
 
-
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK})
-
 
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
 ADD_SUBDIRECTORY (evaluator)
@@ -68,12 +66,9 @@ IF ( Python3_Interpreter_FOUND )
 	# below that of its first iteration (the run starts at random values of a parabola).
 	SET ( _test_settings ${CMAKE_CURRENT_BINARY_DIR}/test-settings )
 	FILE ( WRITE ${_test_settings}/ea-5-iterations.json "{ \"max_iterations\": { \"value\": 5 } }\n" )
-	GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 IMPROVES
-		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+	GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} SIZE M ATTEMPTS 3 IMPROVES
 		COMMAND ${EXECUTABLENAME}
 			-a "ea(settings=${_test_settings}/ea-5-iterations.json, adaption=GExternalEvaluatorIndividual.json)")
-	SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 300)
-	GEM_TEST_SIZE(${EXECUTABLENAME} M)
 ELSE ()
 	MESSAGE ( STATUS
 		"Example external-evaluator (GExternalEvaluator): no Python 3 interpreter found -- its end-to-end

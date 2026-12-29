@@ -27,8 +27,9 @@
 #
 ################################################################################
 #
-# GEM_ADD_MPI_TEST(NAME <name> TIMEOUT <seconds> COMMAND <command> [<argument>...]
-#                     [WORKING_DIRECTORY <dir>])
+# GEM_ADD_MPI_TEST(NAME <name> LIBRARY <library> SIZE <S|M|L|XL> TIMEOUT <seconds>
+#                     [KIND <kind>] [PROPERTIES <property> <value>...] [WORKING_DIRECTORY <dir>]
+#                     COMMAND <command> [<argument>...])
 #
 # Registers a CTest entry that starts MPI jobs -- one that runs the MPI launcher, directly or
 # through a driver -- with a bound on its command. Every such entry is registered with it: the entry
@@ -44,8 +45,9 @@
 # end <command> and remove the directory before ctest would end the script without a chance to. The
 # margin is stated here only; GemMpiTestsRegistered is given it. The script's signals reach
 # <command>'s process group: a driver that starts MPI jobs in a session or process group of its own
-# (the speed-up checks do) ends them by its own limits, before the bound. Labels, PROCESSORS and the
-# size (GEM_TEST_SIZE) are set by the caller, as for any entry. The tests
+# (the speed-up checks do) ends them by its own limits, before the bound. The
+# other arguments are those of GEM_REGISTER_TEST (GemPrograms.cmake); PROPERTIES PROCESSORS <ranks>
+# tells "ctest -j" that the entry is not one process but <ranks> of them. The tests
 # GemMpiTestDirectories and GemMpiTestsRegistered (top-level CMakeLists.txt) check the script
 # and that every entry that names the launcher is registered here.
 #
@@ -56,7 +58,8 @@ SET(GEM_MPI_TEST_RUNNER ${CMAKE_CURRENT_LIST_DIR}/GemRunMpiTest.sh)
 SET(GEM_MPI_TEST_MARGIN 15)
 
 FUNCTION(GEM_ADD_MPI_TEST)
-	CMAKE_PARSE_ARGUMENTS(PARSE_ARGV 0 arg "" "NAME;TIMEOUT;WORKING_DIRECTORY" "COMMAND")
+	CMAKE_PARSE_ARGUMENTS(PARSE_ARGV 0 arg "" "NAME;LIBRARY;KIND;SIZE;TIMEOUT;WORKING_DIRECTORY"
+		"PROPERTIES;COMMAND")
 	IF(NOT arg_NAME OR NOT arg_COMMAND)
 		MESSAGE(FATAL_ERROR "GEM_ADD_MPI_TEST needs NAME and COMMAND")
 	ENDIF()
@@ -69,13 +72,8 @@ FUNCTION(GEM_ADD_MPI_TEST)
 			"GEM_ADD_MPI_TEST(${arg_NAME}): unknown arguments ${arg_UNPARSED_ARGUMENTS}")
 	ENDIF()
 	MATH(EXPR _timeout "${arg_TIMEOUT} + ${GEM_MPI_TEST_MARGIN}")
-	IF(arg_WORKING_DIRECTORY)
-		SET(_where WORKING_DIRECTORY ${arg_WORKING_DIRECTORY})
-	ELSE()
-		SET(_where "")
-	ENDIF()
-	ADD_TEST(NAME ${arg_NAME}
-		COMMAND ${GEM_MPI_TEST_RUNNER} ${arg_TIMEOUT} ${arg_COMMAND}
-		${_where})
-	SET_TESTS_PROPERTIES(${arg_NAME} PROPERTIES TIMEOUT ${_timeout})
+	GEM_REGISTER_TEST(${arg_NAME} LIBRARY "${arg_LIBRARY}" KIND "${arg_KIND}" SIZE "${arg_SIZE}"
+		TIMEOUT ${_timeout} WORKING_DIRECTORY "${arg_WORKING_DIRECTORY}"
+		PROPERTIES ${arg_PROPERTIES}
+		COMMAND ${GEM_MPI_TEST_RUNNER} ${arg_TIMEOUT} ${arg_COMMAND})
 ENDFUNCTION()

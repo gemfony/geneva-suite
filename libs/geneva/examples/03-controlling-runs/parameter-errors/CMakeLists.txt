@@ -48,12 +48,9 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EX
 # with); the search before the estimate is stochastic, so the best of three runs counts. The fitted
 # chi^2 lies near its 18 degrees of freedom (11.2 with the draws of libstdc++); 40 is above every
 # likely draw of the noise and far below the start (chi^2 of about 1800).
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 40
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} SIZE S ATTEMPTS 3 BEST_BELOW 40
 	EXPECT "Starting an optimization run with algorithm \"Parameter Error Estimation\""
 		"The parameter errors at the best individual" "The fit covers the true parameters"
 	COMMAND ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
 
 INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )

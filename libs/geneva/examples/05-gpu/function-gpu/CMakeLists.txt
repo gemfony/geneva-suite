@@ -86,12 +86,9 @@ GEM_TEST_SIZE ( GFunctionGPU_InvalidConfig S )
 # (GEM_CUDA_DEVICE_FOUND), as the example evaluates on it. The result is checked: one of 3 runs ends
 # with a best result of at most 1e-2 on a parabola with its minimum 0, on the cuda backend.
 IF ( GEM_CUDA_DEVICE_FOUND )
-	GEM_ADD_BEST_OF_TEST ( NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
-		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+	GEM_ADD_BEST_OF_TEST ( NAME ${EXECUTABLENAME} SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
 		EXPECT "using the 'cuda' backend"
 		COMMAND ${EXECUTABLENAME} -a "ea(adaption=GFunctionIndividual.json)" )
-	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120 )
-	GEM_TEST_SIZE ( ${EXECUTABLENAME} S )
 ELSE ()
 	MESSAGE ( STATUS "Example function-gpu (GFunctionGPU): no CUDA device found on this host (nvidia-smi -L) -- its "
 		"end-to-end test is not registered" )

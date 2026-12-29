@@ -44,7 +44,6 @@ SET(LIBRARIES_TO_LINK
 		${GENEVA_LIBRARIES}
 		${Boost_LIBRARIES})
 
-
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK}
 		)
@@ -60,10 +59,7 @@ GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
 # the run starts at random values, 0.03 to 64 in ten runs, and ended below 1e-9), and the gradient
 # descent begins at the best the evolutionary algorithm reached (it did in all ten runs), which a
 # chain that does not hand its best individuals over misses.
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2 HANDS_OVER
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} SIZE S ATTEMPTS 3 BEST_BELOW 1e-2 HANDS_OVER
 	COMMAND ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
 
 INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )

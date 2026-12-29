@@ -63,7 +63,7 @@ GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-CountIsFloatingPoint SOURCE CountIsFl
 	EXPECT "does not satisfy 'integral'|is_integral_v<_Tp> \\[with _Tp = double\\]")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-ResultCountIsFloatingPoint SOURCE ResultCountIsFloatingPoint.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
-	EXPECT "call to deleted member function 'setNumberOfResults'|use of deleted function[^\n]*setNumberOfResults\\(auto:[0-9]+\\) \\[with auto:[0-9]+ = double")
+	EXPECT "call to deleted member function 'setNumberOfResults'|use of deleted function[^\n]*setNumberOfResults\\(auto:[0-9]+\\) \\[with auto:[0-9]+ = double[^\n]*\\]")
 GEM_ADD_COMPILE_FAIL_TEST(NAME CompileFail-EvaluateChangesParameter SOURCE EvaluateChangesParameter.cpp
 	LIBRARIES ${GENEVA_LIBNAME}
 	EXPECT "non-virtual member function marked 'override' hides virtual member function[^\n]*\n[^\n]*evaluate\\(\\) override|GProblem::evaluate\\(\\)[^\n]* marked [^\n]*override[^\n]*, but does not override")

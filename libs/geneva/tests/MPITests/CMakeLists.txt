@@ -45,13 +45,12 @@ TARGET_LINK_LIBRARIES ( GMPICascadeBaseCommTest
 ADD_DEPENDENCIES ( GMPICascadeBaseCommTest ${GENEVA_MPI_LIBNAME} )
 SET ( CASCADE_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/cascade-base-comm )
 FILE ( MAKE_DIRECTORY ${CASCADE_WORKDIR} )
-GEM_ADD_MPI_TEST ( NAME GMPICascadeBaseCommTest TIMEOUT 60
+GEM_ADD_MPI_TEST ( NAME GMPICascadeBaseCommTest LIBRARY geneva SIZE M TIMEOUT 60
+	WORKING_DIRECTORY ${CASCADE_WORKDIR}
+	PROPERTIES PROCESSORS 5
 	COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 5 ${MPIEXEC_PREFLAGS}
 			${CMAKE_CURRENT_SOURCE_DIR}/runInRankDirectory.sh
-			$<TARGET_FILE:GMPICascadeBaseCommTest> ${MPIEXEC_POSTFLAGS} --consumer mpi
-	WORKING_DIRECTORY ${CASCADE_WORKDIR} )
-SET_TESTS_PROPERTIES ( GMPICascadeBaseCommTest PROPERTIES LABELS "geneva" PROCESSORS 5 )
-GEM_TEST_SIZE ( GMPICascadeBaseCommTest M )
+			$<TARGET_FILE:GMPICascadeBaseCommTest> ${MPIEXEC_POSTFLAGS} --consumer mpi )
 
 # A bystander in a plain Geneva program on the launcher: three ranks, of which the MPI consumer's
 # communicator holds two. The third must have the role of a bystander, and its run() must return at
@@ -71,13 +70,12 @@ TARGET_LINK_LIBRARIES ( GMPIBystanderTest
 ADD_DEPENDENCIES ( GMPIBystanderTest ${GENEVA_MPI_LIBNAME} )
 SET ( BYSTANDER_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/bystander )
 FILE ( MAKE_DIRECTORY ${BYSTANDER_WORKDIR} )
-GEM_ADD_MPI_TEST ( NAME GMPIBystanderTest TIMEOUT 60
+GEM_ADD_MPI_TEST ( NAME GMPIBystanderTest LIBRARY geneva SIZE M TIMEOUT 60
+	WORKING_DIRECTORY ${BYSTANDER_WORKDIR}
+	PROPERTIES PROCESSORS 3
 	COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 3 ${MPIEXEC_PREFLAGS}
 			${CMAKE_CURRENT_SOURCE_DIR}/runInRankDirectory.sh
-			$<TARGET_FILE:GMPIBystanderTest> ${MPIEXEC_POSTFLAGS} --consumer mpi
-	WORKING_DIRECTORY ${BYSTANDER_WORKDIR} )
-SET_TESTS_PROPERTIES ( GMPIBystanderTest PROPERTIES LABELS "geneva" PROCESSORS 3 )
-GEM_TEST_SIZE ( GMPIBystanderTest M )
+			$<TARGET_FILE:GMPIBystanderTest> ${MPIEXEC_POSTFLAGS} --consumer mpi )
 
 # No rank enters MPI on the way out: a GOptimizer program asked for its help text, or for a refresh
 # of its configuration files, with the MPI consumer named, must end with 0 under the launcher. A
@@ -93,13 +91,12 @@ IF ( GEM_BUILD_EXAMPLES )
 		ELSE ()
 			SET ( _args --update_configs --consumer mpi )
 		ENDIF ()
-		GEM_ADD_MPI_TEST ( NAME GMPINoMpiOn${_case} TIMEOUT 60
+		GEM_ADD_MPI_TEST ( NAME GMPINoMpiOn${_case} LIBRARY geneva SIZE S TIMEOUT 60
+			WORKING_DIRECTORY ${NOMPI_WORKDIR}
+			PROPERTIES PROCESSORS 2
 			COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2 ${MPIEXEC_PREFLAGS}
 					${CMAKE_CURRENT_SOURCE_DIR}/runInRankDirectory.sh
-					$<TARGET_FILE:GSimpleOptimizer> ${MPIEXEC_POSTFLAGS} ${_args}
-			WORKING_DIRECTORY ${NOMPI_WORKDIR} )
-		SET_TESTS_PROPERTIES ( GMPINoMpiOn${_case} PROPERTIES LABELS "geneva" PROCESSORS 2 )
-		GEM_TEST_SIZE ( GMPINoMpiOn${_case} S )
+					$<TARGET_FILE:GSimpleOptimizer> ${MPIEXEC_POSTFLAGS} ${_args} )
 	ENDFOREACH ()
 
 	# A program started with the MPI consumer as one rank (under the launcher with one process, or
@@ -107,16 +104,14 @@ IF ( GEM_BUILD_EXAMPLES )
 	# say so and end with a non-zero code within seconds, not wait for ever.
 	SET ( ONERANK_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/one-rank )
 	FILE ( MAKE_DIRECTORY ${ONERANK_WORKDIR} )
-	GEM_ADD_MPI_TEST ( NAME GMPIOneRankRefused TIMEOUT 60
+	GEM_ADD_MPI_TEST ( NAME GMPIOneRankRefused LIBRARY geneva SIZE S TIMEOUT 60
+		WORKING_DIRECTORY ${ONERANK_WORKDIR}
 		COMMAND ${CMAKE_COMMAND}
 			"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};1;${MPIEXEC_PREFLAGS};$<TARGET_FILE:GSimpleOptimizer>;${MPIEXEC_POSTFLAGS};--consumer;mpi"
 			-DEXPECT_EXIT=nonzero
 			"-DEXPECT=The MPI consumer has no client rank;at least two processes"
 			-DLIMIT=20
-			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake
-		WORKING_DIRECTORY ${ONERANK_WORKDIR} )
-	SET_TESTS_PROPERTIES ( GMPIOneRankRefused PROPERTIES LABELS "geneva" )
-	GEM_TEST_SIZE ( GMPIOneRankRefused S )
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake )
 
 	# A batch job started again from its last checkpoint (checkpointRestart.sh says what it
 	# requires): job 1 under the MPI consumer, with three ranks each in a directory of its own, ends
@@ -124,51 +119,47 @@ IF ( GEM_BUILD_EXAMPLES )
 	# limit, continues the run.
 	SET ( RESTART_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/checkpoint-restart )
 	FILE ( MAKE_DIRECTORY ${RESTART_WORKDIR} )
-	GEM_ADD_MPI_TEST ( NAME GMPICheckpointRestartLimit TIMEOUT 120
+	GEM_ADD_MPI_TEST ( NAME GMPICheckpointRestartLimit LIBRARY geneva SIZE M TIMEOUT 120
+		WORKING_DIRECTORY ${RESTART_WORKDIR}
+		PROPERTIES PROCESSORS 3
 		COMMAND ${PROJECT_SOURCE_DIR}/libs/geneva/tests/checkpointRestart.sh limit 3 ea json
 			rank-0/config/GEvolutionaryAlgorithm.json rank-0/checkpoints --
 			${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 3 ${MPIEXEC_PREFLAGS}
 			${CMAKE_CURRENT_SOURCE_DIR}/runInRankDirectory.sh
-			$<TARGET_FILE:GSimpleOptimizer> ${MPIEXEC_POSTFLAGS} --consumer mpi
-		WORKING_DIRECTORY ${RESTART_WORKDIR} )
-	SET_TESTS_PROPERTIES ( GMPICheckpointRestartLimit PROPERTIES LABELS "geneva" PROCESSORS 3 )
-	GEM_TEST_SIZE ( GMPICheckpointRestartLimit M )
+			$<TARGET_FILE:GSimpleOptimizer> ${MPIEXEC_POSTFLAGS} --consumer mpi )
 
 	# As before, but the clients of job 1 leave by a limit of their own, and no rank can join the job:
 	# it ends by itself with the best result so far and a final checkpoint.
-	GEM_ADD_MPI_TEST ( NAME GMPICheckpointRestartClientsLeave TIMEOUT 120
+	GEM_ADD_MPI_TEST ( NAME GMPICheckpointRestartClientsLeave LIBRARY geneva SIZE M TIMEOUT 120
+		WORKING_DIRECTORY ${RESTART_WORKDIR}
+		PROPERTIES PROCESSORS 3
 		COMMAND ${PROJECT_SOURCE_DIR}/libs/geneva/tests/checkpointRestart.sh leave 3 ea json
 			rank-0/config/GEvolutionaryAlgorithm.json rank-0/checkpoints --
 			${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 3 ${MPIEXEC_PREFLAGS}
 			${CMAKE_CURRENT_SOURCE_DIR}/runInRankDirectory.sh
-			$<TARGET_FILE:GSimpleOptimizer> ${MPIEXEC_POSTFLAGS} --consumer mpi
-		WORKING_DIRECTORY ${RESTART_WORKDIR} )
-	SET_TESTS_PROPERTIES ( GMPICheckpointRestartClientsLeave PROPERTIES LABELS "geneva" PROCESSORS 3 )
-	GEM_TEST_SIZE ( GMPICheckpointRestartClientsLeave M )
+			$<TARGET_FILE:GSimpleOptimizer> ${MPIEXEC_POSTFLAGS} --consumer mpi )
 
 	# As the first, but job 1 is ended from outside once it has written a checkpoint: SIGKILL to the
 	# launcher, then to what is left of the job, as a batch system does at a job's time limit. Job 2
 	# starts from the newest checkpoint, which must be complete.
-	GEM_ADD_MPI_TEST ( NAME GMPICheckpointRestartKilled TIMEOUT 120
+	GEM_ADD_MPI_TEST ( NAME GMPICheckpointRestartKilled LIBRARY geneva SIZE M TIMEOUT 120
+		WORKING_DIRECTORY ${RESTART_WORKDIR}
+		PROPERTIES PROCESSORS 3
 		COMMAND ${PROJECT_SOURCE_DIR}/libs/geneva/tests/checkpointRestart.sh kill 3 ea json
 			rank-0/config/GEvolutionaryAlgorithm.json rank-0/checkpoints --
 			${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 3 ${MPIEXEC_PREFLAGS}
 			${CMAKE_CURRENT_SOURCE_DIR}/runInRankDirectory.sh
-			$<TARGET_FILE:GSimpleOptimizer> ${MPIEXEC_POSTFLAGS} --consumer mpi
-		WORKING_DIRECTORY ${RESTART_WORKDIR} )
-	SET_TESTS_PROPERTIES ( GMPICheckpointRestartKilled PROPERTIES LABELS "geneva" PROCESSORS 3 )
-	GEM_TEST_SIZE ( GMPICheckpointRestartKilled M )
+			$<TARGET_FILE:GSimpleOptimizer> ${MPIEXEC_POSTFLAGS} --consumer mpi )
 
 	# As the first, under the MPI cascade of example mpi-subclients: nine ranks, the submitter and two
 	# groups of four, each of which evaluates one item on all its ranks. The ranks share the run
 	# directory, so the example's materialized configuration is copied there first.
-	GEM_ADD_MPI_TEST ( NAME GMPICheckpointRestartCascade TIMEOUT 120
+	GEM_ADD_MPI_TEST ( NAME GMPICheckpointRestartCascade LIBRARY geneva SIZE L TIMEOUT 120
+		WORKING_DIRECTORY ${RESTART_WORKDIR}
+		PROPERTIES PROCESSORS 9
 		COMMAND ${PROJECT_SOURCE_DIR}/libs/geneva/tests/checkpointRestart.sh limit 2 ea json
 			config/GEvolutionaryAlgorithm.json checkpoints
 			$<TARGET_FILE_DIR:GMPISubClients>/config --
 			${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 9 ${MPIEXEC_PREFLAGS}
-			$<TARGET_FILE:GMPISubClients> ${MPIEXEC_POSTFLAGS} --consumer mpi
-		WORKING_DIRECTORY ${RESTART_WORKDIR} )
-	SET_TESTS_PROPERTIES ( GMPICheckpointRestartCascade PROPERTIES LABELS "geneva" PROCESSORS 9 )
-	GEM_TEST_SIZE ( GMPICheckpointRestartCascade L )
+			$<TARGET_FILE:GMPISubClients> ${MPIEXEC_POSTFLAGS} --consumer mpi )
 ENDIF ()

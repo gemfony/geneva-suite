@@ -45,10 +45,8 @@ SET(LIBRARIES_TO_LINK
 		GMetaOptimizerProgramIndividual-obj
 		GFunctionIndividual-obj)
 
-
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK})
-
 
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
 
@@ -65,12 +63,9 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EX
 # The result is checked: one of 3 runs ends with a best result of at most 1e-2 (the best result of
 # the inner runs on a parabola with its minimum 0). On an idle host about one run in eight ends
 # above 1e-3, and under the load of a parallel ctest more; every run seen ended below 1e-2.
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} SIZE M ATTEMPTS 3 BEST_BELOW 1e-2
+	PROPERTIES FIXTURES_REQUIRED GMetaOptimizer_fresh FIXTURES_SETUP GMetaOptimizer_figure
 	COMMAND ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 300
-	FIXTURES_REQUIRED GMetaOptimizer_fresh FIXTURES_SETUP GMetaOptimizer_figure)
-GEM_TEST_SIZE(${EXECUTABLENAME} M)
 
 # The progress figure of the run titles the curve of the best result as such. The figure of an
 # earlier run is removed first, so that only this run's counts.

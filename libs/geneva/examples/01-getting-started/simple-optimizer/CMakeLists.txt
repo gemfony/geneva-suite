@@ -44,7 +44,6 @@ SET(LIBRARIES_TO_LINK
 		${GENEVA_LIBRARIES}
 		${Boost_LIBRARIES})
 
-
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK}
 		)
@@ -63,11 +62,8 @@ ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
 # End-to-end test on the materialized default configuration: the stall criterion halts the run after a
 # few dozen iterations, well inside a second. The result is checked: one of 3 runs ends with a best
 # result of at most 1e-2 (a parabola with its minimum 0).
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
 	COMMAND ${EXECUTABLENAME} -a "ea(adaption=config/GSimpleOptimizerAdaption.json)")
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 120)
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
 
 # The key record_best_fitness of GOptimizer.json: off (the default) the run writes no
 # records/run_best_fitness.csv; on it records the best fitness of every reported iteration and of

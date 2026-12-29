@@ -40,10 +40,8 @@ GEM_COPY_ADAPTION_FILE(GFunctionIndividual)
 # 71 in 15 runs, and ended below 3e-4 in all of them) and leaves a table of every monitor the
 # options switch on, with at least one row (--log_all, --monitor_adaptions, --log_sigma,
 # --monitor_timings, in this order).
-GEM_ADD_BEST_OF_TEST(NAME GPluggableOptimizationMonitors ATTEMPTS 3 BEST_BELOW 1e-2
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST(NAME GPluggableOptimizationMonitors SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
 	FILES records/all_solutions.csv records/n_adaptions.csv records/adaptor_properties.csv
 		records/processing_times.csv
 	COMMAND GPluggableOptimizationMonitors -a "ea(adaption=GFunctionIndividual.json)"
 		--monitor_spec "d(0, -10, 10)" --log_all --monitor_adaptions --log_sigma --monitor_timings)
-GEM_REGISTER_TEST(GPluggableOptimizationMonitors LIBRARY geneva KIND example SIZE S)

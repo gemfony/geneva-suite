@@ -69,10 +69,8 @@ FUNCTION(GEM_ADD_FUZZ_TEST)
 
 	SET(_work ${CMAKE_BINARY_DIR}/fuzz/${arg_NAME})
 	FILE(MAKE_DIRECTORY ${_work}/corpus)
-	ADD_TEST(NAME ${arg_NAME}
+	GEM_REGISTER_TEST(${arg_NAME} LIBRARY ${_library} KIND fuzz SIZE ${arg_SIZE}
+		WORKING_DIRECTORY ${_work}
 		COMMAND ${arg_NAME} -max_total_time=${arg_SECONDS} -max_len=4096 -timeout=10 -print_funcs=0
-			-artifact_prefix=${_work}/ ${_work}/corpus ${CMAKE_CURRENT_SOURCE_DIR}/${arg_CORPUS}
-		WORKING_DIRECTORY ${_work})
-	SET_TESTS_PROPERTIES(${arg_NAME} PROPERTIES LABELS "${_library};fuzz")
-	GEM_TEST_SIZE(${arg_NAME} ${arg_SIZE})
+			-artifact_prefix=${_work}/ ${_work}/corpus ${CMAKE_CURRENT_SOURCE_DIR}/${arg_CORPUS})
 ENDFUNCTION()

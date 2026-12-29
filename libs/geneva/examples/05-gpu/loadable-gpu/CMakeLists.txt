@@ -46,7 +46,6 @@ SET(LIBRARIES_TO_LINK
 		${GENEVA_LIBRARIES}
 		${Boost_LIBRARIES})
 
-
 # (1) The loadable GPU-problem module -> libGGPUParaboloid.so. It carries the individual, its evaluation marshaller,
 # the individual's archive tag and a TWO-contribution manifest entry point. GENEVA_DECLARE_MODULE
 # with MODE load is kind-agnostic -- it builds a shared MODULE that links none of the Geneva libraries (resolving their
@@ -92,24 +91,18 @@ GEM_MATERIALIZE_CONFIGS(GGPUParaboloidOptimizer
 # the range, given with the algorithm, -a "ea(adaption=GGPUParaboloidAdaption.json)"
 CONFIGURE_FILE ( GGPUParaboloidAdaption.json ${CMAKE_CURRENT_BINARY_DIR}/GGPUParaboloidAdaption.json COPYONLY )
 
-GEM_ADD_BEST_OF_TEST(NAME GLoadableGPU_CPU ATTEMPTS 3 BEST_BELOW 1e-2
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST(NAME GLoadableGPU_CPU SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
 	COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer threads
 		-a "ea(adaption=GGPUParaboloidAdaption.json)")
-SET_TESTS_PROPERTIES(GLoadableGPU_CPU PROPERTIES LABELS "geneva;example" TIMEOUT 120)
-GEM_TEST_SIZE(GLoadableGPU_CPU S)
 
 # The same run on the device (--consumer batch): registered only where this host has a CUDA device at
 # configure time (GEM_CUDA_DEVICE_FOUND). It is checked like the CPU run, and the output must name the
 # cuda backend, so a run that did not evaluate on the device fails.
 IF(GEM_CUDA_DEVICE_FOUND)
-	GEM_ADD_BEST_OF_TEST(NAME GLoadableGPU_GPU ATTEMPTS 3 BEST_BELOW 1e-2
-		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+	GEM_ADD_BEST_OF_TEST(NAME GLoadableGPU_GPU SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
 		EXPECT "GBatchConsumerT using the 'cuda' backend"
 		COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer batch
 			-a "ea(adaption=GGPUParaboloidAdaption.json)")
-	SET_TESTS_PROPERTIES(GLoadableGPU_GPU PROPERTIES LABELS "geneva;example" TIMEOUT 120)
-	GEM_TEST_SIZE(GLoadableGPU_GPU S)
 ELSE()
 	MESSAGE(STATUS "Example loadable-gpu: no CUDA device found on this host (nvidia-smi -L) -- its GPU test "
 		"GLoadableGPU_GPU is not registered")

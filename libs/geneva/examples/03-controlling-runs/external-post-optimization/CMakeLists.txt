@@ -62,25 +62,19 @@ SET ( _test_expect "Evaluated again here, the best individuals have the fitness 
 
 # On threads: every individual is improved by a run of this program, started from it (one of 3
 # runs must end below 1e-2), and its best individuals have the fitness of their parameters
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 1e-2
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} SIZE M ATTEMPTS 3 BEST_BELOW 1e-2
 	EXPECT "${_test_expect}"
 	COMMAND ${EXECUTABLENAME} --external_post_optimization -a "${_test_algorithm}")
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 300)
-GEM_TEST_SIZE(${EXECUTABLENAME} M)
 
 # Distributed: a websocket server and two clients, processes of their own
 # (libs/courtier/docprograms/runServerAndClients.sh). The individuals are improved on the clients
 # and come back changed: the server's best lie below 1e-2, which nothing it sent reaches, and have
 # the fitness of their parameters when the server evaluates them again.
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME}_websocket ATTEMPTS 3 BEST_BELOW 1e-2
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME}_websocket SIZE M ATTEMPTS 3 BEST_BELOW 1e-2 TIMEOUT 600
+	PROPERTIES PROCESSORS 3
 	EXPECT "${_test_expect}"
 	COMMAND ${PROJECT_SOURCE_DIR}/libs/courtier/docprograms/runServerAndClients.sh
 		$<TARGET_FILE:${EXECUTABLENAME}> websocket 2 - --external_post_optimization
 		-a "${_test_algorithm}")
-SET_TESTS_PROPERTIES(${EXECUTABLENAME}_websocket PROPERTIES LABELS "geneva;example" TIMEOUT 600
-	PROCESSORS 3)
-GEM_TEST_SIZE(${EXECUTABLENAME}_websocket M)
 
 INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )

@@ -52,14 +52,11 @@ GENEVA_DECLARE_MODULE(GLoadableParaboloid
 # the range, given with the algorithm, -a "ea(adaption=GLoadableParaboloidAdaption.json)"
 CONFIGURE_FILE ( GLoadableParaboloidAdaption.json ${CMAKE_CURRENT_BINARY_DIR}/GLoadableParaboloidAdaption.json COPYONLY )
 
-GEM_ADD_BEST_OF_TEST(NAME GLoadableIndividual ATTEMPTS 3 BEST_BELOW 1e-2
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GLoadableParaboloid>
-		-a "ea(adaption=GLoadableParaboloidAdaption.json)")
 # A dlopen smoke test that hangs (rather than fails) would otherwise stall the gate for CTest's 25-minute
 # default; a sub-second run gets a generous but finite bound.
-SET_TESTS_PROPERTIES(GLoadableIndividual PROPERTIES LABELS "geneva;example" TIMEOUT 120)
-GEM_TEST_SIZE(GLoadableIndividual S)
+GEM_ADD_BEST_OF_TEST(NAME GLoadableIndividual SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
+	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GLoadableParaboloid>
+		-a "ea(adaption=GLoadableParaboloidAdaption.json)")
 
 # No cuRAND error text on stderr at exit (the GCudaRNG teardown in hap/src/GCUDARng.cpp). At process
 # exit the CUDA runtime unloads while the GRandomFactory's producer threads may still be refilling

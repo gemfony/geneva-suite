@@ -136,12 +136,9 @@ SET ( _test_settings ${CMAKE_CURRENT_BINARY_DIR}/test-settings )
 FOREACH ( _n 1 2 )
 	FILE ( WRITE ${_test_settings}/ea-${_n}-iterations.json "{ \"max_iterations\": { \"value\": ${_n} } }\n" )
 ENDFOREACH ()
-GEM_ADD_BEST_OF_TEST ( NAME GCUDAWorker_CPU ATTEMPTS 3 IMPROVES
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST ( NAME GCUDAWorker_CPU SIZE M ATTEMPTS 3 IMPROVES
 	COMMAND ${EXECUTABLENAME} --module $<TARGET_FILE:GImageIndividual> --consumer threads
 		-a "ea(settings=${_test_settings}/ea-2-iterations.json, adaption=config/GImageAdaption.json)" )
-SET_TESTS_PROPERTIES ( GCUDAWorker_CPU PROPERTIES LABELS "geneva;example" TIMEOUT 300 )
-GEM_TEST_SIZE(GCUDAWorker_CPU M)
 
 # An invalid key in the program's own configuration file, which it reads before the launcher starts,
 # ends it with the message and the exit code of the fatal report, not with an abort
@@ -225,19 +222,13 @@ ENDIF ()
 # scores -- fails the test as well. One generation covers the path (Inv 22); three clients rather
 # than one keep a Debug run of it below a minute.
 IF ( GEM_MPI_CONSUMER_ENABLED )
-	GEM_ADD_MPI_TEST (
-		NAME GCUDAWorker_NetworkedClient
+	GEM_ADD_MPI_TEST ( NAME GCUDAWorker_NetworkedClient LIBRARY geneva KIND example SIZE M
 		TIMEOUT 300
+		PROPERTIES PROCESSORS 4 FAIL_REGULAR_EXPRESSION "no target image is loaded;Best fitness: 0[\r\n]"
 		COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 4
 			${MPIEXEC_PREFLAGS} $<TARGET_FILE:${EXECUTABLENAME}> ${MPIEXEC_POSTFLAGS}
 			--module $<TARGET_FILE:GImageIndividual> --consumer mpi
-			-a "ea(settings=${_test_settings}/ea-1-iterations.json, adaption=config/GImageAdaption.json)"
-		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	)
-	SET_TESTS_PROPERTIES ( GCUDAWorker_NetworkedClient PROPERTIES
-		LABELS "geneva;example" PROCESSORS 4
-		FAIL_REGULAR_EXPRESSION "no target image is loaded;Best fitness: 0[\r\n]" )
-	GEM_TEST_SIZE(GCUDAWorker_NetworkedClient M)
+			-a "ea(settings=${_test_settings}/ea-1-iterations.json, adaption=config/GImageAdaption.json)" )
 ENDIF ()
 
 # A networked run with the external post-optimization on the device: a websocket server and one

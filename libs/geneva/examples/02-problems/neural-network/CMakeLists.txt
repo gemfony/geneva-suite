@@ -44,11 +44,9 @@ SET(LIBRARIES_TO_LINK
 		# object library (the alternative to loading it as a module).
 		GNeuralNetworkIndividual-obj)
 
-
 TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 		${LIBRARIES_TO_LINK}
 		)
-
 
 GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME}/config )
 
@@ -100,25 +98,19 @@ SET ( _test_algorithm "ea(settings=${_test_settings}, adaption=GNeuralNetworkInd
 # The result is checked: one of 6 runs ends with a best result of at most 300 (the training error; a
 # run starts at 320 to 1450, about 510 in the median). After 100 iterations about one run in eight is
 # still above the bound.
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 6 BEST_BELOW 300
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} SIZE M ATTEMPTS 6 BEST_BELOW 300
+	PROPERTIES RESOURCE_LOCK GNeuralNetwork-workdir
 	COMMAND ${EXECUTABLENAME} -a "${_test_algorithm}")
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 300
-	RESOURCE_LOCK GNeuralNetwork-workdir )
-GEM_TEST_SIZE(${EXECUTABLENAME} M)
 
 # The same individual loaded as a module by the generic optimizer geneva-optimize. Nothing sets its
 # "training_data_file" option there, so it reads its default data file, ./DataSets/hyper_cube.dat,
 # materialized above; the test fails if the default names a file this example does not write. It
 # shares the working directory with the run above, hence the lock.
 # The result is checked as above.
-GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME}-module ATTEMPTS 6 BEST_BELOW 300
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME}-module SIZE M ATTEMPTS 6 BEST_BELOW 300
+	PROPERTIES RESOURCE_LOCK GNeuralNetwork-workdir
 	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GNeuralNetworkIndividual>
 		-a "${_test_algorithm}")
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}-module PROPERTIES LABELS "geneva;example" TIMEOUT 300
-	RESOURCE_LOCK GNeuralNetwork-workdir )
-GEM_TEST_SIZE(${EXECUTABLENAME}-module M)
 
 # A network of three inputs has no figure of its output; the run says that it wrote none. It shares
 # the working directory with the runs above, hence the lock.

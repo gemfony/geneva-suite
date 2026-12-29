@@ -35,7 +35,6 @@ SET(LIBRARIES_TO_LINK
 		${Boost_LIBRARIES}
 		Catch2::Catch2WithMain)
 
-
 # Helper: declare a Courtier Catch2 test executable
 #
 #     gem_courtier_test(<exe-name> <size> <source-files...>)
@@ -467,12 +466,11 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 		IF(NOT arg_TIMEOUT)
 			SET(arg_TIMEOUT 120)
 		ENDIF()
-		GEM_ADD_MPI_TEST(NAME ${entry} TIMEOUT ${arg_TIMEOUT}
-				COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${ranks}
+		GEM_ADD_MPI_TEST(NAME ${entry} LIBRARY courtier SIZE M TIMEOUT ${arg_TIMEOUT}
+			PROPERTIES PROCESSORS ${ranks}
+			COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${ranks}
 						${MPIEXEC_PREFLAGS} $<TARGET_FILE:GCourtierMpiExerciser> --scenario=${scenario}
 						${arg_UNPARSED_ARGUMENTS} ${MPIEXEC_POSTFLAGS})
-		SET_TESTS_PROPERTIES(${entry} PROPERTIES LABELS "courtier" PROCESSORS ${ranks})
-		GEM_TEST_SIZE(${entry} M)
 	ENDFUNCTION()
 
 	# Every item makes the full master->client->master round trip.
@@ -513,15 +511,14 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 	gem_courtier_mpi_scenario(GCourtierMpiStopClientLeftTest 3 stop-client-left --leave_after=20)
 	# A client whose evaluation never ends leaves its process after its end grace. It finalizes MPI
 	# first: the job ends with the exit code 0, instead of being ended by the launcher as failed.
-	GEM_ADD_MPI_TEST(NAME GCourtierMpiStopHangingTest TIMEOUT 60
-			COMMAND ${CMAKE_COMMAND}
+	GEM_ADD_MPI_TEST(NAME GCourtierMpiStopHangingTest LIBRARY courtier SIZE M TIMEOUT 60
+		PROPERTIES PROCESSORS 2
+		COMMAND ${CMAKE_COMMAND}
 				"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};2;${MPIEXEC_PREFLAGS};$<TARGET_FILE:GCourtierMpiExerciser>;--scenario=stop-hanging;${MPIEXEC_POSTFLAGS}"
 				-DEXPECT_EXIT=zero
 				"-DEXPECT=OK: stop-hanging;whose results are not needed any more still run"
 				-DLIMIT=40
 				-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
-	SET_TESTS_PROPERTIES(GCourtierMpiStopHangingTest PROPERTIES LABELS "courtier" PROCESSORS 2)
-	GEM_TEST_SIZE(GCourtierMpiStopHangingTest M)
 
 	# The binding of the MPI transport's calls to MPI (GMPICalls, courtier's MPI library) on two ranks:
 	# messages of three tags and lengths arrive in order, every send completes, a send is given up.
@@ -529,18 +526,16 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 	TARGET_LINK_LIBRARIES(GCourtierMpiCallsExerciser ${LIBRARIES_TO_LINK} ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX)
 	INSTALL(TARGETS GCourtierMpiCallsExerciser
 			DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/UnitTests)
-	GEM_ADD_MPI_TEST(NAME GCourtierMpiCallsTest TIMEOUT 60
-			COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2
+	GEM_ADD_MPI_TEST(NAME GCourtierMpiCallsTest LIBRARY courtier SIZE M TIMEOUT 60
+		PROPERTIES PROCESSORS 2
+		COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2
 					${MPIEXEC_PREFLAGS} $<TARGET_FILE:GCourtierMpiCallsExerciser> ${MPIEXEC_POSTFLAGS})
-	SET_TESTS_PROPERTIES(GCourtierMpiCallsTest PROPERTIES LABELS "courtier" PROCESSORS 2)
-	GEM_TEST_SIZE(GCourtierMpiCallsTest M)
 	# Sends that are given up and never received do not keep MPI from finalizing: both ranks end.
-	GEM_ADD_MPI_TEST(NAME GCourtierMpiGivenUpSendsTest TIMEOUT 20
-			COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2
+	GEM_ADD_MPI_TEST(NAME GCourtierMpiGivenUpSendsTest LIBRARY courtier SIZE M TIMEOUT 20
+		PROPERTIES PROCESSORS 2
+		COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2
 					${MPIEXEC_PREFLAGS} $<TARGET_FILE:GCourtierMpiCallsExerciser> ${MPIEXEC_POSTFLAGS}
 					--never-received)
-	SET_TESTS_PROPERTIES(GCourtierMpiGivenUpSendsTest PROPERTIES LABELS "courtier" PROCESSORS 2)
-	GEM_TEST_SIZE(GCourtierMpiGivenUpSendsTest M)
 
 	# A process that ends on an error nobody handles ends the whole MPI job, at once and with the
 	# exit code 1, while the other ranks wait for it (the fatal report, common/GFatalReport.hpp;
@@ -571,17 +566,15 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 		IF(NOT _scenario STREQUAL "config")
 			STRING(APPEND _name "_${_scenario}")
 		ENDIF()
-		GEM_ADD_MPI_TEST(NAME ${_name} TIMEOUT 60
-				COMMAND ${CMAKE_COMMAND}
+		GEM_ADD_MPI_TEST(NAME ${_name} LIBRARY courtier SIZE M TIMEOUT 60 WORKING_DIRECTORY ${_dir}
+			PROPERTIES PROCESSORS 3
+			COMMAND ${CMAKE_COMMAND}
 					"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};3;${MPIEXEC_PREFLAGS};$<TARGET_FILE:GCourtierMpiFatalEndExerciser>;${MPIEXEC_POSTFLAGS};${_scenario}"
 					-DEXPECT_EXIT=${_exit}
 					"-DEXPECT=${_expect};${_end}"
 					"-DREFUSE=terminate called;FAIL"
 					-DLIMIT=30
-					-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake
-				WORKING_DIRECTORY ${_dir})
-		SET_TESTS_PROPERTIES(${_name} PROPERTIES LABELS "courtier" PROCESSORS 3)
-		GEM_TEST_SIZE(${_name} M)
+					-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 	ENDFOREACH()
 
 	# Signs of life over real MPI (a keep-alive of 1 s; ../CheckJobEnds.cmake: a non-zero end, what
@@ -601,16 +594,15 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 			SET(_expect "found its submitter silent")
 			SET(_ranks 2)
 		ENDIF()
-		GEM_ADD_MPI_TEST(NAME GCourtierMpiSilent_${_scenario} TIMEOUT 60
-				COMMAND ${CMAKE_COMMAND}
+		GEM_ADD_MPI_TEST(NAME GCourtierMpiSilent_${_scenario} LIBRARY courtier SIZE M TIMEOUT 60
+			WORKING_DIRECTORY ${_dir}
+			PROPERTIES PROCESSORS ${_ranks}
+			COMMAND ${CMAKE_COMMAND}
 					"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};${_ranks};${MPIEXEC_PREFLAGS};$<TARGET_FILE:GCourtierMpiExerciser>;--scenario=${_scenario};${MPIEXEC_POSTFLAGS}"
 					-DEXPECT_EXIT=nonzero
 					"-DEXPECT=${_expect};MPI_Finalize would wait for them: the job is ended"
 					-DLIMIT=30
-					-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake
-				WORKING_DIRECTORY ${_dir})
-		SET_TESTS_PROPERTIES(GCourtierMpiSilent_${_scenario} PROPERTIES LABELS "courtier" PROCESSORS ${_ranks})
-		GEM_TEST_SIZE(GCourtierMpiSilent_${_scenario} M)
+					-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 	ENDFOREACH()
 
 	# The MPI transport's ends over real MPI: a client rank is told when the submitter's end for it
@@ -622,12 +614,11 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 	INSTALL(TARGETS GCourtierMpiPeerExerciser
 			DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/UnitTests)
 	FOREACH(scenario end-of-work session-fails)
-		GEM_ADD_MPI_TEST(NAME GCourtierMpiPeer_${scenario} TIMEOUT 60
-				COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 3
+		GEM_ADD_MPI_TEST(NAME GCourtierMpiPeer_${scenario} LIBRARY courtier SIZE M TIMEOUT 60
+			PROPERTIES PROCESSORS 3
+			COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 3
 						${MPIEXEC_PREFLAGS} $<TARGET_FILE:GCourtierMpiPeerExerciser> --scenario=${scenario}
 						${MPIEXEC_POSTFLAGS})
-		SET_TESTS_PROPERTIES(GCourtierMpiPeer_${scenario} PROPERTIES LABELS "courtier" PROCESSORS 3)
-		GEM_TEST_SIZE(GCourtierMpiPeer_${scenario} M)
 	ENDFOREACH()
 
 	# Large-payload variant: each work item far exceeds 20 KB, so this covers the
@@ -637,11 +628,10 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 			MPI::MPI_CXX)
 	INSTALL(TARGETS GCourtierMpiLargePayloadExerciser
 			DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/UnitTests)
-	GEM_ADD_MPI_TEST(NAME GCourtierMpiLargePayloadTest TIMEOUT 120
-			COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 3
+	GEM_ADD_MPI_TEST(NAME GCourtierMpiLargePayloadTest LIBRARY courtier SIZE M TIMEOUT 120
+		PROPERTIES PROCESSORS 3
+		COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 3
 					${MPIEXEC_PREFLAGS} $<TARGET_FILE:GCourtierMpiLargePayloadExerciser> ${MPIEXEC_POSTFLAGS})
-	SET_TESTS_PROPERTIES(GCourtierMpiLargePayloadTest PROPERTIES LABELS "courtier" PROCESSORS 3)
-	GEM_TEST_SIZE(GCourtierMpiLargePayloadTest M)
 
 	# The MPI cascade (courtier/mpi/GMPICascade.hpp) under mpirun, with real MPI. The program links
 	# courtier's MPI library and MPI only -- nothing of Geneva (GCourtierMpiCascadeTestNoGeneva, in
@@ -686,17 +676,16 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 			ENDIF()
 		ENDIF()
 		# Also the entry without the launcher (it makes no MPI call): one way to register them all
-		GEM_ADD_MPI_TEST(NAME ${entry} TIMEOUT 90
-				COMMAND ${CMAKE_COMMAND}
+		GEM_ADD_MPI_TEST(NAME ${entry} LIBRARY courtier SIZE ${size} TIMEOUT 90
+			WORKING_DIRECTORY ${_dir}
+			PROPERTIES PROCESSORS ${ranks}
+			COMMAND ${CMAKE_COMMAND}
 					"-DCOMMAND=${_command}"
 					-DEXPECT_EXIT=${expect_exit}
 					"-DEXPECT=${_expect}"
 					"-DREFUSE=${arg_REFUSE}"
 					-DLIMIT=60
-					-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake
-				WORKING_DIRECTORY ${_dir})
-		SET_TESTS_PROPERTIES(${entry} PROPERTIES LABELS "courtier" PROCESSORS ${ranks})
-		GEM_TEST_SIZE(${entry} ${size})
+					-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
 	ENDFUNCTION()
 
 	# The roles, groups and rounds of the two layouts; a member's second serve() returns at once

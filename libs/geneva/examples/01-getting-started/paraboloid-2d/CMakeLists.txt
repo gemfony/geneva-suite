@@ -57,17 +57,13 @@ GENEVA_DECLARE_MODULE(GParaboloid2D-module
 # the same answer by two different routes. Each halts on the stall criterion in well under a second.
 # The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
 # minimum 0).
-GEM_ADD_BEST_OF_TEST(NAME GParaboloid2D-fixed ATTEMPTS 3 BEST_BELOW 1e-2
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST(NAME GParaboloid2D-fixed SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
 	COMMAND GParaboloid2D-fixed)
-GEM_REGISTER_TEST(GParaboloid2D-fixed LIBRARY geneva KIND example SIZE S)
 
 # The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
 # minimum 0).
-GEM_ADD_BEST_OF_TEST(NAME GParaboloid2D-module ATTEMPTS 3 BEST_BELOW 1e-2
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+GEM_ADD_BEST_OF_TEST(NAME GParaboloid2D-module SIZE S ATTEMPTS 3 BEST_BELOW 1e-2
 	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GParaboloid2D-module>)
-GEM_REGISTER_TEST(GParaboloid2D-module LIBRARY geneva KIND example SIZE S)
 
 INSTALL ( TARGETS GParaboloid2D-module
 	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GParaboloid2D )
