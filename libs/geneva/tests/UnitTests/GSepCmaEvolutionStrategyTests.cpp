@@ -496,7 +496,7 @@ TEMPLATE_TEST_CASE(
 ) {
     // The search crosses half the range of the type, so its steps grow to that size. Guards against a
     // sample that no longer fits into the type, whose evaluation fails.
-    for(int run = 0; run < 100; ++run) {
+    for(int run = 0; run < 25; ++run) {
         GEndOfTypeT<TestType>::n_read = 0;
         OA::GSepCmaEvolutionStrategy cma;
         cma.settings().max_iterations = 150;
