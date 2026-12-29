@@ -545,8 +545,12 @@ STRING(REGEX REPLACE "^-" "" VERSION_SUFFIX "${CMAKE_MATCH_1}")
 SET(GEM_VERSION ${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH})
 IF(VERSION_SUFFIX STREQUAL "")
 	SET(GEM_VERSION_FULL ${GEM_VERSION})
+	SET(GEM_VERSION_PACKAGE ${GEM_VERSION})
 ELSE()
 	SET(GEM_VERSION_FULL ${GEM_VERSION}-${VERSION_SUFFIX})
+	# The version of the binary packages and the pkg-config files: a pre-release tag follows a tilde,
+	# which dpkg, rpm and pkg-config sort before the release itself; rpm accepts no dash in a version
+	SET(GEM_VERSION_PACKAGE "${GEM_VERSION}~${VERSION_SUFFIX}")
 ENDIF()
 
 ################################################################################
@@ -798,6 +802,9 @@ INSTALL(
 	DESTINATION ${GEM_INSTALL_CMAKEDIR}
 )
 
+# The same for a program built without CMake: <libdir>/pkgconfig/gemfony-<library>.pc
+GEM_INSTALL_PKGCONFIG_FILES()
+
 ################################################################################
 # The installation serves programs outside the tree: the build is installed into a fresh
 # directory, the installation is moved, and the project template, the MPI module probe, the delay probe and small
@@ -808,6 +815,11 @@ IF (GEM_BUILD_TESTS)
 	IF (GEM_SANITIZER STREQUAL "none")
 		# git makes the project template's copy a work tree of its own, whose commit its programs carry
 		FIND_PACKAGE(Git QUIET)
+		FIND_PACKAGE(PkgConfig QUIET)
+		IF(NOT PKG_CONFIG_EXECUTABLE)
+			MESSAGE(STATUS "The installed-package tests leave out the pkg-config files: pkg-config not found")
+			SET(PKG_CONFIG_EXECUTABLE "")
+		ENDIF()
 		SET(_gem_installed_probe_args
 			-DBUILD_DIR=${CMAKE_BINARY_DIR}
 			-DSOURCE_DIR=${PROJECT_SOURCE_DIR}
@@ -823,6 +835,7 @@ IF (GEM_BUILD_TESTS)
 			-DWITH_CUDA_BACKEND=${GEM_INSTALLED_WITH_CUDA_BACKEND}
 			-DHAP_DEFINE=${GEM_HAP_PUBLIC_DEFINE}
 			-DGIT=${GIT_EXECUTABLE}
+			-DPKG_CONFIG=${PKG_CONFIG_EXECUTABLE}
 			-DJOBS=4
 			-DBINDIR=${CMAKE_INSTALL_BINDIR}
 			-DCMAKE_MIN=${CMAKE_MINIMUM_REQUIRED_VERSION})
@@ -1622,13 +1635,7 @@ SET(CPACK_PACKAGE_CONTACT "The Geneva project <geneva@gemfony.eu>")
 SET(CPACK_PACKAGE_VERSION_MAJOR ${VERSION_MAJOR})
 SET(CPACK_PACKAGE_VERSION_MINOR ${VERSION_MINOR})
 SET(CPACK_PACKAGE_VERSION_PATCH ${VERSION_PATCH})
-# A pre-release tag follows a tilde, which dpkg and rpm both sort before the release itself; rpm
-# accepts no dash in a version.
-IF(VERSION_SUFFIX STREQUAL "")
-	SET(CPACK_PACKAGE_VERSION ${GEM_VERSION})
-ELSE()
-	SET(CPACK_PACKAGE_VERSION "${GEM_VERSION}~${VERSION_SUFFIX}")
-ENDIF()
+SET(CPACK_PACKAGE_VERSION ${GEM_VERSION_PACKAGE})
 SET(CPACK_PACKAGING_INSTALL_PREFIX "${CMAKE_INSTALL_PREFIX}")
 
 # DEB specific variables. The Boost packages follow GEM_BOOST_LIBS (libboost-<component>-dev, "_"

@@ -332,6 +332,10 @@ INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemTestSize.cmake)
 INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemPrograms.cmake)
 
 ###############################################################################
+# The pkg-config files of the installation (GEM_INSTALL_PKGCONFIG_FILES)
+INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemPkgConfig.cmake)
+
+###############################################################################
 # The registration of a test that starts MPI jobs (GEM_ADD_MPI_TEST): a directory of its own
 # for Open MPI's shared-memory files. In-tree only, like the size labels.
 INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemMpiTest.cmake)

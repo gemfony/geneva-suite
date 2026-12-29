@@ -2,7 +2,7 @@ This folder contains the CMake modules and scripts of the Geneva build: the
 shared functionality of the build (CommonGemBuild.cmake and the modules it
 includes), the declaration of the programs of the tree and their tests
 (GemPrograms.cmake), the table of the libraries and their layers
-(GemLibraries.cmake), the helpers of the test suite (the Check*.cmake drivers, the
+(GemLibraries.cmake), the pkg-config files (GemPkgConfig.cmake), the helpers of the test suite (the Check*.cmake drivers, the
 registration of tests that start MPI jobs with GemMpiTest.cmake and its
 runner GemRunMpiTest.sh, of tests that a mistake does not compile with
 GemCompileFailTest.cmake and its runner GemRunCompileFail.cmake, the size
