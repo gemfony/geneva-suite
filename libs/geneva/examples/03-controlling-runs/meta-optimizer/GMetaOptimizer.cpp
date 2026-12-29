@@ -69,10 +69,10 @@ using namespace Gem::Geneva;
 OA::GAdaptionConfig metaAdaptionConfig(const Genome::GGenome &sample) {
     auto cfg = OA::makeAdaptionConfig(sample);
     for(std::size_t i = 0; i < cfg.int32Groups().size(); ++i) {
-        cfg.groupInt32(i).int32Gauss({.sigma_sigma = 0.2, .max_sigma = 0.5});
+        cfg.groupInt32(i).int32Gauss({.sigma = 0.025, .sigma_sigma = 0.2, .max_sigma = 0.5});
     }
     for(std::size_t i = 0; i < cfg.doubleGroups().size(); ++i) {
-        cfg.groupDouble(i).gauss({.max_sigma = 0.5});
+        cfg.groupDouble(i).gauss({.sigma = 0.025, .max_sigma = 0.5});
     }
     return cfg;
 }

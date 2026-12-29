@@ -992,7 +992,7 @@ Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public r
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable DirectionRule direction_rule = DirectionRule::CONJUGATE_PR_PLUS
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable DirectionRule direction_rule = DirectionRule::LBFGS
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues()
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable bool central_differences = false
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable double finite_step = 0.001
@@ -1525,7 +1525,7 @@ Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double adapt
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double max_adaption_probability = 1.
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double max_sigma = 1
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double min_adaption_probability = 0.
-Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double sigma = 0.025
+Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double sigma = 0.1
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable std::uint32_t sigma_adaption_interval = DEFAULT_SIGMA_ADAPTION_INTERVAL
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public void check(std::string_view = "gauss()", double = GLOBAL_MIN_SIGMA) const
 Gem::Geneva::OptimizationSteps: public variable GOptimizationCall optimize

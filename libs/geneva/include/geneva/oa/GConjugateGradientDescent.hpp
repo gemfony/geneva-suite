@@ -63,12 +63,12 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  */
 //! [algo-gd-gradient-method-enum]
 enum class DirectionRule : std::uint8_t {
-    CONJUGATE_PR_PLUS = 0, ///< Polak-Ribiere+ nonlinear CG with restarts (the default)
+    CONJUGATE_PR_PLUS = 0, ///< Polak-Ribiere+ nonlinear CG with restarts
     STEEPEST_DESCENT = 1,  ///< Plain steepest descent (beta == 0)
     CONJUGATE_FR = 2,      ///< Fletcher-Reeves (beta = g.g / g_prev.g_prev)
     CONJUGATE_HS = 3,      ///< Hestenes-Stiefel+ (beta = g.y / d_prev.y, y = g-g_prev)
     CONJUGATE_DY = 4,      ///< Dai-Yuan (beta = g.g / d_prev.(g-g_prev))
-    LBFGS = 5              ///< Limited-memory BFGS quasi-Newton (last m (s,y) pairs)
+    LBFGS = 5              ///< Limited-memory BFGS quasi-Newton, last m (s,y) pairs (the default)
 };
 //! [algo-gd-gradient-method-enum]
 
@@ -105,7 +105,7 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
      */
     double first_step = 0.1;
     /// The search-direction rule (STEEPEST_DESCENT: steepest descent)
-    DirectionRule direction_rule = DirectionRule::CONJUGATE_PR_PLUS;
+    DirectionRule direction_rule = DirectionRule::LBFGS;
     /// The L-BFGS history size m (LBFGS only; > 0)
     std::size_t lbfgs_memory = 10;
     bool central_differences = false; ///< O(h^2) central differences instead of O(h) forward ones
@@ -140,19 +140,19 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
                     &S::first_step,
                     "The size of the FIRST step of a descent: the largest change of a parameter\n"
                     "in the first trial, in per mill of its value range. The line search tries\n"
-                    "longer and shorter steps, and later steps start from the length of the step\n"
-                    "before (L-BFGS: from length 1). It is used again after a step that failed"
+                    "longer and shorter steps. Later steps start from the length L-BFGS expects,\n"
+                    "with the other rules from the length of the step before. It is used again\n"
+                    "after a step that failed"
                 )
                     .formerly("step_size"),
                 setting(
                     "direction_rule",
                     &S::direction_rule,
-                    "The search-direction rule: CONJUGATE_PR_PLUS = Polak-Ribiere+ conjugate "
-                    "gradient\n"
-                    "(the default), STEEPEST_DESCENT = plain steepest descent (the former "
-                    "\"gd\"),\n"
+                    "The search-direction rule: LBFGS = L-BFGS, limited-memory quasi-Newton\n"
+                    "(the default), CONJUGATE_PR_PLUS = Polak-Ribiere+ conjugate gradient,\n"
                     "CONJUGATE_FR = Fletcher-Reeves, CONJUGATE_HS = Hestenes-Stiefel+,\n"
-                    "CONJUGATE_DY = Dai-Yuan, LBFGS = L-BFGS (limited-memory quasi-Newton)"
+                    "CONJUGATE_DY = Dai-Yuan, STEEPEST_DESCENT = plain steepest descent (the\n"
+                    "former \"gd\")"
                 )
                     .formerly("gradient_method"),
                 setting(
@@ -195,7 +195,7 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
 /**
  * @brief An approximate non-linear conjugate-gradient / quasi-Newton local optimizer that needs no
  * analytic gradient: the gradient is estimated by finite differences and the step is taken along a
- * direction that is conjugate to (or quasi-Newton-scaled relative to) the previous ones.
+ * quasi-Newton direction (L-BFGS, the default) or along one that is conjugate to the previous ones.
  *
  * @details
  * For each of \f$ n_\text{start} \f$ independent starting points the population holds one "parent"
@@ -232,12 +232,13 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  * follow it.
  *
  * @par Search direction
- * The new search direction \f$ \mathbf{d}_k \f$ is built from the gradient and the previous direction
+ * The setting direction_rule chooses how the search direction \f$ \mathbf{d}_k \f$ is built: by default as
+ * the quasi-Newton direction of L-BFGS (below), else from the gradient and the previous direction
  * \f$ \mathbf{d}_{k-1} \f$,
  * \f[
  *   \mathbf{d}_k = -\mathbf{g}_k + \beta_k\,\mathbf{d}_{k-1},\qquad \mathbf{d}_0 = -\mathbf{g}_0,
  * \f]
- * where \f$ \beta_k \f$ selects the rule (the setting direction_rule). With
+ * where \f$ \beta_k \f$ depends on the rule. With
  * \f$ \mathbf{y}_k=\mathbf{g}_k-\mathbf{g}_{k-1} \f$ the supported variants are
  * \f[
  *   \beta^{\mathrm{SD}}=0,\quad
@@ -246,15 +247,16 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  *   \beta^{\mathrm{HS}}=\frac{\mathbf{g}_k^{\!\top}\mathbf{y}_k}{\mathbf{d}_{k-1}^{\!\top}\mathbf{y}_k},\quad
  *   \beta^{\mathrm{DY}}=\frac{\mathbf{g}_k^{\!\top}\mathbf{g}_k}{\mathbf{d}_{k-1}^{\!\top}\mathbf{y}_k},
  * \f]
- * for steepest descent (SD), Fletcher-Reeves (FR), Polak-Ribière (PR+, the default), Hestenes-Stiefel
+ * for steepest descent (SD), Fletcher-Reeves (FR), Polak-Ribière (PR+), Hestenes-Stiefel
  * (HS) and Dai-Yuan (DY). \f$ \beta_k \f$ is clamped to \f$ \max(0,\beta) \f$ (the "+" automatic
  * restart, keeping every variant globally convergent), capped to avoid blow-up when the denominator
  * nearly vanishes, and forced to \f$ 0 \f$ both periodically (a conjugate direction loses accuracy after
  * about \f$ n \f$ steps) and on a Powell restart when successive gradients are insufficiently orthogonal,
  * \f$ |\mathbf{g}_k^{\!\top}\mathbf{g}_{k-1}| / \lVert\mathbf{g}_k\rVert^2 \ge 0.1 \f$.
  *
- * @par L-BFGS option
- * With direction_rule LBFGS the direction is the quasi-Newton step \f$
+ * @par L-BFGS (the default)
+ * With direction_rule LBFGS (Liu and Nocedal, "On the limited memory BFGS method for large scale
+ * optimization", Math. Programming 45, 1989) the direction is the quasi-Newton step \f$
  * \mathbf{d}_k=-H_k\mathbf{g}_k \f$, where the inverse-Hessian approximation \f$ H_k \f$ is defined
  * implicitly by the last \f$ m \f$ curvature pairs \f$ (\mathbf{s}_i,\mathbf{y}_i) \f$ with \f$
  * \mathbf{s}_i=\mathbf{x}_i-\mathbf{x}_{i-1} \f$ and
@@ -264,7 +266,16 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  * (\f$ \gamma=1 \f$ when no pair is available, i.e. plain steepest descent).
  * The periodic restart of the conjugate directions does not apply to it: the history is bounded by
  * \f$ m \f$ pairs, and a pair is taken only if \f$ \mathbf{s}_i^{\!\top}\mathbf{y}_i>0 \f$. It is
- * dropped only after a search without a step.
+ * dropped only after a search without a step, and when a parameter becomes held or free (above).
+ *
+ * @par Which rule
+ * On quadratic functions of differing sensitivities, on the function of Rosenbrock, with kinks and with
+ * noise, L-BFGS came as close to the minimum as the conjugate rules for the same number of evaluations
+ * or closer, with few and small exceptions (2 to 40 parameters, medians of 21 starts). The pairs
+ * describe a curvature that hardly changes. Where the function flattens towards its minimum, as a fourth power
+ * does, they are outdated at every step, and a conjugate rule needs fewer evaluations for a first,
+ * rough result. L-BFGS keeps 2 m numbers more per parameter and starting point, which counts only for
+ * very many parameters.
  *
  * @par Step and batch model
  * A descent safeguard forces \f$ \mathbf{d}_k=-\mathbf{g}_k \f$ whenever a stale direction fails

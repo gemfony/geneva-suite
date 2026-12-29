@@ -26,9 +26,10 @@
   error_definition are refused, naming it. Example 03-controlling-runs/parameter-errors. Reference
   tests compare it with fits of known answers (GErrorReferenceTests, label "reference"). Details:
   docs/CHANGES-2.0.md, section 7.
-- Conjugate gradient descent takes the same path whatever the scale of the function value, takes
-  conjugate steps, needs far fewer evaluations and treats bounds properly. Details:
-  docs/CHANGES-2.0.md, section 7.
+- Conjugate gradient descent takes the same path whatever the scale of the function value, needs far
+  fewer evaluations, treats bounds properly and builds its direction with L-BFGS by default (was
+  Polak-Ribiere+). The EA's Gauss adaptor starts with a sigma of 0.1 of the range (was 0.025).
+  Details: docs/CHANGES-2.0.md, sections 2 and 7.
 - Names that said something wrong about their value have a new one: 20 configuration keys and
   options, a few public names and the environment variable GEM_CONFIG_BASENAME, now
   GEM_CONFIG_BASE_DIR. A file with an old key is refused with the new name. The table is in

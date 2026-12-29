@@ -205,6 +205,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   flip)` takes the aggregates). The probabilities are spelled out: `adaption_probability`,
   `adaption_probability_rate`, `min_adaption_probability`, `max_adaption_probability`; an adaption
   file has the same keys. A sigma (and a bi-Gauss delta) is a fraction of the parameter's range.
+  The start sigma of `GaussSettings` is 0.1 (it was 0.025), also in the adaption files of
+  `GFunctionIndividual`, `GExternalEvaluatorIndividual`, `GLineFitIndividual` and the project template:
+  measured on test functions with 2 to 40 parameters, the EA reaches the global minimum of a function
+  with many local ones far more often. The start width of int32 groups follows; with about 20 int32
+  parameters of own widths 0.025 did somewhat better. `biGauss()` keeps 0.025. *Migration:* `.sigma = 0.025`,
+  or `"sigma": { "value": 0.025 }`, gives the former width.
   *Migration:* `gauss(s, ss, lo, hi, p)` becomes `gauss({.sigma = s, .sigma_sigma = ss,
   .min_sigma = lo, .max_sigma = hi, .adaption_probability = p})`.
 - **A given self-adaption rate is used; one left out is chosen by the algorithm.** A rate
@@ -1619,6 +1625,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   1 % of the range of the minimum after a median of 25 to 2576 evaluations; before, it did not arrive
   within 200 (n + 5) evaluations on 7 of them. *Migration*: a first step that made up for the scale
   of a function can go back to the default.
+- **`cgd` builds its search direction with L-BFGS by default** (behaviour change): `direction_rule` is
+  `LBFGS` (Liu and Nocedal 1989), it was `CONJUGATE_PR_PLUS`. Measured on test functions with 2 to 40
+  parameters, it comes closer to the minimum with the same number of evaluations, also with noise, with
+  kinks and for float parameters; the class comment says where a conjugate rule is ahead. The
+  difference-quotient children no longer carry a copy of the descent's memory, which with 2000
+  parameters took 840 MB with L-BFGS and takes 109 MB now, and a run resumed with another
+  `lbfgs_memory` begins its history anew; it wrote behind the end of the old one. *Migration:*
+  `"direction_rule": { "value": "CONJUGATE_PR_PLUS" }` gives the former rule.
 - **The conjugate gradient descent treats bounds as bounds** (behaviour change): a trial step stops at the
   bound of a parameter (it was folded back into the range, to an unrelated point); a parameter that is
   at its bound and would descend out of its range is held for the iteration, so that it does not dictate
