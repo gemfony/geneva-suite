@@ -459,6 +459,58 @@ TEMPLATE_TEST_CASE(
 
 /******************************************************************************/
 
+namespace {
+/** A bowl around 0 over one parameter without bounds, started at half the largest value of its type */
+template <typename T>
+class GEndOfTypeT : public Gem::Geneva::Genome::GGenomeT<GEndOfTypeT<T>> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name =
+        std::is_same_v<T, float> ? "SepCmaEndOfTypeFloat" : "SepCmaEndOfTypeDouble";
+    /// The evaluations that could read their parameter
+    static inline std::atomic<std::uint64_t> n_read{0};
+
+    GEndOfTypeT() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<T>(
+             1,
+             Gem::Geneva::Genome::Unbounded{.init_range = {T(-1), T(1)}}
+        ).init(std::numeric_limits<T>::max() / 2);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double const x = this->template parameterValues<T>()[0];
+        ++n_read;
+        return {std::abs(x)};
+    }
+};
+} // namespace
+
+TEMPLATE_TEST_CASE(
+    "GSepCmaEvolutionStrategy: no sample lies beyond the largest value of its type",
+    "[geneva][sepcma]",
+    float,
+    double
+) {
+    // The search crosses half the range of the type, so its steps grow to that size. Guards against a
+    // sample that no longer fits into the type, whose evaluation fails.
+    for(int run = 0; run < 25; ++run) {
+        GEndOfTypeT<TestType>::n_read = 0;
+        OA::GSepCmaEvolutionStrategy cma;
+        cma.settings().max_iterations = 150;
+        cma.settings().max_stall_iterations = 0;
+        cma.settings().report_interval = 0;
+        cma.settings().emit_termination_reason = false;
+        cma.push_back(std::make_unique<GEndOfTypeT<TestType>>());
+        CHECK_NOTHROW(cma.optimize());
+        CHECK(GEndOfTypeT<TestType>::n_read == cma.nEvaluations());
+    }
+}
+
+/******************************************************************************/
+
 TEMPLATE_TEST_CASE(
     "GSepCmaEvolutionStrategy: a run goes on after its samples have become one point",
     "[geneva][sepcma]",

@@ -163,9 +163,14 @@ std::size_t endOfCommentOrText(std::string_view text, std::size_t begin) {
 void refuseRepeatedKeys(std::string_view text, std::string_view context) {
     std::vector<std::set<std::string_view>> objects; // the keys of the objects open at this place
     std::string_view last_text;
+    // Counted along the way: checkThat() is handed its message on every call, also when it holds
+    std::size_t line = 1;
     for(std::size_t i = 0; i < text.size(); ++i) {
         char const c = text[i];
-        if(c == '{') {
+        if(c == '\n') {
+            ++line;
+        }
+        else if(c == '{') {
             objects.emplace_back();
         }
         else if(c == '}') {
@@ -177,6 +182,9 @@ void refuseRepeatedKeys(std::string_view text, std::string_view context) {
             if(c == '"') {
                 last_text = text.substr(begin + 1, i - begin - 1);
             }
+            else {
+                line += std::ranges::count(text.substr(begin, i - begin + 1), '\n');
+            }
         }
         else if(c == ':') {
             Gem::Common::checkThat(
@@ -186,7 +194,7 @@ void refuseRepeatedKeys(std::string_view text, std::string_view context) {
                 "\" stands twice in one object of ",
                 context,
                 ", the second time in line ",
-                std::ranges::count(text.substr(0, i), '\n') + 1
+                line
             );
         }
     }

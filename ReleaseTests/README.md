@@ -57,7 +57,8 @@ missing and how to fix it.
   installs, from the distribution's packages, what INSTALL names for building
   Geneva on Debian/Ubuntu: BOTH GCC and Clang, CMake, Catch2 and Boost (JSON,
   ProgramOptions, Process; Ubuntu 26.10 ships 1.90.0), plus Doxygen and Graphviz
-  for `make doc` and mosquitto for the MQTT tests, OpenMPI in the MPI variant, and
+  for `make doc`, mosquitto for the MQTT tests and a German locale (decimal comma) for the
+  tests of locale-independent number formats, OpenMPI in the MPI variant, and
   the CUDA toolkit and libpng in the CUDA variant. Nothing is built from source:
   an image takes about a minute (1.2 GB), the CUDA one about seven (8.8 GB).
 * **Boost must be 1.90 or newer.** The image build reads `BOOST_VERSION` from the
@@ -166,7 +167,7 @@ built, MPI off, no GPU) is reported as `skip` with the reason.
 | `build/configure` | SHORT (LONG for RelWithDebInfo, Sanitize) | `scripts/build.sh --clean` with a `.gcfg` generated for the cell configures without a CMake error |
 | `build/core`, `build/gemfony-build-all` | as configure | the libraries, then everything (tests, examples, benchmarks where enabled) build without a compiler or linker error in the output |
 | `build/doc` | SHORT | `make doc` (Doxygen) ends with 0 |
-| `test/ctest` | SHORT (LONG for Sanitize) | `ctest -LE XL`: every test passes and at least one ran |
+| `test/ctest` | SHORT (LONG for Sanitize) | `ctest -LE XL`: every test passes and at least one ran; tests that skipped themselves are named |
 | `test/standard` | SHORT | `GenevaStandardTests` passes and runs at least one assertion |
 | `consumer/threaded` | SHORT | the simple optimizer runs to its end with the threaded consumer |
 | `consumer/websocket` | SHORT | the simple optimizer as a websocket server and two clients on localhost (`scripts/startLocalJobs.sh`): the server ends with 0 after an iteration, each client processed at least one item |

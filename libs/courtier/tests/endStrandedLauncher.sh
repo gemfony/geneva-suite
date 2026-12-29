@@ -47,11 +47,16 @@
 # pthread_mutex_lock (pmix_object.h:757); the aborted rank stays a zombie and prterun ignores
 # SIGTERM.
 #
+# The output goes to a file and is passed on at the end, not through tee: the tee of uutils coreutils
+# 0.12 (Ubuntu 26.10) panics ("2nd pipe should have enough spare") and loses the output when the pipes
+# of the user's processes together reach fs.pipe-user-pages-soft, as they can while many tests run at
+# once (https://github.com/uutils/coreutils/issues/15709). No test provokes this: it would have to use up the pipes of everything else the user runs.
+#
 ################################################################################
 
 log=$(mktemp "${TMPDIR:-/tmp}/gem-launcher.XXXXXX") || exit 2
 trap 'rm -f "$log"' EXIT
-exec 3> >(tee "$log") # the output reaches this script's output and the log
+exec 3> >(cat > "$log") # the output of the launcher and its ranks, passed on below once it is complete
 "$@" >&3 2>&3 3>&- &
 started=$!
 launcher=$started
@@ -73,7 +78,8 @@ done
 wait "$started"
 rc=$?
 exec 3>&-
-wait # for the copy of the output
+wait # until no process of the job holds the output any more
+cat "$log"
 [ "$stranded" -lt 25 ] || echo "the launcher stayed after MPI_Abort with no rank left; ended it" \
     "-- a known PRRTE/PMIx teardown race"
 exit $rc

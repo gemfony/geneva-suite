@@ -89,13 +89,19 @@ INSTALL ( DIRECTORY ${_nn_data_dir}/ DESTINATION ${INSTALL_PREFIX_DATA}/examples
 # The adaption file shipped for GNeuralNetworkIndividual, beside the program
 GEM_COPY_ADAPTION_FILE ( GNeuralNetworkIndividual )
 
-# The default run trains against ./DataSets/hyper_sphere.dat (materialized above) and halts on the
-# stall criterion after a couple of seconds.
+# At most 100 iterations for the two tests below: a run that ends on the stall criterion alone takes 120
+# to 900 of them, minutes under a sanitizer, and passed the bound of the tests within 55 if at all. The
+# file leaves the other keys at the defaults of the evolutionary algorithm, as the example does.
+SET ( _test_settings ${CMAKE_CURRENT_BINARY_DIR}/test-settings/ea-100-iterations.json )
+FILE ( WRITE ${_test_settings} "{ \"max_iterations\": { \"value\": 100 } }\n" )
+SET ( _test_algorithm "ea(settings=${_test_settings}, adaption=GNeuralNetworkIndividual.json)" )
+
+# The run trains against ./DataSets/hyper_sphere.dat (materialized above).
 # The result is checked: one of 3 runs ends with a best result of at most 300 (the training error; a
-# working run gets from about 500-600 to below 200).
+# run starts at about 500-600).
 GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME} ATTEMPTS 3 BEST_BELOW 300
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-	COMMAND ${EXECUTABLENAME} -a "ea(adaption=GNeuralNetworkIndividual.json)")
+	COMMAND ${EXECUTABLENAME} -a "${_test_algorithm}")
 SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOUT 300
 	RESOURCE_LOCK GNeuralNetwork-workdir )
 GEM_TEST_SIZE(${EXECUTABLENAME} M)
@@ -104,12 +110,11 @@ GEM_TEST_SIZE(${EXECUTABLENAME} M)
 # "training_data_file" option there, so it reads its default data file, ./DataSets/hyper_cube.dat,
 # materialized above; the test fails if the default names a file this example does not write. It
 # shares the working directory with the run above, hence the lock.
-# The result is checked: one of 3 runs ends with a best result of at most 300 (the training error; a
-# working run gets from about 500-600 to below 200).
+# The result is checked as above.
 GEM_ADD_BEST_OF_TEST(NAME ${EXECUTABLENAME}-module ATTEMPTS 3 BEST_BELOW 300
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GNeuralNetworkIndividual>
-		-a "ea(adaption=GNeuralNetworkIndividual.json)")
+		-a "${_test_algorithm}")
 SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}-module PROPERTIES LABELS "geneva;example" TIMEOUT 300
 	RESOURCE_LOCK GNeuralNetwork-workdir )
 GEM_TEST_SIZE(${EXECUTABLENAME}-module M)

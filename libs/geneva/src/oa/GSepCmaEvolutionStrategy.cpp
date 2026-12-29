@@ -56,6 +56,8 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GPopulationTools.hpp"
 
+#include "GUserUnits.hpp"
+
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy) // NOLINT
 
 namespace Gem::Geneva::OptimizationAlgorithms {
@@ -260,7 +262,8 @@ void GSepCmaEvolutionStrategy::adjustPopulation_() {
 /******************************************************************************/
 /**
  * Does any necessary initialization work before every start of a run: checks that the distribution
- * state -- seeded by initRunState_() or held by the checkpoint of a resumed run -- fits the genome.
+ * state -- seeded by initRunState_() or held by the checkpoint of a resumed run -- fits the genome, and
+ * finds how far the samples can go.
  */
 void GSepCmaEvolutionStrategy::init() {
     GOptimizationAlgorithmT<GSepCmaEvolutionStrategy>::init();
@@ -272,6 +275,7 @@ void GSepCmaEvolutionStrategy::init() {
         " floating point parameters, a mean of ",
         m_.size()
     );
+    farthest_ = farthestInternalValues(*population().at(0));
 }
 
 /******************************************************************************/
@@ -319,12 +323,18 @@ void GSepCmaEvolutionStrategy::sampleOffspring() {
         }
         std::vector<double> x(n_);
         for(std::size_t i = 0; i < n_; ++i) {
-            x[i] = m_[i] + (sigma_ * std::sqrt(c_diag_[i]) * z[i]);
+            // A search that crosses a large part of its type takes steps of that size: a sample
+            // beyond the type is held at its end
+            x[i] = std::clamp(
+                m_[i] + (sigma_ * std::sqrt(c_diag_[i]) * z[i]),
+                -farthest_[i],
+                farthest_[i]
+            );
         }
 
         // Write the sampled values into the individual. A bounded coordinate that overshot its range is
-        // folded back into range by the genome on assignment (no clamping needed here); an unbounded one
-        // roams freely. The assignment marks it due for evaluation.
+        // folded back into range by the genome on assignment (its farthest_ is infinite). The assignment
+        // marks it due for evaluation.
         population().at(k)->setInternalFpValues(x, ActivityMode::ADAPTED);
     }
 }

@@ -141,21 +141,24 @@ public:
         auto [a, b] = pairOn(io_.executor());
         const auto handed_over = std::make_shared<std::atomic<std::size_t>>(0);
         handed_over_ = handed_over;
+        first_ = a;
         a->setTransmitHook([handed_over](std::string_view) { handed_over->fetch_add(1); });
         return {a, b};
     }
 
     /**
      * @brief @param n A number @return Whether @p n messages (closes included) of the first end of
-     * the last pair have been posted to the second end's strand
+     * the last pair have been posted to the second end's strand. The hook counts a message before it
+     * is posted, both in one handler of the first end's strand: the handlers so far must have run.
      */
     [[nodiscard]] bool arrived(std::size_t n) const {
-        return handed_over_ && handed_over_->load() >= n;
+        return handed_over_ && handed_over_->load() >= n && flushed(first_->executor(), PATIENCE);
     }
 
 private:
     GIoThreads io_;                                         ///< The threads
     std::shared_ptr<std::atomic<std::size_t>> handed_over_; ///< See arrived()
+    std::shared_ptr<GInProcessPeer> first_;                 ///< The first end of the last pair
 };
 
 /**
@@ -225,10 +228,10 @@ public:
 
     /**
      * @brief @param n A number @return Whether @p n messages (closes included) of the first end of
-     * the last pair have been received by the second rank's poll (and posted to its end's strand)
+     * the last pair have been received by the second rank's poll and posted to its end's strand
      */
     [[nodiscard]] bool arrived(std::size_t n) const {
-        return world_ && world_->counts(1).receives >= n;
+        return world_ && world_->counts(1).passed_on >= n;
     }
 
 private:
