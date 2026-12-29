@@ -27,35 +27,12 @@
 #
 ################################################################################
 
-
 FIND_PACKAGE ( Threads REQUIRED )
 
-SET ( EXECUTABLENAME HapConcurrencyTests )
+GEM_ADD_PROGRAM(HapConcurrencyTests LIBRARY hap
+	LIBRARIES hap-test-support Catch2::Catch2WithMain Threads::Threads
+	INSTALL tests/hap/HapConcurrencyTests)
 
-SET ( ${EXECUTABLENAME}_SRCS
-    HapConcurrencyTests.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		hap-test-support
-		${HAP_LIBNAME}
-		${COMMON_LIBNAME}
-		${Boost_LIBRARIES}
-		Catch2::Catch2WithMain
-		Threads::Threads)
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
-
-ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "hap")
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/hap/HapConcurrencyTests )
+GEM_REGISTER_TEST(HapConcurrencyTests LIBRARY hap SIZE S)
 
 GEM_AGGREGATE_TARGET( "tests-hap-concurrency" )

@@ -31,23 +31,13 @@
 # process, so every case needs a fresh one. The time limit turns a draw or a destructor that waits
 # for ever into a failure.
 
-SET ( EXECUTABLENAME HapFactoryLifecycleTests )
-
-ADD_EXECUTABLE ( ${EXECUTABLENAME} HapFactoryLifecycleTests.cpp )
-
-TARGET_LINK_LIBRARIES ( ${EXECUTABLENAME}
-		${HAP_LIBNAME}
-		${COMMON_LIBNAME}
-		${Boost_LIBRARIES}
-		Catch2::Catch2WithMain )
+GEM_ADD_PROGRAM(HapFactoryLifecycleTests LIBRARY hap LIBRARIES Catch2::Catch2WithMain
+	INSTALL tests/hap/HapFactoryLifecycleTests)
 
 FOREACH ( _case draw-after-finalize factory-destroyed-full-buffer empty-package-refused
 		moved-package )
-	ADD_TEST ( NAME ${EXECUTABLENAME}_${_case} COMMAND ${EXECUTABLENAME} "[${_case}]" )
-	SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}_${_case} PROPERTIES LABELS "hap" TIMEOUT 60 )
-	GEM_TEST_SIZE ( ${EXECUTABLENAME}_${_case} S )
+	GEM_REGISTER_TEST(HapFactoryLifecycleTests_${_case} LIBRARY hap SIZE S
+		COMMAND HapFactoryLifecycleTests "[${_case}]")
 ENDFOREACH ()
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/hap/HapFactoryLifecycleTests )
 
 GEM_AGGREGATE_TARGET( "tests-hap-lifecycle" )

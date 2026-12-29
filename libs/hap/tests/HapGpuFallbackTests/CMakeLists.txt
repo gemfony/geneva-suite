@@ -31,21 +31,12 @@
 # return to it, so every case needs a fresh process. Cases that need a GPU source skip themselves
 # (Catch2 exit code 4) in builds without the CUDA backend or without a device.
 
-SET ( EXECUTABLENAME HapGpuFallbackTests )
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	HapGpuFallbackTests.cpp
-)
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${HAP_LIBNAME}
-		${COMMON_LIBNAME}
-		${Boost_LIBRARIES}
-		Catch2::Catch2WithMain)
+GEM_ADD_PROGRAM(HapGpuFallbackTests LIBRARY hap LIBRARIES Catch2::Catch2WithMain
+	INSTALL tests/hap/HapGpuFallbackTests)
 
 # The test of the GPU source itself (GCudaRNG) exists only where hap was built with the CUDA backend
 IF(GEM_USE_CUDA_RNG_ENABLED)
-	TARGET_COMPILE_DEFINITIONS(${EXECUTABLENAME} PRIVATE HAP_USE_CUDA=1)
+	TARGET_COMPILE_DEFINITIONS(HapGpuFallbackTests PRIVATE HAP_USE_CUDA=1)
 ENDIF()
 
 FOREACH(_case cpu-by-default gpu-off-at-start gpu-off-later gpu-failure gpu-failure-leaves-buffer gpu-off-while-creating gpu-failure-while-creating
@@ -53,16 +44,14 @@ FOREACH(_case cpu-by-default gpu-off-at-start gpu-off-later gpu-failure gpu-fail
 		start-wait-warning start-wait-first-draw start-wait-others-served gpu-start-throws
 		producer-creation-fails producer-creation-fails-all no-producer-left start-wait-warning-cpu
 		producer-creation-fails-none-left)
-	ADD_TEST(NAME ${EXECUTABLENAME}_${_case} COMMAND ${EXECUTABLENAME} "[${_case}]")
-	SET_TESTS_PROPERTIES(${EXECUTABLENAME}_${_case} PROPERTIES LABELS "hap" SKIP_RETURN_CODE 4)
-	GEM_TEST_SIZE(${EXECUTABLENAME}_${_case} S)
+	GEM_REGISTER_TEST(HapGpuFallbackTests_${_case} LIBRARY hap SIZE S
+		PROPERTIES SKIP_RETURN_CODE 4
+		COMMAND HapGpuFallbackTests "[${_case}]")
 ENDFOREACH()
 # A program that ends right after its first draw must end at once
-SET_TESTS_PROPERTIES(${EXECUTABLENAME}_exit-after-first-draw PROPERTIES TIMEOUT 10)
+SET_TESTS_PROPERTIES(HapGpuFallbackTests_exit-after-first-draw PROPERTIES TIMEOUT 10)
 # A draw with no producer left must throw, not wait: the time limit turns a hang into a failure
-SET_TESTS_PROPERTIES(${EXECUTABLENAME}_no-producer-left PROPERTIES TIMEOUT 30)
-SET_TESTS_PROPERTIES(${EXECUTABLENAME}_producer-creation-fails-none-left PROPERTIES TIMEOUT 30)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/hap/HapGpuFallbackTests )
+SET_TESTS_PROPERTIES(HapGpuFallbackTests_no-producer-left PROPERTIES TIMEOUT 30)
+SET_TESTS_PROPERTIES(HapGpuFallbackTests_producer-creation-fails-none-left PROPERTIES TIMEOUT 30)
 
 GEM_AGGREGATE_TARGET( "tests-hap-gpufallback" )

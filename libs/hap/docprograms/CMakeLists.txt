@@ -38,8 +38,8 @@ SET ( _HAP_DOCPROGRAMS
 )
 
 FOREACH ( _dp ${_HAP_DOCPROGRAMS} )
-	GEM_ADD_PROGRAM ( hap_${_dp} LIBRARY hap SOURCES ${_dp}.cpp INSTALL docprograms/hap )
-	GEM_REGISTER_TEST ( hap_${_dp} LIBRARY hap KIND docprogram SIZE S )
+	GEM_ADD_PROGRAM(hap_${_dp} LIBRARY hap SOURCES ${_dp}.cpp INSTALL docprograms/hap)
+	GEM_REGISTER_TEST(hap_${_dp} LIBRARY hap KIND docprogram SIZE S)
 ENDFOREACH ()
 
 # The figures of an earlier run are removed before the programs run, and every figure the manual
@@ -51,16 +51,16 @@ SET ( _HAP_DOCPROGRAM_FIGURES )
 FOREACH ( _figure gauss dgauss even evenwb discrete discretewb bitsimple bitprob )
 	LIST ( APPEND _HAP_DOCPROGRAM_FIGURES ${CMAKE_CURRENT_BINARY_DIR}/rng-${_figure}.C )
 ENDFOREACH ()
-GEM_REGISTER_TEST ( hap_docprogram_figures_removed LIBRARY hap KIND docprogram SIZE S
+GEM_REGISTER_TEST(hap_docprogram_figures_removed LIBRARY hap KIND docprogram SIZE S
 	COMMAND ${CMAKE_COMMAND} -E rm -f ${_HAP_DOCPROGRAM_FIGURES}
-	PROPERTIES FIXTURES_SETUP hap_docprogram_fresh )
+	PROPERTIES FIXTURES_SETUP hap_docprogram_fresh)
 FOREACH ( _dp ${_HAP_DOCPROGRAMS} )
 	SET_PROPERTY ( TEST hap_${_dp} APPEND PROPERTY FIXTURES_REQUIRED hap_docprogram_fresh )
 	SET_PROPERTY ( TEST hap_${_dp} APPEND PROPERTY FIXTURES_SETUP hap_docprogram_figures )
 ENDFOREACH ()
 # sha256sum fails on a file that is not there.
-GEM_REGISTER_TEST ( hap_docprogram_figures_written LIBRARY hap KIND docprogram SIZE S
+GEM_REGISTER_TEST(hap_docprogram_figures_written LIBRARY hap KIND docprogram SIZE S
 	COMMAND ${CMAKE_COMMAND} -E sha256sum ${_HAP_DOCPROGRAM_FIGURES}
-	PROPERTIES FIXTURES_REQUIRED hap_docprogram_figures )
+	PROPERTIES FIXTURES_REQUIRED hap_docprogram_figures)
 
 GEM_AGGREGATE_TARGET( "docprograms-hap" )

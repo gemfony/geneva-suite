@@ -27,31 +27,8 @@
 #
 ################################################################################
 
-
-SET ( EXECUTABLENAME GHapUsagePatterns )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GHapUsagePatterns.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		${HAP_LIBNAME}
-		${COMMON_LIBNAME}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
+GEM_ADD_PROGRAM(GHapUsagePatterns LIBRARY hap INSTALL examples/GHapUsagePatterns)
 
 # A walkthrough of the random-number usage patterns: a fixed, small number of draws per pattern, so it
 # returns in well under a second.
-ADD_TEST(NAME ${EXECUTABLENAME} COMMAND ${EXECUTABLENAME}
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "hap;example" TIMEOUT 120)
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/examples/${EXECUTABLENAME} )
+GEM_REGISTER_TEST(GHapUsagePatterns LIBRARY hap KIND example SIZE S)

@@ -27,25 +27,7 @@
 #
 ################################################################################
 
-
-SET ( EXECUTABLENAME GRandomUsage )
-
-SET ( ${EXECUTABLENAME}_SRCS
-	GRandomUsage.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		${HAP_LIBNAME}
-		${COMMON_LIBNAME}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
+GEM_ADD_PROGRAM(GRandomUsage LIBRARY hap INSTALL tests/hap/ManualTests/GRandomUsage)
 
 # The program writes its ROOT macro into the build tree, never into the source tree (Invariant 17).
 # The macro of an earlier run is removed first; afterwards every histogram must hold exactly as
@@ -55,24 +37,16 @@ TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
 # program plot_rng_distributions, their parameters by HapQualityTests.
 SET ( _macro ${CMAKE_CURRENT_BINARY_DIR}/grandomusage-check.C )
 SET ( _n_entries 1000 )
-ADD_TEST ( NAME ${EXECUTABLENAME}_macro_removed COMMAND ${CMAKE_COMMAND} -E rm -f ${_macro} )
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}_macro_removed PROPERTIES LABELS "hap"
-	FIXTURES_SETUP ${EXECUTABLENAME}_fresh )
-GEM_TEST_SIZE ( ${EXECUTABLENAME}_macro_removed S )
+GEM_REGISTER_TEST(GRandomUsage_macro_removed LIBRARY hap SIZE S
+	PROPERTIES FIXTURES_SETUP GRandomUsage_fresh
+	COMMAND ${CMAKE_COMMAND} -E rm -f ${_macro})
 
-ADD_TEST ( NAME ${EXECUTABLENAME}
-	COMMAND ${EXECUTABLENAME} --n_entries ${_n_entries} --result_file ${_macro}
-	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "hap"
-	FIXTURES_REQUIRED ${EXECUTABLENAME}_fresh FIXTURES_SETUP ${EXECUTABLENAME}_macro )
-GEM_TEST_SIZE ( ${EXECUTABLENAME} S )
+GEM_REGISTER_TEST(GRandomUsage LIBRARY hap SIZE S
+	PROPERTIES FIXTURES_REQUIRED GRandomUsage_fresh FIXTURES_SETUP GRandomUsage_macro
+	COMMAND GRandomUsage --n_entries ${_n_entries} --result_file ${_macro})
 
-ADD_TEST ( NAME ${EXECUTABLENAME}_macro_filled
+GEM_REGISTER_TEST(GRandomUsage_macro_filled LIBRARY hap SIZE S
+	PROPERTIES FIXTURES_REQUIRED GRandomUsage_macro
 	COMMAND ${CMAKE_COMMAND} -DMACRO=${_macro} -DN_ENTRIES=${_n_entries}
 		"-DHISTOGRAMS=gauss,dgauss,expGauss01,expGauss02,expGauss04,expGauss08,expGauss16,even,evenwb,discrete,discretewb,bitprob,bitsimple"
-		-P ${CMAKE_CURRENT_SOURCE_DIR}/CheckMacroFills.cmake )
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME}_macro_filled PROPERTIES LABELS "hap"
-	FIXTURES_REQUIRED ${EXECUTABLENAME}_macro )
-GEM_TEST_SIZE ( ${EXECUTABLENAME}_macro_filled S )
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/hap/ManualTests/${EXECUTABLENAME} )
+		-P ${CMAKE_CURRENT_SOURCE_DIR}/CheckMacroFills.cmake)

@@ -27,32 +27,9 @@
 #
 ################################################################################
 
+GEM_ADD_PROGRAM(HapQualityTests LIBRARY hap LIBRARIES hap-test-support Catch2::Catch2WithMain
+	INSTALL tests/hap/HapQualityTests)
 
-SET ( EXECUTABLENAME HapQualityTests )
-
-SET ( ${EXECUTABLENAME}_SRCS
-    HapQualityTests.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-SET(LIBRARIES_TO_LINK
-		hap-test-support
-		${HAP_LIBNAME}
-		${COMMON_LIBNAME}
-		${Boost_LIBRARIES}
-		Catch2::Catch2WithMain)
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
-
-ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "hap")
-GEM_TEST_SIZE(${EXECUTABLENAME} M)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/hap/HapQualityTests )
+GEM_REGISTER_TEST(HapQualityTests LIBRARY hap SIZE M)
 
 GEM_AGGREGATE_TARGET( "tests-hap-quality" )
