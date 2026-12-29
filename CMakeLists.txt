@@ -439,7 +439,7 @@ _gem_resolve_cuda_tristate(GEM_BUILD_WITH_CUDA_BACKEND GEM_CUDA_BACKEND_ENABLED 
 # rather than one whose tests cannot run, and says why.
 set(_gem_mpi_available FALSE)
 set(_gem_mpi_why "")
-string(TOUPPER "${GEM_MPI_CONSUMER_ENABLED}" _gem_mpi_choice)
+string(TOUPPER "${GEM_BUILD_WITH_MPI_CONSUMER}" _gem_mpi_choice)
 if(DEFINED GEM_SANITIZER AND NOT GEM_SANITIZER STREQUAL "none")
     set(_gem_mpi_why "a sanitizer build (GEM_SANITIZER=${GEM_SANITIZER}) excludes MPI")
 elseif(NOT _gem_mpi_choice MATCHES "^(0|FALSE|NO|OFF)$")

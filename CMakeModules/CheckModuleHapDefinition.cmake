@@ -48,6 +48,12 @@ IF(NOT _rc EQUAL 0)
 	MESSAGE(FATAL_ERROR "The configure with HAP_RANDOM_SOURCE=local failed (${_rc}): ${WORK_DIR}/configure.log")
 ENDIF()
 
+# This configure switches the MPI consumer off: no MPI is looked for then
+FILE(STRINGS "${WORK_DIR}/tree/CMakeCache.txt" _mpi REGEX "^MPI_")
+IF(_mpi)
+	MESSAGE(FATAL_ERROR "GEM_BUILD_WITH_MPI_CONSUMER=OFF, but the configure looked for MPI:\n${_mpi}")
+ENDIF()
+
 # The Makefile generator writes one "command" line per translation unit; it names the object file
 # below CMakeFiles/<target>.dir/ and ends with "-c <source>".
 FILE(STRINGS "${WORK_DIR}/tree/compile_commands.json" _commands REGEX "\"command\":")
