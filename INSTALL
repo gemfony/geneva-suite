@@ -371,8 +371,15 @@ machine with "ctest -j1 -R <name>" -- serial, because under -j a test's reported
 time includes whatever it was competing with -- and pass the letter to the
 registration:
 
-  GEM_TEST_SIZE(<test-name> <S|M|L|XL>)          for a plain ADD_TEST
-  gem_<library>_test(<name> <size> <sources>)       for the per-library helpers
+  GEM_ADD_CATCH2_TEST(<name> LIBRARY <library> SIZE <S|M|L|XL>)
+                                    a Catch2 program <name>.cpp and its test
+  GEM_REGISTER_TEST(<name> LIBRARY <library> SIZE <S|M|L|XL> ...)
+                                    any other test; its program is declared
+                                    with GEM_ADD_PROGRAM
+
+CMakeModules/GemPrograms.cmake describes these functions and their further
+arguments. They give the test its labels and a time limit that fits its size,
+which TIMEOUT replaces where a test needs another one.
 
 A test within about 20 % of a boundary is rounded UP, so a borderline case
 lands in the more expensive class rather than sneaking into a fast loop. A size

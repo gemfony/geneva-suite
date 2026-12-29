@@ -1217,6 +1217,11 @@ IF (GEM_BUILD_TESTS)
 	SET_TESTS_PROPERTIES(SnippetMarkersPaired PROPERTIES LABELS "conventions")
 	GEM_TEST_SIZE(SnippetMarkersPaired S)
 
+	# Every program and test below libs/ is declared through the functions of GemPrograms.cmake.
+	GEM_REGISTER_TEST(ProgramsAndTestsDeclared LIBRARY conventions SIZE S
+		COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${PROJECT_SOURCE_DIR}/libs
+			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckProgramsDeclared.cmake)
+
 	# A NOLINT of cppcoreguidelines-special-member-functions sits on the class's name line, where
 	# clang-tidy reports the check (elsewhere it suppresses nothing).
 	ADD_TEST(

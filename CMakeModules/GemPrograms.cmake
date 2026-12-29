@@ -28,7 +28,8 @@
 ################################################################################
 #
 # A program of the tree and its test, each in one call. In-tree only: a program of a user links
-# Geneva::geneva and needs none of this.
+# Geneva::geneva and needs none of this. The test ProgramsAndTestsDeclared checks that no CMakeLists.txt
+# below libs/ declares one another way without saying why.
 #
 # GEM_ADD_PROGRAM(<name> LIBRARY <library>
 #     [SOURCES <file>...] [INDIVIDUALS <individual>...] [LIBRARIES <target>...]
