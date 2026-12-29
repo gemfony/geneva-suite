@@ -77,18 +77,12 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/benchmarks/${
 # The adaption file shipped for GFunctionIndividual, beside the program
 GEM_COPY_ADAPTION_FILE ( GFunctionIndividual ${INSTALL_PREFIX_DATA}/benchmarks/${EXECUTABLENAME} )
 
-# A throughput-scale run: it repeats the same optimization on each available backend and compares them,
-# so it takes minutes, not seconds -- 1372 s measured on the development host. Registered like every
-# other test (this whole directory already exists only in a CUDA-backend build, which is the real,
-# configure-time-detected dependency); what keeps it out of the development loop is its measured size
-# (XL), not a flag.
-#
-# The TIMEOUT is ~3x that measurement: a wall-clock comparison of BACKENDS needs that margin, or a
-# slower or busier machine, or one whose GPU is shared, trips the clock and reports a defect that
-# is not there.
+# The benchmark with its shipped configuration: 30 runs of each of three algorithms on the GPU, 3 s in
+# Release and 29 s in Debug on the development host. This directory exists only in a build with the CUDA
+# backend. The TIMEOUT leaves room for a slower host and a shared GPU.
 ADD_TEST ( ${EXECUTABLENAME} ${EXECUTABLENAME} )
-SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "geneva;benchmark" TIMEOUT 4500 )
-GEM_TEST_SIZE(${EXECUTABLENAME} XL)
+SET_TESTS_PROPERTIES ( ${EXECUTABLENAME} PROPERTIES LABELS "geneva;benchmark" TIMEOUT 300 )
+GEM_TEST_SIZE(${EXECUTABLENAME} L)
 
 # The check of the runner's result: a short run on the default (CPU) consumer, no GPU needed.
 IF (GEM_BUILD_TESTS)
