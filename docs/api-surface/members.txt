@@ -1525,7 +1525,7 @@ Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double adapt
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double max_adaption_probability = 1.
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double max_sigma = 1
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double min_adaption_probability = 0.
-Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double sigma = 0.025
+Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double sigma = 0.1
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable std::uint32_t sigma_adaption_interval = DEFAULT_SIGMA_ADAPTION_INTERVAL
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public void check(std::string_view = "gauss()", double = GLOBAL_MIN_SIGMA) const
 Gem::Geneva::OptimizationSteps: public variable GOptimizationCall optimize

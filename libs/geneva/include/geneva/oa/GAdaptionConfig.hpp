@@ -248,7 +248,7 @@ template <typename adaptor_type>
  * the step itself, so there min_sigma and max_sigma bound sigma, but not the width of a single step.
  */
 struct GaussSettings {
-    double sigma = 0.025; ///< the start sigma, a fraction of the parameter's range
+    double sigma = 0.1; ///< the start sigma, a fraction of the parameter's range
     /// the self-adaption rate of sigma (0: sigma stays fixed), or automatic
     GNumberOrAuto sigma_sigma = AUTOMATIC;
     /**

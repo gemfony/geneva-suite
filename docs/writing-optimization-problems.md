@@ -205,7 +205,7 @@ the start of its run (`OA::GAdaptionRules`):
 ```json
 {
   "defaults": {
-    "double": { "sigma": { "value": 0.025 }, "sigma_sigma": { "value": "auto" } },
+    "double": { "sigma": { "value": 0.1 }, "sigma_sigma": { "value": "auto" } },
     "int32":  { "adaptor": { "value": "flip" }, "adaption_probability": { "value": 0.1 } },
     "bool":   { "adaption_probability": { "value": 0.05 } }
   },
@@ -313,7 +313,7 @@ program without it calls it in the first line of `main()`.
 An adapting algorithm (the EA, or a loaded one deriving from `GParentChildAlgorithm`) that has **no**
 adaption configuration from any of the ways above derives one from the genome, `OA::defaultAdaptionConfig(genome)`: a
 Gauss adaptor on every floating-point group, an integer Gauss adaptor on every int32 group and a flip
-adaptor on every bool group, with the library defaults (sigma 0.025 of the range, the flip probability 0.05, the other
+adaptor on every bool group, with the library defaults (sigma 0.1 of the range, the flip probability 0.05, the other
 values those of `GaussSettings` and `FlipSettings`) and automatic self-adaption rates
 (section 3); a group built with `.fixed()` stays fixed.
 It logs at the start of its run that it does so. The same function with numbers of one's own (a
@@ -322,7 +322,7 @@ It logs at the start of its run that it does so. The same function with numbers 
 <!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-defaults] -->
 ```cpp
 auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-ea->setAdaptionConfig(OA::defaultAdaptionConfig(proto, {.sigma = 0.1}));
+ea->setAdaptionConfig(OA::defaultAdaptionConfig(proto, {.sigma = 0.3}));
 go.addAlgorithm(ea);
 ```
 

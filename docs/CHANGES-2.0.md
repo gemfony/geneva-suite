@@ -205,6 +205,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   flip)` takes the aggregates). The probabilities are spelled out: `adaption_probability`,
   `adaption_probability_rate`, `min_adaption_probability`, `max_adaption_probability`; an adaption
   file has the same keys. A sigma (and a bi-Gauss delta) is a fraction of the parameter's range.
+  The start sigma of `GaussSettings` is 0.1 (it was 0.025), also in the adaption files of
+  `GFunctionIndividual`, `GExternalEvaluatorIndividual`, `GLineFitIndividual` and the project template:
+  measured on test functions with 2 to 40 parameters, the EA reaches the global minimum of a function
+  with many local ones far more often. The start width of int32 groups follows; with about 20 int32
+  parameters of own widths 0.025 did somewhat better. `biGauss()` keeps 0.025. *Migration:* `.sigma = 0.025`,
+  or `"sigma": { "value": 0.025 }`, gives the former width.
   *Migration:* `gauss(s, ss, lo, hi, p)` becomes `gauss({.sigma = s, .sigma_sigma = ss,
   .min_sigma = lo, .max_sigma = hi, .adaption_probability = p})`.
 - **A given self-adaption rate is used; one left out is chosen by the algorithm.** A rate
