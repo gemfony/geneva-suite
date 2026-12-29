@@ -1680,7 +1680,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   shrunk and a variance grown until it overflowed. sigma and the variances are now scaled after each
   update so that the largest variance is 1, so `sigma()` is the largest standard deviation of a coordinate;
   and no coordinate becomes narrower than the rounding error of its mean. Without `use_diagonal_cma`, where
-  all coordinates share one width, neither is done.
+  all coordinates share one width, neither is done. A sample of a parameter without bounds that lies
+  beyond the largest value of its type, whose evaluation failed, is held shortly before that value.
 - **`cgd` ends when no starting point can go on** (behaviour change): on a constant function, on a step of a
   piecewise constant one or with every parameter at its bound an iteration evaluates nothing, so neither
   it nor `max_evaluations` ended a run without a limit on iterations or stalls. The run now ends after

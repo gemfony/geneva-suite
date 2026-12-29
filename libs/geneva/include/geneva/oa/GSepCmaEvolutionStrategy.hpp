@@ -194,7 +194,8 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
  * \f$\mathbf{p}_{\sigma}\f$ it would shrink \f$\sigma\f$ for ever. Hansen's tutorial ends a run in that
  * state (criterion NoEffectCoord); here a search that has converged goes on in steps of the last digits
  * until a halt criterion of the run ends it. With @c use_diagonal_cma = @c false there is one width for
- * all coordinates and no such limit: \f$\sigma\f$ goes on shrinking and the search stands still.
+ * all coordinates and no such limit: \f$\sigma\f$ goes on shrinking and the search stands still. A sample
+ * of a parameter without bounds that would lie beyond what its type holds is held shortly before the end.
  *
  * @par Covariance update (rank-1 + optional rank-\f$\mu\f$, diagonal)
  * With the Heaviside stall switch \f$h_{\sigma}\f$ on \f$\lVert\mathbf{p}_{\sigma}\rVert\f$,
@@ -389,6 +390,8 @@ private:
     std::vector<double> c_diag_;  ///< The diagonal covariance (per-coordinate variance)
     std::vector<double> p_sigma_; ///< The conjugate evolution path (CSA)
     std::vector<double> p_c_;     ///< The anisotropic evolution path (rank-1)
+    /// transient: how far from 0 a sample may lie, infinite with bounds; from the genome in init()
+    std::vector<double> farthest_;
 
     /***************************************************************************/
     // Derived strategy constants, transient: setUpStrategyParameters() computes them from the
