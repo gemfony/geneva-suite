@@ -39,7 +39,7 @@
 # exactly as it serves an individual module.
 GENEVA_DECLARE_MODULE(GRandomSearch
 	MODE    load
-	SOURCES GRandomSearch.cpp
+	SOURCES GRandomSearch.cpp GRandomSearch.hpp
 	GLUE    GRandomSearchModule.cpp)
 
 # (2) The generic optimizer -> loads an algorithm at runtime. EXPORTS so a module loaded RTLD_GLOBAL

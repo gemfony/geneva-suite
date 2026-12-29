@@ -37,7 +37,7 @@
 # ordinary C++ toolchain.
 
 # config/config-overrides.json: consumer=batch and the CUDA backend's kernel path
-GEM_ADD_PROGRAM(GFunctionGPU LIBRARY geneva SOURCES GFunctionGPUMain.cpp
+GEM_ADD_PROGRAM(GFunctionGPU LIBRARY geneva SOURCES GFunctionGPUMain.cpp GFunctionGPUMarshaller.hpp
 	INDIVIDUALS GFunctionIndividual INSTALL examples/GFunctionGPU CONFIGS)
 TARGET_INCLUDE_DIRECTORIES ( GFunctionGPU PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} )
 

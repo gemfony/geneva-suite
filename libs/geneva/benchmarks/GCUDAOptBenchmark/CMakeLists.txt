@@ -40,7 +40,8 @@ SET ( FUNCTION_GPU_DIR ${PROJECT_SOURCE_DIR}/libs/geneva/examples/05-gpu/functio
 
 # config/config-overrides.json: the batch consumer's CUDA backend and kernel path
 GEM_ADD_PROGRAM(GCUDAOptBenchmark LIBRARY geneva
-	SOURCES GCUDAOptBenchmarkMain.cpp GAlgorithmBenchmarkRunner.cpp GBenchmarkResultWriter.cpp
+	SOURCES GCUDAOptBenchmarkMain.cpp GAlgorithmBenchmarkRunner.cpp GAlgorithmBenchmarkRunner.hpp
+		GBenchmarkResultWriter.cpp GBenchmarkResultWriter.hpp GBenchmarkRunResult.hpp
 	INDIVIDUALS GFunctionIndividual INSTALL benchmarks/GCUDAOptBenchmark CONFIGS)
 
 TARGET_INCLUDE_DIRECTORIES ( GCUDAOptBenchmark PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${FUNCTION_GPU_DIR} )

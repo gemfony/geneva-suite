@@ -49,7 +49,8 @@ ENDIF ()
 # against the process-wide target and never touches PNG I/O.
 GENEVA_DECLARE_MODULE(GImageIndividual
 	MODE    load
-	SOURCES GImageIndividual.cpp
+	SOURCES GImageIndividual.cpp GImageIndividual.hpp GImageScalar.hpp GMonaLisaFlip.hpp
+		GMonaLisaProblem.hpp GMonaLisaGPUMarshaller.hpp
 	GLUE    GImageIndividualModule.cpp)
 
 # (2) The thin program -> loads the problem module at runtime. It names only the flat-genome base and the
@@ -57,7 +58,8 @@ GENEVA_DECLARE_MODULE(GImageIndividual
 # render math stay here (a generic optimizer cannot provide the image monitor / target). EXPORTS so a
 # module loaded RTLD_GLOBAL resolves against one symbol namespace (single archive registry +
 # single Geneva singletons, incl. the shared MonaLisa target store).
-GEM_ADD_PROGRAM(GCUDAWorker LIBRARY geneva SOURCES GCUDAWorker.cpp GImageHelperFunctions.cpp
+GEM_ADD_PROGRAM(GCUDAWorker LIBRARY geneva
+	SOURCES GCUDAWorker.cpp GImageHelperFunctions.cpp GImageHelperFunctions.hpp GImageMonitor.hpp
 	LIBRARIES PNG::PNG INSTALL examples/GCUDAWorker EXPORTS)
 TARGET_INCLUDE_DIRECTORIES ( GCUDAWorker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} )
 # The program's identity is the commit of its sources, so that a client of another build ends
