@@ -36,14 +36,8 @@ SET ( _WEFT_EXAMPLES
 )
 
 FOREACH ( _ex ${_WEFT_EXAMPLES} )
-	ADD_EXECUTABLE ( weft_${_ex} ${_ex}.cpp )
-	TARGET_LINK_LIBRARIES ( weft_${_ex} ${WEFT_LIBNAME} Boost::json )
+	GEM_ADD_PROGRAM(weft_${_ex} LIBRARY weft SOURCES ${_ex}.cpp INSTALL examples/weft)
 	# Each example checks its own round trips and ends with a non-zero status when one fails; it
 	# returns in well under a second.
-	ADD_TEST ( NAME weft_${_ex} COMMAND weft_${_ex}
-		WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR} )
-	SET_TESTS_PROPERTIES ( weft_${_ex} PROPERTIES LABELS "weft;example" TIMEOUT 120 )
-	GEM_TEST_SIZE ( weft_${_ex} S )
-	INSTALL ( TARGETS weft_${_ex}
-		DESTINATION ${INSTALL_PREFIX_DATA}/examples/weft )
+	GEM_REGISTER_TEST(weft_${_ex} LIBRARY weft KIND example SIZE S)
 ENDFOREACH ()
