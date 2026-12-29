@@ -42,21 +42,9 @@
 # so the single archive registration is never duplicated.
 
 # (1) The compiled-in variant -> executable GParaboloid2D-fixed.
-ADD_EXECUTABLE(GParaboloid2D-fixed
-	GParaboloid2D.cpp
-	GParaboloidIndividual2D.cpp
-)
-
-SET(LIBRARIES_TO_LINK
-		${GENEVA_LIBRARIES}
-		${Boost_LIBRARIES})
-
-
-TARGET_LINK_LIBRARIES (GParaboloid2D-fixed
-		${LIBRARIES_TO_LINK}
-		)
-
-GEM_MATERIALIZE_CONFIGS ( GParaboloid2D-fixed ${INSTALL_PREFIX_DATA}/examples/GParaboloid2D/config )
+GEM_ADD_PROGRAM(GParaboloid2D-fixed LIBRARY geneva CONFIGS
+	SOURCES GParaboloid2D.cpp GParaboloidIndividual2D.cpp
+	INSTALL examples/GParaboloid2D)
 
 # (2) The loadable variant -> module libGParaboloid2D-module.so, run by the generic optimizer.
 GENEVA_DECLARE_MODULE(GParaboloid2D-module
@@ -72,16 +60,14 @@ GENEVA_DECLARE_MODULE(GParaboloid2D-module
 GEM_ADD_BEST_OF_TEST(NAME GParaboloid2D-fixed ATTEMPTS 3 BEST_BELOW 1e-2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 	COMMAND GParaboloid2D-fixed)
-SET_TESTS_PROPERTIES(GParaboloid2D-fixed PROPERTIES LABELS "geneva;example" TIMEOUT 120)
-GEM_TEST_SIZE(GParaboloid2D-fixed S)
+GEM_REGISTER_TEST(GParaboloid2D-fixed LIBRARY geneva KIND example SIZE S)
 
 # The result is checked: one of 3 runs ends with a best result of at most 1e-2 (a parabola with its
 # minimum 0).
 GEM_ADD_BEST_OF_TEST(NAME GParaboloid2D-module ATTEMPTS 3 BEST_BELOW 1e-2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 	COMMAND $<TARGET_FILE:geneva-optimize> --individual $<TARGET_FILE:GParaboloid2D-module>)
-SET_TESTS_PROPERTIES(GParaboloid2D-module PROPERTIES LABELS "geneva;example" TIMEOUT 120)
-GEM_TEST_SIZE(GParaboloid2D-module S)
+GEM_REGISTER_TEST(GParaboloid2D-module LIBRARY geneva KIND example SIZE S)
 
-INSTALL ( TARGETS GParaboloid2D-fixed GParaboloid2D-module
+INSTALL ( TARGETS GParaboloid2D-module
 	DESTINATION ${INSTALL_PREFIX_DATA}/examples/GParaboloid2D )

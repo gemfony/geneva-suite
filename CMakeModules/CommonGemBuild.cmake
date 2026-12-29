@@ -347,6 +347,11 @@ INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemProgramStamp.cmake)
 INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemTestSize.cmake)
 
 ###############################################################################
+# A program of the tree and its test, each in one call (GEM_ADD_PROGRAM, GEM_REGISTER_TEST,
+# GEM_ADD_CATCH2_TEST). In-tree only, like the size labels.
+INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemPrograms.cmake)
+
+###############################################################################
 # The registration of a test that starts MPI jobs (GEM_ADD_MPI_TEST): a directory of its own
 # for Open MPI's shared-memory files. In-tree only, like the size labels.
 INCLUDE(${CMAKE_CURRENT_LIST_DIR}/GemMpiTest.cmake)

@@ -27,34 +27,6 @@
 #
 ################################################################################
 
-
-SET ( EXECUTABLENAME GHapStandardTests )
-
-SET ( ${EXECUTABLENAME}_SRCS
-    GHapStandardTests.cpp
-)
-
-ADD_EXECUTABLE(${EXECUTABLENAME}
-	${${EXECUTABLENAME}_SRCS}
-)
-
-# Hap is consumed in isolation here: link the Hap library and Common, not the
-# whole Geneva stack.
-SET(LIBRARIES_TO_LINK
-		hap-test-support
-		${HAP_LIBNAME}
-		${COMMON_LIBNAME}
-		${Boost_LIBRARIES}
-		Catch2::Catch2WithMain)
-
-
-TARGET_LINK_LIBRARIES (${EXECUTABLENAME}
-		${LIBRARIES_TO_LINK})
-
-ADD_TEST(${EXECUTABLENAME} ${EXECUTABLENAME})
-SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "hap")
-GEM_TEST_SIZE(${EXECUTABLENAME} S)
-
-INSTALL ( TARGETS ${EXECUTABLENAME} DESTINATION ${INSTALL_PREFIX_DATA}/tests/hap/UnitTests )
+GEM_ADD_CATCH2_TEST(GHapStandardTests LIBRARY hap SIZE S LIBRARIES hap-test-support)
 
 GEM_AGGREGATE_TARGET( "tests-hap-unit" )
