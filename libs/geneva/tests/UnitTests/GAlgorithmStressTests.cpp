@@ -1186,6 +1186,25 @@ TEST_CASE("every algorithm keeps its promises on problems that once broke one", 
                          "contour_pairs": {"value": ["0,1"]}, "result_file": {"value": null}})"},
         {.parameters = {{.start = 0.3}, {.start = 0.3}}, .scale = 1e300}
     );
+    // Curvatures of 1e300 with noise: MINOS began a search at NaN, which lies in no range. About one run
+    // in fifty met it
+    for(std::uint64_t salt = 0; salt < 500; ++salt) {
+        check(
+            {.mnemonic = "errors",
+             .settings = R"({"mode": {"value": "MINOS"}, "error_definition": {"value": 1.5e4},
+                             "first_step": {"value": 0.5}, "result_file": {"value": null}})"},
+            {.landscape = Landscape::NOISE,
+             .parameters =
+                 {{.start = 0.7},
+                  {.start = 0.5},
+                  {.bounded = false, .start = 0.7},
+                  {.start = 0.576},
+                  {.start = 0.85}},
+             .noise = 0.66,
+             .scale = 1e300,
+             .salt = salt}
+        );
+    }
     // One criterion under a Pareto mode, and more candidates that tie than the archive holds: the trim
     // of the archive did not end
     check(
