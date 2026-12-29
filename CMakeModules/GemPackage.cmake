@@ -38,22 +38,11 @@ IF(NOT TARGET gemfony-geneva)
 	MESSAGE(FATAL_ERROR "GemPackage.cmake comes after the directories of the libraries, whose targets it exports")
 ENDIF()
 
-# Installed CMake config-file package.
-#
-# This is the modern, preferred way for downstream projects to consume an
-# installed Geneva: find_package(Geneva CONFIG REQUIRED) then link an imported
-# target Geneva::<library>.
-#
-# The exported targets carry their include directories ($<INSTALL_INTERFACE>),
-# the libraries they build on, the C++23 requirement and the Boost dependency transitively. The config file
-# re-finds Boost so consumers do not have to.
-#
-# The cmake-config directory is placed next to the installed libraries
-# (<libdir>/cmake/Geneva), honouring the INSTALL_PREFIX_LIBS indirection.
+# The CMake package: a project outside the tree calls find_package(Geneva CONFIG REQUIRED) and links an
+# imported target Geneva::<library>, which carries its include directories, the libraries it builds on, the
+# C++ standard and Boost, which the package finds again. It lies beside the installed libraries.
 
 INCLUDE(CMakePackageConfigHelpers)
-
-# Where the config package lands: alongside the installed libraries.
 SET(GEM_INSTALL_CMAKEDIR "${INSTALL_PREFIX_LIBS}/cmake/Geneva")
 
 # Export the imported targets accumulated via EXPORT GenevaTargets in the
@@ -72,8 +61,7 @@ FOREACH (_gem_lib IN LISTS GEM_LIBRARIES)
 	STRING(APPEND GEM_EXPORTED_DESCRIPTIONS "#   Geneva::${_gem_lib} - ${GEM_DESCRIPTION_${_gem_lib}}\n")
 ENDFOREACH ()
 
-# Generate GenevaConfig.cmake from the template. PATH_VARS / INSTALL_DESTINATION
-# allow the file to be relocatable.
+# Generate GenevaConfig.cmake from the template; it finds its files relative to its own place
 CONFIGURE_PACKAGE_CONFIG_FILE(
 	${PROJECT_SOURCE_DIR}/CMakeModules/GenevaConfig.cmake.in
 	${CMAKE_CURRENT_BINARY_DIR}/GenevaConfig.cmake
@@ -91,8 +79,7 @@ WRITE_BASIC_PACKAGE_VERSION_FILE(
 )
 
 SET(GEM_INSTALLED_CMAKE_MODULES
-	# The individual-packaging helpers, so an out-of-tree consumer's find_package(Geneva) exposes
-	# GENEVA_ADD_INDIVIDUAL_MODULE / GENEVA_DECLARE_MODULE (GenevaConfig.cmake includes this file).
+	# The packaging of modules, GENEVA_DECLARE_MODULE (GenevaConfig.cmake includes this file)
 	${PROJECT_SOURCE_DIR}/CMakeModules/GenevaIndividualModule.cmake
 	# The config-materialization helper (GEM_MATERIALIZE_CONFIGS) and the quiet-run script it drives,
 	# so an out-of-tree consumer materializes its configs from code defaults the same way the in-tree
@@ -116,9 +103,9 @@ INSTALL(
 GEM_INSTALL_PKGCONFIG_FILES()
 
 ################################################################################
-# Additional information files to be copied
+# The texts
 
-SET ( INFORMATIONFILES
+INSTALL ( FILES
 	${PROJECT_SOURCE_DIR}/docs/CHANGES-2.0.md
 	${PROJECT_SOURCE_DIR}/CHANGES
 	${PROJECT_SOURCE_DIR}/CREDITS
@@ -126,9 +113,8 @@ SET ( INFORMATIONFILES
 	${PROJECT_SOURCE_DIR}/LICENSE
 	${PROJECT_SOURCE_DIR}/NOTICE
 	${PROJECT_SOURCE_DIR}/README
+	DESTINATION ${INSTALL_PREFIX_DOCS}
 )
-
-INSTALL ( FILES ${INFORMATIONFILES} DESTINATION ${INSTALL_PREFIX_DOCS} )
 
 ################################################################################
 # Binary packages: after a build, "cpack -G DEB" (needs dpkg-dev) or "cpack -G RPM" (needs rpm-build)

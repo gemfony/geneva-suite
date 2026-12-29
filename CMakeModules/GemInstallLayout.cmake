@@ -71,21 +71,14 @@ ELSE ()
 ENDIF ()
 
 ################################################################################
-# Install RPATH so an INSTALLED host executable (and every runtime-loadable module) finds the Geneva
-# shared libraries -- and the module directory -- without LD_LIBRARY_PATH. Nothing set an RPATH before,
-# so an installed binary relied on the loader's default search path; once individuals / algorithms /
-# consumers ship as modules alongside the libs this must be self-locating. The Geneva libraries always
-# install into <prefix>/lib (INSTALL_PREFIX_LIBS); executables land at various depths under the prefix
-# (<prefix>/..., <prefix>/examples/<name>/, down to <prefix>/benchmarks/<lib>/<group>/<name>/ and
-# <prefix>/tests/<lib>/<group>/<name>/), so the RPATH lists $ORIGIN-relative entries covering those
-# depths (relocatable) plus the absolute lib dir as a backstop. GenevaInstalledPackageProbes checks
-# every installed file with ldd after the installation has been moved, so a program installed
-# deeper fails it. USE_LINK_PATH also records the link-time dependency dirs (e.g. Boost). A
-# user-supplied CMAKE_INSTALL_RPATH is respected.
+# The run path of what is installed: a program or module finds the Geneva libraries without
+# LD_LIBRARY_PATH, also after the installation has been moved. The libraries lie in <prefix>/lib, the
+# programs at several depths, down to <prefix>/benchmarks/<lib>/<group>/<name>/, so the run path names
+# lib/ relative to each of these depths, and its absolute place last. GenevaInstalledPackageProbes
+# checks every installed file with ldd after a move, so a program installed deeper fails it.
+# USE_LINK_PATH adds the directories of the other libraries (e.g. Boost). A CMAKE_INSTALL_RPATH that is
+# given is respected.
 IF (NOT CMAKE_INSTALL_RPATH)
-	# The backstop names the library directory at the configured prefix; a relative destination
-	# is made absolute against CMAKE_INSTALL_PREFIX. After a move the $ORIGIN entries, which
-	# come first, find the libraries.
 	IF (IS_ABSOLUTE "${INSTALL_PREFIX_LIBS}")
 		SET (_gem_installed_libdir "${INSTALL_PREFIX_LIBS}")
 	ELSE ()

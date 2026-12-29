@@ -37,28 +37,16 @@
 GEM_NEEDS(GEM_SANITIZER GemInstrumentation)
 GEM_NEEDS(INFO_INSTALL_PREFIX GemInstallLayout)
 
-###############################################################################
-# Include host and compiler identification functions
+################################################################################
+# The build type, then the system and the compiler, as early as possible
 
 INCLUDE(IdentifySystemParameters)
-
-################################################################################
-# Validate the build type chosen by the user. This macro also sets
-# the variable CMAKE_BUILD_TYPE accordingly.
-
 VALIDATE_BUILD_TYPE()
-
-###############################################################################
-# Identify unsupported setups as early as possible
-
 FLAG_UNSUPPORTED_SETUPS()
 
 ################################################################################
-# Set the C++ standard to be used
-
-# Geneva requires at least the C++23 Standard. The user may force a NEWER value
-# at his own risk by setting CMAKE_CXX_STANDARD; anything below 23 is rejected
-# (98, C++98, is the one value that is below 23 and larger as a number).
+# The C++ standard: C++23, or a newer one given as CMAKE_CXX_STANDARD at the user's own risk (98, C++98, is
+# the one value that is below 23 and larger as a number)
 IF( NOT DEFINED CMAKE_CXX_STANDARD )
 	SET( CMAKE_CXX_STANDARD "23" )
 ELSEIF( CMAKE_CXX_STANDARD EQUAL 98 OR CMAKE_CXX_STANDARD LESS 23 )
@@ -69,32 +57,19 @@ ENDIF()
 SET(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# The CUDA device dialect is set centrally here too, and DELIBERATELY trails the host C++ standard:
-# nvcc (CUDA 13.3) does not implement a C++23 device dialect yet, and Geneva's device code (.cu) is
-# intentionally kept at C++20. Setting it centrally keeps every CUDA target off the inherited C++23
-# (which nvcc would reject) without any per-target restatement. Only relevant when CUDA is enabled;
-# harmless as an unused variable otherwise. Raise this in lockstep once nvcc gains C++23 device support.
+# The standard of the device code (.cu), which trails that of the host code: nvcc (CUDA 13.3) has no C++23
+# dialect for it. Set here, it keeps every CUDA target off the inherited C++23. Raise it once nvcc can.
 IF( NOT DEFINED CMAKE_CUDA_STANDARD )
 	SET( CMAKE_CUDA_STANDARD "20" )
 ENDIF()
 SET(CMAKE_CUDA_STANDARD_REQUIRED ON)
 
-################################################################################
-# Set the compiler flags
-
 SET_COMPILER_FLAGS()
 
 ################################################################################
-# Geneva only supports shared libraries
-
-################################################################################
-# Define the required Boost environment
+# Boost, at least GEM_MIN_BOOST_VERSION (GemRequirements.cmake), and Catch2 for the tests
 
 SET (Boost_USE_STATIC_LIBS OFF)
-
-# The minimum Boost version is GEM_MIN_BOOST_VERSION (GemRequirements.cmake)
-
-# These are the libraries required for any Geneva build
 SET (
 		GEM_BOOST_LIBS
 		json
@@ -137,22 +112,14 @@ ELSE()
 ENDIF()
 
 ################################################################################
-# The names of the Geneva libraries: the six of the collection, their layers and their link order
-# come from the table in GemLibraries.cmake
+# The six libraries of the collection, their layers and their link order: the table in GemLibraries.cmake.
+# Beside them stand two that exist only with the MPI consumer, because MPI is a library not every machine has.
 INCLUDE(GemLibraries)
-# Courtier's MPI library: built only with the MPI consumer; holds the process's one MPI
-# environment (libs/courtier/src/mpi). Nothing that does not use MPI links it.
-SET ( COURTIER_MPI_LIBNAME      "gemfony-courtier-mpi" )
-# The CUDA backend of the batch consumer is folded INTO gemfony-courtier as an opt-in add-on
-# (GEM_BUILD_WITH_CUDA_BACKEND): when enabled, courtier carries it and loads the CUDA driver at run
-# time; when disabled, no CUDA code is compiled into courtier. There is no separate CUDA library. The
-# MPI consumer, by contrast, lives in a module of its own (GENEVA_MPI_LIBNAME below), because MPI is
-# a library not every machine has.
-# Geneva's MPI module: built only with the MPI consumer, and loaded at run time (libs/geneva/src)
-SET ( GENEVA_MPI_LIBNAME        "gemfony-geneva-mpi" )
-# The sample individuals live in Gem::Geneva::Individuals under geneva/{include,src}/individuals/ and are
-# packaged next to it (object libraries and loadable modules, libs/geneva/src/CMakeLists.txt),
-# not compiled into gemfony-geneva. There is no separate individuals library.
+# Courtier's MPI library: holds the process's one MPI environment (libs/courtier/src/mpi). Nothing that
+# does not use MPI links it.
+SET ( COURTIER_MPI_LIBNAME "gemfony-courtier-mpi" )
+# Geneva's MPI module, loaded at run time (libs/geneva/src)
+SET ( GENEVA_MPI_LIBNAME "gemfony-geneva-mpi" )
 
 ################################################################################
 # Print a summary of the build settings before continuing with the main script
@@ -172,9 +139,8 @@ MESSAGE ("\tin ${CMAKE_BUILD_TYPE} mode")
 MESSAGE ("\twith Boost include location:\t ${Boost_INCLUDE_DIRS}")
 
 MESSAGE ("\tusing compiler:\t\t\t ${CMAKE_CXX_COMPILER_ID} v${CMAKE_CXX_COMPILER_VERSION}")
-STRING (TOUPPER ${CMAKE_BUILD_TYPE} B_MODE)
-SET (CMAKE_CXX_FLAGS_ALL "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${B_MODE}}")
-STRING (STRIP "${CMAKE_CXX_FLAGS_ALL}" CMAKE_CXX_FLAGS_STRIPPED)
+STRING (TOUPPER ${CMAKE_BUILD_TYPE} _gem_build_type)
+STRING (STRIP "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${_gem_build_type}}" CMAKE_CXX_FLAGS_STRIPPED)
 STRING (REGEX REPLACE "[ \t]+" "\n\t\t\t\t\t " CMAKE_CXX_FLAGS_SEP ${CMAKE_CXX_FLAGS_STRIPPED})
 MESSAGE ("\twith C++ compiler flags:\t ${CMAKE_CXX_FLAGS_SEP}")
 
@@ -192,13 +158,8 @@ MESSAGE ("")
 MESSAGE ("========================================\n")
 
 ###############################################################################
-# Drift-proof aggregate-target helper.
-#
-# GEM_AGGREGATE_TARGET(<name>) creates a custom target depending on EVERY
-# buildsystem target defined in the current directory and all of its
-# subdirectories (recursively). Call it AFTER the ADD_SUBDIRECTORY() calls of
-# a CMakeLists. No DEPENDS list has to be kept by hand: anything added under
-# the directory is picked up automatically.
+# GEM_AGGREGATE_TARGET(<name>): a target that builds every target of the calling directory and those
+# below it. Called after the ADD_SUBDIRECTORY calls; what is added there is picked up by itself.
 
 INCLUDE(GemCollectTargets)
 FUNCTION(GEM_AGGREGATE_TARGET _name)
@@ -223,7 +184,7 @@ ENDFUNCTION()
 INCLUDE(GemConfigMaterialization)   # GEM_MATERIALIZE_CONFIGS
 INCLUDE(GemProgramStamp)            # GEM_STAMP_PROGRAM
 INCLUDE(GemTestSize)                # GEM_TEST_SIZE
-INCLUDE(GemPrograms)                # GEM_ADD_PROGRAM, GEM_REGISTER_TEST, GEM_ADD_CONVENTION_TEST, GEM_ADD_CATCH2_TEST
+INCLUDE(GemPrograms)                # GEM_ADD_PROGRAM, GEM_REGISTER_TEST and what builds on them
 INCLUDE(GemPkgConfig)               # GEM_INSTALL_PKGCONFIG_FILES
 INCLUDE(GemMpiTest)                 # GEM_ADD_MPI_TEST
 INCLUDE(GemCompileFailTest)         # GEM_ADD_COMPILE_FAIL_TEST
@@ -231,12 +192,9 @@ INCLUDE(GemFuzzTest)                # GEM_ADD_FUZZ_TEST
 INCLUDE(GemLinkClosure)             # gem_check_link_closure
 
 ###############################################################################
-# Runtime-loadable / compiled-in individual packaging helpers
-# (GENEVA_DECLARE_MODULE). The function bodies live in the shared,
-# installable GenevaIndividualModule.cmake so the SAME helpers are available to an out-of-tree project
-# that consumes an installed Geneva via find_package(Geneva). The targets they make compile with the
-# compile requirements of the geneva library target: here the in-tree one, in the installed
-# GenevaConfig.cmake Geneva::geneva.
+# The packaging of modules (GENEVA_DECLARE_MODULE), shared with the installed package. Its targets compile
+# with the requirements of the geneva library: here the one of the tree, in GenevaConfig.cmake
+# Geneva::geneva.
 SET(_GENEVA_INDIVIDUAL_TARGET ${GENEVA_LIBNAME})
 
 # The compile options a loadable module must share with this build. It links none of the Geneva libraries,
@@ -250,7 +208,6 @@ SET(_GENEVA_INDIVIDUAL_TARGET ${GENEVA_LIBNAME})
 # They are taken from the flags in effect, which are final here, with -O0 and no NDEBUG written out where
 # the flags say nothing, so that a user's Release module fits a Debug Geneva. Warning flags and other flags
 # of this build stay with it.
-STRING(TOUPPER "${CMAKE_BUILD_TYPE}" _gem_build_type)
 SEPARATE_ARGUMENTS(_GENEVA_INDIVIDUAL_ABI_OPTIONS UNIX_COMMAND
 	"-O0 -UNDEBUG ${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${_gem_build_type}}")
 LIST(FILTER _GENEVA_INDIVIDUAL_ABI_OPTIONS INCLUDE REGEX "^(-O.*|-[DU]NDEBUG|-fsanitize=.*|-[DU]_GLIBCXX_.*)$")
@@ -276,6 +233,3 @@ INCLUDE(GenevaIndividualModule)
 # hook counts nothing, and a test that compares two counts compares 0 with 0. The test directories
 # therefore tell GCC that the operators are replaced.
 SET(GEM_TEST_COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:GNU>:-fno-assume-sane-operators-new-delete>")
-
-################################################################################
-# Done

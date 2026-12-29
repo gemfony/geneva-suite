@@ -94,10 +94,10 @@ set_property(CACHE GEM_USE_CUDA_RNG PROPERTY STRINGS auto on off)
 set(GEM_BUILD_WITH_CUDA_BACKEND "auto" CACHE STRING "Build the CUDA backend of the batch consumer into courtier (backend 'cuda'): auto|on|off")
 set_property(CACHE GEM_BUILD_WITH_CUDA_BACKEND PROPERTY STRINGS auto on off)
 
-# Whether to build the MQTT transport (GMqttConsumerT, the "mqtt" consumer mnemonic) into courtier:
-# on (the default) or off. It needs Boost.MQTT5, part of Boost since 1.88 and so of every Boost Geneva accepts (Boost 1.88 release notes, "New
-# Libraries"); a Boost without it, or another value than on/off, stops the configure
-# (CMakeModules/CommonGemBuild.cmake, once Boost is found, which also sets GEM_MQTT_CONSUMER_ENABLED).
+# Whether to build the MQTT transport (GMqttConsumerT, the "mqtt" consumer mnemonic) into courtier: on
+# (the default) or off. It needs Boost.MQTT5, part of Boost since 1.88 and so of every Boost Geneva
+# accepts; a Boost without it, or another value than on/off, stops the configure (CommonGemBuild.cmake,
+# once Boost is found, which also sets GEM_MQTT_CONSUMER_ENABLED).
 option(GEM_BUILD_WITH_MQTT_CONSUMER "Build the MQTT transport into courtier and expose the 'mqtt' mnemonic" ON)
 
 # The C++ standard library (genevaConfig.gcfg: STDLIB): empty for the compiler's own (libstdc++ on

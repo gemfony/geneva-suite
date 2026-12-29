@@ -96,15 +96,11 @@ IF (GEM_BUILD_WITH_COVERAGE)
 	)
 ENDIF ()
 
-# Sanitizer support (ThreadSanitizer / AddressSanitizer / UBSan).
-#
-# OFF by default (GEM_SANITIZER=none). When enabled it instruments the whole
-# C++ build (compile + every link kind, including the shared libraries). CUDA
-# and MPI are deliberately EXCLUDED: nvcc cannot compile device code with
-# -fsanitize, and MPI internals flood ThreadSanitizer. The caller (build.sh)
-# forces GEM_SKIP_CUDA=ON and GEM_BUILD_WITH_MPI_CONSUMER=off when a
-# sanitizer is selected; we hard-fail here if CUDA is not skipped (the MPI
-# consumer refuses a sanitizer build where it is resolved, GemMpi.cmake).
+# The sanitizers (ThreadSanitizer, AddressSanitizer, UndefinedBehaviorSanitizer): none by default, else the
+# whole C++ build is instrumented, compile lines and every kind of link. CUDA and MPI are excluded: nvcc
+# cannot compile device code with -fsanitize, and MPI's internals flood ThreadSanitizer. build.sh switches
+# both off with a sanitizer; a direct call that leaves CUDA on is refused here, one that requires MPI in
+# GemMpi.cmake.
 SET(GEM_SANITIZER "none" CACHE STRING
     "Build with a sanitizer: none | thread | address | undefined (default: none)")
 SET_PROPERTY(CACHE GEM_SANITIZER PROPERTY STRINGS none thread address undefined)

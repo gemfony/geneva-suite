@@ -46,14 +46,14 @@
 #     individuals/*.hpp                  reusable problem definitions
 #     interface/*.hpp                    abstract interfaces
 #   geneva/src/*.cpp                   implementation (flat, mirrors the
-#                                        top-level header set); 73 sources
+#                                        top-level header set)
 #   geneva/tests/                      UnitTests + ManualTests
 #   geneva/examples/<topic>/<example>/ the examples, by topic
 #   geneva/docprograms/                compiled listings and figure producers for
 #                                        the manual, each registered as an S-size test
 #   geneva/project-template/           the self-contained downstream template
 #                                        (find_package(Geneva); NOT built in tree)
-#   geneva/benchmarks/                 6 benchmark binaries
+#   geneva/benchmarks/                 the benchmarks
 #
 # Tests / examples / benchmarks gated on the top-level options. The
 # "geneva-all" aggregate is picked up by gemfony-build-all at top level.
