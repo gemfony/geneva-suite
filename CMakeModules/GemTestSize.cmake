@@ -42,7 +42,9 @@
 #
 # In a ThreadSanitizer build (GEM_SANITIZER=thread) every such test reads the suppressions of
 # CMakeModules/TsanSuppressions.txt, which says what it suppresses and why: its path is appended to
-# TSAN_OPTIONS.
+# TSAN_OPTIONS. It also gets GEM_TSAN_TIMEOUT_FACTOR times its TIMEOUT: a limit is there to end a hang,
+# and an instrumented test takes many times as long without one. The limit a test sets for itself may
+# follow the call of GEM_TEST_SIZE, so it is multiplied when its directory has been read.
 #
 # And every such test requires the fixture GEM_RUN_CONFIG_FIXTURE, whose setup test (top-level
 # CMakeLists.txt, GemRemoveRunConfig.cmake) removes the configuration files earlier test runs
@@ -54,7 +56,17 @@
 SET(GEM_TEST_TMPDIR ${CMAKE_BINARY_DIR}/Testing/tmp)
 SET(GEM_RUN_CONFIG_FIXTURE RunWrittenConfigRemoved)
 SET(GEM_TSAN_SUPPRESSIONS ${CMAKE_CURRENT_LIST_DIR}/TsanSuppressions.txt)
+SET(GEM_TSAN_TIMEOUT_FACTOR 4)
 FILE(MAKE_DIRECTORY ${GEM_TEST_TMPDIR})
+
+# Multiplies the TIMEOUT of a test, if it has one, by GEM_TSAN_TIMEOUT_FACTOR
+FUNCTION(GEM_EXTEND_TSAN_TIMEOUT _test)
+	GET_PROPERTY(_limit TEST ${_test} PROPERTY TIMEOUT)
+	IF(_limit)
+		MATH(EXPR _limit "${_limit} * ${GEM_TSAN_TIMEOUT_FACTOR}")
+		SET_PROPERTY(TEST ${_test} PROPERTY TIMEOUT ${_limit})
+	ENDIF()
+ENDFUNCTION()
 
 FUNCTION(GEM_TEST_SIZE _test _size)
 	IF(NOT "${_size}" MATCHES "^(S|M|L|XL)$")
@@ -73,6 +85,8 @@ FUNCTION(GEM_TEST_SIZE _test _size)
 	IF(GEM_SANITIZER STREQUAL "thread")
 		SET_PROPERTY(TEST ${_test} APPEND PROPERTY ENVIRONMENT_MODIFICATION
 			"TSAN_OPTIONS=string_append: suppressions=${GEM_TSAN_SUPPRESSIONS}")
+		# A deferred call reads its variables when it runs, hence the name written out
+		CMAKE_LANGUAGE(EVAL CODE "CMAKE_LANGUAGE(DEFER CALL GEM_EXTEND_TSAN_TIMEOUT [[${_test}]])")
 	ENDIF()
 	IF(NOT _test STREQUAL GEM_RUN_CONFIG_FIXTURE)
 		SET_PROPERTY(TEST ${_test} APPEND PROPERTY FIXTURES_REQUIRED ${GEM_RUN_CONFIG_FIXTURE})
