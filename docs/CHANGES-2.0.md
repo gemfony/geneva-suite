@@ -1206,6 +1206,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   and no `FindGeneva.cmake`: `find_package(Geneva MODULE)` and the quickstart's fallback to it are
   gone, as every 2.0 installation carries the config package (`find_package(Geneva CONFIG)`;
   `GENEVA_ROOT` names the prefix as for any package).
+- **A program built without CMake finds Geneva with pkg-config:** the installation has one file per
+  library, `<libdir>/pkgconfig/gemfony-<library>.pc`; `pkg-config --cflags --libs gemfony-geneva` names
+  all that a compiler needs (INSTALL, "Consuming Geneva from your own project", with a Makefile).
+- **The package names the generic optimizer `Geneva::geneva-optimize`**, so that a project can run its
+  module with it, for example in a test: `add_test(NAME MyModule COMMAND Geneva::geneva-optimize
+  --individual $<TARGET_FILE:MyModule>)`.
 - **Binary packages:** `cpack -G DEB` and `cpack -G RPM` in a build directory make a package of the
   installation that depends on the distribution's Boost (and, with the MPI consumer, Open MPI)
   development packages; the package name is `geneva-opt`, a pre-release tag follows a tilde in its

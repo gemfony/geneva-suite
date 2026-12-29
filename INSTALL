@@ -395,7 +395,8 @@ configure time -- example external-evaluator needs a Python 3 interpreter, and t
 build with the CUDA backend enabled. Configure says so for each one it leaves
 out, so a missing test always has a stated reason. The MPI consumer's tests
 need the MPI launcher (openmpi-bin): built with tests and without a launcher,
-the configure stops and says so.
+the MPI consumer is left out or, if it is required, the configure stops; either
+way configure says so.
 
 
 Building during development
@@ -522,7 +523,11 @@ An installed Geneva is best consumed through its CMake package:
 The imported targets are Geneva::common, Geneva::hap, Geneva::weft,
 Geneva::dietrich, Geneva::courtier and Geneva::geneva; linking Geneva::geneva
 pulls in the layers beneath it, the C++23
-requirement and the Boost dependency transitively.
+requirement and the Boost dependency transitively. The program geneva-optimize
+is the target Geneva::geneva-optimize, with which a project can test its module:
+
+  add_test(NAME myModule COMMAND Geneva::geneva-optimize
+           --individual $<TARGET_FILE:myModule>)
 
 An installation made without the separate INSTALL_PREFIX_* locations (the
 default) is relocatable: everything in it refers to the installation's own
