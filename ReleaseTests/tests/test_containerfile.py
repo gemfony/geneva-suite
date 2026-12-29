@@ -54,6 +54,11 @@ class ImagesFollowInstall(unittest.TestCase):
         self.assertIn("/usr/local/bin/llvm-symbolizer", self.image)
         self.assertIn("llvm-symbolizer --version", self.image)
 
+    def test_a_locale_with_a_decimal_comma_is_installed(self) -> None:
+        """Without one the tests of locale-independent number formats skip themselves."""
+        self.assertIn(" locales ", self.image)
+        self.assertIn("localedef -i de_DE -f UTF-8 de_DE.UTF-8", self.image)
+
     def test_mpi_only_in_the_mpi_variant(self) -> None:
         self.assertNotIn("openmpi", self.image)
         self.assertIn("libopenmpi-dev", containerfile(GuestOS("g", "i"), with_mpi=True))

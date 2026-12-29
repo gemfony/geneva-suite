@@ -14,6 +14,8 @@ from ..model import BuildType, CheckResult, Status, Tier
 from ..runner import GUEST_BUILD, JobContext
 
 _CTEST_SUMMARY = re.compile(r"(\d+)% tests passed,\s*(\d+)\s+tests failed out of\s*(\d+)")
+# An entry of ctest's closing list of the tests that did not run, for a test that skipped itself
+_CTEST_SKIPPED = re.compile(r"^\s*\d+ - (\S+) \(Skipped\)", re.MULTILINE)
 # Catch2 prints "All tests passed (N assertions in M test cases)" when every assertion passed, and
 # "assertions: N | ..." when some failed as expected (the [!shouldfail] cases); either says how many
 # ran, so that an exit code of 0 with nothing run is caught.
@@ -47,6 +49,9 @@ def run_ctest(ctx: JobContext) -> CheckResult:
             failed = int(m.group(2))
             total = int(m.group(3))
             result.message = f"{total - failed}/{total} passed"
+            # ctest counts a test that skipped itself as passed: the report names it
+            if skipped := _CTEST_SKIPPED.findall(res.stdout + res.stderr):
+                result.message += f", {len(skipped)} of them skipped: {', '.join(skipped)}"
             # PASS requires a clean exit AND zero failures AND that tests
             # actually ran -- a stdout summary alone must not override a
             # non-zero ctest exit code.

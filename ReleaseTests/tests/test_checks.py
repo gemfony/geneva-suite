@@ -99,6 +99,26 @@ class StandardTestsCount(unittest.TestCase):
         self.assertIs(self.verdict("No tests ran\n").status, Status.FAIL)
 
 
+class SkippedTestsAreNamed(unittest.TestCase):
+    """ctest counts a test that skipped itself as passed; the report names it."""
+
+    def message(self, output: str) -> str:
+        with tempfile.TemporaryDirectory(prefix="geneva-harness-checks-") as name:
+            result = ctest.run_ctest(context(FakeBackend([(0, output)]), Path(name)))
+        self.assertIs(result.status, Status.PASS)
+        return result.message
+
+    def test_skipped_tests_are_named(self) -> None:
+        self.assertEqual(
+            self.message("100% tests passed, 0 tests failed out of 9\n\n"
+                         "The following tests did not run:\n"
+                         "\t  3 - Locale_c-locale (Skipped)\n\t  7 - Gpu (Skipped)\n"),
+            "9/9 passed, 2 of them skipped: Locale_c-locale, Gpu")
+
+    def test_without_skipped_tests_only_the_count_is_given(self) -> None:
+        self.assertEqual(self.message("100% tests passed, 0 tests failed out of 9\n"), "9/9 passed")
+
+
 class ReleaseMatrix(unittest.TestCase):
     """The full matrix covers what a release must have tested."""
 

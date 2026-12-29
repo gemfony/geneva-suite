@@ -40,8 +40,8 @@ CUDA_PACKAGE = "cuda-toolkit-13-3"
 def _packages(with_mpi: bool, with_cuda: bool) -> str:
     """The packages of the image: those INSTALL names for building Geneva on Debian/Ubuntu,
     and what the checks run besides (make, Doxygen and Graphviz for the documentation, the
-    mosquitto broker the MQTT tests and the MQTT check start). The CUDA variant adds the
-    toolkit and libpng, which the CUDA example needs to read its image."""
+    mosquitto broker the MQTT tests and the MQTT check start, the locale definitions). The CUDA
+    variant adds the toolkit and libpng, which the CUDA example needs to read its image."""
     pkgs = [
         "ca-certificates",
         "git",
@@ -58,6 +58,7 @@ def _packages(with_mpi: bool, with_cuda: bool) -> str:
         "graphviz",
         "python3",
         "mosquitto",
+        "locales",
     ]
     if with_mpi:
         pkgs += ["openmpi-bin", "libopenmpi-dev"]
@@ -105,6 +106,11 @@ RUN CLANG_MAJOR="$(clang --version | sed -nE 's/.*version ([0-9]+).*/\\1/p' | he
  && ln -s "/usr/lib/llvm-${{CLANG_MAJOR}}/bin/llvm-symbolizer" /usr/local/bin/llvm-symbolizer \\
  && llvm-symbolizer --version \\
  && rm -rf /var/lib/apt/lists/*
+
+# --- A locale with a decimal comma ---------------------------------------------
+# The tests that numbers are written and read independently of the user's locale
+# need one and are not run without it.
+RUN localedef -i de_DE -f UTF-8 de_DE.UTF-8
 
 # The jobs run as root inside the container, which Open MPI refuses unless told
 # otherwise; without this every mpirun-launched test fails before it starts.
