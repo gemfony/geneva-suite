@@ -89,8 +89,9 @@ if(NOT GEM_SKIP_CUDA)
     # If only CMAKE_CUDA_COMPILER was supplied (e.g. by build.sh), derive CUDAToolkit_ROOT from it so that
     # find_package(CUDAToolkit) locates the matching headers and libraries. Assumes the standard NVIDIA
     # layout: <root>/bin/nvcc. A repeated configure, which finds in the cache the compiler that
-    # check_language found, knows its toolkit already (CUDAToolkit_BIN_DIR).
-    if(DEFINED CMAKE_CUDA_COMPILER AND NOT DEFINED CUDAToolkit_ROOT AND NOT DEFINED CUDAToolkit_BIN_DIR)
+    # check_language found, knows its toolkit already (CUDAToolkit_BIN_DIR); NOTFOUND, the entry of a host
+    # without CUDA, names none.
+    if(CMAKE_CUDA_COMPILER AND NOT DEFINED CUDAToolkit_ROOT AND NOT DEFINED CUDAToolkit_BIN_DIR)
         cmake_path(GET CMAKE_CUDA_COMPILER PARENT_PATH _gem_cuda_root)
         cmake_path(GET _gem_cuda_root PARENT_PATH _gem_cuda_root)
         set(CUDAToolkit_ROOT "${_gem_cuda_root}"
