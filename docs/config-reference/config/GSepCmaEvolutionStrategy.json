@@ -182,21 +182,6 @@
         "default": 0,
         "value": 0
     },
-    "mu": {
-        "comment": [
-            "0: lambda/2. The number of selected parents (mu), at most lambda"
-        ],
-        "default": 0,
-        "value": 0
-    },
-    "use_diagonal_cma": {
-        "comment": [
-            "Whether to run the separable (diagonal) covariance adaptation.",
-            "If false, the algorithm is a pure CSA-ES (step-size control only)."
-        ],
-        "default": true,
-        "value": true
-    },
     "initial_sigma": {
         "comment": [
             "The initial global step size sigma, as a fraction of the parameter range."
@@ -278,5 +263,20 @@
             "default": false,
             "value": false
         }
+    },
+    "mu": {
+        "comment": [
+            "0: lambda/2. The number of selected parents (mu), at most lambda"
+        ],
+        "default": 0,
+        "value": 0
+    },
+    "use_diagonal_cma": {
+        "comment": [
+            "Whether to run the separable (diagonal) covariance adaptation.",
+            "If false, the algorithm is a pure CSA-ES (step-size control only)."
+        ],
+        "default": true,
+        "value": true
     }
 }

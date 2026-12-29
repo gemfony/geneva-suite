@@ -356,6 +356,7 @@ TEST_CASE("every algorithm brings its population to the size its settings name",
         {"acor", R"("archive_size": { "value": 7 }, "n_ants": { "value": 5 })", 7},
         // Per starting point: itself, and one probe per parameter (two)
         {"cgd", R"("n_starting_points": { "value": 3 })", 9},
+        {"cmaes", R"("lambda": { "value": 8 })", 8},
         {"ea", R"("population": { "size": { "value": 9 }, "n_parents": { "value": 3 } })", 9},
         // Per chain: its current point and its proposal
         {"gsa", R"("n_chains": { "value": 4 })", 8},

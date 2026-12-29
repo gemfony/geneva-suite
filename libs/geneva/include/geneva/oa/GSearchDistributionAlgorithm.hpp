@@ -1,0 +1,282 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+#pragma once
+
+// Global checks, defines and includes needed for all of Geneva
+#include "common/GGlobalDefines.hpp"
+
+// Standard headers go here
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string_view>
+#include <tuple>
+#include <vector>
+
+// Boost headers go here
+
+// Geneva headers go here
+#include "common/GReflectiveInterfaceT.hpp"
+#include "common/GSettings.hpp"
+#include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+
+namespace Gem::Geneva::OptimizationAlgorithms {
+
+/******************************************************************************/
+/**
+ * @brief The settings of every algorithm that samples from an adapted normal distribution: the base's,
+ * the number of offspring, the initial step size and the submission
+ */
+struct GSearchDistributionSettings : GOptimizationAlgorithmSettings {
+    /// The number of offspring per generation, at least 4 (0: the textbook default 4 + floor(3 ln n))
+    std::size_t lambda = 0;
+    double initial_sigma = 0.3; ///< The initial global step size, a fraction of the range (> 0)
+
+    /**
+     * How slow, missing and failed evaluations are treated (the all-values preset: the algorithm
+     * takes no late results, so it waits for every one)
+     */
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
+
+    /**
+     * @brief The description of the settings: the base's and this struct's
+     * @return A tuple of the entries
+     */
+    static auto keys() {
+        using S = GSearchDistributionSettings;
+        using Gem::Common::setting;
+        return std::tuple_cat(
+            GOptimizationAlgorithmSettings::keys(),
+            std::make_tuple(
+                setting(
+                    "lambda",
+                    &S::lambda,
+                    "0: the textbook default 4 + floor(3*ln(n)). The number of offspring\n"
+                    "sampled per generation (lambda), at least 4"
+                ),
+                setting(
+                    "initial_sigma",
+                    &S::initial_sigma,
+                    "The initial global step size sigma, as a fraction of the parameter range."
+                ),
+                Gem::Common::settingBlock("submission", &S::submission)
+            )
+        );
+    }
+
+    /** @brief Compares two settings @return Whether they are equal */
+    bool operator==(const GSearchDistributionSettings &) const = default;
+
+    /** @brief Serializes the settings, each under its key @param ar The archive */
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int /* version */) {
+        Gem::Common::serializeSettings(ar, *this);
+    }
+
+protected:
+    /** @brief Refuses settings that do not fit; a derived struct's check() calls this one first */
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
+    void check() const;
+};
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+/**
+ * @brief What the evolution strategies with an adapted covariance matrix have in common: they hold one
+ * normal distribution \f$\mathcal{N}(\mathbf{m},\sigma^2\mathbf{C})\f$, sample all offspring of an
+ * iteration from it, and move it towards the best of them.
+ *
+ * @details
+ * This class holds the mean, the global step size \f$\sigma\f$ and the two evolution paths. It samples,
+ * submits and ranks the offspring, evaluates the start individual beside them in the first iteration, moves
+ * the mean, controls the step size (cumulative step-size adaptation) and updates the path of the rank-one
+ * update, by the equations of N. Hansen, "The CMA Evolution Strategy: A Tutorial", arXiv:1604.00772.
+ * A derived algorithm holds \f$\mathbf{C}\f$ and says what depends on its form: how a standard normal draw
+ * becomes a step (spread_()) and back (whiten_()), how the matrix learns (learnCovariance_()) and
+ * at which rates (setCovarianceRates_()), the weights before their normalization (rawWeights_()), and
+ * whether the samples come in mirrored pairs (samplesInPairs_()).
+ */
+class GSearchDistributionAlgorithm // NOLINT(cppcoreguidelines-special-member-functions)
+  : public Gem::Common::
+        GReflectiveInterfaceBaseT<GSearchDistributionAlgorithm, GOptimizationAlgorithmBase> {
+    ///////////////////////////////////////////////////////////////////////
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    /** @brief Single declaration of this class's local data members (drives serialize/load/compare). */
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        // The settings are held by the most derived class (settings())
+        return std::make_tuple(
+            Gem::Common::makeMember("sigma_", self.sigma_),
+            Gem::Common::makeMember("m_", self.m_),
+            Gem::Common::makeMember("p_sigma_", self.p_sigma_),
+            Gem::Common::makeMember("p_c_", self.p_c_)
+        );
+    }
+    ///////////////////////////////////////////////////////////////////////
+
+public:
+    /** @brief The class name, consumed by the GReflectiveInterfaceBaseT-generated name_()/compare token. */
+    static constexpr std::string_view class_name = "GSearchDistributionAlgorithm";
+
+    /** @brief The default constructor */
+    GSearchDistributionAlgorithm();
+    GSearchDistributionAlgorithm(const GSearchDistributionAlgorithm &) = default;
+    ~GSearchDistributionAlgorithm() override = default;
+
+    /**
+     * @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     * which checks them @return The settings
+     */
+    [[nodiscard]] GSearchDistributionSettings &settings() override = 0;
+    /** @brief The settings of this algorithm @return The settings */
+    [[nodiscard]] const GSearchDistributionSettings &settings() const override = 0;
+
+    /** @brief The current global step size sigma @return sigma */
+    [[nodiscard]] double sigma() const;
+
+protected:
+    /***************************************************************************/
+    // What a derived algorithm says
+
+    /**
+     * @brief The recombination weights before their normalization, by rank, best first and falling, for
+     * the current lambda_ and n_. The positive ones are the parents' (mu_ of them) and are then scaled to
+     * the sum 1; ranks beyond the last weight have none
+     * @return The weights
+     */
+    [[nodiscard]] virtual std::vector<double> rawWeights_() const = 0;
+    /**
+     * @brief Sets c_c_ and c_mu_ and adjusts c_1_, which holds the rate for a full matrix, and the weights
+     * that are not positive. Called when the other constants are known
+     */
+    virtual void setCovarianceRates_() = 0;
+    /** @brief Whether every second sample mirrors the one before it at the mean @return Whether it does */
+    [[nodiscard]] virtual bool samplesInPairs_() const {
+        return false;
+    }
+    /** @brief A step of the distribution, C^(1/2) z @param z A standard normal draw @return The step */
+    [[nodiscard]] virtual std::vector<double> spread_(const std::vector<double> &z) const = 0;
+    /** @brief The inverse of spread_() but for a rotation, C^(-1/2) y @param y A step @return It */
+    [[nodiscard]] virtual std::vector<double> whiten_(const std::vector<double> &y) const = 0;
+    /**
+     * @brief Updates C from the steps of an iteration and the path p_c_, which has taken its own
+     * @param steps The steps (x - m) / sigma by rank, one for each weight; fewer if evaluations failed
+     * @param delta_h What makes up for the variance a stalled path does not add (0 if it is not stalled)
+     */
+    virtual void
+    learnCovariance_(const std::vector<std::vector<double>> &steps, double delta_h) = 0;
+
+    /***************************************************************************/
+    // Virtual or overridden protected functions
+
+    /** @brief Resets the settings of this population to what was configured when optimize() was issued */
+    void resetToOptimizationStart_() override;
+    /** @brief Does any necessary initialization work before the optimization cycle starts */
+    void init() override;
+    /** @brief Builds the run state of a new run: the distribution around the first individual */
+    void initRunState_() override;
+    /** @brief Sizes the population to lambda offspring (and derives n / constants) and does error checks */
+    void adjustPopulation_() override;
+
+    /***************************************************************************/
+    // Algorithm-internal helpers
+
+    /** @brief Derives lambda, mu, the weights and the constants once the dimension n is known */
+    void setUpStrategyParameters();
+    /**
+     * @brief Returns the indices of the lambda offspring sorted best-first for selection, the slots
+     * whose evaluation failed (they hold copies, see repairSlots_()) last
+     */
+    [[nodiscard]] std::vector<std::size_t> rankPopulation() const;
+    /** @brief Performs the mean / sigma / C / path updates from the ranked offspring */
+    void updateDistribution(const std::vector<std::size_t> &ranked);
+    /** @brief Whether the parameter at position j is a double, else a float @return Whether it is */
+    [[nodiscard]] bool isDouble_(std::size_t j) const;
+
+    /***************************************************************************/
+    // The distribution, initialized at the start of a run, evolves each cycle
+
+    double sigma_ = 0.;           ///< The current global step size
+    std::vector<double> m_;       ///< The distribution mean
+    std::vector<double> p_sigma_; ///< The conjugate evolution path (CSA)
+    std::vector<double> p_c_;     ///< The anisotropic evolution path (rank-1)
+
+    /***************************************************************************/
+    // Derived sizes and strategy constants, transient: computed from the settings and the dimension
+    // at the start of every run, a resumed one included
+
+    std::size_t n_ = 0; ///< transient: the number of floating point parameters, from the genome
+    std::size_t lambda_ = 0; ///< transient: the number of offspring per generation
+    std::size_t mu_ = 0;     ///< transient: the number of selected parents
+    double mu_eff_ = 0.;     ///< transient: variance-effective selection mass
+    double c_sigma_ = 0.;    ///< transient: CSA step-size cumulation rate
+    double d_sigma_ = 0.;    ///< transient: CSA step-size damping
+    double c_c_ = 0.;        ///< transient: cumulation rate for the rank-1 path
+    double c_1_ = 0.;        ///< transient: rank-1 covariance learning rate
+    double c_mu_ = 0.;       ///< transient: rank-mu covariance learning rate
+    double chi_n_ = 0.;      ///< transient: expectation of ||N(0,I)||
+    /// transient: the recombination weights by rank, the mu positive ones with the sum 1
+    std::vector<double> weights_;
+
+    /// transient: the outcome of the iteration's submission, which says whose slots were filled
+    Gem::Courtier::GBatchOutcome outcome_;
+
+private:
+    /***************************************************************************/
+    /** @brief The actual business logic performed during each iteration */
+    Fitness cycleLogic_() override;
+    /** @brief Submits the population to the one process consumer and waits for processed items */
+    void evaluatePopulation_() override;
+    /**
+     * @brief The evaluations of the next iteration (exact)
+     * @return The lambda offspring, and in the first iteration of a run the start, if it is due
+     */
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
+    /** @brief Samples lambda offspring from the current distribution into the population */
+    void sampleOffspring();
+    /** @brief The steps (x - m) / sigma of the offspring, best first, one for each weight */
+    [[nodiscard]] std::vector<std::vector<double>>
+    stepsByRank(const std::vector<std::size_t> &ranked) const;
+    /** @brief Updates both evolution paths and the step size with the step of the mean */
+    bool updatePaths(const std::vector<double> &y_w);
+    /** @brief Whether a slot of the outcome holds a copy instead of the sample whose evaluation failed */
+    [[nodiscard]] bool isFilled_(std::size_t slot) const;
+
+    /// transient: how far from 0 a sample may lie, infinite with bounds; from the genome in init()
+    std::vector<double> farthest_;
+};
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+
+} /* namespace Gem::Geneva::OptimizationAlgorithms */

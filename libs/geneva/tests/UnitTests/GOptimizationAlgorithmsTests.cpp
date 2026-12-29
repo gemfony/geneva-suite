@@ -113,6 +113,7 @@
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
+#include "geneva/oa/GCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
@@ -7484,6 +7485,12 @@ std::vector<LimitedAlgorithm> limitedAlgorithms() {
          [=] {
              auto const a = sphere(std::make_shared<OA::GStandardPSO2011>());
              a->settings().swarm_size = 6;
+             return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
+         }},
+        {"cmaes",
+         [=] {
+             auto const a = sphere(std::make_shared<OA::GCmaEvolutionStrategy>());
+             a->settings().lambda = 6;
              return std::shared_ptr<OA::GOptimizationAlgorithmBase>(a);
          }},
         {"sepcma",

@@ -41,33 +41,20 @@
 // Boost headers go here
 
 // Geneva headers go here
-#include "common/GCommonHelperFunctionsT.hpp"
-#include "common/GExceptions.hpp"
-#include "geneva/GOptimizationEnums.hpp"
-#include "geneva/genome/GGenome.hpp"
-#include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
+#include "geneva/oa/GSearchDistributionAlgorithm.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * @brief The settings of the separable CMA evolution strategy: the base's, the numbers of offspring
- * and parents, the covariance adaptation, the selection and the initial step size.
+ * @brief The settings of the separable CMA evolution strategy: those of every algorithm with a search
+ * distribution, the number of parents and the covariance adaptation.
  */
-struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
-    /// The number of offspring per generation, at least 4 (0: the textbook default 4 + floor(3 ln n))
-    std::size_t lambda = 0;
+struct GSepCmaEvolutionStrategySettings : GSearchDistributionSettings {
     std::size_t mu = 0;           ///< The number of selected parents, at most lambda (0: lambda/2)
     bool use_diagonal_cma = true; ///< Whether to run the diagonal covariance update
-    double initial_sigma = 0.3;   ///< The initial global step size, a fraction of the range (> 0)
-
-    /**
-     * How slow, missing and failed evaluations are treated (the all-values preset: the algorithm
-     * takes no late results, so it waits for every one)
-     */
-    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -77,14 +64,8 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
         using S = GSepCmaEvolutionStrategySettings;
         using Gem::Common::setting;
         return std::tuple_cat(
-            GOptimizationAlgorithmSettings::keys(),
+            GSearchDistributionSettings::keys(),
             std::make_tuple(
-                setting(
-                    "lambda",
-                    &S::lambda,
-                    "0: the textbook default 4 + floor(3*ln(n)). The number of offspring\n"
-                    "sampled per generation (lambda), at least 4"
-                ),
                 setting(
                     "mu",
                     &S::mu,
@@ -95,13 +76,7 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
                     &S::use_diagonal_cma,
                     "Whether to run the separable (diagonal) covariance adaptation.\n"
                     "If false, the algorithm is a pure CSA-ES (step-size control only)."
-                ),
-                setting(
-                    "initial_sigma",
-                    &S::initial_sigma,
-                    "The initial global step size sigma, as a fraction of the parameter range."
-                ),
-                Gem::Common::settingBlock("submission", &S::submission)
+                )
             )
         );
     }
@@ -245,7 +220,7 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
  *   Recombination", GECCO 2011, pp. 861-868.
  */
 class GSepCmaEvolutionStrategy // NOLINT(cppcoreguidelines-special-member-functions)
-  : public GOptimizationAlgorithmT<GSepCmaEvolutionStrategy> {
+  : public GOptimizationAlgorithmT<GSepCmaEvolutionStrategy, GSearchDistributionAlgorithm> {
 public:
     // Identifiers consumed by the GOptimizationAlgorithmT scaffold.
     static constexpr std::string_view class_name = "GSepCmaEvolutionStrategy";
@@ -271,11 +246,7 @@ private:
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
             Gem::Common::makeMember("settings_", self.settings_),
-            Gem::Common::makeMember("sigma_", self.sigma_),
-            Gem::Common::makeMember("m_", self.m_),
-            Gem::Common::makeMember("C_", self.c_diag_),
-            Gem::Common::makeMember("p_sigma_", self.p_sigma_),
-            Gem::Common::makeMember("p_c_", self.p_c_)
+            Gem::Common::makeMember("C_", self.c_diag_)
         );
     }
 
@@ -285,7 +256,7 @@ private:
 
 public:
     /** @brief The default constructor */
-    GSepCmaEvolutionStrategy();
+    GSepCmaEvolutionStrategy() = default;
     GSepCmaEvolutionStrategy(const GSepCmaEvolutionStrategy &) = default;
     ~GSepCmaEvolutionStrategy() override = default;
 
@@ -304,12 +275,6 @@ public:
     }
 
     /**
-     * @brief The current global step size sigma: after an update with the diagonal covariance, the
-     * largest standard deviation of a coordinate @return sigma
-     */
-    double sigma() const;
-
-    /**
      * @brief Changes this algorithm for the standard tests: the base's change, the initial sigma and the
      * diagonal-CMA switch. @return Whether the algorithm was changed (always true)
      */
@@ -318,54 +283,35 @@ public:
 
 protected:
     /***************************************************************************/
-    // Virtual or overridden protected functions
-
-    // load_() and compare_() are generated by the Gem::Common::GReflectiveInterfaceT base.
+    // Virtual or overridden protected functions. load_() and compare_() are generated by the
+    // Gem::Common::GReflectiveInterfaceT base.
 
     /** @brief Resets the settings of this population to what was configured when optimize() was issued */
     void resetToOptimizationStart_() override;
-
-    /** @brief Does any necessary initialization work before the optimization cycle starts */
+    /** @brief Checks that the covariance fits the genome, besides the work of the base */
     void init() override;
-    /** @brief Builds the run state of a new run: the distribution around the first individual */
+    /** @brief Builds the run state of a new run: that of the base and a unit covariance */
     void initRunState_() override;
-    /***************************************************************************/
 
 private:
     /***************************************************************************/
-    // Overloaded or virtual base functions. name_(), clone_(), getAlgorithmName_(),
-    // getAlgorithmMnemonic_() are generated by the GOptimizationAlgorithmT scaffold.
+    // What the base asks. name_(), clone_(), getAlgorithmName_() and getAlgorithmMnemonic_() are generated by
+    // the GOptimizationAlgorithmT scaffold.
 
-    /** @brief The actual business logic performed during each iteration */
-    Fitness cycleLogic_() override;
-    /** @brief Submits the population to the one process consumer and waits for processed items */
-    void evaluatePopulation_() override;
-
-    /**
-     * @brief The evaluations of the next iteration (exact)
-     * @return The lambda offspring, and in the first iteration of a run the start, if it is due
-     */
-    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
-
-    /** @brief Sizes the population to lambda offspring (and derives n / constants) and does error checks */
-    void adjustPopulation_() override;
-
-    /***************************************************************************/
-    // Algorithm-internal helpers
-
-    /** @brief Determines the dimension n from the first individual */
-    void determineDimension();
-    /** @brief Derives lambda/mu/weights/constants once the dimension n is known */
-    void setUpStrategyParameters();
-    /** @brief Samples lambda offspring from the current distribution into the population */
-    void sampleOffspring();
-    /**
-     * @brief Returns the indices of the lambda offspring sorted best-first for selection, the slots
-     * whose evaluation failed (they hold copies, see repairSlots_()) last
-     */
-    std::vector<std::size_t> rankPopulation() const;
-    /** @brief Performs the mean / sigma / C / path updates from the ranked offspring */
-    void updateDistribution(const std::vector<std::size_t> &ranked);
+    /** @brief The weights of the mu parents before their normalization @return The weights */
+    [[nodiscard]] std::vector<double> rawWeights_() const override;
+    /** @brief Sets the rates of the diagonal update */
+    void setCovarianceRates_() override;
+    /** @brief Samples are mirrored @return true */
+    [[nodiscard]] bool samplesInPairs_() const override {
+        return true;
+    }
+    /** @brief The draw scaled by the standard deviations @return The step */
+    [[nodiscard]] std::vector<double> spread_(const std::vector<double> &z) const override;
+    /** @brief The step divided by the standard deviations @return The draw */
+    [[nodiscard]] std::vector<double> whiten_(const std::vector<double> &y) const override;
+    /** @brief The rank-one and rank-mu update of the diagonal */
+    void learnCovariance_(const std::vector<std::vector<double>> &steps, double delta_h) override;
     /**
      * @brief Scales sigma and C so that the largest variance is 1, and widens the coordinates that
      * are too narrow for the precision of their parameters
@@ -373,41 +319,7 @@ private:
     void rescaleDistribution();
 
     /***************************************************************************/
-    // User-facing strategy parameters (configured by the user / factory)
-
-    /// transient: the number of offspring per generation (from the setting lambda), adjustPopulation_()
-    std::size_t lambda_ = 0;
-    /// transient: the number of selected parents (from the setting mu), adjustPopulation_()
-    std::size_t mu_ = 0;
-
-    /***************************************************************************/
-    // Internal distribution state (initialized at setup, evolves each cycle)
-
-    /// transient: the number of floating point parameters, from the genome in adjustPopulation_()
-    std::size_t n_ = 0;
-    double sigma_ = 0.;           ///< The current global step size
-    std::vector<double> m_;       ///< The distribution mean
-    std::vector<double> c_diag_;  ///< The diagonal covariance (per-coordinate variance)
-    std::vector<double> p_sigma_; ///< The conjugate evolution path (CSA)
-    std::vector<double> p_c_;     ///< The anisotropic evolution path (rank-1)
-    /// transient: how far from 0 a sample may lie, infinite with bounds; from the genome in init()
-    std::vector<double> farthest_;
-
-    /***************************************************************************/
-    // Derived strategy constants, transient: setUpStrategyParameters() computes them from the
-    // settings and the dimension at the start of every run, a resumed one included
-
-    double mu_eff_ = 0.;          ///< transient: variance-effective selection mass
-    double c_sigma_ = 0.;         ///< transient: CSA step-size cumulation rate
-    double d_sigma_ = 0.;         ///< transient: CSA step-size damping
-    double c_c_ = 0.;             ///< transient: cumulation rate for the rank-1 path
-    double c_1_ = 0.;             ///< transient: rank-1 covariance learning rate
-    double c_mu_ = 0.;            ///< transient: rank-mu covariance learning rate
-    double chi_n_ = 0.;           ///< transient: expectation of ||N(0,I)||
-    std::vector<double> weights_; ///< transient: positive recombination weights (length mu), sum 1
-
-    /// transient: the outcome of the iteration's submission, which says whose slots were filled
-    Gem::Courtier::GBatchOutcome outcome_;
+    std::vector<double> c_diag_; ///< The diagonal covariance (per-coordinate variance)
 
     settings_type settings_; ///< The settings of this algorithm
 };

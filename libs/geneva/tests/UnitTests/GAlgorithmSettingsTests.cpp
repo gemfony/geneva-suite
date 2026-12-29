@@ -62,6 +62,7 @@
 #include "geneva/individuals/GLineFitIndividual.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
+#include "geneva/oa/GCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GErrorEstimation.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
@@ -122,6 +123,10 @@ void changeOwn(OA::GParameterScanSettings &s) {
     s.parameter_options = "s(12)";
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
+void changeOwn(OA::GCmaEvolutionStrategySettings &s) {
+    s.lambda = 12;
+}
+/** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GSepCmaEvolutionStrategySettings &s) {
     s.use_diagonal_cma = false;
 }
@@ -162,6 +167,7 @@ TEMPLATE_TEST_CASE(
     OA::GNelderMead,
     OA::GParameterScan,
     OA::GSepCmaEvolutionStrategy,
+    OA::GCmaEvolutionStrategy,
     OA::GStandardPSO2011,
     OA::GSwarmAlgorithm
 ) {
@@ -824,8 +830,16 @@ TEST_CASE("Each key of the algorithms' settings holds its member", "[oa][setting
         using S = OA::GSepCmaEvolutionStrategySettings;
         checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
             std::pair("lambda", &S::lambda),
+            std::pair("initial_sigma", &S::initial_sigma),
+            std::pair("submission", &S::submission),
             std::pair("mu", &S::mu),
-            std::pair("use_diagonal_cma", &S::use_diagonal_cma),
+            std::pair("use_diagonal_cma", &S::use_diagonal_cma)
+        );
+    }
+    {
+        using S = OA::GCmaEvolutionStrategySettings;
+        checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
+            std::pair("lambda", &S::lambda),
             std::pair("initial_sigma", &S::initial_sigma),
             std::pair("submission", &S::submission)
         );

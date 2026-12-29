@@ -235,7 +235,8 @@ GENEVA, GENOME, OA = "Gem::Geneva", "Gem::Geneva::Genome", "Gem::Geneva::Optimiz
 ALGORITHM = ("class_name", "oa_mnemonic", "oa_algorithm_name", "settings_type")
 ALGORITHMS = ["GEvolutionaryAlgorithm", "GSwarmAlgorithm", "GStandardPSO2011",
               "GAntColonyOptimization", "GConjugateGradientDescent", "GNelderMead", "GParameterScan",
-              "GSepCmaEvolutionStrategy", "GGeneralizedSimulatedAnnealing"]
+              "GSepCmaEvolutionStrategy", "GCmaEvolutionStrategy",
+              "GGeneralizedSimulatedAnnealing"]
 MONITORS = ["GRecordingMonitor", "GPlottingMonitor", "GStandardMonitor", "GFitnessMonitor",
             "GCollectiveMonitor", "GProgressPlotMonitor", "GAllSolutionsMonitor", "GNAdaptionsMonitor",
             "GAdaptorPropertyMonitor", "GProcessingTimesMonitor", "GMetaOptimizationMonitor"]

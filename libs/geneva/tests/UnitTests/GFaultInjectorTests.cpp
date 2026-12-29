@@ -72,6 +72,7 @@
 #include "geneva/oa/GAdaption.hpp" // makeAdaptionConfig
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
+#include "geneva/oa/GCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GErrorEstimation.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
@@ -824,6 +825,11 @@ std::shared_ptr<OA::GOptimizationAlgorithmBase> makeOther(const std::string &nam
         cma->settings().lambda = 8;
         return cma;
     }
+    if(name == "cmaes") {
+        const auto cma = std::make_shared<OA::GCmaEvolutionStrategy>();
+        cma->settings().lambda = 8;
+        return cma;
+    }
     if(name == "acor") {
         const auto aco = std::make_shared<OA::GAntColonyOptimization>();
         aco->settings().archive_size = 8;
@@ -954,7 +960,7 @@ GEM_REGISTER_ARCHIVABLE(Gem::Tests::GFIChainRecorder) // NOLINT
 namespace {
 /// The population algorithms: a slot without a result is filled with a copy of an evaluated one
 const std::vector<std::string>
-    POPULATION_ALGORITHMS{"ea", "meta-ea", "swarm", "spso2011", "sepcma", "acor", "gsa"};
+    POPULATION_ALGORITHMS{"ea", "meta-ea", "swarm", "spso2011", "sepcma", "cmaes", "acor", "gsa"};
 } // namespace
 
 /******************************************************************************/

@@ -62,6 +62,7 @@
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
+#include "geneva/oa/GCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
@@ -243,6 +244,11 @@ void runMatrix(double budget_s) {
             std::make_shared<OA::GSepCmaEvolutionStrategy>(); // owns its distribution; auto lambda
         pop->push_back(proto.clone());
         record("sep-CMA-ES", pop);
+    }
+    if(want("cmaes")) {
+        auto const pop = std::make_shared<OA::GCmaEvolutionStrategy>();
+        pop->push_back(proto.clone());
+        record("CMA-ES", pop);
     }
     if(want("swarm")) {
         auto const pop = std::make_shared<OA::GSwarmAlgorithm>();

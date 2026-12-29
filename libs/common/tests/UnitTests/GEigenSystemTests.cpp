@@ -109,11 +109,10 @@ TEST_CASE("eigenSystem finds the eigenvalues and axes a matrix was made from", "
     for(std::size_t const n : {2, 10, 40}) {
         for(double const condition : {1e2, 1e6}) {
             CAPTURE(n, condition);
-            std::vector<double> values;
+            std::vector<double> values(n);
             for(std::size_t a = 0; a < n; ++a) {
-                values.push_back(
-                    std::pow(condition, static_cast<double>(a) / static_cast<double>(n - 1))
-                );
+                values[a] =
+                    std::pow(condition, static_cast<double>(a) / static_cast<double>(n - 1));
             }
             auto const axes = randomAxes(n);
             auto const found = eigenSystem(matrixOf(values, axes));

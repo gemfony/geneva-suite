@@ -1,5 +1,6 @@
 acor: Ant Colony Optimization (continuous)
 cgd: Conjugate Gradient Descent
+cmaes: CMA Evolution Strategy
 ea: Evolutionary Algorithm
 errors: Parameter Error Estimation
 gsa: Generalized Simulated Annealing

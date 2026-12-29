@@ -45,6 +45,7 @@
 #include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 
 #include "geneva/oa/GAntColonyOptimization.hpp"
+#include "geneva/oa/GCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GErrorEstimation.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
@@ -69,6 +70,8 @@ namespace {
 
 const GInitializerT<GOptimizationAlgorithmFactoryT<GAntColonyOptimization>>
     g_aco_registrant;
+const GInitializerT<GOptimizationAlgorithmFactoryT<GCmaEvolutionStrategy>>
+    g_cmaes_registrant;
 const GInitializerT<GOptimizationAlgorithmFactoryT<GConjugateGradientDescent>>
     g_cgd_registrant;
 const GInitializerT<GOptimizationAlgorithmFactoryT<GErrorEstimation>> g_errors_registrant;

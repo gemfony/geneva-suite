@@ -1,0 +1,257 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+#pragma once
+
+// Global checks, defines and includes needed for all of Geneva
+#include "common/GGlobalDefines.hpp"
+
+// Standard headers go here
+#include <cstddef>
+#include <string_view>
+#include <tuple>
+#include <vector>
+
+// Boost headers go here
+
+// Geneva headers go here
+#include "geneva/oa/GOptimizationAlgorithmT.hpp"
+#include "geneva/oa/GPositionPersonalityTraits.hpp"
+#include "geneva/oa/GSearchDistributionAlgorithm.hpp"
+
+namespace Gem::Geneva::OptimizationAlgorithms {
+
+/******************************************************************************/
+/**
+ * @brief The settings of the CMA evolution strategy: those of every algorithm with a search
+ * distribution. The number of parents is no setting: it follows from lambda, as do all rates.
+ */
+struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
+    /** @brief Refuses settings that do not fit (the base's check() first) */
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
+    void check() const;
+
+    /** @brief Compares two settings @return Whether they are equal */
+    bool operator==(const GCmaEvolutionStrategySettings &) const = default;
+
+    /** @brief Serializes the settings, each under its key @param ar The archive */
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int /* version */) {
+        Gem::Common::serializeSettings(ar, *this);
+    }
+};
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+/**
+ * @brief The CMA evolution strategy with the full covariance matrix: it learns how the parameters
+ * depend on each other, for problems of up to MAX_PARAMETERS floating-point parameters.
+ *
+ * @details
+ * The strategy samples its offspring from one normal distribution
+ * \f$\mathcal{N}(\mathbf{m},\sigma^{2}\mathbf{C})\f$ and adapts the mean, the step size and the matrix
+ * \f$\mathbf{C}\f$ from their ranking. On a function that is a parabola near its optimum, \f$\mathbf{C}\f$
+ * approaches the inverse of the Hessian up to a factor, so that a narrow valley in any direction is
+ * searched like a sphere. GSepCmaEvolutionStrategy holds the diagonal of the matrix alone: it learns
+ * faster and costs less, but cannot follow a valley that is not parallel to an axis. All equation numbers
+ * are those of version 2 of Hansen's tutorial.
+ *
+ * @par Sampling (eq. 38 to 40)
+ * With the eigenvectors of \f$\mathbf{C}\f$ in the columns of \f$\mathbf{B}\f$ and the roots of its
+ * eigenvalues in the diagonal matrix \f$\mathbf{D}\f$,
+ * \f[
+ *   \mathbf{z}_k\sim\mathcal{N}(\mathbf{0},\mathbf{I}),\quad \mathbf{y}_k=\mathbf{B}\mathbf{D}\mathbf{z}_k,
+ *   \quad \mathbf{x}_k=\mathbf{m}+\sigma\mathbf{y}_k,\quad k=1,\dots,\lambda.
+ * \f]
+ * The samples are independent, not in mirrored pairs as those of sepcma: the two of a pair have the same
+ * \f$\mathbf{y}\mathbf{y}^T\f$, so that the negative weight of the worse one would take back what the
+ * better one adds to \f$\mathbf{C}\f$.
+ *
+ * @par Update of the matrix (eq. 45 to 47)
+ * \f[
+ *   \mathbf{C}\leftarrow\bigl(1+c_1\delta(h_\sigma)-c_1-c_\mu\textstyle\sum_j w_j\bigr)\mathbf{C}
+ *     +c_1\mathbf{p}_c\mathbf{p}_c^T+c_\mu\sum_{i=1}^{\lambda}w_i^\circ\,\mathbf{y}_{i:\lambda}\mathbf{y}_{i:\lambda}^T,
+ *   \qquad w_i^\circ=w_i\cdot\begin{cases}1&w_i\ge 0\\
+ *     n/\lVert\mathbf{C}^{-1/2}\mathbf{y}_{i:\lambda}\rVert^2&w_i<0\end{cases}
+ * \f]
+ * The weights of the worse half of the offspring are negative: \f$\mathbf{C}\f$ shrinks along steps that led
+ * to bad points. Their sum is bounded (eq. 50 to 53) such that \f$\mathbf{C}\f$ stays positive definite.
+ *
+ * @par Rates (table 1, eq. 56 to 58)
+ * \f[
+ *   c_c=\frac{4+\mu_{\mathrm{eff}}/n}{n+4+2\mu_{\mathrm{eff}}/n},\quad
+ *   c_1=\frac{2}{(n+1.3)^2+\mu_{\mathrm{eff}}},\quad
+ *   c_\mu=\min\Bigl(1-c_1,\;2\,\frac{1/4+\mu_{\mathrm{eff}}+1/\mu_{\mathrm{eff}}-2}
+ *     {(n+2)^2+\mu_{\mathrm{eff}}}\Bigr).
+ * \f]
+ * They hold for a large population as well: \f$c_1+c_\mu\le 1\f$ for every \f$\mu_{\mathrm{eff}}\f$.
+ *
+ * @par Decomposition
+ * \f$\mathbf{B}\f$ and \f$\mathbf{D}\f$ are computed anew every
+ * \f$\max(1,\lfloor 1/(10n(c_1+c_\mu))\rfloor)\f$ iterations (section B.2), with a large population in each.
+ * An iteration costs \f$O(\lambda n^2)\f$ operations and a decomposition \f$O(n^3)\f$.
+ *
+ * @par The end of a search (section B.3)
+ * Besides the halt criteria of every algorithm the run ends when a step has become too small to change the
+ * mean in the type of a parameter, along one coordinate (NoEffectCoord) or along a principal axis
+ * (NoEffectAxis), and when the condition number of \f$\mathbf{C}\f$ exceeds \f$10^{14}\f$ (ConditionCov). If
+ * min_iterations keeps the run going and rounding then makes an eigenvalue of \f$\mathbf{C}\f$ negative or 0,
+ * the algorithm ends early.
+ *
+ * The start individual and the bounds of parameters are treated as in GSepCmaEvolutionStrategy.
+ * Parameters of other types than double and float stay as they are.
+ *
+ * With several fitness criteria the first one alone is used (a warning says so).
+ *
+ * @note Written from the cited publications alone; no existing implementation was consulted.
+ *
+ * @par References
+ * - N. Hansen, A. Ostermeier, "Completely Derandomized Self-Adaptation in Evolution Strategies",
+ *   Evolutionary Computation 9(2):159-195, 2001.
+ * - N. Hansen, "The CMA Evolution Strategy: A Tutorial", arXiv:1604.00772v2, 2023.
+ */
+class GCmaEvolutionStrategy // NOLINT(cppcoreguidelines-special-member-functions)
+  : public GOptimizationAlgorithmT<GCmaEvolutionStrategy, GSearchDistributionAlgorithm> {
+public:
+    // Identifiers consumed by the GOptimizationAlgorithmT scaffold.
+    static constexpr std::string_view class_name = "GCmaEvolutionStrategy";
+    static constexpr std::string_view oa_algorithm_name = "CMA Evolution Strategy";
+    static constexpr std::string_view oa_mnemonic = "cmaes";
+    /**
+     * @brief The personality traits getPersonalityTraits_() hands out, the per-individual scratch
+     * of this algorithm.
+     */
+    using personality_traits_type = GPositionPersonalityTraits;
+
+    /**
+     * The floating-point parameters at most; a run with more is refused. The decomposition of the matrix
+     * takes about a tenth of a second for as many, and its time grows with their third power
+     */
+    static constexpr std::size_t MAX_PARAMETERS = 200;
+
+private:
+    ///////////////////////////////////////////////////////////////////////
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+    // The test-access point: the unit tests check the rates and weights for many sizes; no public function
+    // shows them.
+    friend struct GCmaEvolutionStrategyTestAccess;
+
+    /** @brief Single declaration of this class's local data members (drives serialize/load/compare). */
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        return std::make_tuple(
+            Gem::Common::makeMember("settings_", self.settings_),
+            Gem::Common::makeMember("C_", self.c_)
+        );
+    }
+    ///////////////////////////////////////////////////////////////////////
+
+public:
+    /** @brief The default constructor */
+    GCmaEvolutionStrategy() = default;
+    GCmaEvolutionStrategy(const GCmaEvolutionStrategy &) = default;
+    ~GCmaEvolutionStrategy() override = default;
+
+    /** @brief The settings struct of this algorithm */
+    using settings_type = GCmaEvolutionStrategySettings;
+    /**
+     * @brief The settings of this algorithm; a change takes effect at the start of the next run,
+     * which checks them @return The settings
+     */
+    [[nodiscard]] settings_type &settings() override {
+        return settings_;
+    }
+    /** @brief The settings of this algorithm @return The settings */
+    [[nodiscard]] const settings_type &settings() const override {
+        return settings_;
+    }
+
+    /**
+     * @brief Changes this algorithm for the standard tests: the base's change and the initial sigma
+     * @return Whether the algorithm was changed (always true)
+     */
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
+    bool modifyForTest();
+
+protected:
+    /***************************************************************************/
+    // Virtual or overridden protected functions. load_() and compare_() are generated by the
+    // Gem::Common::GReflectiveInterfaceT base.
+
+    /** @brief Resets the settings of this population to what was configured when optimize() was issued */
+    void resetToOptimizationStart_() override;
+    /** @brief Checks that the matrix fits the genome and decomposes it, besides the work of the base */
+    void init() override;
+    /** @brief Builds the run state of a new run: that of the base and the unit matrix */
+    void initRunState_() override;
+
+private:
+    /***************************************************************************/
+    // What the base asks
+
+    /** @brief The weights of all lambda ranks before their normalization @return The weights */
+    [[nodiscard]] std::vector<double> rawWeights_() const override;
+    /** @brief Sets the rates of the matrix, the negative weights and the interval of the decompositions */
+    void setCovarianceRates_() override;
+    /** @brief The step B D z @return The step */
+    [[nodiscard]] std::vector<double> spread_(const std::vector<double> &z) const override;
+    /** @brief B D^-1 B^T y @return A vector as long as the draw the step comes from */
+    [[nodiscard]] std::vector<double> whiten_(const std::vector<double> &y) const override;
+    /** @brief The rank-one and rank-mu update of the matrix */
+    void learnCovariance_(const std::vector<std::vector<double>> &steps, double delta_h) override;
+
+    /** @brief Whether the search cannot go on (section B.3 of the tutorial) @return Whether it cannot */
+    [[nodiscard]] bool customHalt_() const override;
+
+    /**
+     * @brief Computes the principal axes and the widths along them from the matrix
+     * @return Whether the matrix is positive definite; if not, the axes and widths stay as they were
+     */
+    bool decompose();
+    /** @brief Whether a step changes a coordinate of the mean in its type */
+    [[nodiscard]] bool movesMean(std::size_t j, double step) const;
+
+    /***************************************************************************/
+    std::vector<std::vector<double>> c_; ///< The covariance matrix, symmetric to the last digit
+
+    /// transient: the eigenvectors of the matrix (columns of B, here rows), computed by decompose()
+    std::vector<std::vector<double>> axes_;
+    std::vector<double> widths_; ///< transient: the roots of its eigenvalues (D), by decompose()
+    std::size_t decomposition_interval_ = 1; ///< transient: from the rates, setCovarianceRates_()
+    std::size_t n_updates_ = 0; ///< transient: the updates of the matrix since it was decomposed
+
+    settings_type settings_; ///< The settings of this algorithm
+};
+
+/******************************************************************************/
+////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+
+} /* namespace Gem::Geneva::OptimizationAlgorithms */

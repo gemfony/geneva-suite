@@ -398,6 +398,11 @@ constexpr std::array STATE_LIMITS{
     StateLimit{.mnemonic = "sepcma", .member = "m_"},
     StateLimit{.mnemonic = "sepcma", .member = "p_sigma_"},
     StateLimit{.mnemonic = "sepcma", .member = "p_c_"},
+    StateLimit{.mnemonic = "cmaes", .member = "sigma_", .lowest = SMALLEST},
+    StateLimit{.mnemonic = "cmaes", .member = "C_"},
+    StateLimit{.mnemonic = "cmaes", .member = "m_"},
+    StateLimit{.mnemonic = "cmaes", .member = "p_sigma_"},
+    StateLimit{.mnemonic = "cmaes", .member = "p_c_"},
     StateLimit{.mnemonic = "spso2011", .member = "velocities_"},
     StateLimit{.mnemonic = "ea", .member = "global_sigma_", .lowest = 0.},
     StateLimit{.mnemonic = "ea", .member = "p_sigma_"},
@@ -678,8 +683,10 @@ void checkAgain(
     r.n_earlier = r.evaluations.size();
     r.second = true;
     runAndCheck(algorithm, 0, r.evaluations, recorder, r);
-    if(r.run.mnemonic != "cgd" and algorithm.settings().max_evaluations == 0 and
-       not first_ended_early and not algorithm.earlyEnd() and algorithm.iteration() != iterations) {
+    // These two end by a criterion of their own as well: when nothing they can do changes a parameter
+    bool const ends_itself = r.run.mnemonic == "cgd" or r.run.mnemonic == "cmaes";
+    if(not ends_itself and algorithm.settings().max_evaluations == 0 and not first_ended_early and
+       not algorithm.earlyEnd() and algorithm.iteration() != iterations) {
         r.failures.push_back(
             std::format("{} iterations, the first run made {}", algorithm.iteration(), iterations)
         );
@@ -898,6 +905,10 @@ randomSettings(engine_type &engine, std::string const &mnemonic, StressProblem c
         s.set("lambda", lambda);
         s.set("mu", size(1, lambda));
         s.set("use_diagonal_cma", flag());
+        s.set("initial_sigma", magnitude(-6., 1.));
+    }
+    else if(mnemonic == "cmaes") {
+        s.set("lambda", size(4, 12));
         s.set("initial_sigma", magnitude(-6., 1.));
     }
     else if(mnemonic == "gsa") {

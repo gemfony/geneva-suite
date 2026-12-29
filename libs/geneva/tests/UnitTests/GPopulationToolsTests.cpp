@@ -81,6 +81,7 @@
 #include "geneva/oa/GAdaption.hpp"       // writeGlobalSigma()
 #include "geneva/oa/GAdaptionConfig.hpp" // StepControl
 #include "geneva/oa/GAntColonyOptimization.hpp"
+#include "geneva/oa/GCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
@@ -355,13 +356,9 @@ struct GSepCmaEvolutionStrategyTestAccess {
      */
     static std::vector<double> meanAfterUpdate(GSepCmaEvolutionStrategy &cma) {
         cma.settings_.lambda = cma.size();
-        cma.determineDimension();
-        cma.setUpStrategyParameters();
+        cma.adjustPopulation_();
+        cma.initRunState_();
         cma.m_.assign(cma.n_, 0.5);
-        cma.sigma_ = cma.settings_.initial_sigma;
-        cma.c_diag_.assign(cma.n_, 1.);
-        cma.p_sigma_.assign(cma.n_, 0.);
-        cma.p_c_.assign(cma.n_, 0.);
         cma.updateDistribution(cma.rankPopulation());
         return cma.m_;
     }
@@ -2183,6 +2180,7 @@ TEST_CASE(
     refuses.template operator()<OA::GConjugateGradientDescent>();
     refuses.template operator()<OA::GStandardPSO2011>();
     refuses.template operator()<OA::GSepCmaEvolutionStrategy>();
+    refuses.template operator()<OA::GCmaEvolutionStrategy>();
     refuses.template operator()<OA::GGeneralizedSimulatedAnnealing>();
     refuses.template operator()<OA::GParameterScan>();
     refuses.template operator()<OA::GSwarmAlgorithm>();
@@ -2224,6 +2222,7 @@ TEST_CASE(
     check.template operator()<OA::GConjugateGradientDescent>();
     check.template operator()<OA::GStandardPSO2011>();
     check.template operator()<OA::GSepCmaEvolutionStrategy>();
+    check.template operator()<OA::GCmaEvolutionStrategy>();
     check.template operator()<OA::GGeneralizedSimulatedAnnealing>();
     check.template operator()<OA::GSwarmAlgorithm>();
     check.template operator()<OA::GAntColonyOptimization>();

@@ -1,0 +1,316 @@
+/********************************************************************************
+ *
+ * This file is part of the Geneva library collection. The following license
+ * applies to this file:
+ *
+ * ------------------------------------------------------------------------------
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * ------------------------------------------------------------------------------
+ *
+ * Note that other files in the Geneva library collection may use a different
+ * license. Please see the licensing information in each file.
+ *
+ ********************************************************************************
+ *
+ * See the NOTICE file in the top-level directory of the Geneva library
+ * collection for a list of contributors and copyright information.
+ *
+ ********************************************************************************/
+
+#include "geneva/oa/GCmaEvolutionStrategy.hpp"
+
+#include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <ranges>
+#include <utility>
+#include <vector>
+
+#include "common/GChecks.hpp"
+#include "common/GEigenSystem.hpp"
+#include "common/GLogger.hpp"
+
+GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategy) // NOLINT
+
+namespace Gem::Geneva::OptimizationAlgorithms {
+
+/******************************************************************************/
+
+void GCmaEvolutionStrategySettings::check() const {
+    GSearchDistributionSettings::check();
+    submission.checkWaitsForAll("CMA-ES");
+}
+
+/******************************************************************************/
+/**
+ * Resets the settings of this population to what was configured when optimize() was issued.
+ */
+void GCmaEvolutionStrategy::resetToOptimizationStart_() {
+    c_.clear();
+    axes_.clear();
+    widths_.clear();
+    n_updates_ = 0;
+    GSearchDistributionAlgorithm::resetToOptimizationStart_();
+}
+
+/******************************************************************************/
+/**
+ * The weights ln((lambda+1)/2) - ln i of all ranks (eq. 49): positive for the better half, the parents,
+ * negative for the worse one.
+ *
+ * @return The weights before their normalization
+ */
+std::vector<double> GCmaEvolutionStrategy::rawWeights_() const {
+    const double middle = std::log((static_cast<double>(lambda_) + 1.) / 2.);
+    std::vector<double> weights;
+    for(std::size_t i = 1; i <= lambda_; ++i) {
+        weights.push_back(middle - std::log(static_cast<double>(i)));
+    }
+    return weights;
+}
+
+/******************************************************************************/
+/**
+ * Sets the rates of the matrix and scales the negative weights by table 1 of the tutorial, and the interval
+ * of the decompositions by its section B.2.
+ */
+void GCmaEvolutionStrategy::setCovarianceRates_() {
+    Gem::Common::checkThat(
+        n_ <= MAX_PARAMETERS,
+        "The CMA evolution strategy (cmaes) learns a matrix of n x n entries for n floating-point "
+        "parameters and takes at most ",
+        MAX_PARAMETERS,
+        " of them; the individual has ",
+        n_,
+        ". The separable strategy (sepcma) takes any number"
+    );
+    const auto n = static_cast<double>(n_);
+
+    // Eq. 56 and 58; alpha_cov is 2
+    c_c_ = (4. + (mu_eff_ / n)) / (n + 4. + (2. * mu_eff_ / n));
+    c_mu_ =
+        (std::min)(1. - c_1_,
+                   2. * (0.25 + mu_eff_ + (1. / mu_eff_) - 2.) / ((n + 2.) * (n + 2.) + mu_eff_));
+
+    // The negative weights sum to minus the smallest of three bounds: no decay of the matrix (eq. 50), no
+    // more information than their number holds (eq. 51), and a matrix that stays positive definite (eq. 52)
+    double sum = 0.;
+    double sq_sum = 0.;
+    for(const double w : weights_ | std::views::drop(mu_)) {
+        sum -= w;
+        sq_sum += w * w;
+    }
+    const double mu_eff_minus = sum * sum / sq_sum;
+    const double bound =
+        (std::
+             min)({1. + (c_1_ / c_mu_), 1. + (2. * mu_eff_minus / (mu_eff_ + 2.)), (1. - c_1_ - c_mu_) / (n * c_mu_)});
+    for(double &w : weights_ | std::views::drop(mu_)) {
+        w *= bound / sum; // eq. 53
+    }
+
+    decomposition_interval_ =
+        static_cast<std::size_t>((std::max)(1., std::floor(1. / (10. * n * (c_1_ + c_mu_)))));
+}
+
+/******************************************************************************/
+/**
+ * Checks that the matrix -- seeded by initRunState_() or held by the checkpoint of a resumed run -- fits the
+ * genome, and decomposes it, besides the work of the base.
+ */
+void GCmaEvolutionStrategy::init() {
+    GSearchDistributionAlgorithm::init();
+    Gem::Common::checkThat(
+        c_.size() == n_ && decompose(),
+        "The covariance matrix does not fit the population: ",
+        n_,
+        " floating point parameters, ",
+        c_.size(),
+        " rows, or it is not positive definite"
+    );
+}
+
+/******************************************************************************/
+/**
+ * Builds the run state of a new run: that of the base and the unit matrix.
+ */
+void GCmaEvolutionStrategy::initRunState_() {
+    GSearchDistributionAlgorithm::initRunState_();
+    c_.assign(n_, std::vector<double>(n_, 0.));
+    for(std::size_t j = 0; j < n_; ++j) {
+        c_[j][j] = 1.;
+    }
+}
+
+/******************************************************************************/
+/**
+ * Computes the eigenvectors of the matrix and the roots of its eigenvalues.
+ *
+ * @return Whether the matrix is positive definite; if not, the axes and widths stay as they were
+ */
+bool GCmaEvolutionStrategy::decompose() {
+    auto eigen = Gem::Common::eigenSystem(c_);
+    if(eigen.values.front() <= 0.) {
+        return false;
+    }
+    axes_ = std::move(eigen.vectors);
+    widths_ = std::move(eigen.values);
+    for(double &width : widths_) {
+        width = std::sqrt(width);
+    }
+    n_updates_ = 0;
+    return true;
+}
+
+/******************************************************************************/
+/** @brief The step B D z (eq. 39) @param z A standard normal draw @return The step */
+std::vector<double> GCmaEvolutionStrategy::spread_(const std::vector<double> &z) const {
+    std::vector<double> y(n_, 0.);
+    for(std::size_t a = 0; a < n_; ++a) {
+        const double along = widths_[a] * z[a];
+        for(std::size_t j = 0; j < n_; ++j) {
+            y[j] += along * axes_[a][j];
+        }
+    }
+    return y;
+}
+
+/** @brief C^(-1/2) y = B D^-1 B^T y (eq. 43, 46) @param y A step @return The vector */
+std::vector<double> GCmaEvolutionStrategy::whiten_(const std::vector<double> &y) const {
+    std::vector<double> z(n_, 0.);
+    for(std::size_t a = 0; a < n_; ++a) {
+        double along = 0.;
+        for(std::size_t j = 0; j < n_; ++j) {
+            along += axes_[a][j] * y[j];
+        }
+        along /= widths_[a];
+        for(std::size_t j = 0; j < n_; ++j) {
+            z[j] += along * axes_[a][j];
+        }
+    }
+    return z;
+}
+
+/******************************************************************************/
+/**
+ * The rank-one and rank-mu update of the matrix with positive and negative weights (eq. 46, 47), and its
+ * decomposition when it is due. Every entry is computed once and written to both of its places.
+ *
+ * @param steps The steps of the offspring, best first; the worst ranks are missing if evaluations failed
+ * @param delta_h What makes up for the variance a stalled path does not add
+ */
+void GCmaEvolutionStrategy::learnCovariance_(
+    const std::vector<std::vector<double>> &steps,
+    double delta_h
+) {
+    double weight_sum = 0.;
+    std::vector<double> scaled(steps.size()); // c_mu times the weights of eq. 46
+    for(std::size_t i = 0; i < steps.size(); ++i) {
+        weight_sum += weights_[i];
+        scaled[i] = c_mu_ * weights_[i];
+        if(weights_[i] < 0.) {
+            double norm_sq = 0.;
+            for(const double z : whiten_(steps[i])) {
+                norm_sq += z * z;
+            }
+            // A sample that equals the mean has no direction to take variance from
+            scaled[i] *= norm_sq > 0. ? static_cast<double>(n_) / norm_sq : 0.;
+        }
+    }
+
+    const double keep = 1. + (c_1_ * delta_h) - c_1_ - (c_mu_ * weight_sum);
+    for(std::size_t j = 0; j < n_; ++j) {
+        std::vector<double> row(n_, 0.);
+        for(std::size_t i = 0; i < steps.size(); ++i) {
+            const double factor = scaled[i] * steps[i][j];
+            for(std::size_t k = j; k < n_; ++k) {
+                row[k] += factor * steps[i][k];
+            }
+        }
+        for(std::size_t k = j; k < n_; ++k) {
+            c_[j][k] = (keep * c_[j][k]) + (c_1_ * p_c_[j] * p_c_[k]) + row[k];
+            c_[k][j] = c_[j][k];
+        }
+    }
+
+    if(++n_updates_ >= decomposition_interval_ && not decompose()) {
+        endEarly_(
+            "the covariance matrix is no longer positive definite: its condition number has "
+            "gone beyond the digits of a double"
+        );
+    }
+}
+
+/******************************************************************************/
+/**
+ * Whether a step changes a coordinate of the mean, in the type of its parameter.
+ *
+ * @param j The coordinate @param step The step
+ * @return Whether it does
+ */
+bool GCmaEvolutionStrategy::movesMean(std::size_t j, double step) const {
+    return isDouble_(j) ? m_[j] + step != m_[j]
+                        : static_cast<float>(m_[j] + step) != static_cast<float>(m_[j]);
+}
+
+/******************************************************************************/
+/**
+ * Whether the search cannot go on, by the criteria of section B.3 of the tutorial that concern the
+ * precision of the numbers: a step of 0.2 standard deviations changes a coordinate of the mean no more
+ * (NoEffectCoord), nor does one of 0.1 along a principal axis, another one in each iteration, change any
+ * coordinate (NoEffectAxis), or the condition number of the matrix exceeds 1e14 (ConditionCov). Its other
+ * criteria are the business of the settings every algorithm has.
+ *
+ * @return Whether it cannot
+ */
+bool GCmaEvolutionStrategy::customHalt_() const {
+    constexpr double MAX_AXIS_RATIO = 1e7; // the root of the condition number
+    const auto coordinates = std::views::iota(std::size_t{0}, n_);
+    const std::size_t a = this->iteration() % n_;
+
+    const char *reason = nullptr;
+    if(std::ranges::any_of(coordinates, [this](std::size_t j) {
+           return not movesMean(j, 0.2 * sigma_ * std::sqrt(c_[j][j]));
+       })) {
+        reason = "its steps have become too small to change a parameter";
+    }
+    else if(std::ranges::none_of(coordinates, [this, a](std::size_t j) {
+                return movesMean(j, 0.1 * sigma_ * widths_[a] * axes_[a][j]);
+            })) {
+        reason = "its steps along one axis have become too small to change a parameter";
+    }
+    else if(widths_.back() > MAX_AXIS_RATIO * widths_.front()) {
+        reason = "the condition number of the covariance matrix exceeds 1e14";
+    }
+    if(reason != nullptr && settings_.emit_termination_reason) {
+        GEM_LOGGER << "The CMA evolution strategy cannot go on: " << reason << ".\n" << GEM_LOGGING;
+    }
+    return reason != nullptr;
+}
+
+/******************************************************************************/
+/**
+ * Changes this algorithm for the standard tests: the base's change and the initial sigma.
+ *
+ * @return Whether the algorithm was changed (always true)
+ */
+bool GCmaEvolutionStrategy::modifyForTest() {
+    GSearchDistributionAlgorithm::modifyForTest();
+    settings_.initial_sigma = settings_.initial_sigma + 0.1;
+    return true;
+}
+
+/******************************************************************************/
+
+} /* namespace Gem::Geneva::OptimizationAlgorithms */
