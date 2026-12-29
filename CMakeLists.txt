@@ -703,14 +703,6 @@ ADD_SUBDIRECTORY (libs/geneva)
 INCLUDE(GemRemoveStaleModules)
 CMAKE_LANGUAGE(DEFER CALL GEM_REMOVE_STALE_MODULES)
 
-# Geneva's headers are C++23, so every program that includes them is compiled as C++23 too: each
-# library carries the standard as a PUBLIC compile feature, which travels with its imported target
-# (Geneva::*) into a downstream project. The global CMAKE_CXX_STANDARD reaches only the targets of
-# this build, never a consumer of the installed package.
-FOREACH ( _gem_lib IN LISTS GEM_LIBNAMES )
-	TARGET_COMPILE_FEATURES ( ${_gem_lib} PUBLIC cxx_std_${CMAKE_CXX_STANDARD} )
-ENDFOREACH ()
-
 ################################################################################
 # Installed CMake config-file package.
 #

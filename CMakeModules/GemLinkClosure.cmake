@@ -30,16 +30,15 @@
 # The link closure of a library's programs: a test that fails when a program of a library, or a
 # library its programs are built with, links a library outside that library's own closure.
 #
-#     gem_check_link_closure(<test name> LIBRARY <library>|FORBID <regex> DIRECTORIES <dirs...>)
+#     gem_check_link_closure(<test name> LIBRARY <library> DIRECTORIES <dirs...>)
 #
-# LIBRARY forbids every library of the collection that <library> does not build on (the table in
-# GemLibraries.cmake), FORBID the libraries whose names match <regex>. The function is called at the
-# end of a library's CMakeLists.txt, after its subdirectories were added. It walks the
-# given directories (relative to the calling one; a directory that was not added, as tests/ in a
-# build without tests, is left out) and their subdirectories, reads the link libraries of every
-# executable and library defined there, follows them through the libraries of this build (their
-# interface link libraries), and registers the S test <test name> (label "conventions"). The test
-# lists "<target>: <library>" for every library whose name matches <regex> and fails if there is
+# It forbids every library of the collection that <library> does not build on (the table in
+# GemLibraries.cmake). The function is called at the end of a library's CMakeLists.txt, after its
+# subdirectories were added. It walks the given directories (relative to the calling one; a directory
+# that was not added, as tests/ in a build without tests, is left out) and their subdirectories, reads
+# the link libraries of every executable and library defined there, follows them through the libraries
+# of this build (their interface link libraries), and registers the S test <test name> (label
+# "conventions"). The test lists "<target>: <library>" for every forbidden library and fails if there is
 # one. The check reads the build description, not the binaries: with --as-needed the linker drops
 # a library no symbol is taken from, so the binaries would not show a link that nothing uses yet --
 # but such a link still makes the program wait for, and depend on, the library's build.
@@ -73,17 +72,14 @@ FUNCTION(_gem_link_closure_targets dir out)
 ENDFUNCTION()
 
 FUNCTION(gem_check_link_closure test_name)
-	CMAKE_PARSE_ARGUMENTS(PARSE_ARGV 1 arg "" "LIBRARY;FORBID" "DIRECTORIES")
-	IF(arg_LIBRARY IN_LIST GEM_LIBRARIES)
-		SET(_others ${GEM_LIBRARIES})
-		LIST(REMOVE_ITEM _others ${GEM_CLOSURE_${arg_LIBRARY}})
-		LIST(JOIN _others "|" _others)
-		SET(arg_FORBID "^gemfony-(${_others})")
+	CMAKE_PARSE_ARGUMENTS(PARSE_ARGV 1 arg "" "LIBRARY" "DIRECTORIES")
+	IF(NOT arg_LIBRARY IN_LIST GEM_LIBRARIES OR NOT arg_DIRECTORIES OR arg_UNPARSED_ARGUMENTS)
+		MESSAGE(FATAL_ERROR "gem_check_link_closure(<test name> LIBRARY <library> DIRECTORIES <dirs...>)")
 	ENDIF()
-	IF(NOT arg_FORBID OR NOT arg_DIRECTORIES OR arg_UNPARSED_ARGUMENTS)
-		MESSAGE(FATAL_ERROR "gem_check_link_closure(<test name> "
-			"LIBRARY <library>|FORBID <regex> DIRECTORIES <dirs...>)")
-	ENDIF()
+	SET(_others ${GEM_LIBRARIES})
+	LIST(REMOVE_ITEM _others ${GEM_CLOSURE_${arg_LIBRARY}})
+	LIST(JOIN _others "|" _others)
+	SET(_forbid "^gemfony-(${_others})")
 
 	# The directories that were added below the calling one
 	GET_PROPERTY(_added DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" PROPERTY SUBDIRECTORIES)
@@ -122,7 +118,7 @@ FUNCTION(gem_check_link_closure test_name)
 				CONTINUE()
 			ENDIF()
 			LIST(APPEND _seen "${_item}")
-			IF(_item MATCHES "${arg_FORBID}")
+			IF(_item MATCHES "${_forbid}")
 				LIST(APPEND _violations "${_target}: ${_item}")
 			ENDIF()
 			IF(TARGET ${_item})
@@ -146,7 +142,7 @@ FUNCTION(gem_check_link_closure test_name)
 	ADD_TEST(
 		NAME ${test_name}
 		COMMAND ${CMAKE_COMMAND} "-DTEST_NAME=${test_name}" "-DCHECKED=${_checked}"
-			"-DFORBID=${arg_FORBID}" "-DVIOLATIONS=${_violations_text}"
+			"-DFORBID=${_forbid}" "-DVIOLATIONS=${_violations_text}"
 			-P ${CMAKE_CURRENT_FUNCTION_LIST_FILE}
 	)
 	SET_TESTS_PROPERTIES(${test_name} PROPERTIES LABELS "conventions")

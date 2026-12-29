@@ -90,12 +90,10 @@ ENDIF ()
 # when Doxygen was not found.
 ADD_SUBDIRECTORY ( doc )
 
-# common's programs and the libraries they are built with link common only (and through it weft):
-# nothing of the libraries that build on it.
+# common, its programs and the libraries they are built with link of the collection only common and
+# what it builds on.
 IF ( GEM_BUILD_TESTS )
-	gem_check_link_closure ( CommonProgramsLinkOnlyCommon
-		FORBID "^gemfony-(hap|dietrich|courtier|geneva)"
-		DIRECTORIES tests examples docprograms benchmarks tools )
+	gem_check_link_closure ( CommonProgramsLinkOnlyCommon LIBRARY common DIRECTORIES src tests examples docprograms benchmarks tools )
 ENDIF ()
 
 # Self-contained aggregate over EVERYTHING in this lib's subtree (lib +

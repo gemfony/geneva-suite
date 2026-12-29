@@ -73,12 +73,10 @@ ENDIF ()
 # Per-library Doxygen target (doc-courtier).
 ADD_SUBDIRECTORY ( doc )
 
-# courtier's programs and the libraries they are built with (its test support) link courtier's
-# own closure only: nothing of hap, dietrich or geneva.
+# courtier, its programs and the libraries they are built with (its test support) link of the
+# collection only courtier and what it builds on.
 IF ( GEM_BUILD_TESTS )
-	gem_check_link_closure ( CourtierProgramsLinkOnlyCourtier
-		FORBID "^gemfony-(hap|dietrich|geneva)"
-		DIRECTORIES tests examples benchmarks docprograms )
+	gem_check_link_closure ( CourtierProgramsLinkOnlyCourtier LIBRARY courtier DIRECTORIES src tests examples benchmarks docprograms )
 ENDIF ()
 
 GEM_AGGREGATE_TARGET( "courtier-all" )

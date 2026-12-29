@@ -32,9 +32,7 @@
 # Dietrich is the Geneva plotting library (named for the versatile 18th-century
 # painter Christian Wilhelm Ernst Dietrich -- see dietrich/README.md). It turns
 # data into ROOT macros, gnuplot / matplotlib scripts, raw CSV/.npz exports and
-# a self-describing manifest for an external renderer. It depends ONLY on the
-# common library; its tests/demos may additionally use hap to generate data, but
-# the main library never links hap, courtier or geneva.
+# a self-describing manifest for an external renderer.
 #
 # Layout (mirrors the other per-library subtrees):
 #   dietrich/include/dietrich/*.hpp   public headers (install layout 1:1)
@@ -61,6 +59,12 @@ ENDIF ()
 # Per-library Doxygen target (doc-dietrich). The CMakeLists short-circuits
 # when Doxygen was not found.
 ADD_SUBDIRECTORY ( doc )
+
+# dietrich, its programs and the libraries they are built with link of the collection only dietrich
+# and what it builds on.
+IF ( GEM_BUILD_TESTS )
+	gem_check_link_closure ( DietrichProgramsLinkOnlyDietrich LIBRARY dietrich DIRECTORIES src tests examples )
+ENDIF ()
 
 # Self-contained aggregate over EVERYTHING in this lib's subtree (lib + tests).
 # The top-level `gemfony-build-all` depends on this so a plain

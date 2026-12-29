@@ -128,41 +128,13 @@ GENEVA_DECLARE_MODULE(GMetaOptimizerProgramIndividual
 	MODE    compile
 	SOURCES individuals/GMetaOptimizerProgramIndividual.cpp)
 
-ADD_LIBRARY ( ${GENEVA_LIBNAME} SHARED ${OPTIMIZATIONSOURCES} )
-
-SET_TARGET_PROPERTIES(
-    ${GENEVA_LIBNAME}
-    PROPERTIES
-    VERSION ${GEM_VERSION}
-	EXPORT_NAME geneva
-)
-
-
-
-# Export the include directory. The C++ standard is selected centrally in
-# CMakeModules/CommonGemBuild.cmake.
-TARGET_INCLUDE_DIRECTORIES(
-	${GENEVA_LIBNAME}
-	PUBLIC
-	$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/libs/geneva/include>
-	$<INSTALL_INTERFACE:${INSTALL_PREFIX_INCLUDES}>
-)
-
-# Inter-library dependency: geneva builds on courtier, hap, dietrich (below) and common (through
-# each of them). hap is linked here, not through courtier, which does not depend on it. PUBLIC so
-# the full include/Boost interface propagates to downstream consumers that link Geneva::geneva.
-TARGET_LINK_LIBRARIES(${GENEVA_LIBNAME} PUBLIC ${COURTIER_LIBNAME} ${HAP_LIBNAME})
-
-# geneva's pluggable monitors render through the dietrich plotting library.
-TARGET_LINK_LIBRARIES(${GENEVA_LIBNAME} PUBLIC ${DIETRICH_LIBNAME})
+GEM_ADD_LIBRARY(geneva SOURCES ${OPTIMIZATIONSOURCES})
 
 # consumerModules() finds this library's own path with Boost.DLL (boost::dll::this_line_location()):
 # Geneva's consumer modules lie next to it. Boost.DLL needs the dynamic loading
 # library (libdl) on platforms that provide it; it is otherwise header-only, so libdl is its only
 # link-time requirement here. (The module loader itself is common's.)
 TARGET_LINK_LIBRARIES(${GENEVA_LIBNAME} PRIVATE ${CMAKE_DL_LIBS})
-
-INSTALL ( TARGETS ${GENEVA_LIBNAME} EXPORT GenevaTargets DESTINATION ${INSTALL_PREFIX_LIBS} )
 
 ################################################################################
 # Geneva's consumers: one module per consumer, built for Geneva's item type GGenome exactly like a

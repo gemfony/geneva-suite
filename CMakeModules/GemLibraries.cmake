@@ -41,8 +41,9 @@
 # GEM_ADD_LIBRARY(<library> SOURCES <file>...)
 #
 #   Declares the shared library gemfony-<library> with its version, its include directory
-#   (libs/<library>/include), the libraries it builds on, its installation and its exported target
-#   Geneva::<library>. What only one library needs (Boost, CUDA, ...) its own CMakeLists.txt adds.
+#   (libs/<library>/include), the C++ standard, the libraries it builds on, its installation and its
+#   exported target Geneva::<library>. What only one library needs (Boost, CUDA, ...) its own
+#   CMakeLists.txt adds.
 #
 ################################################################################
 
@@ -91,6 +92,9 @@ FUNCTION(GEM_ADD_LIBRARY _lib)
 	SET(_target gemfony-${_lib})
 	ADD_LIBRARY(${_target} SHARED ${arg_SOURCES})
 	SET_TARGET_PROPERTIES(${_target} PROPERTIES VERSION ${GEM_VERSION} EXPORT_NAME ${_lib})
+	# The headers need the standard, so it travels with the target into a user's project, which
+	# CMAKE_CXX_STANDARD of this build does not reach
+	TARGET_COMPILE_FEATURES(${_target} PUBLIC cxx_std_${CMAKE_CXX_STANDARD})
 	TARGET_INCLUDE_DIRECTORIES(${_target} PUBLIC
 		$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/libs/${_lib}/include>
 		$<INSTALL_INTERFACE:${INSTALL_PREFIX_INCLUDES}>)
