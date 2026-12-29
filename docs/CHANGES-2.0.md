@@ -3006,6 +3006,24 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GAdaptorPropertyMonitor` "adaptor_properties", `GProcessingTimesMonitor` "processing_times",
   `GMetaOptimizationMonitor` "meta_optimization"; `setStreamName()` changes it. `GStandardMonitor` writes
   its summary through the logger, as before, and is registered only when a program registers it.
+- **The line of an iteration shows only values that can differ** (`GOptimizationAlgorithmBase::progressLine()`,
+  written to the console and by `GStandardMonitor`). It was always `12: (0.0763, 0.0763) // best past: (0.0654,
+  0.0654)`: the raw and the transformed fitness, of the iteration's best and of the best so far. Now each algorithm
+  chooses one form at the start of its run:
+
+  | Run | Line |
+  |---|---|
+  | the fitness is not transformed | `12: 0.0763 // best past: 0.0654` |
+  | it can be transformed: the policy `SIGMOID`, a post-processor that runs, a start individual or a resumed best whose two values differ | `12: (3.2, 0.91) // best past: (2.8, 0.88)` |
+  | no iteration is worse than the best so far: `ea` with `MU_PLUS_NU_SINGLE` or `MU_COMMA_NU_KEEP_BEST_SINGLE`, `errors` | `12: 0.0654`, or `12: (2.8, 0.88)` |
+
+  An algorithm of your own states the last by overriding `iterationCanBeWorse_()`; a debug build checks the
+  statement in every iteration. *Migration*: a script that reads the line must take a number as well as a pair, and
+  a line without `// best past:`, whose value is the best so far. It must also look only between "Starting an
+  optimization run" and "End of optimization reached": a program that lists its parameters as `0: 1.5` writes lines
+  of the shortest form. This extracts the raw best so far from every form: `sed -nE '/^Starting an optimization
+  run/,/^End of optimization reached/s/^[0-9]+: (.*best past: )?\(?([-+.0-9einf]+).*$/\2/p'`.
+  `record_best_fitness` (below) writes the raw bests to a CSV file, whose columns do not depend on the algorithm.
 - **A plot leaves out the points and markers that hold NaN or infinity**, with a warning: such a
   value made a ROOT macro or a Python script fail. The data exports (CSV, NPZ) keep every row.
 - **`record_best_fitness` in `GOptimizer.json`** (default `false`) registers a `GFitnessMonitor`

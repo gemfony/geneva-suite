@@ -333,6 +333,10 @@ private:
     [[nodiscard]] bool demandsUnchangedItems_() const override {
         return true;
     }
+    /** @brief Its one iteration is the best so far @return false */
+    [[nodiscard]] bool iterationCanBeWorse_() const override {
+        return false;
+    }
 
     /** @brief A new run forgets the estimate of the one before */
     void initRunState_() override;
