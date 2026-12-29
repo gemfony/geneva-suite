@@ -992,7 +992,7 @@ Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public r
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
-Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable DirectionRule direction_rule = DirectionRule::CONJUGATE_PR_PLUS
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable DirectionRule direction_rule = DirectionRule::LBFGS
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues()
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable bool central_differences = false
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public variable double finite_step = 0.001

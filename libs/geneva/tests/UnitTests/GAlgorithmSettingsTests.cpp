@@ -98,7 +98,7 @@ void changeOwn(OA::GAntColonyOptimizationSettings &s) {
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GConjugateGradientDescentSettings &s) {
-    s.direction_rule = OA::DirectionRule::LBFGS;
+    s.direction_rule = OA::DirectionRule::CONJUGATE_DY;
 }
 /** @copydoc changeOwn(OA::GEvolutionaryAlgorithmSettings &) */
 void changeOwn(OA::GErrorEstimationSettings &s) {

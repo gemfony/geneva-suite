@@ -348,6 +348,11 @@ void GConjugateGradientDescent::updateChildParameters() {
         if(this->afterFirstIteration() && not population().at(i)->is_due_for_processing()) {
             continue; // unmoved: its children are its evaluated difference quotients
         }
+        // The children keep their own scratch: the memory of the descent stays with the starting point.
+        // The source is a copy without it, so that it is not copied once per child, which would be
+        // quadratic in the number of parameters and take most of the time and memory of an iteration
+        auto const source = population().at(i)->clone();
+        source->scratch().clearScratch();
         auto parm_vec = population().at(i)->internalFpValues(ActivityMode::ADAPTED);
         auto const limits = internalFpLimits(*population().at(i), ActivityMode::ADAPTED);
 
@@ -357,7 +362,7 @@ void GConjugateGradientDescent::updateChildParameters() {
                 const std::size_t child_pos = probePosition_(i, j) + probe;
 
                 // Load the current "parent" into the "child"
-                population().at(child_pos)->load(*population().at(i));
+                fillSlotKeepingScratch_(population().at(child_pos), *source);
 
                 parm_vec[j] = std::clamp(
                     orig_parm_val + probeStep_(orig_parm_val, limits[j], probe),
@@ -674,16 +679,19 @@ GLineSearchOptions GConjugateGradientDescent::lineSearchOptions_(
 /******************************************************************************/
 /**
  * @brief Installs the conjugate-gradient / L-BFGS scratch blocks on a central slot's store where they
- * are missing. A new run has them from resetCGState(), but the scratch is cleared when a run ends,
- * so a run resumed from a checkpoint written after the end of a run arrives without them; such a
- * starting point restarts with steepest descent.
+ * are missing or have another size than the settings ask for. A new run has them from resetCGState(),
+ * but the scratch is cleared when a run ends, so a run resumed from a checkpoint written after the end
+ * of a run arrives without them, and one resumed with another lbfgs_memory has blocks for another number
+ * of pairs. Such a starting point restarts with steepest descent.
  *
  * @param cg_scratch The central slot's scratch store the blocks are installed on
  */
 void GConjugateGradientDescent::ensureGradientScratch_(Genome::GAuxiliaryStore &cg_scratch) const {
     if(not cg_scratch.hasAux(AUX_KEY_CGD_PREV_LENGTH) or
        (settings_.direction_rule == DirectionRule::LBFGS and
-        not cg_scratch.hasAux(AUX_KEY_CGD_LBFGS_COUNT))) {
+        (not cg_scratch.hasAux(AUX_KEY_CGD_LBFGS_COUNT) or
+         cg_scratch.metaRecords<double>(AUX_KEY_CGD_LBFGS_S).size() !=
+             settings_.lbfgs_memory * n_fp_parms_))) {
         installGradientScratch_(cg_scratch);
     }
 }

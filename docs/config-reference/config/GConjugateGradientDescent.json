@@ -195,18 +195,20 @@
         "comment": [
             "The size of the FIRST step of a descent: the largest change of a parameter",
             "in the first trial, in per mill of its value range. The line search tries",
-            "longer and shorter steps, and later steps start from the length of the step",
-            "before (L-BFGS: from length 1). It is used again after a step that failed"
+            "longer and shorter steps. Later steps start from the length L-BFGS expects,",
+            "with the other rules from the length of the step before. It is used again",
+            "after a step that failed"
         ],
         "default": 1E-1,
         "value": 1E-1
     },
     "direction_rule": {
         "comment": [
-            "The search-direction rule: CONJUGATE_PR_PLUS = Polak-Ribiere+ conjugate gradient",
-            "(the default), STEEPEST_DESCENT = plain steepest descent (the former \"gd\"),",
+            "The search-direction rule: LBFGS = L-BFGS, limited-memory quasi-Newton",
+            "(the default), CONJUGATE_PR_PLUS = Polak-Ribiere+ conjugate gradient,",
             "CONJUGATE_FR = Fletcher-Reeves, CONJUGATE_HS = Hestenes-Stiefel+,",
-            "CONJUGATE_DY = Dai-Yuan, LBFGS = L-BFGS (limited-memory quasi-Newton)"
+            "CONJUGATE_DY = Dai-Yuan, STEEPEST_DESCENT = plain steepest descent (the",
+            "former \"gd\")"
         ],
         "names": [
             "CONJUGATE_PR_PLUS",
@@ -216,8 +218,8 @@
             "CONJUGATE_DY",
             "LBFGS"
         ],
-        "default": "CONJUGATE_PR_PLUS",
-        "value": "CONJUGATE_PR_PLUS"
+        "default": "LBFGS",
+        "value": "LBFGS"
     },
     "lbfgs_memory": {
         "comment": [
