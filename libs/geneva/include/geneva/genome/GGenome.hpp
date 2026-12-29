@@ -36,6 +36,8 @@
 // Standard header files go here
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <concepts>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -122,6 +124,14 @@ namespace Gem::Geneva::Genome {
  * As courtier's work item, GGenome derives courtier's GTypedProcessableT (the result store and the
  * pre-/post-processors), not GProcessingContainerT: it supplies its own process(), which adds the
  * steps of an optimization (feasibility, the evaluation policy, multi-criterion fitness).
+ *
+ * The content of this work item is its genome: every function that writes a value channel or the
+ * layout calls beforeContentChange_() before it writes, and a new one does so as well. So a pre- or
+ * post-processor that changes the individual is refused under an algorithm that cannot work with
+ * changed points (GSubmissionPolicy::content_may_change); otherwise the change is recorded, and the
+ * changed individual returns to the server. A derived class that adds data members and lets a
+ * processor change them does the same; what no function can see is said at
+ * GProcessable::beforeContentChange_().
  */
 class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Courtier::GTypedProcessableT<GGenome, GIndividualProcessingResult>
@@ -135,6 +145,9 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
      * population element, which is exactly what the protected result/validity setters exist for.
      */
     friend struct Gem::Courtier::GWireProtocolT<GGenome>;
+    /** Hands out the storage of a channel for writing (beside the class, see there) */
+    template <typename par_type>
+    friend auto writableInternalValues(GGenome &ind);
     /** The evaluation marshaller copies the containers of its pack plan (copyParameterRangeTo_) */
     template <typename>
     friend class Gem::Geneva::GGenomeMarshallerT;
@@ -174,7 +187,7 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
             self.vetoMembersForCompare_(),
             std::make_tuple(
                 Gem::Common::makeMember("assigned_iteration_", self.assigned_iteration_),
-                Gem::Common::makeMember("validity_level_", self.validity_level_),
+                Gem::Common::makeMember("invalidity_", self.invalidity_),
                 Gem::Common::makeUncomparedMember("policy_", self.policy_),
                 Gem::Courtier::makeWireOmittedPtrMember("scratch_", self.scratch_),
                 Gem::Common::makeMember("dv_", self.dv_),
@@ -267,17 +280,14 @@ class GGenome // NOLINT(cppcoreguidelines-special-member-functions)
 
         // A layout this endpoint does not hold cannot be loaded: the load fails, and a client returns
         // the item as failed (the server then sends it every blob in full again).
-        std::string blob;
-        const bool have =
-            (ctx != nullptr) && (ctx->registry != nullptr) && ctx->registry->get(wid, blob);
-        if(not have || blob.empty()) {
-            throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer()
-                << "An id-only layout reference could not be resolved: the layout is not held here."
-                << '\n'
-            );
-        }
-        this->setLayout(layoutFromWireBlob(blob));
+        auto held = (ctx != nullptr && ctx->registry != nullptr)
+                      ? Detail::heldWireLayout(wid, *ctx->registry)
+                      : nullptr;
+        Gem::Common::checkThat(
+            held != nullptr,
+            "An id-only layout reference could not be resolved: the layout is not held here."
+        );
+        this->setLayout(std::move(held));
     }
 
     /**
@@ -307,7 +317,7 @@ public:
     ~GGenome() override = default;
 
     /**
-     * @brief Un-hide the inherited public load(shared_ptr/unique_ptr/ref) overloads, which the
+     * @brief Un-hide the inherited public load(const T &), which the
      * split-member load(archive_type&, unsigned) below would otherwise hide by name.
      */
     using Gem::Common::GCommonInterfaceT<GGenome>::load;
@@ -324,33 +334,24 @@ public:
     }
 
     /***************************************************************************/
-    // Access to the raw INTERNAL (normalized) value arrays (the OA-owned adaption kernels write here).
-    // One accessor per channel: the explicit object parameter lets constness flow from the caller --
-    // a mutable genome yields std::span<T>, a const genome std::span<const T> (span CTAD over the vector).
+    // Read access to the raw INTERNAL (normalized) value arrays, one accessor per channel. Who writes
+    // them in place (the OA-owned adaption kernels) asks writableInternalValues(), beside the class.
 
-    /** @brief @return A span over the raw internal double channel (const iff *this is const) */
-    template <typename self_type>
-    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
-    auto internalDoubleValues(this self_type &&self) noexcept {
-        return std::span{self.dv_};
+    /** @brief @return A read-only span over the raw internal double channel */
+    [[nodiscard]] std::span<const double> internalDoubleValues() const noexcept {
+        return dv_;
     }
-    /** @brief @return A span over the raw internal float channel (const iff *this is const) */
-    template <typename self_type>
-    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
-    auto internalFloatValues(this self_type &&self) noexcept {
-        return std::span{self.fv_};
+    /** @brief @return A read-only span over the raw internal float channel */
+    [[nodiscard]] std::span<const float> internalFloatValues() const noexcept {
+        return fv_;
     }
-    /** @brief @return A span over the raw internal int32 channel (const iff *this is const) */
-    template <typename self_type>
-    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
-    auto internalInt32Values(this self_type &&self) noexcept {
-        return std::span{self.iv_};
+    /** @brief @return A read-only span over the raw internal int32 channel */
+    [[nodiscard]] std::span<const std::int32_t> internalInt32Values() const noexcept {
+        return iv_;
     }
-    /** @brief @return A span over the raw internal bool channel, bytes 1/0 (const iff *this is const) */
-    template <typename self_type>
-    // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
-    auto internalBoolValues(this self_type &&self) noexcept {
-        return std::span{self.bv_};
+    /** @brief @return A read-only span over the raw internal bool channel, bytes 1/0 */
+    [[nodiscard]] std::span<const std::uint8_t> internalBoolValues() const noexcept {
+        return bv_;
     }
 
     /***************************************************************************/
@@ -390,6 +391,7 @@ public:
 
     /** @brief Adaption-time write-fold (§2.2): folds every bounded value back into range (FP + int32). */
     void foldConstrainedValuesInPlace() {
+        this->beforeContentChange_("foldConstrainedValuesInPlace()");
         foldChannelInPlace<double>(layout_->d, dv_);
         foldChannelInPlace<float>(layout_->f, fv_);
         foldChannelInPlace<std::int32_t>(layout_->i, iv_);
@@ -408,15 +410,19 @@ public:
      * A channel in which the two genomes hold a different number of values is not crossed: the copy
      * keeps its own values there, without a message.
      */
-    [[nodiscard]] std::shared_ptr<GGenome> crossOverWith(GGenome const &cp_base) const;
+    [[nodiscard]] std::unique_ptr<GGenome> crossOverWith(GGenome const &cp_base) const;
 
     /**
      * @brief Cross-over in place: this genome takes the tail of each value channel of another (the one
-     * point at which cross-over is customized; crossOverWith() uses it too).
+     * point at which cross-over is customized; crossOverWith() uses it too). An override calls
+     * beforeContentChange_() before it writes.
      */
     virtual void crossOverInPlace(GGenome const &other);
 
-    /** @brief Retrieves parameters relevant for the evaluation from another GGenome. */
+    /**
+     * @brief Takes over the parameters and the raw fitness of another GGenome, all or nothing. An
+     * override calls beforeContentChange_() of this genome and of @p cp before it writes.
+     */
     virtual void cannibalize(GGenome &cp);
 
     /**
@@ -429,6 +435,7 @@ public:
      * @param src The returned genome supplying the parameter values + layout
      */
     void absorbGenomeFrom(const GGenome &src) {
+        this->beforeContentChange_("absorbGenomeFrom()");
         dv_ = src.dv_;
         fv_ = src.fv_;
         iv_ = src.iv_;
@@ -458,7 +465,10 @@ protected:
     // serialize() is NOT generated -- save()/load() above keep the bespoke send-once layout wire
     // protocol.
 
-    /** @brief Random initialization of the genome's parameter values. */
+    /**
+     * @brief Random initialization of the genome's parameter values. Called by randomInit(), which has
+     * called beforeContentChange_(); another caller does so itself.
+     */
     virtual bool randomInit_(ActivityMode am);
 
 private:
@@ -499,7 +509,7 @@ private:
         std::conditional_t<std::is_same_v<T, bool>, std::vector<bool> const &, std::span<const T>>;
 
     /**
-     * @brief Installs a new shared layout
+     * @brief Installs a new shared layout (its callers have called beforeContentChange_())
      * @param layout The new shared, immutable layout
      */
     void setLayout(std::shared_ptr<const GGenomeLayout> layout) {
@@ -568,28 +578,26 @@ private:
     }
 
     /**
-     * @brief The per-element EXTERNAL->INTERNAL map for a floating-point external write (§2.2).
-     * @tparam T The floating-point channel's value type (double / float)
+     * @brief Refuses an external value outside the bounds of its parameter; a parameter without bounds,
+     * or with a range of one value, takes any. An integer's bounds are both included.
+     * @tparam T The channel's value type (double, float or std::int32_t)
      * @param ch The channel layout. @param x The external value. @param k The index
-     * @param allow_upper_bound Whether a value exactly on the (inclusive) upper bound is accepted
-     * @return The normalized internal coordinate to store
+     * @param allow_upper_bound Whether a floating-point value exactly on the upper bound is accepted
      */
     template <typename T>
-    static T externalToInternalChecked(
+    static void requireInBounds_(
         ChannelLayout<T> const &ch,
         T x,
         std::size_t k,
         bool allow_upper_bound = false
     ) {
-        static_assert(std::is_floating_point_v<T>, "FP-only external write");
-        const T scale = ngScale<T>(ch, k);
-        const T anchor = ngAnchor<T>(ch, k);
-        if(ch.fold[k]) {
-            if(scale <= T(0)) {
-                return T(0);
+        if constexpr(std::is_floating_point_v<T>) {
+            if(not ch.fold[k] || ngScale<T>(ch, k) <= T(0)) {
+                return;
             }
             const bool below = x < ch.lower[k];
-            const bool above = allow_upper_bound ? (x > ch.upper[k]) : not(x < ch.upper[k]);
+            // Written so that NaN is outside
+            const bool above = allow_upper_bound ? not(x <= ch.upper[k]) : not(x < ch.upper[k]);
             if(below || above) {
                 throw Gem::Common::GException(
                     Gem::Common::GErrorStreamer()
@@ -599,9 +607,58 @@ private:
                     << k << '\n'
                 );
             }
+        }
+        else {
+            Gem::Common::checkThat(
+                not ch.fold[k] || (x >= ch.lower[k] && x <= ch.upper[k]),
+                "External value ",
+                x,
+                " is outside the range [",
+                ch.lower[k],
+                ", ",
+                ch.upper[k],
+                "] of bounded parameter ",
+                k
+            );
+        }
+    }
+
+    /**
+     * @brief The per-element EXTERNAL->INTERNAL map for a floating-point external write (§2.2), of a
+     * value that was checked (requireInBounds_()).
+     * @tparam T The floating-point channel's value type (double / float)
+     * @param ch The channel layout. @param x The external value. @param k The index
+     * @return The normalized internal coordinate to store
+     */
+    template <std::floating_point T>
+    static T externalToInternal(ChannelLayout<T> const &ch, T x, std::size_t k) {
+        const T scale = ngScale<T>(ch, k);
+        const T anchor = ngAnchor<T>(ch, k);
+        if(ch.fold[k]) {
+            if(scale <= T(0)) {
+                return T(0);
+            }
             return ngClampHalfOpen<T>(ngExternalToInternal<T>(x, scale, anchor), T(-0.5), T(0.5));
         }
         return ngExternalToInternal<T>(x, scale, anchor);
+    }
+
+    /**
+     * @brief The check of an external value and its map into the internal coordinate, for a single write.
+     * @tparam T The floating-point channel's value type (double / float)
+     * @param ch The channel layout. @param x The external value. @param k The index
+     * @param allow_upper_bound Whether a value exactly on the (inclusive) upper bound is accepted
+     * @return The normalized internal coordinate to store
+     */
+    template <std::floating_point T>
+    static T externalToInternalChecked(
+        ChannelLayout<T> const &ch,
+        T x,
+        std::size_t k,
+        bool allow_upper_bound = false
+    ) {
+        requireInBounds_<T>(ch, x, k, allow_upper_bound);
+        return externalToInternal<T>(ch, x, k);
     }
 
     /***************************************************************************/
@@ -678,7 +735,55 @@ private:
     }
 
     /**
-     * @brief Writes a vector of EXTERNAL values back into the active slots of a channel (§2.2).
+     * @brief Refuses external values of a user that are not finite, NaN or an infinity, for a parameter
+     * without bounds; one with bounds refuses them as outside its range. The whole vector is tested
+     * first, in a loop without a branch, so that the write itself has no test per value.
+     * @tparam T The channel's value type @param in The values, one per selected slot
+     * @param ch The channel layout @param am The activity mode
+     * @throws GException naming the first such parameter
+     */
+    template <std::floating_point T>
+    static void requireFinite_(std::span<T const> in, ChannelLayout<T> const &ch, ActivityMode am) {
+        bool finite = true;
+        for(T const x : in) {
+            finite &= std::abs(x) <= std::numeric_limits<T>::max();
+        }
+        if(finite) {
+            return;
+        }
+        forSelected(ch.size(), ch.active, am, [&](std::size_t k, std::size_t pos) {
+            Gem::Common::checkThat(
+                ch.fold[k] != 0 || std::isfinite(in[pos]),
+                "External value ",
+                in[pos],
+                " of parameter ",
+                k,
+                " is not a finite number"
+            );
+        });
+    }
+
+    /**
+     * @brief Refuses a vector of EXTERNAL values of which one may not be written, before any is: a write is
+     * all or nothing.
+     * @tparam T The channel's value type. @param in The values, one per selected slot
+     * @param ch The channel layout. @param am The activity mode
+     * @throws GException naming the first such parameter
+     */
+    template <typename T>
+    static void
+    requireWritable_(std::span<T const> in, ChannelLayout<T> const &ch, ActivityMode am) {
+        if constexpr(std::is_floating_point_v<T>) {
+            requireFinite_<T>(in, ch, am);
+        }
+        forSelected(ch.size(), ch.active, am, [&](std::size_t k, std::size_t pos) {
+            requireInBounds_<T>(ch, in[pos], k);
+        });
+    }
+
+    /**
+     * @brief Writes a vector of EXTERNAL values, checked by requireWritable_(), back into the active slots
+     * of a channel (§2.2).
      * @tparam T The channel's value type. @param in The incoming external values, one per selected slot
      * @param ch The channel layout. @param store The storage to update. @param am The activity mode
      */
@@ -692,7 +797,7 @@ private:
         // The length of in was checked once for the whole channel by the caller (setParameterValues())
         forSelected(store.size(), ch.active, am, [&](std::size_t k, std::size_t pos) {
             if constexpr(std::is_floating_point_v<T>) {
-                store[k] = externalToInternalChecked<T>(ch, in[pos], k);
+                store[k] = externalToInternal<T>(ch, in[pos], k);
             }
             else {
                 store[k] = in[pos];
@@ -720,6 +825,8 @@ private:
 
     /**
      * @brief Writes a vector of raw INTERNAL values back into the active slots of an FP channel (§2.2).
+     * An algorithm writes here in every iteration, so NaN or an infinity is not looked for: a bounded
+     * parameter's fold refuses it, and one without bounds gets there only when the objective falls for ever.
      * @tparam T The FP channel's value type. @param in The incoming internal values
      * @param ch The channel layout. @param store The storage to update. @param am The activity mode
      */
@@ -787,6 +894,11 @@ private:
 
     /***************************************************************************/
     // Random-init channel helpers (the per-channel ADAPTION kernels are OA-owned).
+
+    /** @brief Warns, once per layout, about a start value that the genome holds too coarsely */
+    template <typename T>
+    void
+    warnAboutLostStartValues_(std::vector<T> const &external, std::vector<T> const &internal) const;
 
     /** @brief Randomly initialises a floating-point channel's active parameters. */
     template <typename T>
@@ -903,35 +1015,6 @@ private:
     /** @brief The shared, immutable structural descriptor (bounds, grouping, labels, containers) */
     std::shared_ptr<const GGenomeLayout> layout_ = std::make_shared<const GGenomeLayout>();
 
-    /**
-     * transient: the parameter values and the layout as process() found them, kept only while a
-     * pre- or post-processor may run (only these may change them); not copied, compared or
-     * serialized
-     */
-    struct ProcessingStart {
-        std::vector<double> dv;
-        std::vector<float> fv;
-        std::vector<std::int32_t> iv;
-        std::vector<std::uint8_t> bv;
-        std::shared_ptr<const GGenomeLayout> layout;
-    };
-    std::optional<ProcessingStart> processing_start_;
-
-    /**
-     * @brief Keeps the parameter values and the layout as the processing finds them, if a pre- or
-     * post-processor may run; otherwise forgets what an earlier processing kept.
-     */
-    void recordProcessingStart_();
-
-    /**
-     * @brief Whether the last processing by process() changed this individual: a parameter value
-     * or the layout (a layout with another content id). Always false if no pre- or post-processor
-     * was permitted to run, as nothing else may change it.
-     *
-     * @return true if the individual differs from what that processing found
-     */
-    [[nodiscard]] bool changedInProcessing_() const;
-
     /***************************************************************************/
     // ---- Processing, evaluation results, fitness and problem policy ----
 
@@ -1016,16 +1099,35 @@ public:
     /***************************************************************************/
     // Policy-derived accessors (forwarded to the shared GProblemPolicy).
 
-    /** @brief Installs the shared problem policy (the 1:N feasibility/ranking rules). */
+    /**
+     * @brief Installs a problem policy (the 1:N feasibility/ranking rules); before a run only, as a
+     * change of settings(). To share the rules of another individual: sharePolicyOf()
+     */
     void setPolicy(std::shared_ptr<GProblemPolicy> policy);
-    /** @brief @return The one problem policy every candidate of the problem shares */
-    [[nodiscard]] std::shared_ptr<GProblemPolicy> policy() const {
+    /**
+     * @brief Makes this individual share the problem policy of another one, as a clone does: a change
+     * made through one of the two (settings(), addConstraint()) reaches the other. Before a run only
+     * @param other The individual whose rules this one follows from now on
+     */
+    void sharePolicyOf(const GGenome &other) {
+        policy_ = other.policy_;
+    }
+    /**
+     * @brief The problem policy this individual shares with its clones, to look at; the rules are
+     * changed through an individual, with settings(), addConstraint() and clearConstraints()
+     * @return The policy
+     */
+    [[nodiscard]] std::shared_ptr<const GProblemPolicy> policy() const {
         return policy_;
     }
 
     /**
      * @brief The settings of this candidate (GGenomeSettings, which says where they live); a change
-     * through this reference is checked when a run starts, or at once by checkSettings()
+     * through this reference is checked when a run starts, or at once by checkSettings().
+     *
+     * Change them before a run only: the individual shares them with its clones, and during a run
+     * other threads read them while they evaluate a clone, without a lock. This concerns a pre- or
+     * post-processor above all, which gets an individual it may change.
      * @return The settings
      */
     [[nodiscard]] GGenomeSettings &settings() {
@@ -1039,28 +1141,35 @@ public:
     void checkSettings() const {
         policy_->settings().check();
     }
-    /** @brief @return The worst-case evaluation value for the current direction */
+    /**
+     * @brief The worst value for the current direction. evaluate() returns it for each result where the
+     * objective has no value.
+     * @return The largest double when minimizing, the lowest when maximizing
+     */
     [[nodiscard]] virtual double worstCase() const {
         return policy_->worstCase();
     }
-    /** @brief @return The best-case evaluation value for the current direction */
+    /**
+     * @brief The best value for the current direction; as a result of evaluate() it is an evaluation error
+     * @return The lowest double when minimizing, the largest when maximizing
+     */
     [[nodiscard]] virtual double bestCase() const {
         return policy_->bestCase();
     }
 
     /**
-     * @brief @return The validity level stored by the last evaluation (<= 1 means feasible), as
+     * @brief @return The invalidity stored by the last evaluation (<= 1 means feasible), as
      * checkConstraints() computed it then
      */
-    [[nodiscard]] double validityLevel() const {
-        return validity_level_;
+    [[nodiscard]] double invalidity() const {
+        return invalidity_;
     }
     /**
-     * @brief @return Whether the validity level stored by the last evaluation is feasible (<= 1);
+     * @brief @return Whether the invalidity stored by the last evaluation is feasible (<= 1);
      * for a candidate whose values changed since, checkConstraints() says it anew
      */
     [[nodiscard]] bool isFeasible() const {
-        return validity_level_ <= 1.;
+        return invalidity_ <= 1.;
     }
     /**
      * @brief @return Whether this candidate is processed and feasible: evaluated without error, not
@@ -1092,10 +1201,10 @@ public:
     }
 
     /**
-     * @brief Computes the validity level of the current parameter values from the constraints of the
+     * @brief Computes the invalidity of the current parameter values from the constraints of the
      * shared policy, combined by its settings, without storing it (the evaluation stores it, see
-     * validityLevel()). The adaption retry loop of the algorithms uses it.
-     * @return The validity level: 0 without constraints, <= 1 when every constraint holds
+     * invalidity()). The adaption retry loop of the algorithms uses it.
+     * @return The invalidity: 0 without constraints, <= 1 when every constraint holds
      */
     [[nodiscard]] double checkConstraints() const {
         return policy_->checkConstraints(*this);
@@ -1104,14 +1213,18 @@ public:
     /**
      * @brief Adds a constraint to the problem policy this individual shares with its population (the
      * 1:N feasibility rule); the constraint is cloned. Several constraints are combined by the setting
-     * constraint_combiner_policy (settings()).
+     * constraint_combiner_policy (settings()). Before a run only, as for a change of settings(): the
+     * clones that other threads evaluate meanwhile check the same constraints.
      * @param constraint The constraint to add (copied)
      */
     void addConstraint(const GConstraint &constraint) {
         policy_->addConstraint(constraint);
     }
 
-    /** @brief Removes every constraint of the problem policy this individual shares with its population */
+    /**
+     * @brief Removes every constraint of the problem policy this individual shares with its
+     * population; before a run only, as addConstraint()
+     */
     void clearConstraints() {
         policy_->clearConstraints();
     }
@@ -1197,11 +1310,11 @@ public:
     }
 
     /**
-     * @brief Sets the personality of this entity.
+     * @brief Sets the personality of this entity, which owns it.
      * @param gpt The personality-traits object to install (must be non-null)
      * @throw GException if gpt is empty
      */
-    void setPersonality(std::shared_ptr<GPersonalityTraits> gpt) {
+    void setPersonality(std::unique_ptr<GPersonalityTraits> gpt) {
         if(not gpt) {
             throw Gem::Common::GException(
                 Gem::Common::GErrorStreamer() << "Empty personality pointer passed" << '\n'
@@ -1366,7 +1479,8 @@ public:
      * returns
      * @param am The activity mode controlling which parameters are written
      * @throws GException if the number of values is not the number of parameters am selects, or a
-     *         value lies outside the bounds of its parameter
+     *         value lies outside the bounds of its parameter or is not finite; the individual then
+     *         keeps all its values and its result
      */
     template <typename par_type>
     void
@@ -1378,6 +1492,10 @@ public:
             " / ",
             values.size()
         );
+        if constexpr(not std::is_same_v<par_type, bool>) {
+            requireWritable_<par_type>(values, channelLayout<par_type>(), am);
+        }
+        this->beforeContentChange_("setParameterValues()");
         if constexpr(std::is_same_v<par_type, bool>) {
             assignBool(values, am);
         }
@@ -1451,19 +1569,34 @@ public:
             " / ",
             values.size()
         );
-
+        // The double values are the head of values, whose length was checked above; both channels are
+        // checked before either is written
+        std::vector<float> float_vec;
         if(n_double > 0) {
-            // The double values are the head of values, whose length was checked above: written in place
-            assignImpl<double>(values.first(n_double), layout_->d, dv_, am);
-            this->mark_as_due_for_processing();
+            requireWritable_<double>(values.first(n_double), layout_->d, am);
         }
         if(n_float > 0) {
-            std::vector<float> float_vec;
             float_vec.append_range(
                 values | std::views::drop(n_double)
             ); // each double narrowed to float
-            this->setParameterValues<float>(float_vec, am);
+            // A double just below an upper bound becomes the bound as a float, which the half-open
+            // range excludes: the float below it takes its place
+            const ChannelLayout<float> &ch = layout_->f;
+            forSelected(ch.size(), ch.active, am, [&](std::size_t k, std::size_t pos) {
+                if(ch.fold[k] && ch.lower[k] < ch.upper[k] && not(float_vec[pos] < ch.upper[k]) &&
+                   values[n_double + pos] < static_cast<double>(ch.upper[k])) {
+                    float_vec[pos] = std::nextafter(ch.upper[k], ch.lower[k]);
+                }
+            });
+            requireWritable_<float>(float_vec, ch, am);
         }
+        if(values.empty()) {
+            return;
+        }
+        this->beforeContentChange_("setFpParameterValues()");
+        assignImpl<double>(values.first(n_double), layout_->d, dv_, am);
+        assignImpl<float>(float_vec, layout_->f, fv_, am);
+        this->mark_as_due_for_processing();
     }
 
     /**
@@ -1513,6 +1646,10 @@ public:
             " / ",
             values.size()
         );
+        this->beforeContentChange_("setInternalFpValues()");
+        // As with the external write, modifying the parameters marks the item for reprocessing. Before
+        // the write: the fold refuses NaN, and what was written up to there has no result
+        this->mark_as_due_for_processing();
 
         if(n_double > 0) {
             assignInternalImpl<double>(values.first(n_double), layout_->d, dv_, am);
@@ -1524,8 +1661,6 @@ public:
             ); // each double narrowed to float
             assignInternalImpl<float>(float_vec, layout_->f, fv_, am);
         }
-        // As with the external write, modifying the parameters marks the item for reprocessing.
-        this->mark_as_due_for_processing();
     }
 
     /***************************************************************************/
@@ -1555,12 +1690,12 @@ protected:
     void setFitness_(std::vector<double> const &f_cnt);
 
     /**
-     * @brief Records the feasibility (validity) level -- normally filled by checkConstraints() during
+     * @brief Records the invalidity -- normally filled by checkConstraints() during
      * evaluation; exposed here so a return reconciliation can carry the worker-computed value.
-     * @param validity_level The validity level (<= 1 == feasible)
+     * @param invalidity The invalidity (<= 1 == feasible)
      */
-    void setValidityLevel(double validity_level) {
-        validity_level_ = validity_level;
+    void setInvalidity(double invalidity) {
+        invalidity_ = invalidity;
     }
 
     /***************************************************************************/
@@ -1593,11 +1728,19 @@ protected:
      * @c const: the evaluation reads the individual and cannot change it, so the parameters that
      * produced a result are the parameters it is stored with. Only the pre- and post-processor
      * change an individual during its processing. A cache or bookkeeping that is no part of the
-     * individual's identity may be declared @c mutable and written here. The single evaluation
+     * individual's identity may be declared @c mutable and written here. What an individual holds by
+     * @c std::shared_ptr it shares with its clones, which are evaluated at the same time in other
+     * threads: such an object is only read here, or guards itself. An evaluation that runs an
+     * algorithm of its own creates that algorithm here, in each call. The single evaluation
      * call site dispatches here for a locally-evaluated individual; process(evaluation) calls the
      * supplied evaluation there instead, which likewise receives the individual read-only.
      * Implemented by every concrete individual (the value-bearing genome layer's problem
      * definition).
+     *
+     * Where the objective has no value, the hook returns worstCase() for each result. An exception, NaN,
+     * and the best value possible (when minimizing -infinity and the lowest double, when maximizing
+     * +infinity and the largest double), which no other candidate could ever replace, are evaluation
+     * errors: the individual gets no result.
      * @return The raw result vector
      */
     [[nodiscard]] virtual std::vector<double> evaluate() const = 0;
@@ -1654,7 +1797,7 @@ private:
      * @brief In-place full deep copy (see Gem::Courtier::GProcessable::loadContentFrom): replaces this
      * item's whole content (genome + results + scratch + lifecycle) with a copy of @p src without
      * relocating the object, so a concurrent snapshot of population addresses stays valid. Used by the
-     * clone-on-partial-return refill to substitute a viable sibling into a failed slot.
+     * repair of a failed slot, which copies an evaluated individual into it.
      */
     bool loadContentFrom_(const Gem::Courtier::GProcessable &src) override;
 
@@ -1714,6 +1857,17 @@ private:
      */
     void applyInvalidityPolicy_();
 
+    /** @brief What setFitness_() assigns, found before anything is assigned */
+    struct PreparedFitness {
+        double invalidity = 0.; ///< The invalidity of the values
+        /// The results of the raw values; empty for an infeasible candidate under a policy for it
+        std::vector<GIndividualProcessingResult> results;
+    };
+    /** @brief The invalidity and the results of raw values, changing nothing */
+    [[nodiscard]] PreparedFitness prepareFitness_(std::vector<double> const &f_cnt) const;
+    /** @brief Assigns what prepareFitness_() found */
+    void commitFitness_(PreparedFitness const &prepared);
+
     /** @brief Sets every raw and transformed fitness to the same value. @param val The value */
     void setAllFitnessTo(double val) {
         this->setAllFitnessTo(val, val);
@@ -1731,7 +1885,7 @@ private:
     std::shared_ptr<GProblemPolicy> policy_ = std::make_shared<GProblemPolicy>();
 
     std::uint32_t assigned_iteration_ = 0; ///< The parent algorithm's optimization-cycle iteration
-    double validity_level_ = 0.;           ///< How valid the current solution is (<= 1 == feasible)
+    double invalidity_ = 0.;               ///< How invalid the current solution is (<= 1: feasible)
 
     /**
      * @brief The OA-owned scratch (personality object + per-group adaption POD blocks). Always allocated
@@ -1740,6 +1894,44 @@ private:
      */
     std::unique_ptr<GAuxiliaryStore> scratch_ = std::make_unique<GAuxiliaryStore>();
 };
+
+/******************************************************************************/
+/**
+ * @brief The storage of the channel of type par_type, to be written in place (the adaption kernels
+ * of the algorithms do): the raw internal values, for bool the bytes 1/0. The caller keeps bounded
+ * values in range (GGenome::foldConstrainedValuesInPlace()) and marks the individual due for
+ * processing. In the individual's processing the call is refused or recorded as a change
+ * (GProcessable::beforeContentChange_()); a span fetched before the processing and kept is not
+ * covered, so it is asked for where it is written. A function beside the class rather than a member,
+ * so that it is not offered on this-> in a user's individual.
+ * @tparam par_type The parameter value type (double, float, std::int32_t or bool)
+ * @param ind The individual
+ * @return A span over the channel, valid until the genome gets other values or another layout
+ */
+template <typename par_type>
+[[nodiscard]] auto writableInternalValues(GGenome &ind) {
+    ind.beforeContentChange_("writableInternalValues()");
+    if constexpr(std::is_same_v<par_type, bool>) {
+        return std::span{ind.bv_};
+    }
+    else {
+        return std::span{ind.template channelStore<par_type>()};
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Brings an individual into the form in which it leaves an optimization algorithm:
+ * without the algorithm's scratch (personality, data blocks) and without the veto by which the
+ * algorithm kept its post-processor from running. Parameters, results and processing status
+ * stay. A function beside the class rather than a member, so that it is not offered on this->
+ * in a user's individual.
+ * @param ind The individual
+ */
+inline void prepareForHandOver(GGenome &ind) {
+    ind.resetPersonality();
+    ind.vetoPostProcessing(false);
+}
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////

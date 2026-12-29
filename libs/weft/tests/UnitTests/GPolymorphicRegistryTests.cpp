@@ -60,6 +60,7 @@ using Gem::Weft::GPolymorphicRegistryT;
 using Gem::Weft::GWeftException; // the registry throws Weft's own dependency-free exception type
 using Gem::Weft::registerArchivable;
 using Gem::Weft::Testing::allocationControl;
+using Gem::Weft::Testing::setAllocationCounting;
 
 // ---------------------------------------------------------------------------
 // Toy hierarchies.
@@ -464,18 +465,18 @@ ShapeAllocations allocationsForShapes(std::size_t n) {
 
     oarchive_type oa;
     std::size_t before = allocationControl().counted;
-    allocationControl().counting = true;
+    setAllocationCounting(true);
     oa & written;
-    allocationControl().counting = false;
+    setAllocationCounting(false);
     made.save = allocationControl().counted - before;
 
     const std::string text = oa.str();
     iarchive_type ia(text);
     shapes_t read;
     before = allocationControl().counted;
-    allocationControl().counting = true;
+    setAllocationCounting(true);
     ia & read;
-    allocationControl().counting = false;
+    setAllocationCounting(false);
     made.load = allocationControl().counted - before;
 
     REQUIRE(sameShapes(read, written));

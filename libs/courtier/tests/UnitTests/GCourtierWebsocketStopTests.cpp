@@ -43,6 +43,7 @@
 #include <span>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #include <boost/asio.hpp>
@@ -82,7 +83,7 @@ serverConfig(std::size_t n_threads, std::chrono::seconds ping = std::chrono::sec
         .ip = "127.0.0.1",
         .port = 0,
         .serialization_mode = BIN,
-        .n_threads = n_threads,
+        .n_server_threads = n_threads,
         .ping_interval = {ping},
     };
 }
@@ -159,17 +160,13 @@ private:
 
 /**
  * @brief Submits @p items to @p consumer; the batch may end with the run (its slots are then
- * filled with clones of a template) @return The batch, running
+ * outstanding) @return The batch, running
  */
 std::future<void>
 submit(consumer_type &consumer, std::vector<std::unique_ptr<GFaultyContainer>> &items) {
     return std::async(std::launch::async, [&consumer, &items] {
-        auto policy = Gem::Courtier::GSubmissionPolicy::clone_on_partial_return();
-        policy.fatal_on_none_returned = false;
-        auto clone_template = std::make_unique<GFaultyContainer>(99);
-        clone_template->markAsProcessedWith({true});
-        consumer
-            .processBatch(std::span(items.data(), items.size()), policy, std::move(clone_template));
+        const auto policy = Gem::Courtier::waitForAll();
+        consumer.processBatch(std::span(items.data(), items.size()), policy);
     });
 }
 
@@ -288,10 +285,7 @@ public:
                 Gem::Courtier::GWirePeerId id
             ) mutable {
                 entered->store(true);
-                const auto give_up_at = std::chrono::steady_clock::now() + PATIENCE;
-                while(not stopping->load() && std::chrono::steady_clock::now() < give_up_at) {
-                    std::this_thread::sleep_for(1ms);
-                }
+                std::ignore = eventually([&stopping] { return stopping->load(); }, PATIENCE);
                 std::this_thread::sleep_for(200ms);
                 on_peer(std::move(peer), id);
             }

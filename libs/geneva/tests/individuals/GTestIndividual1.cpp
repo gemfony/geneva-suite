@@ -78,8 +78,8 @@ GTestIndividual1::GTestIndividual1() {
  * the steps would fall back to a one-ULP nudge, and 100 such nudges can round away in the
  * sum-of-squares fitness.
  *
- * @return A shared pointer to a freshly built adaption config whose double group carries the Gauss adaptor
- *         settings (sigma 0.025, sigma_sigma 0.1, min_sigma 1e-3, max_sigma 1.0, ad_prob 1.0)
+ * @return A freshly built adaption config whose double group carries the Gauss adaptor settings
+ *         (sigma 0.025, sigma_sigma 0.1, min_sigma 1e-3, max_sigma 1.0, ad_prob 1.0)
  */
 OptimizationAlgorithms::GAdaptionConfig GTestIndividual1::testAdaptionConfig() const {
     namespace OA = Gem::Geneva::OptimizationAlgorithms;

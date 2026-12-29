@@ -51,6 +51,7 @@
 // Geneva headers go here
 #include "common/GArchiveNamed.hpp" // archiveNamed / archiveNamedBase (named member / base emitters)
 #include "courtier/GProcessingContainerT.hpp"
+#include "courtier/GSubmissionPolicy.hpp"
 
 namespace Gem::Courtier {
 
@@ -87,7 +88,7 @@ public:
     /** @brief The move constructor */
     GSimpleContainer(GSimpleContainer &&) noexcept = default;
     /** @brief The move assignment operator */
-    GSimpleContainer &operator=(GSimpleContainer &&) noexcept = default;
+    GSimpleContainer &operator=(GSimpleContainer &&) = default;
     /** @brief The destructor */
     ~GSimpleContainer() override = default;
 
@@ -147,7 +148,7 @@ public:
     GRandomNumberContainer &operator=(GRandomNumberContainer const &) = default;
 
     GRandomNumberContainer(GRandomNumberContainer &&) noexcept = default;
-    GRandomNumberContainer &operator=(GRandomNumberContainer &&) noexcept = default;
+    GRandomNumberContainer &operator=(GRandomNumberContainer &&) = default;
 
     /******************************************************************************************/
 
@@ -236,7 +237,7 @@ public:
     GFaultyContainer(const GFaultyContainer &) = default;
     GFaultyContainer &operator=(const GFaultyContainer &) = default;
     GFaultyContainer(GFaultyContainer &&) noexcept = default;
-    GFaultyContainer &operator=(GFaultyContainer &&) noexcept = default;
+    GFaultyContainer &operator=(GFaultyContainer &&) = default;
     ~GFaultyContainer() override = default;
 
     /**
@@ -300,5 +301,19 @@ std::vector<std::unique_ptr<GFaultyContainer>> makeBatch(
 std::size_t countProcessed(const std::vector<std::unique_ptr<GFaultyContainer>> &items);
 
 /**********************************************************************************************/
+
+/******************************************************************************/
+/**
+ * @brief The policy of the tests of other things than the time limits: a batch waits for all its
+ * items and no copy goes out. Evaluations in a test take microseconds, so the limits derived from
+ * them are as short, and the copies and early closes they would trigger on a loaded host are not
+ * what such a test is about.
+ * @return The all-values preset without copies
+ */
+inline GSubmissionPolicy waitForAll() {
+    GSubmissionPolicy policy = GSubmissionPolicy::allValues();
+    policy.max_copies = 0;
+    return policy;
+}
 
 } /* namespace Gem::Courtier */

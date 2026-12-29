@@ -38,7 +38,6 @@
 #include <array>
 #include <atomic>
 #include <chrono>
-#include <csignal>
 #include <future>
 #include <map>
 #include <memory>
@@ -46,15 +45,16 @@
 #include <span>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #include <poll.h>
 #include <spawn.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
 #include "GDemoProcessingContainers.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
+#include "common/testing/GChildProcess.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
@@ -129,16 +129,7 @@ public:
         if(pid_ <= 0) {
             return;
         }
-        int status = 0;
-        const auto give_up_at = std::chrono::steady_clock::now() + 10s;
-        while(::waitpid(pid_, &status, WNOHANG) == 0) {
-            if(std::chrono::steady_clock::now() > give_up_at) {
-                ::kill(pid_, SIGKILL);
-                ::waitpid(pid_, &status, 0);
-                break;
-            }
-            std::this_thread::sleep_for(10ms);
-        }
+        std::ignore = Gem::Common::Testing::awaitChild(pid_, 10s);
     }
     GChildServer(const GChildServer &) = delete;
     GChildServer(GChildServer &&) = delete;
@@ -171,7 +162,7 @@ TEST_CASE(
         Gem::Courtier::GWebsocketConsumerConfig{
             .ip = "127.0.0.1",
             .serialization_mode = BIN,
-            .n_threads = 2
+            .n_server_threads = 2
         }
     );
     second->startServer();
@@ -214,10 +205,7 @@ TEST_CASE(
     std::vector<std::unique_ptr<GFaultyContainer>> items;
     items.push_back(std::make_unique<GFaultyContainer>(SECOND_ITEM));
     auto batch = std::async(std::launch::async, [&] {
-        second->processBatch(
-            std::span(items.data(), items.size()),
-            Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
-        );
+        second->processBatch(std::span(items.data(), items.size()), Gem::Courtier::waitForAll());
     });
     relay.setUpstream(second->port());
     relay.cutAfter(Gem::Courtier::Tests::RelayDirection::TO_SERVER, 0);

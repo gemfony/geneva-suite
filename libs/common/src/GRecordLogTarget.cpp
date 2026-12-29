@@ -53,7 +53,7 @@ namespace Gem::Common {
  */
 GRecordLogTarget::GRecordLogTarget(
     std::string stream_name,
-    std::vector<std::shared_ptr<Record::GSink>> sinks
+    std::vector<std::unique_ptr<Record::GSink>> sinks
 )
   : stream_name_(std::move(stream_name))
   , sinks_(std::move(sinks)) { /* nothing */
@@ -84,7 +84,7 @@ void GRecordLogTarget::log(
                  Record::GColumn{.name = "source", .type = Record::ColumnType::TEXT},
                  Record::GColumn{.name = "text", .type = Record::ColumnType::TEXT}},
                 Record::WithTime::WALL,
-                Record::GStreamOptions{.sinks = sinks_}
+                Record::GStreamOptions{.sinks = std::move(sinks_)}
             );
         }
         if(stream_->isOpen()) {

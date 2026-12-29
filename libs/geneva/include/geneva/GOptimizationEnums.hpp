@@ -115,7 +115,7 @@ inline constexpr std::uint32_t DEFAULT_OFFSET = 0;
 /******************************************************************************/
 
 /**
- * The default maximum number of iterations without improvement for paramneter
+ * The default maximum number of iterations without improvement for parameter
  * scans. As the algorithm has been instructed to scan an entire range, the
  * value is set to 0 (i.e. it is disabled).
  */
@@ -157,7 +157,7 @@ enum class EvaluationPolicy : Gem::Common::ENUMBASETYPE {
         1 // Assign the worst possible value to invalid individuals, evaluate valid solutions as usual
         ,
     SIGMOID =
-        2 // Assign a multiple of validity_level_ and sigmoid barrier to invalid solutions, apply a sigmoid function to valid evaluations
+        2 // Assign the invalidity times the sigmoid barrier to invalid solutions, apply a sigmoid function to valid evaluations
 };
 
 /**
@@ -177,20 +177,21 @@ constexpr auto gem_enum_names(EvaluationPolicy) {
 namespace OptimizationAlgorithms {
 
 /**
- * Two duplication schemes are supported:
- * - RANDOM (the default) chooses the parents to be replicated randomly from all
- *   parents
- * - BY_FITNESS prefers parents with a higher fitness
+ * How an algorithm with parents chooses the parent of a child that is a copy of one parent (a
+ * cross-over child has its own rule: the best parent and another one):
+ * - RANDOM (the default) draws it from all parents, each equally likely
+ * - BY_RANK draws it by its rank: the better the rank, the more likely; the distance of the
+ *   fitness values has no influence
  */
-enum class DuplicationScheme : Gem::Common::ENUMBASETYPE {
+enum class ParentChoice : Gem::Common::ENUMBASETYPE {
     RANDOM = 1,
-    BY_FITNESS = 2
+    BY_RANK = 2
 };
 
-/** @brief The names of the recombination methods, as a configuration file holds them */
-constexpr auto gem_enum_names(DuplicationScheme) {
-    return std::to_array<std::pair<DuplicationScheme, std::string_view>>(
-        {{DuplicationScheme::RANDOM, "RANDOM"}, {DuplicationScheme::BY_FITNESS, "BY_FITNESS"}}
+/** @brief The names of the parent choices, as a configuration file holds them */
+constexpr auto gem_enum_names(ParentChoice) {
+    return std::to_array<std::pair<ParentChoice, std::string_view>>(
+        {{ParentChoice::RANDOM, "RANDOM"}, {ParentChoice::BY_RANK, "BY_RANK"}}
     );
 }
 
@@ -217,7 +218,7 @@ namespace OptimizationAlgorithms {
 
 /**
  * The selection mode in EA populations. MU_PLUS_NU_SINGLE means that new parents are selected from old
- * parents and their children. MUCOMMNU means that new parents are selected from children only.
+ * parents and their children. MU_COMMA_NU_SINGLE means that new parents are selected from children only.
  * MU_COMMA_NU_KEEP_BEST_SINGLE means that the best parent of the last generation will also become a new parent
  * (unless a child at least as good was found). All other parents are selected from children only.
  * Of a parent and a child of equal fitness the child survives, in this mode and in MU_PLUS_NU_SINGLE.
@@ -254,8 +255,8 @@ constexpr auto gem_enum_names(SortingMode) {
 
 inline constexpr double DEFAULT_SIGMA_SIGMA =
     0.2; ///< Default width of the gaussian used for sigma adaption
-inline constexpr std::uint32_t DEFAULT_ADAPTION_THRESHOLD =
-    1; // Adaption parameters should be adapted whenever an adaption takes place
+inline constexpr std::uint32_t DEFAULT_SIGMA_ADAPTION_INTERVAL =
+    1; ///< Sigma adapts itself at every that many changed values of a group
 
 /******************************************************************************/
 // Adaption modes
@@ -278,7 +279,7 @@ constexpr auto gem_enum_names(AdaptionMode) {
 /******************************************************************************/
 
 inline constexpr std::size_t DEFAULT_N_NEIGHBORHOODS =
-    5; ///< The default size of each neighborhood in swarm algorithms
+    5; ///< The default number of neighborhoods in swarm algorithms
 
 /******************************************************************************/
 namespace OptimizationAlgorithms {

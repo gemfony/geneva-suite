@@ -41,6 +41,43 @@ noisy_parabola_scan   Scans the two-dimensional Berlich noisy parabola on a
                       DEVELOPMENT-INVARIANTS.md, Invariant 18), so a rerun draws
                       a different but equivalent path.
 
+algorithm_search_paths
+                      Runs each of the nine search algorithms on a two-
+                      dimensional test function that suits it and draws its
+                      search over the landscape seen from above:
+                        search-{ea,sepcma,gsa,swarm,spso2011,acor,cgd,nm,ps}.C
+                      The searches are stochastic (Invariant 18).
+
+local_search_steps    Runs the two local methods (cgd and nm) on quadratic
+                      functions and draws their steps:
+                        cgd-valley.C   the steepest descent and the conjugate
+                                       gradient descent from the same start,
+                                       as paths over the contours of a narrow
+                                       valley
+                        line-search.C  one line search: the function along the
+                                       direction, the limit of the Armijo
+                                       condition, the batch of trial lengths and
+                                       the last trial
+                        nm-valley.C    a simplex in the same valley, its
+                                       triangle every second iteration
+                      It checks every number of the worked examples of the
+                      manual's chapters on the two methods against the
+                      algorithms, and prints the steps and evaluations that
+                      the captions of the first and the last figure name.
+                      Nothing is random; a rerun writes the same figures.
+
+parameter_errors_2d   Fits a decay A exp(-t / tau) to eight measurements
+                      drawn with a fixed seed (chain cgd, errors in the mode
+                      MINOS) and draws, in the plane of the two parameters,
+                      the contours chi^2 = chi^2_min + k UP for k = 1 (the
+                      true contour), 4 and 9 (bisection along rays from the
+                      best fit), the HESSE error ellipse of the covariance,
+                      the MINOS intervals as lines through the best fit and
+                      the best fit:
+                        parameter-errors-2d.C
+                      It checks that the MINOS bounds of A are the extremes
+                      of the contour along A. The data are deterministic.
+
 benchmark_function_plots
                       Draws the benchmark functions of the manual's appendix
                       from GBenchmarkFunctions.hpp, the code the optimizers
@@ -58,6 +95,28 @@ benchmark_function_plots
                       that defines a problem:
                         benchmark-parabola-2d.C
                       Nothing is random; a rerun writes the same figures.
+
+effort_quality_front  A meta-optimization with two criteria: the front between
+                      the effort of an evolutionary algorithm (solver calls)
+                      and the quality it reaches (mean best fitness) on
+                      Ackley's function in five dimensions, over its
+                      population size, parents, iterations and start step
+                      width. Evaluates every point of the front anew, several
+                      times, prints how far each moved, and compares with the
+                      single criterion "calls per success":
+                        effort-quality-front.C
+                      Without an argument it makes a small run (about a second;
+                      the test). The run for the figure is started by hand:
+                        geneva_effort_quality_front full
+                      It uses eight threads (and the producers of random
+                      numbers) and takes two to seven minutes in a Release
+                      build, depending on what else the workstation does. In the
+                      legend, size is the population with its parents, mu the
+                      number of parents, sigma the start step width as a
+                      fraction of the parameters' range. The configuration
+                      files of the sub-runs are written into config/ of the
+                      working directory. The search is stochastic
+                      (Invariant 18).
 
 Listings
 --------

@@ -59,9 +59,9 @@ SET_TESTS_PROPERTIES(GQuickStartFigureRemoved PROPERTIES LABELS "geneva;example"
 GEM_TEST_SIZE(GQuickStartFigureRemoved S)
 
 # End-to-end test on the materialized default configuration: the stall criterion halts the run after a
-# few dozen iterations, and the program fails unless it got close to the known minimum. About one
-# run in fifteen stalls early in a shallow region, so the test passes if one of three runs gets close;
-# the program's own tolerance stays as it is. GQuickStart and GenevaMpiModuleUnavailable share this
+# few dozen iterations, and the program fails unless it got close to the known minimum. A run that
+# stalls early in a shallow region is possible but rare (none in 1260 runs measured), so the test
+# passes if one of three runs gets close; the program's own tolerance stays as it is. GQuickStart and GenevaMpiModuleUnavailable share this
 # working directory and its config/ tree, hence the resource lock.
 ADD_TEST(NAME ${EXECUTABLENAME}
 	COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:${EXECUTABLENAME}> -DATTEMPTS=3
@@ -72,9 +72,10 @@ SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOU
 	FIXTURES_REQUIRED GQuickStart_fresh)
 GEM_TEST_SIZE(${EXECUTABLENAME} S)
 
-# The same main() with every algorithm the program offers (-a <mnemonic>, the list taken from --help at
-# test time) and with one chain, as the Quick Start chapter invites; none of them needs an adaption
-# configuration in main(), and each runs with its default settings unchanged. Each run must meet the
+# The same solve() with every algorithm the program offers (-a <mnemonic>, the list taken from --help at
+# test time) and with one chain, as the Quick Start chapter invites; the error estimation (errors), which
+# searches nothing, runs at the end of that chain (-a ea,nm,errors). None of them needs an adaption
+# configuration in solve(), and each runs with its default settings unchanged. Each run must meet the
 # program's own tolerance on the known minimum (|x - 1| and |y + 2| below 0.1). The runs have a
 # working directory of their own, so they do not touch the figure GQuickStartTitles reads.
 # Measured in 30 runs each, the algorithms and the chain met the tolerance with their defaults in 30
@@ -90,7 +91,7 @@ SET(_every_algorithm_dir ${CMAKE_CURRENT_BINARY_DIR}/every-algorithm)
 FILE(MAKE_DIRECTORY ${_every_algorithm_dir})
 ADD_TEST(NAME GQuickStartEveryAlgorithm
 	COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:${EXECUTABLENAME}> -DATTEMPTS=15
-		-DCHAIN=ea,nm -DBEST_OF=${PROJECT_SOURCE_DIR}/CMakeModules/GemRunBestOf.cmake
+		-DCHAIN=ea,nm -DAFTER_SEARCH=errors -DBEST_OF=${PROJECT_SOURCE_DIR}/CMakeModules/GemRunBestOf.cmake
 		-P ${CMAKE_CURRENT_SOURCE_DIR}/RunEveryAlgorithm.cmake
 	WORKING_DIRECTORY ${_every_algorithm_dir})
 SET_TESTS_PROPERTIES(GQuickStartEveryAlgorithm PROPERTIES LABELS "geneva;example" TIMEOUT 240)

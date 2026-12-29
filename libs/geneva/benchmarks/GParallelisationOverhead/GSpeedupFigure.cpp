@@ -55,7 +55,6 @@
 #include <limits>
 #include <map>
 #include <optional>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -63,6 +62,8 @@
 
 // Geneva header files go here
 #include "common/GCommandLineParser.hpp"
+#include "common/GCommonHelperFunctionsT.hpp"
+#include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GFatalReport.hpp"
 #include "common/GParserBuilder.hpp"
 #include "dietrich/plotting/GDataLog.hpp"
@@ -104,18 +105,14 @@ SpeedupSeries readTable(const std::string &file_name) {
     SpeedupSeries table;
     std::string line;
     while(std::getline(in, line)) {
-        std::istringstream fields(line);
-        std::string first;
-        if(not(fields >> first) or first.starts_with('#')) {
+        const std::string row = Gem::Common::trimWhitespace(line);
+        if(row.empty() or row.starts_with('#')) {
             continue;
         }
-        double serial = 0.;
-        double serial_error = 0.;
-        double parallel = 0.;
-        double parallel_error = 0.;
-        SpeedupPoint point{.runs = 1};
-        if(not(fields >> serial >> serial_error >> parallel >> parallel_error >> point.speedup >>
-               point.error)) {
+        // The evaluation time; the serial and the parallel run time, and the speed-up, each with
+        // its error
+        const auto fields = Gem::Common::parseNumbers<double>(row);
+        if(not fields or fields->size() != 7) {
             throw std::runtime_error(
                 std::format(
                     "GSpeedupFigure: \"{}\" has a line that is not a row of a speed-up table: "
@@ -125,7 +122,7 @@ SpeedupSeries readTable(const std::string &file_name) {
                 )
             );
         }
-        table[std::stod(first)] = point;
+        table[fields->front()] = {.speedup = (*fields)[5], .error = (*fields)[6], .runs = 1};
     }
     if(table.empty()) {
         throw std::runtime_error("GSpeedupFigure: \"" + file_name + "\" holds no speed-up");
@@ -153,22 +150,14 @@ SpeedupSeries combine(const std::vector<SpeedupSeries> &tables) {
     SpeedupSeries result;
     for(const auto &[time, points] : by_time) {
         const auto runs = static_cast<double>(points.size());
-        double sum = 0.;
+        std::vector<double> speedups;
         double square_errors = 0.;
         for(const auto &point : points) {
-            sum += point.speedup;
+            speedups.push_back(point.speedup);
             square_errors += point.error * point.error;
         }
-        const double mean = sum / runs;
-        double error = std::sqrt(square_errors) / runs;
-        if(points.size() > 1) {
-            double square_deviations = 0.;
-            for(const auto &point : points) {
-                square_deviations += (point.speedup - mean) * (point.speedup - mean);
-            }
-            const double scatter = std::sqrt(square_deviations / (runs - 1.));
-            error = std::max(error, scatter / std::sqrt(runs));
-        }
+        const auto [mean, scatter] = Gem::Common::standardDeviation(speedups);
+        const double error = std::max(std::sqrt(square_errors) / runs, scatter / std::sqrt(runs));
         result[time] = SpeedupPoint{.speedup = mean, .error = error, .runs = points.size()};
     }
     return result;

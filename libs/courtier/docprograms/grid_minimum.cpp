@@ -97,10 +97,14 @@ int main(int argc, char **argv) {
             batch.push_back(std::make_unique<GGridSlice>(lo, lo + width, options.n_points));
         }
         auto &registry = Gem::Courtier::GConsumerRegistryT<GGridSlice>::instance();
-        registry.consumer()->processBatch(
+        const Gem::Courtier::GBatchOutcome outcome = registry.consumer()->processBatch(
             std::span(batch),
-            Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
+            Gem::Courtier::GSubmissionPolicy::allValues()
         );
+        if(outcome.anyUnresolved()) {
+            std::cerr << "grid_minimum: not every slice could be evaluated\n" << outcome.describe();
+            return 1;
+        }
         const GGridSlice *best = batch.front().get();
         for(const auto &slice : batch) {
             if(slice->fMin() < best->fMin()) {

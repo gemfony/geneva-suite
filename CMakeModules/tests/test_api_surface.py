@@ -139,15 +139,15 @@ class VariableDefaults(unittest.TestCase):
     def variable(initializer):
         return ElementTree.fromstring(
             '<memberdef kind="variable" prot="public" static="no"><type>double</type>'
-            f'<name>steepness</name><initializer>{initializer}</initializer></memberdef>')
+            f'<name>sigmoid_scale</name><initializer>{initializer}</initializer></memberdef>')
 
     def test_a_wrapped_initializer_is_listed_in_one_line(self) -> None:
-        self.assertEqual(ApiSurface.signature(self.variable("=\n        DEFAULT_STEEPNESS")),
-                         "public variable double steepness = DEFAULT_STEEPNESS")
+        self.assertEqual(ApiSurface.signature(self.variable("=\n        DEFAULT_SIGMOID_SCALE")),
+                         "public variable double sigmoid_scale = DEFAULT_SIGMOID_SCALE")
 
     def test_an_initializer_of_one_line_is_listed_as_it_is(self) -> None:
         self.assertEqual(ApiSurface.signature(self.variable("= 1.5")),
-                         "public variable double steepness = 1.5")
+                         "public variable double sigmoid_scale = 1.5")
 
 
 class Bases(unittest.TestCase):

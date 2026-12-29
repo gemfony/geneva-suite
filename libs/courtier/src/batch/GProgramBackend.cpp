@@ -105,8 +105,12 @@ void readResultDocument(
     std::size_t n_results,
     ProgramBatchResults &out
 ) {
-    const boost::json::value doc =
-        Gem::Common::parseJsonString(text, "the result file of " + command);
+    // A NaN of one item is that item's result, which its problem judges; it must not cost the batch
+    const boost::json::value doc = Gem::Common::parseJsonString(
+        text,
+        "the result file of " + command,
+        Gem::Common::NonFiniteNumbers::ACCEPT
+    );
     const boost::json::object &root = doc.as_object();
     const auto n_individuals = root.at("n_individuals").to_number<std::size_t>();
     const boost::json::array &individuals = root.at("individuals").as_array();
@@ -183,6 +187,9 @@ ProgramBatchResults evaluateWithProgram(
     }
     spec.result = RESULT_FILE;
     spec.limits.time_limit = time_limit;
+    spec.limits.output_silence_limit =
+        std::chrono::ceil<std::chrono::seconds>(config.output_silence_limit.value);
+    spec.limits.end_on_stop_request = config.end_on_stop_request;
     spec.keep = not config.remove_exec_temporaries;
 
     const auto run = Gem::Common::runWithFileExchange(spec, ".");
@@ -194,6 +201,8 @@ ProgramBatchResults evaluateWithProgram(
         }
     };
     if(not Gem::Common::exitedWithSuccess(run.program)) {
+        out.failed_call = run.program;
+        out.output_tail = run.output_tail;
         fail_all(
             Gem::Common::fileExchangeFailure(
                 "The external program " + Gem::Common::howItEnded(run.program, time_limit),

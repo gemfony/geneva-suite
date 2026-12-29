@@ -84,8 +84,8 @@ std::vector<double> GMultiCriterionParabolaIndividual::evaluate() const {
 /******************************************************************************/
 /**
  * Builds the flat genome's STRUCTURE only: one constrained double per minimum, in
- * [par_min, par_max]. The start value is the middle of the range; the optimization algorithm
- * random-initialises within bounds. How the values change is the adapting algorithm's.
+ * [par_min, par_max]. applyConfig() draws the start values. How the values change is the adapting
+ * algorithm's.
  */
 Genome::GGenomeData GMultiCriterionParabolaIndividual::buildGenome(const Config &c) {
     const std::vector<double> minima = Gem::Common::stringToDoubleVec(c.minima);
@@ -100,8 +100,8 @@ Genome::GGenomeData GMultiCriterionParabolaIndividual::buildGenome(const Config 
 /******************************************************************************/
 /**
  * Per-object post-config hook: the number of results equals the number of parabolas
- * (= the number of minima), and the per-criterion minima are stored in the module's load-once store for
- * evaluate().
+ * (= the number of minima), the per-criterion minima are stored in the module's load-once store for
+ * evaluate(), and the start values are drawn, which would otherwise all lie in the middle of the range.
  */
 void GMultiCriterionParabolaIndividual::applyConfig(
     GMultiCriterionParabolaIndividual &ind,
@@ -116,6 +116,7 @@ void GMultiCriterionParabolaIndividual::applyConfig(
     //! [problem-store#2]
     minimaStore().ensureLoaded([&minima] { return std::move(minima); });
     //! [problem-store#2]
+    ind.randomInit(ActivityMode::ADAPTED);
 }
 
 /******************************************************************************/

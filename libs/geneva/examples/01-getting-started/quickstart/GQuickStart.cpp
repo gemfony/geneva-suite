@@ -103,7 +103,7 @@ protected:
 /** The search, on the process that submits the work; returns the exit code */
 int solve(GOptimizer &go) {
     // One prototype candidate.
-    go.push_back(std::make_shared<First::GFirstProblem>());
+    go.push_back(std::make_unique<First::GFirstProblem>());
 
     // Record every evaluated candidate over x and y, above a heat map of f.
     auto const plotter = std::make_shared<GProgressPlotMonitor>();

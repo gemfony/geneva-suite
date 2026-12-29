@@ -49,7 +49,7 @@
 // Geneva headers go here
 #include "common/GCommonEnums.hpp" // Gem::Common::serializationMode
 #include "courtier/GCourtierEnums.hpp"
-#include "courtier/transport/GPeerI.hpp" // the interface it implements
+#include "courtier/transport/GPeerEndBase.hpp" // what the ends of a transport share
 
 namespace Gem::Courtier::Consumers {
 
@@ -67,12 +67,12 @@ namespace Gem::Courtier::Consumers {
  *    received frame counts as activity, control frames included;
  *  - performs its side of the websocket handshake when it is started: the server's end waits for
  *    the client's handshake, the client's end (constructed with the server's host name) performs
- *    it. onOpen follows the handshake; a handshake that fails is reported as FAILED;
+ *    it. on_open follows the handshake; a handshake that fails is reported as FAILED;
  *  - keeps one read outstanding from the open (the completed handshake) to the end of the
  *    connection, so pings are answered and the idle limit is watched while the role does
  *    something else -- also before the role has been told of the open, which waits for the
  *    role's strand. What is read is delivered: the role is told of the open and of every message
- *    read before its close has gone out, also when it asks for the close before onOpen has run.
+ *    read before its close has gone out, also when it asks for the close before on_open has run.
  *    A role that asked for the close before the open is told nothing but the end (rule 1), and
  *    nothing is read for it;
  *  - sends through a queue, because Beast allows one write at a time;
@@ -89,7 +89,7 @@ namespace Gem::Courtier::Consumers {
  *    after a failed read, which would keep an io context busy). abort() ends at once and may cut.
  *
  * What a close says (GPeerClose) travels as the websocket close code, the same at both ends:
- * NORMAL as 1000, ERROR as 1011, RUN_ENDED as CONSUMER_CLOSE_CODE_RUN_ENDED. onClosed reports the code
+ * NORMAL as 1000, ERROR as 1011, RUN_ENDED as CONSUMER_CLOSE_CODE_RUN_ENDED. on_closed reports the code
  * received from the other end as what it says. An end that began the close reports CLOSED_HERE,
  * however the close handshake ended: a close proves nothing (GPeerI.hpp, rule 6).
  *
@@ -109,13 +109,13 @@ namespace Gem::Courtier::Consumers {
  * Ownership. Pending operations own the peer, and the peer owns the role through its handlers; the
  * role refers to the peer only weakly (rule 4). A peer whose operations are discarded with their io
  * context is therefore destroyed, and its role with it. When the connection ends, the peer drops its
- * handlers right after it has called onClosed. The peer keeps the handler executor's context busy
- * until onClosed has run (or abort() has ended it), so that a role whose only work is this
+ * handlers right after it has called on_closed. The peer keeps the handler executor's context busy
+ * until on_closed has run (or abort() has ended it), so that a role whose only work is this
  * connection does not see its io context run dry while the connection lasts. Whoever owns the two
  * contexts destroys the I/O context's pending handlers before the handler context (see GIoContext).
  */
 class GWebsocketPeer final
-  : public GPeerI
+  : public GPeerEndBase
   , public std::enable_shared_from_this<GWebsocketPeer> {
 public:
     /**
@@ -167,8 +167,6 @@ public:
     void start(GPeerHandlers) override;
     /** @brief Queues a message; written after those handed over before. */
     void send(GMessage) override;
-    /** @brief Closes in the regular way after what was handed to send() before. Any thread. */
-    void close(GPeerClose) override;
     /**
      * @brief Ends the connection at once, without a close handshake. For teardown (GPeerI::abort()):
      * when neither the socket's executor nor the handler strand runs anything of this peer, e.g. on
@@ -190,7 +188,7 @@ private:
     void readDone_(const boost::system::error_code &ec);
     void deliver_(std::string &);
     void resumeReading_();
-    void report_(GPeerEnd, GPeerClose, const std::string &);
+    void postClose_(GPeerClose) override;
     void pump_();
     void writeDone_(const boost::system::error_code &ec);
     void beginClose_(GPeerClose);
@@ -200,11 +198,9 @@ private:
     stream_type ws_; ///< The connection
     GOptions options_;
     std::string host_; ///< The server's name for the client's handshake; empty on the server's end
-    GPeerHandlers handlers_; ///< Set by start(); on the handler strand; dropped once it is over
 
     boost::asio::any_io_executor io_executor_;    ///< The socket's executor (where the bytes move)
     boost::asio::any_io_executor handler_strand_; ///< Where the role's handlers run
-    boost::asio::any_io_executor owner_work_;     ///< Keeps the handler context busy until the end
     /**
      * Received messages not yet handled by the role (incremented on the socket's executor,
      * decremented on the handler strand)
@@ -213,7 +209,6 @@ private:
     bool read_paused_ = false; ///< Reading waits for the role to catch up (socket's executor)
 
     boost::beast::multi_buffer incoming_; ///< Receives the message being read
-    std::deque<GMessage> write_queue_;    ///< Messages waiting to be written
     GMessage outgoing_;                   ///< The message being written (held until it is)
     bool writing_ = false;                ///< Whether a write is outstanding
 
@@ -225,13 +220,12 @@ private:
     bool closing_ = false;     ///< A close has begun, or the connection is over: nothing is queued
     bool close_sent_ = false;  ///< async_close has been issued
     bool local_close_ = false; ///< This end began the close
-    bool close_received_ = false;              ///< The other end's close frame has arrived
-    boost::system::error_code close_error_;    ///< How the close handshake ended, for the log
-    GPeerEnd end_ = GPeerEnd::FAILED;          ///< The end decided by finish_() (once finished_)
-    GPeerClose end_how_ = GPeerClose::NORMAL;  ///< What the other end's close said (once finished_)
-    std::string end_detail_;                   ///< Words about the end (once finished_)
-    std::atomic<bool> close_requested_{false}; ///< close() was called (from any thread)
-    bool finished_ = false;                    ///< The end has been decided
+    bool close_received_ = false;             ///< The other end's close frame has arrived
+    boost::system::error_code close_error_;   ///< How the close handshake ended, for the log
+    GPeerEnd end_ = GPeerEnd::FAILED;         ///< The end decided by finish_() (once finished_)
+    GPeerClose end_how_ = GPeerClose::NORMAL; ///< What the other end's close said (once finished_)
+    std::string end_detail_;                  ///< Words about the end (once finished_)
+    bool finished_ = false;                   ///< The end has been decided
 
     /**
      * When the last complete message or control frame of the other end arrived (or the handshake

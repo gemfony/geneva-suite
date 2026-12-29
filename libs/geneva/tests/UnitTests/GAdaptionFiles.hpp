@@ -31,13 +31,16 @@
  * @file GAdaptionFiles.hpp
  *
  * @brief The adaption configurations the tests take from the adaption files Geneva ships for its
- * individuals, so that the tests run with the shipped numbers.
+ * individuals, so that the tests run with the shipped numbers, and adaption files a test writes.
  */
 
 #pragma once
 
-#include <memory>
+#include <filesystem>
+#include <fstream>
+#include <string>
 
+#include "common/testing/GTestSupport.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
@@ -55,6 +58,18 @@ lineFitAdaption(const Gem::Geneva::Genome::GGenome &genome) {
                GENEVA_ADAPTION_DIR "/GLineFitIndividual.json"
     )
         .resolve(genome);
+}
+
+/**
+ * @brief Writes an adaption file into the scratch directory of this process
+ * @param name The file's name
+ * @param text Its content
+ * @return Its path
+ */
+inline std::filesystem::path adaptionFile(const std::string &name, const std::string &text) {
+    auto file = Gem::Common::Testing::scratchPath(name);
+    std::ofstream(file) << text << '\n';
+    return file;
 }
 
 } // namespace Gem::Tests

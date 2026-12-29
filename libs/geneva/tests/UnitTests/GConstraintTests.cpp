@@ -27,12 +27,16 @@
  *
  ********************************************************************************/
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
 #include <limits>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 #include "common/GExceptions.hpp"
@@ -44,11 +48,13 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/genome/GProblemPolicy.hpp"
 #include "geneva/individuals/GFunctionIndividual.hpp"
 
 namespace Genome = Gem::Geneva::Genome;
 using Gem::Geneva::ConstraintCombinerPolicy;
 using Gem::Geneva::Individuals::GDoubleSumConstraint;
+using Gem::Geneva::Individuals::GDoubleSumGapConstraint;
 using Gem::Geneva::Individuals::GSphereConstraint;
 
 namespace {
@@ -87,6 +93,44 @@ public:
 protected:
     double check_(const Genome::GGenome *) const override {
         return -std::numeric_limits<double>::min();
+    }
+};
+
+/** The distance of one double in [-5, 5) from 1, started at -3 */
+class GDistanceFromOne : public Genome::GGenomeT<GDistanceFromOne> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ConstraintTestsDistanceFromOne";
+
+    GDistanceFromOne() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Bounds{-5., 5.}).init(-3.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double const d = this->parameterValues<double>().front() - 1.;
+        return {d * d};
+    }
+};
+
+/** Holds where the first parameter is not negative; the raw level of a negative one is NaN */
+class GRootExists final
+  : public Gem::Common::GReflectiveInterfaceT<GRootExists, Genome::GConstraint> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "ConstraintTestsRootExists";
+
+protected:
+    double check_(const Genome::GGenome *cp) const override {
+        return std::sqrt(cp->parameterValues<double>().front()) / 10.;
     }
 };
 
@@ -158,6 +202,48 @@ TEST_CASE("a constraint tells whether it is violated and reports its policy", "[
     CHECK(combiner.combinerPolicy() == ConstraintCombinerPolicy::ADD_INVALID);
 }
 
+// The sum constraints rank a violation by how far the sum lies beyond their constant. Guards against a
+// negative constant turning a violation into a level below 1, which counts as valid, and against a
+// constant of 0 dividing by zero.
+TEST_CASE(
+    "the sum constraints report a violation for every sign of their constant",
+    "[constraint]"
+) {
+    const GConstraintPoint point; // the sum of its parameters is 7
+    double level = 0.;
+
+    // A positive constant: the level is sum / c, as it always was
+    CHECK(GDoubleSumConstraint(3.5).check(&point) == 2.);
+    CHECK(GDoubleSumConstraint(10.).check(&point) == 0.);
+    CHECK(GDoubleSumGapConstraint(5., 1.).check(&point) == Catch::Approx(1.4));
+    CHECK(GDoubleSumGapConstraint(7., 1.).check(&point) == 0.);
+
+    // A negative constant: 7 is not below -1, so the constraint is violated
+    CHECK(GDoubleSumConstraint(-1.).isInvalid(&point, level));
+    CHECK(level == 9.); // 1 + (7 - (-1)) / 1
+    CHECK(GDoubleSumGapConstraint(-10., 1.).isInvalid(&point, level));
+    CHECK(level == Catch::Approx(2.7)); // 1 + 17 / 10
+
+    // A negative sum beyond a negative constant: -0.5 is not below -1
+    GConstraintPoint negative;
+    negative.setParameterValues<double>(std::vector<double>{-0.25, -0.25});
+    CHECK(GDoubleSumConstraint(-1.).isInvalid(&negative, level));
+    CHECK(level == 1.5); // 1 + (-0.5 - (-1)) / 1
+
+    // A constant of 0: a finite level, scaled by 1
+    CHECK(GDoubleSumConstraint(0.).isInvalid(&point, level));
+    CHECK(level == 8.);
+    CHECK(GDoubleSumGapConstraint(0., 1.).isInvalid(&point, level));
+    CHECK(level == 8.);
+
+    // The boundary sum == c belongs to the valid region, for every sign of c
+    CHECK(GDoubleSumConstraint(7.).isValid(&point, level));
+    CHECK(GDoubleSumConstraint(-0.5).isValid(&negative, level));
+    GConstraintPoint zero;
+    zero.setParameterValues<double>(std::vector<double>{0.25, -0.25});
+    CHECK(GDoubleSumConstraint(0.).isValid(&zero, level));
+}
+
 /******************************************************************************/
 /**
  * Round-trips a GConstraintCombiner through serialization: its constraints and its policy survive
@@ -189,7 +275,7 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// isFeasible() and validityLevel() read what the last evaluation stored; checkConstraints() computes
+// isFeasible() and invalidity() read what the last evaluation stored; checkConstraints() computes
 // the level of the current values without storing it; isValid() is "processed and feasible".
 TEST_CASE(
     "feasibility: the stored level against the computed level and a processed valid candidate",
@@ -199,7 +285,7 @@ TEST_CASE(
     point.settings().eval_policy = Gem::Geneva::EvaluationPolicy::SIMPLE;
     point.addConstraint(GSphereConstraint(2.5)); // (5 / 2.5)^2 = 4
     point.process();
-    CHECK(point.validityLevel() == 4.);
+    CHECK(point.invalidity() == 4.);
     CHECK_FALSE(point.isFeasible());
     CHECK_FALSE(point.isValid());
 
@@ -231,4 +317,94 @@ TEST_CASE("a constraint violated by a tiny negative level stays violated", "[con
     GBarelyViolated allowed;
     allowed.setAllowNegative(true);
     CHECK_FALSE(allowed.isInvalid(&point, level));
+}
+
+/******************************************************************************/
+
+TEST_CASE("a constraint level of NaN is the worst invalid level", "[constraint]") {
+    // Guards against a NaN level counting as valid or staying a NaN, and against it becoming the fitness
+    // of a candidate under SIGMOID, with which every comparison is false
+    constexpr double WORST = std::numeric_limits<double>::max();
+    const GDistanceFromOne start;
+    double level = 0.;
+
+    SECTION("alone, with negative values allowed or not, and in a combination") {
+        GRootExists constraint;
+        CHECK_FALSE(constraint.isValid(&start, level));
+        CHECK(level == WORST);
+        constraint.setAllowNegative(true);
+        CHECK(constraint.check(&start) == WORST);
+
+        for(auto const policy :
+            {ConstraintCombinerPolicy::MULTIPLY_INVALID, ConstraintCombinerPolicy::ADD_INVALID}) {
+            GDistanceFromOne combined;
+            combined.settings().constraint_combiner_policy = policy;
+            combined.addConstraint(GSphereConstraint(1.)); // 9: violated as well
+            combined.addConstraint(GRootExists());
+            CHECK(combined.checkConstraints() == WORST);
+        }
+    }
+
+    SECTION("the fitness under SIGMOID is the worst one, for both directions") {
+        for(auto const mode : {Gem::Geneva::MaxMode::MINIMIZE, Gem::Geneva::MaxMode::MAXIMIZE}) {
+            GDistanceFromOne ind;
+            ind.settings().eval_policy = Gem::Geneva::EvaluationPolicy::SIGMOID;
+            ind.settings().max_mode = mode;
+            ind.addConstraint(GRootExists());
+            ind.process();
+            CHECK(ind.transformedFitness() == ind.worstCase());
+        }
+    }
+}
+
+/******************************************************************************/
+// A copied policy has constraints of its own: two genomes that shared one would check each other's
+TEST_CASE("a problem policy is copied with its settings and its constraints", "[constraint]") {
+    GConstraintPoint const point; // norm 5
+    Genome::GProblemPolicy original;
+    original.settings().sigmoid_scale = 12.;
+    original.settings().max_mode = Gem::Geneva::MaxMode::MAXIMIZE;
+    original.addConstraint(GSphereConstraint(2.5));
+    double const invalidity = original.checkConstraints(point);
+    REQUIRE(invalidity == 4.);
+
+    Genome::GProblemPolicy const copy(original);
+    Genome::GProblemPolicy assigned;
+    assigned.addConstraint(GDoubleSumConstraint(1.)); // replaced
+    assigned = original;
+    auto const &itself = assigned;
+    assigned = itself;
+    for(auto const *const policy : {&copy, &std::as_const(assigned)}) {
+        CHECK(policy->settings() == original.settings());
+        CHECK(policy->checkConstraints(point) == invalidity);
+    }
+
+    // The original changes, the copies do not
+    original.clearConstraints();
+    original.settings().sigmoid_scale = 13.;
+    CHECK(original.checkConstraints(point) == 0.);
+    for(auto const *const policy : {&copy, &std::as_const(assigned)}) {
+        CHECK(policy->hasConstraint());
+        CHECK(policy->checkConstraints(point) == invalidity);
+        CHECK(policy->settings().sigmoid_scale == 12.);
+    }
+}
+
+/******************************************************************************/
+TEST_CASE("the worst and the best case follow the direction of the problem", "[constraint]") {
+    using Gem::Geneva::MaxMode;
+    constexpr double LOWEST = std::numeric_limits<double>::lowest();
+    constexpr double HIGHEST = std::numeric_limits<double>::max();
+    for(auto const &[mode, worst, best] :
+        {std::tuple{MaxMode::MINIMIZE, HIGHEST, LOWEST},
+         std::tuple{MaxMode::MAXIMIZE, LOWEST, HIGHEST}}) {
+        Genome::GProblemPolicy policy;
+        policy.settings().max_mode = mode;
+        CHECK(policy.worstCase() == worst);
+        CHECK(policy.bestCase() == best);
+        GConstraintPoint point;
+        point.settings().max_mode = mode;
+        CHECK(point.worstCase() == worst);
+        CHECK(point.bestCase() == best);
+    }
 }

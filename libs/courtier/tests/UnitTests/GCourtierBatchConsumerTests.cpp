@@ -40,11 +40,16 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <future>
+#include <iostream>
 #include <map>
 #include <memory>
 #include <set>
@@ -56,18 +61,21 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
+#include "GSimNetTestSupport.hpp"
 #include "common/GCommonEnums.hpp"
+#include "common/GErrorStreamer.hpp"
+#include "common/GExceptions.hpp"
 #include "common/GSettings.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/testing/GTestSupport.hpp"
-#include "courtier/GSubmissionPolicy.hpp"
+#include "courtier/GSubmissionPolicy.hpp" // the policy of waitForAll()
 #include "courtier/batch/GBatchConsumerProviderT.hpp"
 #include "courtier/batch/GBatchConsumerT.hpp"
 #include "courtier/batch/GCUDABackendT.hpp" // the launch decisions, which need no device
+#include "courtier/consumers/GStdThreadConsumerT.hpp"
 
 using Gem::Courtier::FaultMode;
 using Gem::Courtier::GFaultyContainer;
-using Gem::Courtier::GSubmissionPolicy;
 using Gem::Courtier::makeBatch;
 using Gem::Courtier::ProcessingStatus;
 using Gem::Courtier::Batch::BatchView;
@@ -251,7 +259,9 @@ public:
             }
             const std::size_t visits = ++unpack_visits[item->get_stored_number()];
             if(item->get_stored_number() == missing_ && visits == 1) {
-                continue; // stays DO_PROCESS: missing, resubmitted by the consumer
+                // fails once: evaluated again by the consumer, within the policy's retries
+                Gem::Courtier::Batch::failProcessing(*item, "fails once", 0.);
+                continue;
             }
             const bool first_result = marked_.insert(item->get_stored_number()).second;
             item->markAsProcessedWith({first_result});
@@ -411,6 +421,41 @@ private:
     double failing_;
 };
 
+/** @brief A backend whose first calls fail as a whole (they throw); then it evaluates as GRowsBackend */
+class GFailingCallsBackend final : public GEvaluationBackendIT<double> {
+public:
+    explicit GFailingCallsBackend(std::size_t failing_calls)
+      : failing_calls_(failing_calls) { /* nothing */
+    }
+
+    void initialize(const GMarshallerBase &marshaller) override {
+        rows_.initialize(marshaller);
+    }
+
+    void evaluate(const BatchView<double> &batch) override {
+        if(calls_++ < failing_calls_) {
+            throw Gem::Common::GException(
+                Gem::Common::GErrorStreamer() << "the device was busy" << '\n'
+            );
+        }
+        rows_.evaluate(batch);
+    }
+
+    [[nodiscard]] std::string name() const override {
+        return "failing-calls";
+    }
+
+    /** @return The calls so far */
+    [[nodiscard]] std::size_t calls() const {
+        return calls_;
+    }
+
+private:
+    std::size_t failing_calls_;
+    std::size_t calls_ = 0;
+    GRowsBackend rows_;
+};
+
 /**
  * @brief A marshaller whose items report as many results as their stored number (a batch of
  * mixed shapes); it never packs, as the consumer refuses the batch before
@@ -490,16 +535,43 @@ std::filesystem::path batchConfig(const std::string &name, const std::string &ba
 }
 
 /**
- * @brief Submits @p batch to @p consumer
+ * @brief Submits @p batch to @p consumer, a failed item evaluated again once
  * @param consumer The consumer
  * @param batch The batch
  */
 template <typename consumer_type>
 void submit(consumer_type &consumer, std::vector<item_ptr> &batch) {
-    consumer.processBatch(
+    auto policy = Gem::Courtier::waitForAll();
+    policy.max_failed_retries = 1;
+    consumer.processBatch(std::span<item_ptr>(batch.data(), batch.size()), policy);
+}
+
+/**
+ * @brief Submits @p batch to @p consumer without a retry and says why it could not be evaluated
+ * @param consumer The consumer
+ * @param batch The batch
+ * @return The error every slot reported (empty if every item was evaluated); a slot whose error
+ *         differs from the first is reported as "slots differ"
+ */
+template <typename consumer_type>
+std::string failureOf(consumer_type &consumer, std::vector<item_ptr> &batch) {
+    const Gem::Courtier::GBatchOutcome outcome = consumer.processBatch(
         std::span<item_ptr>(batch.data(), batch.size()),
-        GSubmissionPolicy::full_success_or_fatal()
+        Gem::Courtier::waitForAll()
     );
+    if(outcome.count(Gem::Courtier::SlotState::EVALUATED) == outcome.slots.size()) {
+        return {};
+    }
+    std::string first = outcome.slots.front().attempts.empty()
+                          ? std::string("no attempt")
+                          : outcome.slots.front().attempts.front().message;
+    for(const auto &slot : outcome.slots) {
+        if(slot.state != Gem::Courtier::SlotState::ERROR_REPORTED || slot.attempts.empty() ||
+           slot.attempts.front().message != first) {
+            return "slots differ";
+        }
+    }
+    return first;
 }
 
 } /* anonymous namespace */
@@ -514,7 +586,7 @@ TEST_CASE(
 
     const auto seen = std::make_shared<Observations>();
     GBatchConsumerT<GFaultyContainer, double> consumer(
-        std::make_shared<GStandInMarshaller>(seen),
+        std::make_unique<GStandInMarshaller>(seen),
         std::make_unique<GStandInBackend>(seen)
     );
     CHECK(consumer.activeBackendName() == "(uninitialised)");
@@ -559,14 +631,15 @@ TEST_CASE(
     constexpr std::size_t MISSING = 2;
 
     const auto n_evaluated = std::make_shared<std::size_t>(0);
-    const auto marshaller = std::make_shared<GSelectiveMarshaller>(MISSING);
+    auto owned_marshaller = std::make_unique<GSelectiveMarshaller>(MISSING);
+    const auto *const marshaller = owned_marshaller.get(); // the consumer owns it
     GBatchConsumerT<GFaultyContainer, double> consumer(
-        marshaller,
+        std::move(owned_marshaller),
         std::make_unique<GCountingBackend>(n_evaluated)
     );
 
-    // A null slot first, then three items. Item MISSING does not come back in the first round, so
-    // the second round has a null slot, two processed slots and one due slot.
+    // A null slot first, then three items. Item MISSING fails in the first round, so the second
+    // round has a null slot, two processed slots and one due slot.
     std::vector<item_ptr> batch;
     batch.push_back(nullptr);
     batch.push_back(std::make_unique<GFaultyContainer>(1, FaultMode::NONE));
@@ -576,7 +649,7 @@ TEST_CASE(
 
     submit(consumer, batch);
 
-    CHECK(*n_evaluated == 4); // three items in the first round, the missing one in the second
+    CHECK(*n_evaluated == 4); // three items in the first round, the failed one in the second
     CHECK(marshaller->null_items_seen == 0);
     CHECK(batch[0] == nullptr);
     CHECK(batch[1].get() == first_address); // the items stay in their slots
@@ -601,12 +674,12 @@ TEST_CASE(
     // GProcessingContainerT::completeProcessing().
     lifecycleLog().clear();
     GBatchConsumerT<GFaultyContainer, double> consumer(
-        std::make_shared<GLifecycleMarshaller>(),
+        std::make_unique<GLifecycleMarshaller>(),
         std::make_unique<GLoggingBackend>()
     );
     std::vector<item_ptr> batch = makeBatch(2, 1);
     for(auto &item : batch) {
-        item->registerPreProcessor(std::make_shared<GLoggingPreProcessor>());
+        item->registerPreProcessor(std::make_unique<GLoggingPreProcessor>());
     }
 
     submit(consumer, batch);
@@ -645,16 +718,17 @@ TEST_CASE(
     "[courtier][batch]"
 ) {
     using Catch::Matchers::ContainsSubstring;
-    const auto marshaller = std::make_shared<GLifecycleMarshaller>(3);
+    auto owned_marshaller = std::make_unique<GLifecycleMarshaller>(3);
+    const auto *const marshaller = owned_marshaller.get(); // the consumer owns it
     GBatchConsumerT<GFaultyContainer, double> consumer(
-        marshaller,
+        std::move(owned_marshaller),
         std::make_unique<GRowsBackend>(2.) // the item with the stored number 2 fails
     );
     std::vector<item_ptr> batch = makeBatch(3, 1); // stored numbers 1, 2, 3
     const GFaultyContainer *const failing = batch[1].get();
-    consumer.processBatch(
+    const Gem::Courtier::GBatchOutcome outcome = consumer.processBatch(
         std::span<item_ptr>(batch.data(), batch.size()),
-        GSubmissionPolicy::clone_on_partial_return()
+        Gem::Courtier::waitForAll()
     );
 
     // Each item's row holds its results in order
@@ -662,13 +736,14 @@ TEST_CASE(
         marshaller->received ==
         std::vector<std::vector<double>>{{1., 2., 3.}, {2., 3., 4.}, {3., 4., 5.}}
     );
-    // The failed item alone is replaced by a substitute; the others are processed
+    // The failed item alone is reported, in its own slot; the others are processed
     CHECK(batch[0]->processingStatus() == ProcessingStatus::PROCESSED);
     CHECK(batch[2]->processingStatus() == ProcessingStatus::PROCESSED);
-    CHECK_FALSE(batch[0]->isSubstitute());
-    CHECK_FALSE(batch[2]->isSubstitute());
-    CHECK(batch[1]->isSubstitute());
-    CHECK(batch[1].get() != failing);
+    CHECK(batch[1]->has_errors());
+    CHECK(batch[1].get() == failing);
+    CHECK(outcome.slots[0].state == Gem::Courtier::SlotState::EVALUATED);
+    CHECK(outcome.slots[1].state == Gem::Courtier::SlotState::ERROR_REPORTED);
+    CHECK(outcome.slots[2].state == Gem::Courtier::SlotState::EVALUATED);
 
     // The failure is recorded on the item as an exception out of its evaluation would be
     GFaultyContainer item(7, FaultMode::NONE);
@@ -688,14 +763,15 @@ TEST_CASE(
     "[courtier][batch]"
 ) {
     using Catch::Matchers::ContainsSubstring;
-    const auto marshaller = std::make_shared<GMixedShapesMarshaller>();
+    auto owned_marshaller = std::make_unique<GMixedShapesMarshaller>();
+    const auto *const marshaller = owned_marshaller.get(); // the consumer owns it
     GBatchConsumerT<GFaultyContainer, double> consumer(
-        marshaller,
+        std::move(owned_marshaller),
         std::make_unique<GRowsBackend>()
     );
     std::vector<item_ptr> batch = makeBatch(2, 1); // one result, then two
-    CHECK_THROWS_WITH(
-        submit(consumer, batch),
+    CHECK_THAT(
+        failureOf(consumer, batch),
         ContainsSubstring("item 1 has 1 parameters and 2 results, item 0 1 and 1")
     );
     CHECK_FALSE(marshaller->packed);
@@ -721,9 +797,10 @@ TEST_CASE(
     );
 
     // A registered backend evaluates a batch
-    const auto marshaller = std::make_shared<GLifecycleMarshaller>(2);
+    auto owned_marshaller = std::make_unique<GLifecycleMarshaller>(2);
+    const auto *const marshaller = owned_marshaller.get(); // the consumer owns it
     GBatchConsumerT<GFaultyContainer, double> consumer(
-        marshaller,
+        std::move(owned_marshaller),
         batchConfig("GBatchConsumerRows.json", "rows")
     );
     std::vector<item_ptr> batch = makeBatch(2, 5);
@@ -732,10 +809,10 @@ TEST_CASE(
     CHECK(marshaller->received == std::vector<std::vector<double>>{{5., 6.}, {6., 7.}});
 
     // An unknown name is refused when the consumer is built, with the names there are
-    const auto unknown = [&marshaller](const std::string &backend) {
+    const auto unknown = [](const std::string &backend) {
         try {
             const GBatchConsumerT<GFaultyContainer, double> refused(
-                marshaller,
+                std::make_unique<GLifecycleMarshaller>(2),
                 batchConfig("GBatchConsumerUnknown.json", backend)
             );
         }
@@ -773,18 +850,12 @@ TEST_CASE(
     GFlakyInitBackend::made = 0;
     GFlakyInitBackend::initializations_failing = 2;
     GBatchConsumerT<GFaultyContainer, double> consumer(
-        std::make_shared<GLifecycleMarshaller>(),
+        std::make_unique<GLifecycleMarshaller>(),
         batchConfig("GBatchConsumerFlaky.json", "flaky")
     );
     const auto failure_of_a_batch = [&consumer] {
         std::vector<item_ptr> batch = makeBatch(2, 1);
-        try {
-            submit(consumer, batch);
-        }
-        catch(const std::exception &e) {
-            return std::string(e.what());
-        }
-        return std::string();
+        return failureOf(consumer, batch);
     };
 
     CHECK_THAT(failure_of_a_batch(), ContainsSubstring("the stand-in cannot be initialized"));
@@ -795,9 +866,168 @@ TEST_CASE(
     CHECK(GFlakyInitBackend::made == 3);
 }
 
+TEST_CASE(
+    "courtier(batch): a supplied backend whose initialization failed is tried again and then used",
+    "[courtier][batch]"
+) {
+    // The caller supplied one backend, and there is no other: guards against a failed
+    // initialization that loses it, so that a later batch has none.
+    using Catch::Matchers::ContainsSubstring;
+    GFlakyInitBackend::made = 0;
+    GFlakyInitBackend::initializations_failing = 2;
+    GBatchConsumerT<GFaultyContainer, double> consumer(
+        std::make_unique<GLifecycleMarshaller>(),
+        std::make_unique<GFlakyInitBackend>()
+    );
+    for(int i = 0; i < 2; ++i) {
+        std::vector<item_ptr> batch = makeBatch(2, 1);
+        CHECK_THAT(
+            failureOf(consumer, batch),
+            ContainsSubstring("the stand-in cannot be initialized")
+        );
+        CHECK(consumer.activeBackendName() == "(uninitialised)");
+    }
+    for(int i = 0; i < 2; ++i) {
+        std::vector<item_ptr> batch = makeBatch(2, 1);
+        CHECK(failureOf(consumer, batch).empty());
+        CHECK(consumer.activeBackendName() == "flaky");
+    }
+    CHECK(GFlakyInitBackend::made == 1);
+
+    // One that never succeeds goes with its consumer
+    GFlakyInitBackend::initializations_failing = 1;
+    {
+        GBatchConsumerT<GFaultyContainer, double> unused(
+            std::make_unique<GLifecycleMarshaller>(),
+            std::make_unique<GFlakyInitBackend>()
+        );
+        std::vector<item_ptr> batch = makeBatch(1, 1);
+        CHECK_FALSE(failureOf(unused, batch).empty());
+    }
+    GFlakyInitBackend::initializations_failing = 0;
+}
+
 // The CUDA backend refuses, before the launch, more threads per item than a block of the kernel
 // holds on the device, and more shared memory per block than a launch gets (48 KB); the limits
 // themselves are accepted. The decision needs no device.
+namespace {
+
+/** @brief A post-processor that submits a batch of its own to a consumer, for a refinement, say */
+class GSubmittingPostProcessor final
+  : public Gem::Common::GSerializableFunctionObjectT<GFaultyContainer> {
+public:
+    GSubmittingPostProcessor() = default;
+    /// The consumer it submits to; outlives the batch
+    static inline Gem::Courtier::GBaseConsumerT<GFaultyContainer> *consumer = nullptr;
+
+protected:
+    bool process_(GFaultyContainer & /*p*/) override {
+        auto inner = makeBatch(2, 100);
+        consumer->processBatch(
+            std::span<item_ptr>(inner.data(), inner.size()),
+            Gem::Courtier::waitForAll()
+        );
+        return true;
+    }
+
+private:
+    [[nodiscard]] Gem::Common::GSerializableFunctionObjectT<GFaultyContainer> *
+    clone_() const override {
+        // The raw return is the clone_() contract.
+        return new GSubmittingPostProcessor(*this);
+    }
+};
+
+/** @brief A backend whose first call waits until the test lets it go */
+class GHeldBackend final : public GEvaluationBackendIT<double> {
+public:
+    using latch_type = Gem::Common::Concurrency::GCompletionLatch;
+    /** @brief @param entered Counted down in the first call @param release Ends its wait */
+    GHeldBackend(std::shared_ptr<latch_type> entered, std::shared_ptr<latch_type> release)
+      : entered_(std::move(entered))
+      , release_(std::move(release)) { /* nothing */
+    }
+    void initialize(const GMarshallerBase & /*marshaller*/) override { /* nothing to prepare */
+    }
+    void evaluate(const BatchView<double> &batch) override {
+        if(calls_++ == 0) {
+            entered_->count_down();
+            std::ignore = release_->wait_for(10s);
+        }
+        firstParameterAsResults(batch);
+    }
+    [[nodiscard]] std::string name() const override {
+        return "held";
+    }
+
+private:
+    std::shared_ptr<latch_type> entered_;
+    std::shared_ptr<latch_type> release_;
+    std::size_t calls_ = 0;
+};
+
+} // namespace
+
+// A pre- or post-processor runs on the one evaluation thread. A batch it submits to the same consumer
+// is refused, and the item fails with the reason. Guards against a batch that waits for itself.
+TEST_CASE(
+    "courtier(batch): a batch submitted from the evaluation of a batch is refused",
+    "[courtier][batch]"
+) {
+    GBatchConsumerT<GFaultyContainer, double> consumer{
+        std::make_unique<GLifecycleMarshaller>(),
+        std::make_unique<GRowsBackend>()
+    };
+    GSubmittingPostProcessor::consumer = &consumer;
+    auto batch = makeBatch(1);
+    batch.front()->registerPostProcessor(std::make_unique<GSubmittingPostProcessor>());
+    auto failure = std::async(std::launch::async, [&] { return failureOf(consumer, batch); });
+    if(failure.wait_for(20s) != std::future_status::ready) {
+        // The consumer waits for itself, so neither it nor the future can be destroyed
+        std::cerr << "the inner batch was not refused: the consumer waits for itself" << '\n';
+        std::abort();
+    }
+    const std::string reason = failure.get();
+    INFO(reason);
+    CHECK(reason.contains(
+        "processBatch() of the batch consumer was called from a task of the same GThreadPool"
+    ));
+}
+
+// The wait of a submitter ends while its batch is queued behind another one: the batch is not begun
+// when its turn comes. Guards against a stop request or a deadline after which every queued batch is
+// still evaluated.
+TEST_CASE(
+    "courtier(batch): a queued batch is not begun once its wait end is reached",
+    "[courtier][batch][waitend]"
+) {
+    using latch_type = Gem::Common::Concurrency::GCompletionLatch;
+    const auto entered = std::make_shared<latch_type>(1);
+    const auto release = std::make_shared<latch_type>(1);
+    GBatchConsumerT<GFaultyContainer, double> consumer{
+        std::make_unique<GLifecycleMarshaller>(),
+        std::make_unique<GHeldBackend>(entered, release)
+    };
+    auto first = makeBatch(1);
+    auto running = std::async(std::launch::async, [&] { return failureOf(consumer, first); });
+    const bool in_backend = entered->wait_for(10s);
+
+    auto queued = makeBatch(2, 10);
+    auto policy = Gem::Courtier::GSubmissionPolicy::allValues();
+    policy.wait_end.deadline = std::chrono::steady_clock::now() + 300ms;
+    auto waiting = std::async(std::launch::async, [&] {
+        return consumer.processBatch(std::span<item_ptr>(queued.data(), queued.size()), policy);
+    });
+    std::this_thread::sleep_until(*policy.wait_end.deadline + 10ms);
+    release->count_down(); // the first batch ends, and the turn of the second one comes
+    const Gem::Courtier::GBatchOutcome outcome = waiting.get();
+    CHECK(running.get().empty());
+    REQUIRE(in_backend);
+    CHECK(outcome.wait_ended);
+    CHECK(outcome.count(Gem::Courtier::SlotState::OUTSTANDING) == 2);
+    CHECK(std::ranges::none_of(queued, [](const item_ptr &p) { return p->is_processed(); }));
+}
+
 TEST_CASE("courtier(batch): a CUDA launch the device cannot run is refused", "[courtier][batch]") {
     using Catch::Matchers::ContainsSubstring;
     using Gem::Courtier::Batch::checkCudaLaunch;
@@ -894,4 +1124,161 @@ TEST_CASE(
     CHECK(Fs::exists(Gem::Courtier::PROGRAM_BACKEND_CONFIG_FILE));
     CHECK(Fs::exists(GFileBackend::CONFIG_FILE));
     Gem::Courtier::Batch::backendProviderStore<double>()->remove("test-file");
+}
+
+/******************************************************************************/
+// A call of the backend that fails as a whole (it throws) is made once more before the submitter
+// sees the batch; a second failure fails the items with its reason, and the submitter's policy
+// decides about them. Guards against one busy device ending a run, against a backend that keeps
+// failing being called for ever, and against a consumer that ends its submitter by throwing.
+TEST_CASE(
+    "courtier(batch): a backend call that fails as a whole is made once more",
+    "[courtier][batch]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    SECTION("one failed call: the batch is evaluated by the second") {
+        auto backend = std::make_unique<GFailingCallsBackend>(1);
+        const GFailingCallsBackend *const watch = backend.get();
+        GBatchConsumerT<GFaultyContainer, double> consumer(
+            std::make_unique<GLifecycleMarshaller>(2),
+            std::move(backend)
+        );
+        std::vector<item_ptr> batch = makeBatch(3, 5);
+        submit(consumer, batch);
+        CHECK(std::ranges::all_of(batch, [](const item_ptr &p) { return p->is_processed(); }));
+        CHECK(consumer.activeBackendName() == "failing-calls");
+        CHECK(watch->calls() == 2);
+    }
+    SECTION("two failed calls: the items fail with the reason") {
+        GBatchConsumerT<GFaultyContainer, double> consumer(
+            std::make_unique<GLifecycleMarshaller>(2),
+            std::make_unique<GFailingCallsBackend>(2)
+        );
+        std::vector<item_ptr> batch = makeBatch(3, 5);
+        CHECK_THAT(failureOf(consumer, batch), ContainsSubstring("the device was busy"));
+    }
+}
+
+/******************************************************************************/
+// The contract of GBaseConsumerT::dispatch_(), for every kind of consumer: a new one joins the list.
+
+namespace {
+
+/** @brief What a test sees of the slots of a batch: the item, its number and how it stands */
+using slots_type = std::vector<std::tuple<const GFaultyContainer *, std::size_t, ProcessingStatus>>;
+
+/** @brief @param items A batch @return What its slots hold now */
+slots_type slotsOf(std::span<const item_ptr> items) {
+    slots_type slots;
+    for(const item_ptr &item : items) {
+        slots.emplace_back(item.get(), item->get_stored_number(), item->processingStatus());
+    }
+    return slots;
+}
+
+/** @brief A consumer for the test of the contract */
+struct ConsumerCase {
+    std::string name;
+    std::shared_ptr<Gem::Courtier::GBaseConsumerT<GFaultyContainer>> consumer;
+    unsigned int evaluation_ms = 0;               ///< How long an evaluation takes
+    std::function<void()> result_arrives = [] {}; ///< A result comes while the submitter repairs
+    std::size_t n_late = 0;                       ///< The late returns it leaves
+};
+
+/**
+ * @brief Submits four items, of which one fails and others still run when the wait ends, and
+ * checks that nothing changes in the batch while the submitter repairs it
+ * @param c The consumer
+ */
+void checkRangeIsTheSubmitters(const ConsumerCase &c) {
+    CAPTURE(c.name);
+    std::vector<item_ptr> batch;
+    batch.reserve(4);
+    for(std::size_t i = 0; i < 4; ++i) {
+        batch.push_back(
+            i == 1 ? std::make_unique<GFaultyContainer>(i, FaultMode::THROW_PROCESSING)
+                   : std::make_unique<GFaultyContainer>(i, FaultMode::SLEEP, c.evaluation_ms)
+        );
+    }
+    auto policy = Gem::Courtier::waitForAll();
+    policy.keep_late_returns = true;
+    policy.wait_end.deadline = std::chrono::steady_clock::now() + 500ms;
+    std::size_t n_calls = 0;
+    c.consumer->processBatch(
+        std::span(batch),
+        policy,
+        [&](std::span<item_ptr> items, const Gem::Courtier::GBatchOutcome &, bool) {
+            ++n_calls;
+            const slots_type before = slotsOf(items);
+            c.result_arrives();
+            std::this_thread::sleep_for(500ms); // an evaluation left behind would end meanwhile
+            CHECK(slotsOf(items) == before);
+        }
+    );
+    CHECK(n_calls == 1);
+    const auto late = c.consumer->getLateReturns({0, 0});
+    CHECK(late.size() == c.n_late);
+    for(const item_ptr &item : late) {
+        CHECK(item->is_processed());
+        CHECK(std::ranges::find(batch, item) == batch.end());
+    }
+}
+
+} // anonymous namespace
+
+TEST_CASE(
+    "courtier(repair): a batch belongs to its submitter while it repairs it",
+    "[courtier][repair]"
+) {
+    // Guards against a consumer whose dispatch round returns while one of its threads, or a client,
+    // still writes into the batch
+    checkRangeIsTheSubmitters(
+        {.name = "thread pool",
+         .consumer = std::make_shared<Gem::Courtier::GStdThreadConsumerT<GFaultyContainer>>(
+             Gem::Courtier::GStdThreadConsumerConfig{.n_threads = 2}
+         ),
+         .evaluation_ms = 800} // it runs when the wait ends
+    );
+    checkRangeIsTheSubmitters(
+        {.name = "batch",
+         .consumer = std::make_shared<GBatchConsumerT<GFaultyContainer, double>>(
+             std::make_unique<GSelectiveMarshaller>(/* missing */ 1),
+             std::make_unique<GLoggingBackend>()
+         )}
+    );
+
+    // Clients that return all but one item in time, and that one while the submitter repairs
+    auto const networked = std::make_shared<Gem::Courtier::Tests::GSimNetConsumer>();
+    item_ptr slow;
+    std::jthread clients([&networked, &slow] {
+        for(std::size_t i = 0; i < 4; ++i) {
+            auto p = Gem::Courtier::Tests::checkoutWithin(*networked);
+            if(not p) {
+                return;
+            }
+            if(p->get_stored_number() == 2) {
+                slow = std::move(p);
+                continue;
+            }
+            try {
+                p->process();
+            }
+            catch(const Gem::Courtier::GProcessingException &) {
+                static_cast<void>(p->has_errors()); // recorded on the item, which goes back
+            }
+            networked->checkin(std::move(p));
+        }
+    });
+    checkRangeIsTheSubmitters(
+        {.name = "networked",
+         .consumer = networked,
+         .result_arrives =
+             [&] {
+                 clients.join();
+                 REQUIRE(slow);
+                 slow->process();
+                 networked->checkin(std::move(slow));
+             },
+         .n_late = 1}
+    );
 }

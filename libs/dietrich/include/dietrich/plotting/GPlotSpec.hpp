@@ -47,7 +47,7 @@
 #include <boost/json/object.hpp>
 
 #include "common/GJsonIO.hpp"               // prettyPrintJson()
-#include "dietrich/plotting/GPlotEnums.hpp" // GraphPlotMode, SurfaceProjection, LegendPosition, LineStyle
+#include "dietrich/plotting/GPlotEnums.hpp" // Color, GraphPlotMode, SurfaceProjection, LegendPosition, LineStyle
 
 namespace Gem::Dietrich {
 
@@ -124,8 +124,8 @@ inline constexpr std::size_t DEFAULT_N_BINS = 10;
 /******************************************************************************/
 /**
  * One marker that a pad shows at a point, beside its data, with an optional text beside it. It
- * belongs to a series' spec (GPlotSpec::markers) and is drawn in that series' pad, after its data;
- * it has no legend entry.
+ * belongs to a series' spec (GPlotSpec::markers) and is drawn in that series' pad, after its data.
+ * The pad's legend names it if it has a legend label, with the marker itself as the sample.
  */
 struct PlotMarker {
     double x = 0.;                        ///< where it lies, along x
@@ -133,12 +133,14 @@ struct PlotMarker {
     std::optional<double> z;              ///< its height on a 3-d pad (a 2-d pad refuses it)
     Marker shape = Marker::CLOSED_CIRCLE; ///< its shape (NONE: the label alone)
     Color colour = Color::BLACK;          ///< its colour and that of its label
-    double size = 1.;                     ///< its size, relative to the backend's default marker
-    std::string label;                    ///< the text beside it (empty: none)
+    double size = 1.;  ///< its size, relative to the backend's default marker (0: none)
+    std::string label; ///< the text beside it (empty: none)
+    std::string
+        legend_label; ///< its entry in the pad's legend (empty: none); it needs a shape then
 
     /**
-     * @brief Describes this marker as a JSON object: x, y, z (if set), shape, colour, size and
-     * label (if set), in this order.
+     * @brief Describes this marker as a JSON object: x, y, z (if set), shape, colour, size, label
+     * and legend_label (if set), in this order.
      * @return The JSON object
      */
     [[nodiscard]] boost::json::object toJsonObject() const {
@@ -153,6 +155,9 @@ struct PlotMarker {
         out["size"] = size;
         if(not label.empty()) {
             out["label"] = label;
+        }
+        if(not legend_label.empty()) {
+            out["legend_label"] = legend_label;
         }
         return out;
     }
@@ -235,6 +240,16 @@ struct GPlotSpec {
     /// 2-d graphs and 1-d functions: the style of the line (absent: straight, a solid line)
     std::optional<LineStyle> line_style;
 
+    /**
+     * Graphs and 1-d functions: the colour of the line and of the error bars (absent: the colour of
+     * the series' place in its pad, as the backend gives it; ROOT draws the line of a 3-d graph in
+     * black then). A 3-d graph drawn as a surface or a colour map takes its colours from that map
+     */
+    std::optional<Color> line_colour;
+
+    /// Graphs and 1-d functions: the colour of the markers (absent: line_colour, if that is set)
+    std::optional<Color> marker_colour;
+
     std::optional<bool>
         arrows; ///< 2-d graphs: true joins consecutive points by arrows (ROOT alone draws them)
 
@@ -262,8 +277,8 @@ struct GPlotSpec {
      * @brief Describes this spec as a JSON object.
      *
      * The member order is stable (kind, role, name, labels, axis scales, drawing_args, columns,
-     * bins, ranges, then the settings of a function, a 4-d graph, a 3-d graph, a pad and a line, and
-     * the markers), so the output is deterministic. A setting that is absent, or at its rule (a linear axis, no
+     * bins, ranges, then the settings of a function, a 4-d graph, a 3-d graph, a pad and a line (its
+     * width, style and colours), and the markers), so the output is deterministic. A setting that is absent, or at its rule (a linear axis, no
      * arrows, no legend room), is left out, so the object of a plot that does not use a setting does
      * not mention it.
      *
@@ -339,6 +354,12 @@ struct GPlotSpec {
         if(line_style.has_value()) {
             out["line_style"] = Gem::Common::enumName(*line_style);
         }
+        if(line_colour.has_value()) {
+            out["line_colour"] = Gem::Common::enumName(*line_colour);
+        }
+        if(marker_colour.has_value()) {
+            out["marker_colour"] = Gem::Common::enumName(*marker_colour);
+        }
         if(arrows.value_or(false)) {
             out["arrows"] = true;
         }
@@ -368,6 +389,21 @@ struct GPlotSpec {
 };
 
 /******************************************************************************/
+namespace Detail {
+/**
+ * @brief A text in capitals: drawing arguments are read in any case, as ROOT reads them
+ * @param text The text
+ * @return The text with its letters in upper case
+ */
+[[nodiscard]] inline std::string upperCase(std::string text) {
+    std::ranges::transform(text, text.begin(), [](unsigned char c) {
+        return static_cast<char>(std::toupper(c));
+    });
+    return text;
+}
+} /* namespace Detail */
+
+/******************************************************************************/
 /**
  * What the sample of a legend entry shows, so that it looks like its series: a line, markers,
  * both, a box filled (or outlined) as the series' bars are, or a box in the middle colour of the
@@ -395,16 +431,26 @@ constexpr auto gem_enum_names(LegendSample) {
 }
 
 /**
- * One entry of a pad's legend, as every backend draws it.
+ * One entry of a pad's legend, as every backend draws it: it names a series, or one of the pad's
+ * markers.
  */
 struct GLegendEntry {
     std::size_t series = 0; ///< the series it names: 0 the pad's primary series, k its k-th overlay
-    std::string label;      ///< the text: the series' plot label
+    /**
+     * the marker it names instead of a series, by its place among the markers of all series of the
+     * pad; its sample is that marker (absent: the entry names a series)
+     */
+    std::optional<std::size_t> marker;
+    std::string label; ///< the text: the series' plot label, or the marker's legend label
     LegendSample sample = LegendSample::LINE; ///< what the sample shows (legendSampleOf())
     std::uint32_t line_width =
         0; ///< the width of the series' line, which a line sample takes (0: the backend's default)
     LineStyle line_style =
         LineStyle::STRAIGHT; ///< the style of the series' line, which a line sample takes
+    /// the colour of the series' line, which a line sample takes (absent: the colour of its place)
+    std::optional<Color> line_colour;
+    /// the colour of the series' markers, which a marker sample takes (absent: the colour of its place)
+    std::optional<Color> marker_colour;
 };
 
 /**
@@ -430,6 +476,9 @@ struct GDrawStyle {
     bool arrows = false;          ///< arrows between consecutive points (ROOT alone draws them)
     std::uint32_t line_width = 0; ///< the width of the line (0: the backend's default)
     LineStyle line_style = LineStyle::STRAIGHT; ///< the style of the line
+    std::optional<Color> line_colour; ///< the colour of the line (absent: the colour of its place)
+    std::optional<Color>
+        marker_colour; ///< the colour of the markers (absent: the colour of its place)
 };
 
 /**
@@ -451,17 +500,16 @@ struct GDrawStyle {
  * - a 1-d function: a line.
  *
  * The line of a 2-d graph and of a 1-d function takes the spec's line style; every other line
- * is solid.
+ * is solid. A 2-d graph and a 1-d function take the spec's line colour, and its marker colour or,
+ * where that is absent, the line colour for their markers; every other series is drawn in the
+ * colours its backend gives it.
  *
  * @param spec The series' plot spec
  * @return How the series is drawn
  */
 // NOLINTNEXTLINE(readability-function-size) -- one decision per kind of plot, read top to bottom; each case is a few lines
 [[nodiscard]] inline GDrawStyle drawStyleOf(const GPlotSpec &spec) {
-    std::string args;
-    for(char const c : spec.drawing_args) {
-        args += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    }
+    std::string args = Detail::upperCase(spec.drawing_args);
     for(auto at = args.find("SAME"); at != std::string::npos; at = args.find("SAME")) {
         args.erase(at, 4); // "same" places a series in a pad; it does not say how it is drawn
     }
@@ -544,6 +592,12 @@ struct GDrawStyle {
     if(style.line and two_d_line) {
         style.line_style = spec.line_style.value_or(LineStyle::STRAIGHT);
     }
+    // A surface or a colour map takes its colours from the map
+    if(two_d_line or (spec.kind == PlotKind::GRAPH_3D and not style.colour_map)) {
+        style.line_colour = spec.line_colour;
+        style.marker_colour =
+            spec.marker_colour.has_value() ? spec.marker_colour : spec.line_colour;
+    }
     return style;
 }
 
@@ -571,7 +625,9 @@ struct GDrawStyle {
 /**
  * The box a legend placed in a corner takes in a ROOT pad, in coordinates of the pad (0 to 1,
  * inside ROOT's default margins of a tenth), sized to its number of entries. A program that
- * wants to know whether a corner is free of its data can compare its data with it.
+ * wants to know whether a corner is free of its data can compare its data with it. A legend
+ * outside the frame (OUTSIDE_RIGHT) lies at the right of the pad, its top level with the frame's;
+ * the frame ends left of it.
  *
  * @param position The place (AUTO has no box of its own; it gets the lower right's)
  * @param n_series The number of entries
@@ -587,6 +643,9 @@ legendBox(LegendPosition position, std::size_t n_series) {
     const bool left =
         position == LegendPosition::TOP_LEFT or position == LegendPosition::BOTTOM_LEFT;
     const bool top = position == LegendPosition::TOP_LEFT or position == LegendPosition::TOP_RIGHT;
+    if(position == LegendPosition::OUTSIDE_RIGHT) {
+        return {0.98 - WIDTH, 0.9 - height, 0.98, 0.9};
+    }
     const double x1 = left ? 0.12 : 0.88 - WIDTH;
     double y1 = top ? 0.88 - height : 0.13;
     if(position == LegendPosition::CENTER_RIGHT) {
@@ -788,7 +847,7 @@ inline constexpr double LEGEND_CROWDED_TEXT_SIZE = 0.025;
     return best;
 }
 
-/** The most rows the band of a 3-d pad shows (legendBox3D()); more series are summed up in the last */
+/** The most rows the band of a 3-d pad shows (legendBox3D()); more entries are summed up in the last */
 inline constexpr std::size_t LEGEND_3D_MAX_ROWS = 7;
 
 /**
@@ -812,10 +871,7 @@ inline constexpr std::size_t LEGEND_3D_MAX_ROWS = 7;
         return true;
     }
     if(spec.kind == PlotKind::HIST_2D or spec.kind == PlotKind::FUNCTION_2D) {
-        std::string args;
-        for(char const c : spec.drawing_args) {
-            args += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        }
+        const std::string args = Detail::upperCase(spec.drawing_args);
         return args.contains("SURF") or args.contains("LEGO") or args.contains("TRI");
     }
     return false;

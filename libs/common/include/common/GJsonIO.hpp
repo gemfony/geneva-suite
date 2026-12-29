@@ -33,12 +33,16 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <cstdint>
 #include <filesystem>
 #include <ostream>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 // Boost headers go here
+#include <boost/json/object.hpp>
 #include <boost/json/value.hpp>
 
 namespace Gem::Common {
@@ -63,19 +67,35 @@ namespace Gem::Common {
 
 /******************************************************************************/
 /**
+ * @brief Whether a parsed document may hold NaN, Infinity and -Infinity, which are no JSON but which
+ * many programs write (Python's json.dump does so unasked)
+ */
+enum class NonFiniteNumbers : std::uint8_t {
+    REFUSE, ///< The document is malformed (a configuration file)
+    ACCEPT  ///< They are read as numbers (the results of another program)
+};
+
+/******************************************************************************/
+/**
  * @brief Parses a JSON document held in a string, tolerating comments and trailing commas.
  *
  * Numbers are parsed with full precision so a floating-point value round-trips exactly. On a parse
  * error a Gem::Common::GException is thrown.
  */
-boost::json::value parseJsonString(std::string_view text, std::string_view context = "");
+boost::json::value parseJsonString(
+    std::string_view text,
+    std::string_view context = "",
+    NonFiniteNumbers non_finite = NonFiniteNumbers::REFUSE
+);
 
 /******************************************************************************/
 /**
  * @brief Reads and parses a JSON document from a file, tolerating comments and trailing commas.
  *
  * A thin convenience wrapper around the Boost.JSON parser: it accepts a std::filesystem::path (which
- * Boost.JSON's parser does not) and reports the file name on error.
+ * Boost.JSON's parser does not) and reports the file name on error. A key that stands twice in one
+ * object is refused (a block copied by hand of which one copy was edited): Boost.JSON would keep the
+ * last one without a word.
  */
 boost::json::value parseJsonFile(std::filesystem::path const &path);
 
@@ -115,10 +135,10 @@ void writeJsonFile(std::filesystem::path const &path, boost::json::value const &
  * set of intentional non-default values on top, keyed by parameter name.
  *
  * A configuration is a JSON object whose members are either **parameter nodes** (objects carrying a
- * @c "value" member) or **groups** (objects whose members are themselves parameter nodes or nested
- * groups, e.g. @c checkpoint). An override document mirrors that shape but carries, for
- * each parameter it changes, only the bare replacement value (a group is a nested object recursing
- * into it). For every key in @p overrides:
+ * @c "value" member that is no object itself) or **groups** (objects whose members are themselves
+ * parameter nodes or nested groups, e.g. @c checkpoint; one of them may be called "value"). An
+ * override document mirrors that shape but carries, for each parameter it changes, only the bare
+ * replacement value (a group is a nested object recursing into it). For every key in @p overrides:
  *
  *  - if the matching node in @p base is a parameter node, its @c "value" is replaced by the override
  *    value (an array value is replaced wholesale); the code-owned @c "default" and @c "comment" are
@@ -129,6 +149,22 @@ void writeJsonFile(std::filesystem::path const &path, boost::json::value const &
  *    override fails loudly rather than being silently ignored.
  */
 void applyConfigOverrides(boost::json::value &base, boost::json::value const &overrides);
+
+/******************************************************************************/
+/**
+ * @brief The configuration files of a directory with overrides applied: for a run of a program
+ * with the configuration of another one and a few changes (a user such as Geneva's meta-optimizer
+ * and its external post-optimizer)
+ *
+ * Every *.json file of @p directory is read; where @p overrides names it (a member of the file's
+ * name, in the form of config-overrides.json), the overrides are applied with
+ * applyConfigOverrides(). An override that names a file the directory does not hold is refused.
+ * The result is each file's name and indented JSON text.
+ */
+[[nodiscard]] std::vector<std::pair<std::filesystem::path, std::string>> configFilesWithOverrides(
+    std::filesystem::path const &directory,
+    boost::json::object const &overrides
+);
 
 /******************************************************************************/
 

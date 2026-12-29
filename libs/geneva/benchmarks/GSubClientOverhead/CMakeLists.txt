@@ -75,6 +75,15 @@ IF (TARGET GConfigOverlay)
 		VERBATIM)
 ENDIF ()
 
+# A refused option, read before the launcher starts, ends the program with the message and the exit
+# code of the fatal report, not with an abort
+ADD_TEST(NAME ${EXECUTABLENAME}InvalidGroup COMMAND ${EXECUTABLENAME} --group 0
+	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+SET_TESTS_PROPERTIES(${EXECUTABLENAME}InvalidGroup PROPERTIES
+	LABELS "geneva;benchmark" TIMEOUT 60
+	PASS_REGULAR_EXPRESSION "--group must be at least 1.*ends with the exit code 1")
+GEM_TEST_SIZE(${EXECUTABLENAME}InvalidGroup S)
+
 # Both modes with two clients of two sub-clients each and a few iterations: every evaluation must
 # be done once, in a group of three, every process must end by itself, and both clients must use
 # the prefetch depth passed on the command line (testSpeedupTools.py beside
@@ -107,26 +116,22 @@ IF (Python3_Interpreter_FOUND AND MPIEXEC_EXECUTABLE)
 
 	# The websocket check again, with both client jobs on one Open MPI job id: they must not share
 	# Open MPI's shared memory, whose files are named after the job id (runWithClients.sh gives
-	# every job a directory of its own for them). The check places the launchers on pids whose
-	# job ids collide, by Open MPI's rule; so it is registered where the launcher is Open MPI's and
-	# the pids can be read from /proc. While the second launcher is placed, up to 16 racers run
-	# beside the 7 processes of the run: 23 processors. On a host whose pid_max is too small for the
-	# placement the check ends with 77 and is skipped (testSpeedupTools.py says why).
+	# every job a directory of its own for them). The check gives both jobs one name, from which
+	# Open MPI derives the id; so it is registered where the launcher is Open MPI's.
 	EXECUTE_PROCESS(COMMAND ${MPIEXEC_EXECUTABLE} --version
 		OUTPUT_VARIABLE LAUNCHER_VERSION ERROR_QUIET TIMEOUT 30)
-	IF (LAUNCHER_VERSION MATCHES "Open MPI" AND EXISTS /proc/sys/kernel/ns_last_pid)
+	IF (LAUNCHER_VERSION MATCHES "Open MPI")
 		GEM_ADD_MPI_TEST(NAME ${EXECUTABLENAME}SameJobId TIMEOUT 300
 			COMMAND ${SPEEDUP_TOOLS} samejobid $<TARGET_FILE:${EXECUTABLENAME}>
 				${CMAKE_CURRENT_BINARY_DIR}/check-same-job-id
 				${CMAKE_CURRENT_BINARY_DIR}/check-websocket)
 		SET_TESTS_PROPERTIES(${EXECUTABLENAME}SameJobId PROPERTIES
-			LABELS "geneva;benchmark" PROCESSORS 23 SKIP_RETURN_CODE 77
+			LABELS "geneva;benchmark" PROCESSORS 7
 			FIXTURES_REQUIRED ${EXECUTABLENAME}Reference)
-		GEM_TEST_SIZE(${EXECUTABLENAME}SameJobId L)
+		GEM_TEST_SIZE(${EXECUTABLENAME}SameJobId M)
 	ELSE ()
 		MESSAGE(STATUS
-			"${EXECUTABLENAME}SameJobId not registered: the MPI launcher is not Open MPI's, or "
-			"there is no /proc/sys/kernel/ns_last_pid")
+			"${EXECUTABLENAME}SameJobId not registered: the MPI launcher is not Open MPI's")
 	ENDIF ()
 
 	# runWithClients.sh, ended from outside while it measures (SIGINT, as Ctrl-C), ends the server,

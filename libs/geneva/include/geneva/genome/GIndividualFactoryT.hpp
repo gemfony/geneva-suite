@@ -238,10 +238,10 @@ public:
     /**
      * Creates a deep clone of this object
      *
-     * @return A shared pointer to a deep copy of this factory
+     * @return A deep copy of this factory
      */
-    [[nodiscard]] std::shared_ptr<Gem::Common::GFactoryT<GGenome>> clone() const override {
-        return std::make_shared<GIndividualFactoryT<derived_type>>(*this);
+    [[nodiscard]] std::unique_ptr<Gem::Common::GFactoryT<GGenome>> clone() const override {
+        return std::make_unique<GIndividualFactoryT<derived_type>>(*this);
     }
 
 protected:
@@ -294,7 +294,8 @@ protected:
 
         p->setGenome(genome);
 
-        // The genome's settings just read (eval_policy, steepness, ...) are refused if they do not fit
+        // The genome's settings just read (eval_policy, sigmoid_scale, ...) are refused if they do
+        // not fit
         p->settings().check();
 
         // Optional per-object configuration hook: lets a derived_type individual apply its own non-genome

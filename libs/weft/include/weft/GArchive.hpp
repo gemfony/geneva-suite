@@ -37,6 +37,7 @@
 #include <bitset>
 #include <chrono>
 #include <complex>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -48,6 +49,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -61,6 +63,7 @@
 // Boost headers go here
 
 // Geneva headers go here
+#include "weft/GTemplateInstance.hpp"
 #include "weft/GWeftError.hpp"
 
 namespace Gem::Weft {
@@ -225,8 +228,8 @@ inline BinaryWrapper makeBinary(void *data, std::size_t bytes) {
  *      registered hierarchy does not compile
  *    - @c makeArray / @c makeBinary (caller-managed raw ranges; the two above)
  *
- *  Deliberately NOT pre-built (add on demand -- each is a trait + a process()
- *  arm of a few lines -- rather than ship untested code no consumer exercises):
+ *  Deliberately NOT pre-built (add on demand -- each is a process() arm of a
+ *  few lines -- rather than ship untested code no consumer exercises):
  *    - @c std::wstring / @c std::u16string / @c std::u32string -- no serialized
  *      consumer; needs a fixed code-unit wire encoding first.
  *    - @c std::valarray -- semantically a @c std::vector; use that.
@@ -311,124 +314,86 @@ template <typename T>
 struct GReflectiveConstructible : std::false_type {};
 
 /******************************************************************************/
-// Type traits identifying the finite set of value shapes the codecs handle.
+// Concepts and traits identifying the finite set of value shapes the codecs handle.
 
 namespace Detail {
 
+/// Whether T is a std::bitset
 template <typename T>
-struct is_pair : std::false_type {};
-template <typename A, typename B>
-struct is_pair<std::pair<A, B>> : std::true_type {};
-
-template <typename T>
-struct is_tuple : std::false_type {};
-template <typename... Ts>
-struct is_tuple<std::tuple<Ts...>> : std::true_type {};
-
-template <typename T>
-struct is_std_array : std::false_type {};
-template <typename T, std::size_t N>
-struct is_std_array<std::array<T, N>> : std::true_type {};
+inline constexpr bool is_bitset_v = false;
+/// Whether T is a std::bitset: it is
+template <std::size_t N>
+inline constexpr bool is_bitset_v<std::bitset<N>> = true;
 
 // Key/value associative containers, including the multi-key flavours (whose
 // emplace always inserts, so duplicate keys survive a round trip).
 template <typename T>
-struct is_map : std::false_type {};
-template <typename K, typename V, typename... R>
-struct is_map<std::map<K, V, R...>> : std::true_type {};
-template <typename K, typename V, typename... R>
-struct is_map<std::multimap<K, V, R...>> : std::true_type {};
-template <typename K, typename V, typename... R>
-struct is_map<std::unordered_map<K, V, R...>> : std::true_type {};
-template <typename K, typename V, typename... R>
-struct is_map<std::unordered_multimap<K, V, R...>> : std::true_type {};
+concept MapContainer =
+    InstanceOf<T, std::map, std::multimap, std::unordered_map, std::unordered_multimap>;
 
 // Sequence and set-like containers: a size, a value_type, iterable, and
 // (for load) clearable + able to grow at the end one element at a time. std::forward_list
 // is not one: it has no size() and grows only after a position.
 template <typename T>
-struct is_sequence : std::false_type {};
-template <typename T, typename... R>
-struct is_sequence<std::vector<T, R...>> : std::true_type {};
-template <typename T, typename... R>
-struct is_sequence<std::deque<T, R...>> : std::true_type {};
-template <typename T, typename... R>
-struct is_sequence<std::list<T, R...>> : std::true_type {};
-template <typename T, typename... R>
-struct is_sequence<std::set<T, R...>> : std::true_type {};
-template <typename T, typename... R>
-struct is_sequence<std::multiset<T, R...>> : std::true_type {};
-template <typename T, typename... R>
-struct is_sequence<std::unordered_set<T, R...>> : std::true_type {};
-template <typename T, typename... R>
-struct is_sequence<std::unordered_multiset<T, R...>> : std::true_type {};
+concept SequenceContainer = InstanceOf<
+    T,
+    std::vector,
+    std::deque,
+    std::list,
+    std::set,
+    std::multiset,
+    std::unordered_set,
+    std::unordered_multiset>;
 
 // std::vector<bool> is a proxy-reference specialization: its elements are not
-// real bool lvalues, so the generic is_sequence arm of the saving archive (which
+// real bool lvalues, so the generic SequenceContainer arm of the saving archive (which
 // binds each element by reference) cannot handle it. It gets its own arm there,
 // serializing bit by bit; the loading archive's generic arm builds each element as
 // a value and serves it unchanged.
 template <typename T>
 inline constexpr bool is_vector_bool_v = std::is_same_v<T, std::vector<bool>>;
 
+// A std::vector of numbers -- of an arithmetic element type other than bool -- is handed to the
+// codec whole, through put_array() / get_array(), so that a codec can write and read it in one step.
 template <typename T>
-struct is_optional : std::false_type {};
-template <typename T>
-struct is_optional<std::optional<T>> : std::true_type {};
-
-template <typename T>
-struct is_variant : std::false_type {};
-template <typename... Ts>
-struct is_variant<std::variant<Ts...>> : std::true_type {};
-
-template <typename T>
-struct is_complex : std::false_type {};
-template <typename T>
-struct is_complex<std::complex<T>> : std::true_type {};
-
-template <typename T>
-struct is_bitset : std::false_type {};
-template <std::size_t N>
-struct is_bitset<std::bitset<N>> : std::true_type {};
-
-template <typename T>
-struct is_forward_list : std::false_type {};
-template <typename T, typename... R>
-struct is_forward_list<std::forward_list<T, R...>> : std::true_type {};
+concept NumberVector = InstanceOf<T, std::vector> && std::is_arithmetic_v<typename T::value_type> &&
+                       not std::same_as<typename T::value_type, bool>;
 
 /**
- * The deepest nesting of objects a loading archive follows. An archive nests as deep as the object
- * graph that wrote it (a swarm's checkpoint about 43 levels); a deeper one is refused, as the reader
- * would otherwise follow a forged archive of nested pointers until the stack ends.
+ * The deepest nesting of objects of an archive (in JSON: of objects and arrays). An archive nests as
+ * deep as the object graph that wrote it (a swarm's checkpoint about 43 levels); a deeper one is
+ * refused by the reader, which would otherwise follow a forged archive of nested pointers until the
+ * stack ends, and by the writer, as nothing could read it back.
  */
 inline constexpr std::size_t MAX_ARCHIVE_DEPTH = 1024;
+
+/**
+ * The most elements of containers that take no bytes (an empty class, std::monostate) in one archive
+ * whose codec reports its position(). The length of the input does not bound a forged count of them, so
+ * the reader refuses more, and the writer as well.
+ */
+inline constexpr std::size_t MAX_EMPTY_ELEMENTS = std::size_t{1} << 20U;
+
+/**
+ * @brief Counts an element that took no bytes; one beyond MAX_EMPTY_ELEMENTS throws
+ * @param n_empty The number of such elements of the archive so far
+ */
+inline void countEmptyElement(std::size_t &n_empty) {
+    if(++n_empty > MAX_EMPTY_ELEMENTS) {
+        throw GWeftException(
+            GWeftErrorStreamer()
+            << "In GArchive: more than " << MAX_EMPTY_ELEMENTS
+            << " elements of containers take no bytes in the archive. Too many "
+            << "elements of an empty type, or malformed archive." << '\n'
+        );
+    }
+}
 
 template <typename T>
 inline constexpr bool is_string_v = std::is_same_v<T, std::string>;
 
 template <typename T>
 inline constexpr bool is_path_v = std::is_same_v<T, std::filesystem::path>;
-
-template <typename T>
-struct is_atomic : std::false_type {};
-template <typename T>
-struct is_atomic<std::atomic<T>> : std::true_type {};
-
-// A std::chrono::duration is serialized by its raw count (its Rep). A free
-// gem_archive_serialize for a type of namespace std would not be found by ADL, so this is a
-// built-in codec arm.
-template <typename T>
-struct is_chrono_duration : std::false_type {};
-template <typename rep_type, typename period_type>
-struct is_chrono_duration<std::chrono::duration<rep_type, period_type>> : std::true_type {};
-
-// Owning smart pointers. Only the shapes Weft serializes are matched.
-template <typename T>
-struct is_smart_ptr : std::false_type {};
-template <typename T, typename D>
-struct is_smart_ptr<std::unique_ptr<T, D>> : std::true_type {};
-template <typename T>
-struct is_smart_ptr<std::shared_ptr<T>> : std::true_type {};
 
 // Whether a pointee type belongs to a registered hierarchy (names its root as
 // gemfony_common_root_t). Such a pointer is archived with the tag of the object's dynamic type
@@ -474,6 +439,12 @@ concept SerializableClass =
  *   - @c put_string(std::string_view)
  *   - @c begin_object() / @c end_object() / @c member(const char*)
  *   - @c begin_seq(std::size_t) / @c end_seq() / @c begin_elem() / @c end_elem()
+ *
+ * It may provide @c position(), the number of bytes written so far; a container then holds at most
+ * Detail::MAX_EMPTY_ELEMENTS elements that take no bytes, as the reader accepts no more.
+ *
+ * It may provide @c put_array(std::span<const T>) for a std::vector of numbers; without it the
+ * default below writes the vector as any other sequence (see @ref put_array).
  *
  * @tparam derived_type The concrete saving codec (CRTP).
  */
@@ -538,6 +509,32 @@ public:
         return *this & v;
     }
 
+    /**
+     * @brief The hook for a sequence of numbers: writes the elements of a std::vector whose element
+     * type is arithmetic and not bool.
+     *
+     * This default writes them as any other sequence, one element at a time: @c begin_seq(n), then
+     * for each element @c begin_elem(), @c put_scalar() or @c put_fp() and @c end_elem(), then
+     * @c end_seq(). So a codec that does not offer the hook writes such a vector as it writes every
+     * sequence. A codec may offer its own @c put_array() with this signature, which hides this one,
+     * to write the same stream faster (the binary codec appends all elements in one step); it then
+     * offers the loading counterpart, @ref GIArchiveT::get_array, as well. Its own version may call
+     * this one (@c GOArchiveT<derived_type>::put_array) for the element types it does not handle.
+     *
+     * @tparam T The element type (arithmetic, not bool)
+     * @param values The elements, in order
+     */
+    template <typename T>
+    void put_array(std::span<const T> values) {
+        d().begin_seq(values.size());
+        for(const T &e : values) {
+            d().begin_elem();
+            process(e);
+            d().end_elem();
+        }
+        d().end_seq();
+    }
+
 private:
     derived_type &d() {
         return static_cast<derived_type &>(*this);
@@ -552,6 +549,28 @@ private:
     static base_type &base_slice(der_type &derived) {
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): the save side only, see above
         return const_cast<base_type &>(static_cast<const base_type &>(derived));
+    }
+
+    // The elements of a container, each written by put_one
+    template <typename container_type, typename F>
+    void put_elements(container_type &v, F put_one) {
+        // std::ranges::distance is size() for a sized container and the walk for forward_list
+        d().begin_seq(static_cast<std::size_t>(std::ranges::distance(v)));
+        for(auto &e : v) {
+            d().begin_elem();
+            if constexpr(requires { d().position(); }) {
+                const std::size_t before = d().position();
+                put_one(e);
+                if(d().position() == before) {
+                    Detail::countEmptyElement(n_empty_);
+                }
+            }
+            else {
+                put_one(e);
+            }
+            d().end_elem();
+        }
+        d().end_seq();
     }
 
     // An optional or an owning pointer outside a hierarchy: an object {present[, value]}
@@ -583,8 +602,8 @@ private:
             d().put_bool(v);
         }
         else if constexpr(std::is_enum_v<U>) {
-            const auto raw = std::to_underlying(v);
-            d().put_scalar(raw);
+            auto raw = std::to_underlying(v);
+            process(raw); // an integer, or a bool
         }
         else if constexpr(std::is_integral_v<U>) {
             d().put_scalar(v);
@@ -598,18 +617,20 @@ private:
         else if constexpr(Detail::is_path_v<U>) {
             d().put_string(v.string());
         }
-        else if constexpr(Detail::is_atomic<U>::value) {
+        else if constexpr(InstanceOf<U, std::atomic>) {
             typename U::value_type held = v.load();
             process(held);
         }
-        else if constexpr(Detail::is_chrono_duration<U>::value) {
+        else if constexpr(InstanceOf<U, std::chrono::duration>) {
+            // By its raw count: a free gem_archive_serialize for a type of namespace std would not be
+            // found by ADL
             typename U::rep count = v.count();
             process(count);
         }
-        else if constexpr(Detail::is_optional<U>::value) {
+        else if constexpr(InstanceOf<U, std::optional>) {
             put_present(v);
         }
-        else if constexpr(Detail::is_complex<U>::value) {
+        else if constexpr(InstanceOf<U, std::complex>) {
             typename U::value_type re = v.real();
             typename U::value_type im = v.imag();
             d().begin_object();
@@ -619,7 +640,7 @@ private:
             process(im);
             d().end_object();
         }
-        else if constexpr(Detail::is_bitset<U>::value) {
+        else if constexpr(Detail::is_bitset_v<U>) {
             std::string bits = v.to_string();
             process(bits);
         }
@@ -630,7 +651,7 @@ private:
             d().begin_object();
             d().end_object();
         }
-        else if constexpr(Detail::is_variant<U>::value) {
+        else if constexpr(InstanceOf<U, std::variant>) {
             std::size_t idx = v.index();
             d().begin_object();
             d().member("index");
@@ -639,7 +660,7 @@ private:
             std::visit([this](auto &alt) { process(alt); }, v);
             d().end_object();
         }
-        else if constexpr(Detail::is_pair<U>::value) {
+        else if constexpr(InstanceOf<U, std::pair>) {
             d().begin_object();
             d().member("first");
             process(v.first);
@@ -647,7 +668,7 @@ private:
             process(v.second);
             d().end_object();
         }
-        else if constexpr(Detail::is_tuple<U>::value) {
+        else if constexpr(InstanceOf<U, std::tuple>) {
             d().begin_seq(std::tuple_size_v<U>);
             std::apply(
                 [&](auto &...elems) { ((d().begin_elem(), process(elems), d().end_elem()), ...); },
@@ -655,19 +676,15 @@ private:
             );
             d().end_seq();
         }
-        else if constexpr(Detail::is_map<U>::value) {
-            d().begin_seq(v.size());
-            for(auto &kv : v) {
-                d().begin_elem();
+        else if constexpr(Detail::MapContainer<U>) {
+            put_elements(v, [this](auto &kv) {
                 d().begin_object();
                 d().member("key");
                 process(kv.first);
                 d().member("value");
                 process(kv.second);
                 d().end_object();
-                d().end_elem();
-            }
-            d().end_seq();
+            });
         }
         else if constexpr(Detail::is_vector_bool_v<U>) {
             d().begin_seq(v.size());
@@ -678,20 +695,15 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(
-            Detail::is_sequence<U>::value || Detail::is_std_array<U>::value ||
-            Detail::is_forward_list<U>::value
-        ) {
-            // std::ranges::distance is size() for a sized container and the walk for forward_list
-            d().begin_seq(static_cast<std::size_t>(std::ranges::distance(v)));
-            for(auto &e : v) {
-                d().begin_elem();
-                process(e);
-                d().end_elem();
-            }
-            d().end_seq();
+        else if constexpr(Detail::NumberVector<U>) {
+            d().put_array(std::span<const typename U::value_type>(v));
         }
-        else if constexpr(Detail::is_smart_ptr<U>::value) {
+        else if constexpr(
+            Detail::SequenceContainer<U> || is_std_array_v<U> || InstanceOf<U, std::forward_list>
+        ) {
+            put_elements(v, [this](auto &e) { process(e); });
+        }
+        else if constexpr(InstanceOf<U, std::unique_ptr, std::shared_ptr>) {
             if constexpr(Detail::HasCommonRoot<typename U::element_type>) {
                 // A pointer of a registered hierarchy: archived by gem_serialize_pointer, found
                 // by ADL in GArchivePolymorphic.hpp, which a translation unit archiving such a
@@ -739,6 +751,8 @@ private:
         }
         return d();
     }
+
+    std::size_t n_empty_ = 0; // the elements of containers so far that took no bytes
 };
 
 /******************************************************************************/
@@ -750,6 +764,12 @@ private:
  *   - @c get_string(std::string&)
  *   - @c enter_object() / @c leave_object() / @c member(const char*)
  *   - @c begin_seq() -> std::size_t / @c end_seq() / @c begin_elem() / @c end_elem()
+ *
+ * It may provide @c position(), the number of bytes read so far, if its element counts are not bounded
+ * by the input (see Detail::MAX_EMPTY_ELEMENTS).
+ *
+ * It may provide @c get_array(std::vector<T, allocator_type>&) for a std::vector of numbers; without
+ * it the default below reads the vector as any other sequence (see @ref get_array).
  *
  * @tparam derived_type The concrete loading codec (CRTP).
  */
@@ -814,6 +834,36 @@ public:
         return *this & v;
     }
 
+    /**
+     * @brief The hook for a sequence of numbers: reads the elements of a std::vector whose element
+     * type is arithmetic and not bool, replacing its content.
+     *
+     * This default reads them as any other sequence, one element at a time: @c begin_seq() for the
+     * count, then for each element @c begin_elem(), @c get_scalar() or @c get_fp() and
+     * @c end_elem(), then @c end_seq(). The vector grows only by elements actually read, so a count
+     * larger than the input ends in the codec's own exception, not in a huge allocation. A codec
+     * that writes such a vector with its own @ref GOArchiveT::put_array reads it with its own
+     * @c get_array() of this signature, which hides this one; it must check that the input holds
+     * the elements before it allocates room for them.
+     *
+     * @tparam T The element type (arithmetic, not bool)
+     * @tparam allocator_type The allocator of the vector
+     * @param values The vector to fill
+     */
+    template <typename T, typename allocator_type>
+    void get_array(std::vector<T, allocator_type> &values) {
+        const std::size_t n = d().begin_seq();
+        values.clear();
+        for(std::size_t i = 0; i < n; ++i) {
+            d().begin_elem();
+            T elem{};
+            process(elem);
+            d().end_elem();
+            values.push_back(elem);
+        }
+        d().end_seq();
+    }
+
 private:
     derived_type &d() {
         return static_cast<derived_type &>(*this);
@@ -841,6 +891,27 @@ private:
         }
     }
 
+    // The elements of a container: as many as the archive says, each read by read_one, which adds it
+    template <typename F>
+    void read_elements(F read_one) {
+        const std::size_t n = d().begin_seq();
+        for(std::size_t i = 0; i < n; ++i) {
+            d().begin_elem();
+            if constexpr(requires { d().position(); }) {
+                const std::size_t before = d().position();
+                read_one();
+                if(d().position() == before) {
+                    Detail::countEmptyElement(n_empty_);
+                }
+            }
+            else {
+                read_one();
+            }
+            d().end_elem();
+        }
+        d().end_seq();
+    }
+
     template <typename T>
     // One if-constexpr arm per value shape; a type instantiates only its own arm.
     // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity)
@@ -851,7 +922,7 @@ private:
         }
         else if constexpr(std::is_enum_v<U>) {
             std::underlying_type_t<U> raw{};
-            d().get_scalar(raw);
+            process(raw); // an integer, or a bool
             v = static_cast<U>(raw);
         }
         else if constexpr(std::is_integral_v<U>) {
@@ -868,17 +939,17 @@ private:
             d().get_string(s);
             v = std::filesystem::path{std::move(s)};
         }
-        else if constexpr(Detail::is_atomic<U>::value) {
+        else if constexpr(InstanceOf<U, std::atomic>) {
             typename U::value_type held{};
             process(held);
             v.store(held);
         }
-        else if constexpr(Detail::is_chrono_duration<U>::value) {
+        else if constexpr(InstanceOf<U, std::chrono::duration>) {
             typename U::rep count{};
             process(count);
             v = U(count);
         }
-        else if constexpr(Detail::is_optional<U>::value) {
+        else if constexpr(InstanceOf<U, std::optional>) {
             d().enter_object();
             bool present = false;
             d().member("present");
@@ -894,7 +965,7 @@ private:
             }
             d().leave_object();
         }
-        else if constexpr(Detail::is_complex<U>::value) {
+        else if constexpr(InstanceOf<U, std::complex>) {
             typename U::value_type re{};
             typename U::value_type im{};
             d().enter_object();
@@ -905,7 +976,7 @@ private:
             d().leave_object();
             v = U{re, im};
         }
-        else if constexpr(Detail::is_bitset<U>::value) {
+        else if constexpr(Detail::is_bitset_v<U>) {
             std::string bits;
             process(bits);
             // The characters come from the archive. std::bitset would fill or drop bits for a string
@@ -933,7 +1004,7 @@ private:
             d().enter_object();
             d().leave_object();
         }
-        else if constexpr(Detail::is_variant<U>::value) {
+        else if constexpr(InstanceOf<U, std::variant>) {
             d().enter_object();
             std::size_t idx = 0;
             d().member("index");
@@ -955,27 +1026,23 @@ private:
                 (((INDICES == idx) ? (void)[&] {
                      std::variant_alternative_t<INDICES, U> alt{};
                      process(alt);
-                     v = std::move(alt);
+                     v.template emplace<INDICES>(std::move(alt)); // by index: a type may occur twice
                  }()
                                    : (void)0),
                  ...);
             }(std::make_index_sequence<std::variant_size_v<U>>{});
             d().leave_object();
         }
-        else if constexpr(Detail::is_forward_list<U>::value) {
-            const std::size_t n = d().begin_seq();
+        else if constexpr(InstanceOf<U, std::forward_list>) {
             v.clear();
             auto it = v.before_begin();
-            for(std::size_t i = 0; i < n; ++i) {
-                d().begin_elem();
+            read_elements([&] {
                 typename U::value_type e{};
                 process(e);
-                d().end_elem();
                 it = v.insert_after(it, std::move(e));
-            }
-            d().end_seq();
+            });
         }
-        else if constexpr(Detail::is_pair<U>::value) {
+        else if constexpr(InstanceOf<U, std::pair>) {
             d().enter_object();
             d().member("first");
             process(const_cast<std::remove_const_t<typename U::first_type> &>(v.first));
@@ -983,7 +1050,7 @@ private:
             process(v.second);
             d().leave_object();
         }
-        else if constexpr(Detail::is_tuple<U>::value) {
+        else if constexpr(InstanceOf<U, std::tuple>) {
             require_count(d().begin_seq(), std::tuple_size_v<U>);
             std::apply(
                 [&](auto &...elems) { ((d().begin_elem(), process(elems), d().end_elem()), ...); },
@@ -991,7 +1058,7 @@ private:
             );
             d().end_seq();
         }
-        else if constexpr(Detail::is_std_array<U>::value) {
+        else if constexpr(is_std_array_v<U>) {
             require_count(d().begin_seq(), v.size());
             for(auto &e : v) {
                 d().begin_elem();
@@ -1000,11 +1067,9 @@ private:
             }
             d().end_seq();
         }
-        else if constexpr(Detail::is_map<U>::value) {
-            const std::size_t n = d().begin_seq();
+        else if constexpr(Detail::MapContainer<U>) {
             v.clear();
-            for(std::size_t i = 0; i < n; ++i) {
-                d().begin_elem();
+            read_elements([&] {
                 d().enter_object();
                 typename U::key_type key{};
                 typename U::mapped_type mapped{};
@@ -1013,29 +1078,27 @@ private:
                 d().member("value");
                 process(mapped);
                 d().leave_object();
-                d().end_elem();
                 v.emplace(std::move(key), std::move(mapped));
-            }
-            d().end_seq();
+            });
         }
-        else if constexpr(Detail::is_sequence<U>::value) {
+        else if constexpr(Detail::NumberVector<U>) {
+            d().get_array(v);
+        }
+        else if constexpr(Detail::SequenceContainer<U>) {
             // Serves std::vector<bool> as well: each element is built as a value, never bound to a
             // proxy reference. No reserve(n): n is read from the stream, and a forged count would
             // become a huge allocation. The container grows only by elements actually read, so a
-            // count larger than the input ends in the codec's underflow exception.
-            const std::size_t n = d().begin_seq();
+            // count larger than the input ends in the codec's underflow exception, one of elements
+            // without bytes at Detail::MAX_EMPTY_ELEMENTS.
             v.clear();
-            for(std::size_t i = 0; i < n; ++i) {
-                d().begin_elem();
+            read_elements([&] {
                 typename U::value_type elem{};
                 process(elem);
-                d().end_elem();
                 // At the end of a sequence; for a set the hint of input written in order
                 v.insert(v.end(), std::move(elem));
-            }
-            d().end_seq();
+            });
         }
-        else if constexpr(Detail::is_smart_ptr<U>::value) {
+        else if constexpr(InstanceOf<U, std::unique_ptr, std::shared_ptr>) {
             if constexpr(Detail::HasCommonRoot<typename U::element_type>) {
                 // A pointer of a registered hierarchy -- see GOArchiveT.
                 gem_serialize_pointer(d(), v);
@@ -1091,6 +1154,8 @@ private:
         }
         return d();
     }
+
+    std::size_t n_empty_ = 0; // the elements of containers so far that took no bytes
 };
 
 /******************************************************************************/

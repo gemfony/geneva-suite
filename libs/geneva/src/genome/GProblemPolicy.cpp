@@ -70,10 +70,10 @@ void GProblemPolicy::addConstraint(const GConstraint &constraint) {
 
 /******************************************************************************/
 /**
- * @brief The validity level of a candidate: its constraints, combined by the setting
+ * @brief The invalidity of a candidate: its constraints, combined by the setting
  * constraint_combiner_policy. Without constraints the level is 0.
  * @param genome The genome whose feasibility is checked
- * @return The combined validity level (<= 1: feasible)
+ * @return The combined invalidity (<= 1: feasible)
  */
 double GProblemPolicy::checkConstraints(const GGenome &genome) const {
     return combineConstraints(constraints_, settings_.constraint_combiner_policy, &genome);

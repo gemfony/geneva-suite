@@ -339,7 +339,7 @@ public:
             "parameter without bounds says it in Genome::Unbounded{.init_range = {lo, hi}}"
         );
         Gem::Common::checkThat(
-            not(lo < ch_->lower.at(first)) && not(ch_->upper.at(first) < hi),
+            ch_->lower.at(first) <= lo && hi <= ch_->upper.at(first), // false for NaN
             "GParameterHandleT::initRange(): the range [",
             lo,
             ", ",
@@ -554,7 +554,8 @@ public:
     /***************************************************************************/
     /**
      * @brief Produces the value arrays + an interned, shared adaption layout. A container without
-     * parameters (none of its own and none in the containers it holds) is refused.
+     * parameters (none of its own and none in the containers it holds) is refused, and so is a parameter
+     * without bounds that starts so close to the largest number of its type that a step could pass it.
      * @return A GGenomeData carrying copies of the four channels' start-value arrays plus a
      * std::shared_ptr<const GGenomeLayout> to the freshly interned structural descriptor.
      */
@@ -563,6 +564,8 @@ public:
         GGenomeData g;
         g.doubles_ = startValues(layout_.d, dv_, given_[0]);
         g.floats_ = startValues(layout_.f, fv_, given_[1]);
+        requireRoomToMove(layout_.d, g.doubles_);
+        requireRoomToMove(layout_.f, g.floats_);
         g.int32s_ = startValues(layout_.i, iv_, given_[2]);
         g.bools_.reserve(bv_bool_.size());
         for(bool const v : bv_bool_) {
@@ -612,6 +615,61 @@ private:
     }
 
     /**
+     * @brief Refuses a parameter without bounds from whose start value, or from an end of whose init
+     * range, a step as wide as the value itself or as the init range passes the largest number of the
+     * type. An algorithm takes such steps, and no bound folds the result back. The position in units of
+     * the width of the init range, which the genome holds, has to be a number of the type as well. A
+     * fixed parameter may have any value.
+     * @tparam T double or float
+     * @param ch The channel. @param values The start values of its parameters.
+     */
+    template <std::floating_point T>
+    static void requireRoomToMove(
+        ChannelLayout<T> const &ch,
+        std::type_identity_t<std::vector<T>> const &values
+    ) {
+        for(std::size_t k = 0; k < values.size(); ++k) {
+            if(ch.fold[k] != 0 || ch.active[k] == 0) {
+                continue;
+            }
+            const T width = ngScale<T>(ch, k);
+            for(T const v : {values[k], ch.init_lower[k], ch.init_upper[k]}) {
+                if(not std::isfinite(v)) {
+                    continue; // refused by setGenome(), which says so
+                }
+                Gem::Common::checkThat(
+                    std::isfinite(std::abs(v) + std::max(std::abs(v), width)),
+                    "GGenomeBuilder: parameter ",
+                    k,
+                    " of its type has no bounds and starts at ",
+                    v,
+                    " (its start value or an end of its init range), with an init range of the "
+                    "width ",
+                    width,
+                    ". A step as large as the value or as that width passes the largest number of "
+                    "the "
+                    "type, ",
+                    std::numeric_limits<T>::max(),
+                    ". Give the parameter in a larger unit, or give it bounds"
+                );
+                Gem::Common::checkThat(
+                    width == T(0) || std::isfinite(v / width),
+                    "GGenomeBuilder: parameter ",
+                    k,
+                    " of its type has no bounds and starts at ",
+                    v,
+                    ", with an init range of the width ",
+                    width,
+                    ". The genome holds the value in units of that width, and there it passes the "
+                    "largest number of the type, ",
+                    std::numeric_limits<T>::max(),
+                    ". Give the parameter a wider init range"
+                );
+            }
+        }
+    }
+
+    /**
      * @brief Appends one group of n parameters to the root of the genome (the add calls' hook).
      * @tparam T The type of the parameters. @param n The number of parameters.
      * @param lower The lower end of the range. @param upper The upper end of the range.
@@ -630,7 +688,7 @@ private:
      * @param container The index of the container the group belongs to (0: the root).
      * @param n The number of parameters; 0 or a negative number throws.
      * @param lower The lower end of the range; a range with lower > upper throws, and so does a
-     * floating-point range whose ends or width are not finite.
+     * floating-point range whose ends, width or sum of the ends are not finite.
      * @param upper The upper end of the range.
      * @param fold Whether the parameters fold into the range (bounded) or roam freely (unbounded).
      * @return A handle to the new group.
@@ -662,6 +720,18 @@ private:
                 "] of an add call is not finite, or its width is not. For parameters that may take "
                 "any value write Genome::Unbounded{.init_range = {lo, hi}}, with a finite range "
                 "{lo, hi} of the random start"
+            );
+            // The centre of the range is computed as half the sum of its ends in every read and write
+            // of a value (ngAnchor()); it is refused here once, instead of tested there
+            Gem::Common::checkThat(
+                std::isfinite(lower + upper),
+                "GGenomeBuilder: the sum of the ends of the range [",
+                lower,
+                ", ",
+                upper,
+                "] of an add call exceeds the largest value of the parameter's type, so that the "
+                "centre of the range cannot be computed. Give the parameter in a larger unit, or "
+                "use a range whose ends stay below half the largest value"
             );
         }
         // The channel of T and its start values: the member of each row that has the type asked for

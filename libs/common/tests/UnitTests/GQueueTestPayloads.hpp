@@ -131,13 +131,32 @@ struct DequeTag {
         GMPMCQueueT<T, CAP, Gem::Common::Concurrency::QueueBackend::DEQUE>;
 };
 
-/** @brief Selects GMPMCQueueT with the preallocated backend */
+/**
+ * @brief Selects GMPMCQueueT with the preallocated backend. Where the standard library is affected
+ * (GEM_PREALLOCATED_QUEUE_LOSES_WAKEUPS) the backend warns that it is experimental and can hang;
+ * the tests select it on purpose, and those that block in several threads leave it out there
+ * (MPMC_THREADED_BACKENDS).
+ */
 struct PreallocTag {
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
     template <typename T, std::size_t CAP>
     using queue = Gem::Common::Concurrency::
         GMPMCQueueT<T, CAP, Gem::Common::Concurrency::QueueBackend::PREALLOCATED>;
+#pragma GCC diagnostic pop
 };
 
 /******************************************************************************/
 
 } // namespace Gem::Common::Tests
+
+/**
+ * The backend tags of the tests in which threads block in a queue and wake each other. Where a
+ * blocked thread of the preallocated backend can sleep for good (GEM_PREALLOCATED_QUEUE_LOSES_WAKEUPS,
+ * GCC PR libstdc++/104928) those tests run on the deque backend only; the configure step says so.
+ */
+#ifdef GEM_PREALLOCATED_QUEUE_LOSES_WAKEUPS
+#define MPMC_THREADED_BACKENDS DequeTag
+#else
+#define MPMC_THREADED_BACKENDS DequeTag, PreallocTag
+#endif

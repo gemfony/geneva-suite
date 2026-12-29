@@ -49,6 +49,16 @@
 namespace Gem::Geneva::Tests {
 
 /******************************************************************************/
+/** @brief The value of the sphere @param x The point @return The sum of the squares */
+inline double squareSum(const std::vector<double> &x) {
+    double s = 0.;
+    for(double const v : x) {
+        s += v * v;
+    }
+    return s;
+}
+
+/******************************************************************************/
 /**
  * A flat-genome sphere individual: N_DIM constrained doubles in [-5, 5), started at 3.0 (so the
  * initial fitness is N_DIM * 9). Authored entirely through the builder and without an adaption
@@ -70,11 +80,7 @@ public:
 
 protected:
     [[nodiscard]] std::vector<double> evaluate() const override {
-        double s = 0.;
-        for(double const x : this->template parameterValues<double>()) {
-            s += x * x;
-        }
-        return {s};
+        return {squareSum(this->template parameterValues<double>())};
     }
 };
 
@@ -88,13 +94,12 @@ protected:
  */
 template <typename individual_type>
 double bestSphere(const individual_type &best) {
-    double s = 0.;
-    for(double const x : best.template parameterValues<double>()) {
-        s += x * x;
+    auto const values = best.template parameterValues<double>();
+    for(double const x : values) {
         CHECK(x >= -5.0);
         CHECK(x < 5.0);
     }
-    return s;
+    return squareSum(values);
 }
 
 /******************************************************************************/

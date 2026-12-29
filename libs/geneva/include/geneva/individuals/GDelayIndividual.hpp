@@ -268,7 +268,7 @@ public:
     /**
      * @brief Builds a configured delay individual (genome = n_variables doubles) for one fixed sleep time
      */
-    static std::shared_ptr<GDelayIndividual>
+    static std::unique_ptr<GDelayIndividual>
     create(const Config &c, const std::chrono::duration<double> &sleep_time);
 
 protected:

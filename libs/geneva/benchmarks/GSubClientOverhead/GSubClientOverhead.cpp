@@ -69,6 +69,7 @@
 #include <mpi.h>
 
 // Geneva header files go here
+#include "common/GFatalReport.hpp"
 #include "common/GMoveOnlyFunctionT.hpp"
 #include "common/GParserBuilder.hpp"
 #include "courtier/GCourtierEnums.hpp"
@@ -199,7 +200,7 @@ int measure(GOptimizer &go, const Settings &settings) {
         settings.reference_file,
         to_schedule(config_ref),
         to_schedule(config_par),
-        [&config](const std::chrono::duration<double> &delay) -> std::shared_ptr<Genome::GGenome> {
+        [&config](const std::chrono::duration<double> &delay) -> std::unique_ptr<Genome::GGenome> {
             return GSleepGroupIndividual::create(config, delay);
         },
         config_par.result_file,
@@ -367,6 +368,8 @@ int runGroupProcess(
 /******************************************************************************/
 
 int main(int argc, char **argv) {
+    Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
+
     const Role role = readRole(argc, argv);
     Settings settings;
     // Built before a cascade, so that a request for the help text is answered before the cascade

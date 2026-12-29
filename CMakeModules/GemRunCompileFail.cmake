@@ -43,8 +43,10 @@ IF(NOT BUILD_DIR OR NOT BUILD_TARGET OR NOT (KIND MATCHES "^(fails|control)$"))
 		"GemRunCompileFail.cmake needs -DBUILD_DIR, -DBUILD_TARGET and -DKIND=fails|control")
 ENDIF()
 
+# In the C locale: a compiler translates its messages and sets typographic quotes as the user's locale
+# says, and EXPECT is the English text with straight ones
 EXECUTE_PROCESS(
-	COMMAND ${CMAKE_COMMAND} --build ${BUILD_DIR} --target ${BUILD_TARGET}
+	COMMAND ${CMAKE_COMMAND} -E env LC_ALL=C ${CMAKE_COMMAND} --build ${BUILD_DIR} --target ${BUILD_TARGET}
 	RESULT_VARIABLE _status
 	OUTPUT_VARIABLE _output
 	ERROR_VARIABLE _output

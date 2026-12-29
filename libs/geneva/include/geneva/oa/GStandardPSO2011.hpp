@@ -53,13 +53,19 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * @brief The settings of the standard particle swarm optimization 2011: the base's, the swarm and its
- * informants.
+ * @brief The settings of the standard particle swarm optimization 2011: the base's, the swarm and
+ * the number of particles each one informs.
  */
 struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
     /// The number of particles (at least 2): the population size
     std::size_t swarm_size = 40;
-    std::size_t n_informants = 3; ///< The number of particles each particle informs (> 0)
+    std::size_t n_informed = 3; ///< The number of particles each particle informs (> 0)
+
+    /**
+     * How slow, missing and failed evaluations are treated (the all-values preset: the algorithm
+     * takes no late results, so it waits for every one)
+     */
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -77,10 +83,12 @@ struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
                     "The number of particles in the swarm (at least 2)."
                 ),
                 setting(
-                    "n_informants",
-                    &S::n_informants,
+                    "n_informed",
+                    &S::n_informed,
                     "The number of particles each particle informs (K, default 3)."
                 )
+                    .formerly("n_informants"),
+                Gem::Common::settingBlock("submission", &S::submission)
             )
         );
     }
@@ -124,10 +132,11 @@ struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
  *
  * @par Adaptive random informant topology
  * The swarm communicates through an adaptive random topology. Each particle \f$i\f$ informs \f$K\f$
- * other particles drawn uniformly at random <em>with replacement</em>, plus itself, giving up to
- * \f$K+1\f$ informants (default \f$K = 3\f$). This induces a directed adjacency: particle \f$j\f$ is an
- * informant of particle \f$i\f$ if \f$j\f$ chose \f$i\f$ (and every particle is its own informant). The
- * <em>local best</em> of particle \f$i\f$ is
+ * other particles drawn uniformly at random <em>with replacement</em>, plus itself, so it informs
+ * up to \f$K+1\f$ particles (default \f$K = 3\f$). This induces a directed adjacency: particle
+ * \f$j\f$ is an informant of particle \f$i\f$ if \f$j\f$ chose \f$i\f$ (and every particle is its
+ * own informant). The number of informants of a particle is therefore random, from itself alone to
+ * the whole swarm. The <em>local best</em> of particle \f$i\f$ is
  * \f[
  *   l_i = \arg\min_{p_j,\; j \in \mathrm{informants}(i)} f(p_j),
  * \f]
@@ -158,53 +167,58 @@ struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
  *     \dfrac{x_i + P + L}{3}, & p_i \neq l_i .
  *   \end{cases}
  * \f]
- * A trial point \f$x'\f$ is then sampled uniformly from the hypersphere centered at \f$G_i\f$ with radius
- * \f$r = \lVert G_i - x_i \rVert\f$. A uniform direction on the unit sphere is obtained from a standard
- * normal vector \f$u \sim \mathcal{N}(0, I_n)\f$ via \f$d = u / \lVert u \rVert\f$, and a uniform radius
- * factor \f$\rho = U(0,1)^{1/n}\f$ gives a uniform draw from the solid ball:
+ * A trial point \f$x'\f$ is then drawn from the hypersphere centered at \f$G_i\f$ with radius
+ * \f$r = \lVert G_i - x_i \rVert\f$, by the default of the specification: a uniform direction on the
+ * unit sphere, obtained from a standard normal vector \f$u \sim \mathcal{N}(0, I_n)\f$ via
+ * \f$d = u / \lVert u \rVert\f$, and a uniform radius factor \f$\rho = U(0,1)\f$:
  * \f[
  *   x' = G_i + r\,\rho\,d .
  * \f]
+ * The draw is denser near \f$G_i\f$ than a uniform draw from the ball. The uniform one
+ * (\f$\rho = U(0,1)^{1/n}\f$) is not used: its \f$\rho\f$ tends to 1 as \f$n\f$ grows, every trial point
+ * then sits at about the full radius from \f$G_i\f$, and the swarm does not contract in high dimension.
  * Finally the velocity and position are updated:
  * \f[
  *   v_i \leftarrow w\,v_i + (x' - x_i), \qquad
  *   x_i \leftarrow x_i + v_i .
  * \f]
  *
- * @par Boundary handling
- * The swarm works in the normalized internal coordinate and is boundary-agnostic: it never queries or
- * clamps parameter bounds. A position that overshoots a bounded parameter's range is folded back into
- * range by the genome on assignment (continuous reflection); an unbounded parameter roams freely. Only
- * the velocity is stabilized, by capping each component to a fixed fraction (0.2) of the
- * normalized unit interval.
- *
- * @par Velocity clamping (deviation from strict SPSO-2011)
- * After the velocity update each component is clamped to \f$\pm\,k\,(\mathrm{upper}_d-\mathrm{lower}_d)\f$
- * (\f$k=0.2\f$). Strict SPSO-2011 omits a \f$V_{\max}\f$ and relies on the constriction (\f$w<1\f$) to
- * contract the swarm. That contraction works well in low dimension, but in HIGH dimension the
- * hypersphere radius factor \f$U(0,1)^{1/n}\to 1\f$, so every trial point sits at distance
- * \f$\approx\lVert\mathbf{G}-\mathbf{x}\rVert\f$ from the centre: the step never becomes small relative to
- * the swarm spread, the velocity does not decay, and the swarm fails to contract (it stagnates,
- * coordinates pinned near the box walls). The \f$V_{\max}\f$ clamp curbs this runaway and roughly halves
- * the stalled fitness. It is, however, only a mitigation: SPSO-2011 has a well-known high-dimensional
- * weakness and is out-scaled at large \f$n\f$ by CMA-ES and archive methods (e.g. ACOR) -- prefer those
- * for high-dimensional problems.
- *
  * @par Initialization
- * Position \f$x_i\f$ is drawn uniformly from the box \f$[\mathrm{lower}_d, \mathrm{upper}_d]\f$ (particle
- * 0 keeps the registered start individual). The velocity uses the SPSO-2011 "half-diff" rule,
+ * The swarm works in the normalized internal coordinate, in which a bounded parameter occupies the box
+ * \f$[-0.5, 0.5)\f$. Position \f$x_i\f$ is drawn uniformly from that box, the velocity by the rule of
+ * the specification (its equation 3.4),
  * \f[
- *   v_{i,d} = \tfrac{1}{2}\bigl(U(\mathrm{lower}_d, \mathrm{upper}_d) - x_{i,d}\bigr),
+ *   v_{i,d} = U\bigl(-0.5 - x_{i,d},\; 0.5 - x_{i,d}\bigr),
  * \f]
- * and the personal best is initialized to the start position, \f$p_i = x_i\f$. A run resumed from a
- * checkpoint keeps its positions, velocities and bests (they are part of the checkpoint).
+ * so that the first move stays inside the box, and the personal best comes with the first evaluation,
+ * \f$p_i = x_i\f$. A run resumed from a checkpoint keeps its positions, velocities and bests (they are
+ * part of the checkpoint).
+ *
+ * @par Where Geneva departs from the specification, and why
+ * - The first particles keep the individuals the run was given instead of a random position, so that a user's
+ *   start point is part of the swarm, as in Geneva's other algorithms.
+ * - Confinement: the specification puts a particle that left the box on the box's wall and reverses
+ *   and halves the velocity component. Geneva's swarm never queries or clamps bounds: a position that
+ *   overshoots a bounded parameter's range is folded back into range by the genome on assignment
+ *   (continuous reflection), the velocity is kept, and an unbounded parameter roams freely. Boundaries
+ *   belong to the genome, so that one rule holds for every algorithm.
+ * - The update is synchronous: all particles move, then the whole swarm is evaluated at once through the
+ *   one process consumer, then the bests are updated. The specification's reference code moves the
+ *   particles one after the other in a random order; it names the synchronous form as the one parallel
+ *   evaluation needs.
+ * - Velocity cap: after the update each velocity component is clamped to \f$\pm 0.2\f$, a fifth of the
+ *   normalized interval; the specification has no cap. The swarm contracts without it. Measured with 40
+ *   particles over 1000 iterations (10 runs each, median of the best fitness), the cap gives
+ *   2.9e-7 against 7.2e-7 on the 100-dimensional sphere, 97 against 132 on the 100-dimensional
+ *   Rastrigin function and 98 against 98 on the 100-dimensional Rosenbrock function.
  *
  * @note Clean-room implementation: derived solely from the published SPSO-2011 specification, not adapted
  * from any existing PSO codebase, keeping it free of copyleft entanglement with Geneva's Apache-2.0
  * licence.
  *
  * @par References
- * - M. Clerc, "Standard Particle Swarm Optimisation", 2012 (the SPSO-2011 specification).
+ * - M. Clerc, "Standard Particle Swarm Optimisation -- From 2006 to 2011", version of 2012-09-23,
+ *   HAL hal-00764996 (the SPSO-2011 specification).
  */
 class GStandardPSO2011 // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GStandardPSO2011> {
@@ -236,8 +250,7 @@ private:
         return std::make_tuple(
             Gem::Common::makeMember("settings_", self.settings_),
             Gem::Common::makeMember("velocities_", self.velocities_),
-            Gem::Common::makeMember("personal_bests_", self.personal_bests_),
-            Gem::Common::makeMember("personal_best_fitness_", self.personal_best_fitness_),
+            Gem::Common::makeCloneableContainerMember("personal_bests_", self.personal_bests_),
             Gem::Common::makeMember("global_best_fitness_", self.global_best_fitness_)
         );
     }
@@ -248,7 +261,8 @@ private:
 
 public:
     GStandardPSO2011() = default;
-    GStandardPSO2011(const GStandardPSO2011 &) = default;
+    /** @brief The copy constructor: the personal bests are cloned */
+    GStandardPSO2011(const GStandardPSO2011 &cp);
     ~GStandardPSO2011() override = default;
 
     /** @brief The settings struct of this algorithm */
@@ -266,7 +280,8 @@ public:
     }
 
     /**
-     * @brief Changes this algorithm for the standard tests: the base's change and its number of informants.
+     * @brief Changes this algorithm for the standard tests: the base's change and the number of
+     * particles each one informs.
      * @return Whether the algorithm was changed (always true)
      */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): it calls the base's
@@ -299,17 +314,31 @@ private:
     void evaluatePopulation_() override;
 
     /**
-     * @brief The evaluations of the next iteration: the whole swarm, each iteration (exact)
-     * @return The population size
+     * @brief A particle whose evaluation failed goes to its own personal best, with its velocity: no
+     * other particle's point becomes its best. A start point, which has none yet, is drawn anew;
+     * the default's copy fills it after the last round.
      */
-    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
-        return static_cast<std::uint64_t>(this->size());
-    }
+    void repairSlots_(
+        std::span<std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome,
+        bool more_rounds
+    ) override;
+
+    /**
+     * @brief The evaluations of the next iteration (exact)
+     * @return The size of the swarm, in the first iteration without the start individuals that arrived
+     * evaluated
+     */
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
 
     /** @brief Resizes the population to the swarm size, counts the floating point parameters, checks */
     void adjustPopulation_() override;
     /** @brief The nominal size of the population: the swarm size @return It */
     [[nodiscard]] std::size_t configuredPopulationSize_() const override;
+    /** @brief The start individuals a new run uses @return Their number and the key that sets it */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
+        return {.n = settings_.swarm_size, .setting = "swarm_size"};
+    }
 
     /***************************************************************************/
     // Algorithm-internal helpers
@@ -320,8 +349,8 @@ private:
     void updatePositions();
     /** @brief Updates the personal bests and the global best; returns the best fitness of this iteration */
     Fitness updateBests();
-    /** @brief Determines the local best position of a particle from its informants */
-    const std::vector<double> &localBest(std::size_t particle) const;
+    /** @brief The particle whose personal best is the best among the informants of a particle */
+    std::size_t localBest(std::size_t particle) const;
 
     /***************************************************************************/
     // User-facing strategy parameters (configured by the user / factory)
@@ -334,10 +363,8 @@ private:
 
     /// The per-particle velocity vectors
     std::vector<std::vector<double>> velocities_;
-    /// The per-particle personal-best positions
-    std::vector<std::vector<double>> personal_bests_;
-    /// The per-particle personal-best (minimization) fitness
-    std::vector<double> personal_best_fitness_;
+    /// The per-particle personal bests, evaluated and without scratch; empty before the first evaluation
+    std::vector<std::unique_ptr<Genome::GGenome>> personal_bests_;
 
     /// The globally best (minimization) fitness
     double global_best_fitness_ = 0.;

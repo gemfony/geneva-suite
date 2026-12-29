@@ -188,9 +188,9 @@ template <NamedEnum enum_type>
     return std::nullopt;
 }
 
-namespace Detail {
 /**
- * @brief The value of an enum with the given number, from its table (see gem_enum_names() above)
+ * @brief The value of an enum with the given number, from its table (see gem_enum_names() above):
+ * a number read from a file or a message, which may be any number
  * @tparam enum_type The enum
  * @tparam number_type The integer type of the number
  * @param number A number
@@ -198,7 +198,7 @@ namespace Detail {
  */
 template <NamedEnum enum_type, std::integral number_type>
 [[nodiscard]] constexpr std::optional<enum_type> enumFromNumber(number_type number) noexcept {
-    for(auto const &[value, name] : enum_names_v<enum_type>) {
+    for(auto const &[value, name] : Detail::enum_names_v<enum_type>) {
         if(std::cmp_equal(number, std::to_underlying(value))) {
             return value;
         }
@@ -206,6 +206,7 @@ template <NamedEnum enum_type, std::integral number_type>
     return std::nullopt;
 }
 
+namespace Detail {
 /**
  * @brief The names of an enum, from its table, for a search of the nearest one
  * @tparam enum_type The enum

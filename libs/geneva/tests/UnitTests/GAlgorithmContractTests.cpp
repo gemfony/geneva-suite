@@ -36,7 +36,9 @@
  * converges; where a result is checked against the known optimum, the best of a few runs counts,
  * because every search is stochastic. The same holds for the configuration file the tree ships for
  * each algorithm (the generated reference of the defaults): with it, every algorithm optimizes a
- * parabola of four dimensions within a short budget.
+ * parabola of four dimensions within a short budget. The error estimation searches nothing: it hands
+ * the start on unchanged, and its contract is the estimate at the start (the curvature of the bowl
+ * and of the parabola is 2 in every direction, so every error is 1 with the error definition 1).
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -47,19 +49,24 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <limits>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/oa/GErrorEstimation.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GOAFactoryT.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
@@ -102,7 +109,26 @@ struct ContractResult {
     double x = 0.;
     double y = 0.;
     double f = 0.;
+    /// The parameter errors, if the algorithm was the error estimation
+    std::vector<double> errors;
 };
+
+/**
+ * @brief The parameter errors the algorithm of a chain's first place estimated, if it is the error
+ * estimation, with every error valid
+ * @param go The optimizer after its run
+ * @return The errors; empty for another algorithm
+ */
+std::vector<double> estimatedErrors(Gem::Geneva::GOptimizer &go) {
+    const auto errors =
+        std::dynamic_pointer_cast<OA::GErrorEstimation>(go.getRegisteredAlgorithms().at(0));
+    if(not errors) {
+        return {};
+    }
+    REQUIRE(errors->errorEstimate().valid);
+    REQUIRE(errors->errorEstimate().covariance_valid);
+    return errors->errorEstimate().parameter_errors;
+}
 
 /**
  * One run of the algorithm with this mnemonic, through GOptimizer as a user starts it: its
@@ -118,7 +144,7 @@ ContractResult runByMnemonic(std::string const &mnemonic, Gem::Geneva::MaxMode m
     Fs::remove(settings); // written anew: a file of an earlier run may hold keys of another version
 
     Gem::Geneva::GOptimizer go;
-    go.push_back(std::make_shared<GContractBowl>(mode));
+    go.push_back(std::make_unique<GContractBowl>(mode));
     go.addAlgorithm(mnemonic, OA::GAlgorithmFiles{{"settings", settings}});
     go.getRegisteredAlgorithms().at(0)->settings().max_iterations = 200;
 
@@ -126,7 +152,7 @@ ContractResult runByMnemonic(std::string const &mnemonic, Gem::Geneva::MaxMode m
     REQUIRE(best);
     REQUIRE_FALSE(best->hasMultipleFitnessCriteria());
     auto const [x, y] = best->parameterValues<double, 2>();
-    return {.x = x, .y = y, .f = best->rawFitness(0)};
+    return {.x = x, .y = y, .f = best->rawFitness(0), .errors = estimatedErrors(go)};
 }
 
 /**
@@ -161,9 +187,9 @@ protected:
  * tree ships for it (docs/config-reference/config/, the defaults a user's program writes), its
  * iterations capped for a short run (a conjugate-gradient descent with its shipped step needs a few
  * hundred iterations on this parabola: its line search starts from a short step and only shortens it)
- * @return The best value of the parabola found
+ * @return The best value of the parabola found and, for the error estimation, its errors
  */
-double runShippedDefaults(
+std::pair<double, std::vector<double>> runShippedDefaults(
     std::string const &mnemonic,
     std::filesystem::path const &shipped,
     std::uint32_t iterations
@@ -175,13 +201,26 @@ double runShippedDefaults(
     Fs::copy_file(shipped, settings, Fs::copy_options::overwrite_existing);
 
     Gem::Geneva::GOptimizer go;
-    go.push_back(std::make_shared<GContractParabola>());
+    go.push_back(std::make_unique<GContractParabola>());
     go.addAlgorithm(mnemonic, OA::GAlgorithmFiles{{"settings", settings}});
     go.getRegisteredAlgorithms().at(0)->settings().max_iterations = iterations;
 
     auto const best = go.optimize().getBestGlobalIndividual<GContractParabola>();
     REQUIRE(best);
-    return best->rawFitness(0);
+    return {best->rawFitness(0), estimatedErrors(go)};
+}
+
+/**
+ * @brief Checks that every error is 1 (curvature 2, error definition 1), within the error of the
+ * second differences
+ * @param errors The errors
+ * @param n The number of parameters
+ */
+void checkUnitErrors(const std::vector<double> &errors, std::size_t n) {
+    REQUIRE(errors.size() == n);
+    for(double const e : errors) {
+        CHECK(std::abs(e - 1.) < 1e-4);
+    }
 }
 
 } /* anonymous namespace */
@@ -210,6 +249,15 @@ TEST_CASE(
         for(MaxMode const mode : {MaxMode::MINIMIZE, MaxMode::MAXIMIZE}) {
             CAPTURE(mnemonic, mode == MaxMode::MAXIMIZE);
             double const sign = mode == MaxMode::MAXIMIZE ? -1. : 1.;
+            if(mnemonic == OA::GErrorEstimation::oa_mnemonic) {
+                // The start (4, 4) is handed on unchanged, with the errors of the bowl there
+                ContractResult const r = runByMnemonic(mnemonic, mode);
+                CHECK(std::abs(r.x - 4.) < 1e-12);
+                CHECK(std::abs(r.y - 4.) < 1e-12);
+                CHECK(std::abs(r.f - (sign * 45.)) < 1e-9);
+                checkUnitErrors(r.errors, 2);
+                continue;
+            }
 
             bool near_optimum = false;
             for(std::size_t attempt = 0; attempt < 3 and not near_optimum; ++attempt) {
@@ -242,10 +290,6 @@ TEST_CASE("The defaults of the algorithm base are what an algorithm author gets"
     OA::GStandardPSO2011 swarm;
     // Nothing is stated about the evaluations of the next iteration: a limit on them is refused
     CHECK_FALSE(Access::baseNextIterationEvaluations(swarm).has_value());
-    // The items of an iteration are the individuals of the population
-    CHECK(Access::baseNProcessableItems(swarm) == 0);
-    swarm.push_back(std::make_unique<GContractBowl>());
-    CHECK(Access::baseNProcessableItems(swarm) == 1);
     // A stall changes nothing, and the stall counter returns to 0
     CHECK_NOTHROW(Access::baseActOnStalls(swarm));
     Access::setStallCounter(swarm, 4);
@@ -282,11 +326,93 @@ TEST_CASE(
         // bounds and does not search beyond them; the best of 10000 points in four dimensions lies
         // at a value of a few tenths. Every other algorithm searches and comes close to the optimum.
         double const band = mnemonic == "ps" ? 1. : 1e-2;
+        if(mnemonic == OA::GErrorEstimation::oa_mnemonic) {
+            // The start (f = 82.25) is handed on unchanged, with the errors of the parabola there
+            auto const [start, errors] = runShippedDefaults(mnemonic, shipped, 400);
+            CHECK(std::abs(start - 82.25) < 1e-9);
+            checkUnitErrors(errors, GContractParabola::OPTIMUM.size());
+            continue;
+        }
         double best = std::numeric_limits<double>::max();
         for(std::size_t attempt = 0; attempt < 3 and not(best < band); ++attempt) {
-            best = std::min(best, runShippedDefaults(mnemonic, shipped, 400));
+            best = std::min(best, runShippedDefaults(mnemonic, shipped, 400).first);
         }
         CAPTURE(best, band);
         CHECK(best < band);
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE("every algorithm brings its population to the size its settings name", "[contract]") {
+    // From one start individual. The sizes are those the settings of each algorithm say, written out
+    // here; an algorithm that is added needs its line.
+    struct Sized {
+        std::string mnemonic;
+        std::string settings;
+        std::size_t size;
+    };
+    const std::vector<Sized> all{
+        {"acor", R"("archive_size": { "value": 7 }, "n_ants": { "value": 5 })", 7},
+        // Per starting point: itself, and one probe per parameter (two)
+        {"cgd", R"("n_starting_points": { "value": 3 })", 9},
+        {"ea", R"("population": { "size": { "value": 9 }, "n_parents": { "value": 3 } })", 9},
+        // Per chain: its current point and its proposal
+        {"gsa", R"("n_chains": { "value": 4 })", 8},
+        // Per simplex: three vertices in two dimensions and four trials
+        {"nm", R"("n_simplices": { "value": 2 })", 14},
+        {"ps", R"("population": { "size": { "value": 6 } })", 6},
+        {"sepcma", R"("lambda": { "value": 8 })", 8},
+        {"spso2011", R"("swarm_size": { "value": 11 })", 11},
+        {"swarm", R"("neighborhoods": { "count": { "value": 3 }, "members": { "value": 4 } })", 12}
+    };
+    std::set<std::string> covered{std::string(OA::GErrorEstimation::oa_mnemonic)};
+    const auto file = Gem::Common::Testing::scratchPath("contract-population.json");
+    for(auto const &[mnemonic, settings, size] : all) {
+        CAPTURE(mnemonic);
+        covered.insert(mnemonic);
+        std::ofstream(file) << R"({ "max_iterations": { "value": 2 }, )" << settings << " }";
+        std::shared_ptr<OA::GOptimizationAlgorithmBase> algorithm;
+        for(auto const &provider : Gem::Geneva::oaFactoryStore()->values()) {
+            if(provider->mnemonic() == mnemonic) {
+                auto const factory =
+                    std::dynamic_pointer_cast<OA::GOAFactoryT<OA::GOptimizationAlgorithmBase>>(
+                        provider
+                    );
+                REQUIRE(factory);
+                auto const own = factory->clone();
+                own->setConfigFile(file);
+                algorithm = own->get();
+            }
+        }
+        REQUIRE(algorithm);
+        algorithm->push_back(std::make_unique<GContractBowl>());
+        algorithm->optimize();
+        CHECK(algorithm->configuredPopulationSize() == size);
+        CHECK(OA::GOptimizationAlgorithmBaseTestAccess::population(*algorithm).size() == size);
+    }
+    for(auto const &mnemonic : Gem::Geneva::oaFactoryStore()->keys()) {
+        INFO("An algorithm without a line above: " << mnemonic);
+        CHECK(covered.contains(mnemonic));
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("a copied algorithm knows whether it had halted", "[contract]") {
+    // halted() decides whether a final checkpoint is written
+    OA::GStandardPSO2011 swarm;
+    swarm.settings().max_iterations = 1;
+    REQUIRE(swarm.halted()); // no run goes on
+    OA::GStandardPSO2011 running;
+    OA::GOptimizationAlgorithmBaseTestAccess::setHalted(running, false);
+    REQUIRE_FALSE(running.halted());
+
+    OA::GStandardPSO2011 const copy(running);
+    CHECK_FALSE(copy.halted());
+    swarm.load(running);
+    CHECK_FALSE(swarm.halted());
+    CHECK(swarm == running);
+    OA::GOptimizationAlgorithmBaseTestAccess::setHalted(running, true);
+    CHECK_FALSE(swarm == running);
 }

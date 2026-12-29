@@ -69,6 +69,7 @@
 
 using Catch::Approx;
 using Gem::Weft::Testing::allocationControl;
+using Gem::Weft::Testing::setAllocationCounting;
 
 // Minimal class hierarchy used across pointer-related tests.
 
@@ -231,12 +232,12 @@ TEST_CASE(
     const TBase *const_base_ptr = &d;
 
     const std::size_t before = allocationControl().counted;
-    allocationControl().counting = true;
+    setAllocationCounting(true);
     TDerived *raw = Gem::Common::ptrConversion<TBase, TDerived>(base_ptr);
     const TDerived *const_raw = Gem::Common::ptrConversion<TBase, TDerived>(const_base_ptr);
     auto const shared_derived = Gem::Common::ptrConversion<TBase, TDerived>(shared_base);
     auto unique_derived = Gem::Common::ptrConversion<TBase, TDerived>(std::move(unique_base));
-    allocationControl().counting = false;
+    setAllocationCounting(false);
 
     CHECK(allocationControl().counted - before == 0);
     CHECK(raw == &d);
@@ -454,21 +455,6 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "nonOwningShared: shares the object without owning it",
-    "[common][helper][nonOwningShared]"
-) {
-    auto owner = std::make_unique<int>(7);
-    {
-        const std::shared_ptr<int> view = Gem::Common::nonOwningShared(owner);
-        CHECK(view.get() == owner.get());
-        CHECK(*view == 7);
-    } // the view ends; the object must still be there
-    REQUIRE(owner);
-    CHECK(*owner == 7);
-    CHECK(Gem::Common::nonOwningShared(std::unique_ptr<int>{}) == nullptr);
-}
-
-TEST_CASE(
     "operator== / operator!= for objects with the common interface use compare()",
     "[common][helper][operators]"
 ) {
@@ -494,6 +480,35 @@ TEST_CASE("vecToString: integer vector formats correctly", "[common][helper][vec
 
 TEST_CASE("vecToString: single-element vector", "[common][helper][vecToString]") {
     REQUIRE(Gem::Common::vecToString(std::vector<int>{42}) == "42 ");
+}
+
+// --- parseNumbers --------------------------------------------------------
+
+TEST_CASE("parseNumbers reads the numbers of a line", "[common][helper][parseNumbers]") {
+    using Gem::Common::parseNumbers;
+    using doubles = std::vector<double>;
+    CHECK(parseNumbers<double>("0.5 -1.25e2") == doubles{0.5, -125.});
+    // Runs of blanks and tabs separate like one; those at the ends and a Windows line end count for
+    // nothing
+    CHECK(parseNumbers<double>(" \t1  2\t \t+3 \r") == doubles{1., 2., 3.});
+    CHECK(parseNumbers<double>("1\n2\n") == doubles{1., 2.});
+    CHECK(parseNumbers<double>("7") == doubles{7.});
+    CHECK(parseNumbers<double>("") == doubles{});
+    CHECK(parseNumbers<double>(" \t ") == doubles{});
+    CHECK(parseNumbers<unsigned int>("4 5") == std::vector<unsigned int>{4, 5});
+}
+
+TEST_CASE(
+    "parseNumbers refuses a line with a word that is no number",
+    "[common][helper][parseNumbers]"
+) {
+    // Each of these begins with a number, which must not be taken for the word
+    for(const char *line : {"1 2,5", "1 2abc", "1.5.5", "1-2", "1 x", "x 1", "1 1e999"}) {
+        INFO("the line \"" << line << "\"");
+        CHECK_FALSE(Gem::Common::parseNumbers<double>(line).has_value());
+    }
+    CHECK_FALSE(Gem::Common::parseNumbers<int>("1 2.5").has_value());
+    CHECK_FALSE(Gem::Common::parseNumbers<unsigned int>("1 -2").has_value());
 }
 
 // --- splitStringT (single separator) -------------------------------------
@@ -994,6 +1009,16 @@ TEST_CASE("narrow: floating overflow to a narrower type throws", "[common][helpe
 // The load policies of the member lists copy into the storage the target already has where they can; the
 // result is always that of a plain copy.
 
+namespace {
+/** @brief A key that has an order and no == */
+struct OrderedOnlyKey {
+    int value = 0;
+    bool operator<(const OrderedOnlyKey &other) const {
+        return value < other.value;
+    }
+};
+} // namespace
+
 TEST_CASE(
     "LoadAssign: a map of equal keys keeps its nodes; any map ends equal to the source",
     "[common][load]"
@@ -1019,6 +1044,13 @@ TEST_CASE(
         Gem::Common::LoadAssign::load(dst, src);
         CHECK(dst == src);
     }
+
+    // Keys that cannot be compared with ==: a plain copy
+    const std::map<OrderedOnlyKey, int> no_equality_src{{{1}, 10}, {{2}, 20}};
+    std::map<OrderedOnlyKey, int> no_equality_dst{{{1}, 0}, {{3}, 0}};
+    Gem::Common::LoadAssign::load(no_equality_dst, no_equality_src);
+    CHECK(no_equality_dst.size() == 2);
+    CHECK(no_equality_dst.at({2}) == 20);
 }
 
 namespace {

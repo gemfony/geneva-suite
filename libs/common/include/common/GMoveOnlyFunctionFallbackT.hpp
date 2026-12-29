@@ -33,6 +33,7 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <concepts>
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -65,6 +66,29 @@ namespace Detail {
 
 /******************************************************************************/
 /**
+ * The callables a GMoveOnlyFunctionFallbackT holds: those that can be invoked as its signature says
+ * and stored by a move, neither the function type itself nor nullptr, which have constructors of
+ * their own. The order matters: a concept stops at its first false part, so a type that is no callable
+ * is never asked whether it is constructible (which can need this very concept again).
+ *
+ * @tparam F The type checked, as a forwarding reference deduces it
+ * @tparam function_type The GMoveOnlyFunctionFallbackT
+ * @tparam IS_CONST Whether its call operator is `const`
+ * @tparam R The result of a call
+ * @tparam args_type The arguments of a call
+ */
+template <typename F, typename function_type, bool IS_CONST, typename R, typename... args_type>
+concept AcceptedCallable =
+    not std::same_as<std::remove_cvref_t<F>, function_type> &&
+    not std::same_as<std::remove_cvref_t<F>, std::nullptr_t> &&
+    std::is_invocable_r_v<
+        R,
+        std::conditional_t<IS_CONST, const std::decay_t<F> &, std::decay_t<F> &>,
+        args_type...> &&
+    std::is_constructible_v<std::decay_t<F>, F>;
+
+/******************************************************************************/
+/**
  * The whole of GMoveOnlyFunctionFallbackT, for a call operator that is `const` (@p IS_CONST) or
  * not. It offers the part of std::move_only_function the collection uses: construction from a
  * callable (which may be move-only), the empty state (default, nullptr, a null function pointer),
@@ -84,21 +108,6 @@ class GMoveOnlyFunctionBaseT {
     using function_type = GMoveOnlyFunctionFallbackT<
         std::conditional_t<IS_CONST, R(args_type...) const, R(args_type...)>>;
 
-    /**
-     * A callable of type @p F is accepted if it can be invoked as the signature says and stored by a
-     * move. std::conjunction stops at the first false part, so a type that is no callable is never
-     * asked whether it is constructible (which can need this very constraint again).
-     */
-    template <typename F>
-    static constexpr bool ACCEPTS = std::conjunction_v<
-        std::negation<std::is_same<std::remove_cvref_t<F>, function_type>>,
-        std::negation<std::is_same<std::remove_cvref_t<F>, std::nullptr_t>>,
-        std::is_invocable_r<
-            R,
-            std::conditional_t<IS_CONST, const std::decay_t<F> &, std::decay_t<F> &>,
-            args_type...>,
-        std::is_constructible<std::decay_t<F>, F>>;
-
 public:
     /** @brief An empty object */
     GMoveOnlyFunctionBaseT() noexcept = default;
@@ -113,7 +122,7 @@ public:
      * @param f The callable
      */
     template <typename F>
-        requires ACCEPTS<F>
+        requires AcceptedCallable<F, function_type, IS_CONST, R, args_type...>
     // NOLINTNEXTLINE(google-explicit-constructor): converts from a callable like the standard type
     GMoveOnlyFunctionBaseT(F &&f) {
         using callable_type = std::decay_t<F>;
@@ -137,7 +146,7 @@ public:
      * @param f The callable
      */
     template <typename F>
-        requires ACCEPTS<F>
+        requires AcceptedCallable<F, function_type, IS_CONST, R, args_type...>
     // NOLINTNEXTLINE(cppcoreguidelines-c-copy-assignment-signature): returns the class the user names
     function_type &operator=(F &&f) {
         function_type(std::forward<F>(f)).swap(self());

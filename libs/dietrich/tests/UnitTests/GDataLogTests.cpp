@@ -37,6 +37,7 @@
  ********************************************************************************/
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
@@ -46,6 +47,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <iterator>
+#include <limits>
 #include <locale>
 #include <optional>
 #include <regex>
@@ -53,6 +56,7 @@
 #include <sstream>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "dietrich/plotting/GDataLog.hpp"
@@ -289,7 +293,8 @@ TEST_CASE("a 3-d graph sets its axis titles after the draw command", "[plotting]
     spec.z_label = "z_axis";
     spec.drawing_args = "SURF2Z";
 
-    const std::string s = render({Series{spec, {{1., 1., 1.}}}}, PlotBackend::ROOT);
+    const std::string s =
+        render({Series{spec, {{1., 1., 1.}, {2., 1., 1.}, {1., 2., 1.}}}}, PlotBackend::ROOT);
 
     const std::string::size_type draw = s.find("->Draw(\"SURF2Z\")");
     REQUIRE(draw != std::string::npos);
@@ -328,10 +333,11 @@ TEST_CASE("functions emit a quoted and honoured draw option", "[plotting]") {
 }
 
 /******************************************************************************/
-// An auto-ranged histogram with no data must throw (not dereference end()).
-TEST_CASE("auto-ranged histogram with no data throws instead of UB", "[plotting]") {
-    // 10 bins, no data added, no range -> the range would come from the data
-    CHECK_THROWS(render({Series{histogramOf(PlotKind::HIST_1D, 10), {}}}, PlotBackend::ROOT));
+// A histogram without data has no range of its own: its pad is an empty frame, as that of any other
+// series without a point.
+TEST_CASE("a histogram without data is an empty frame that says so", "[plotting]") {
+    const Series empty{histogramOf(PlotKind::HIST_1D, 10), {}};
+    CHECK(render({empty}, PlotBackend::ROOT).contains("no point to draw"));
 }
 
 /******************************************************************************/
@@ -490,6 +496,17 @@ TEST_CASE("octave backend uses plot3 for a 3-d graph", "[plotting]") {
 /******************************************************************************/
 // The Octave backend emits hist() for a 1-d histogram and a base accumarray-based 2-d
 // histogram (no hist3 toolbox dependency) for a 2-d histogram.
+TEST_CASE("octave backend writes the w values of a 4-d graph as a column", "[plotting]") {
+    // Guards against a 4-d graph of three points that Octave refuses: it reads three values in a row
+    // as one RGB colour
+    auto const script = render(
+        {{.spec = specOf(PlotKind::GRAPH_4D, "s"),
+          .rows = {{0., 0., 0., 7.}, {1., 1., 1., 8.}, {2., 2., 2., 9.}}}},
+        PlotBackend::OCTAVE
+    );
+    CHECK(script.contains("36, [7, 8, 9]', 'filled')"));
+}
+
 TEST_CASE("octave backend emits histogram calls for histograms", "[plotting]") {
     {
         const std::string s = render(
@@ -705,6 +722,10 @@ TEST_CASE("data backend (NPZ) writes the numbers of a .npy little-endian", "[plo
         16
     };
     CHECK(s.substr(npy + 10 + header_length, data.size()) == data);
+
+    // The archive's checksum of the member, at byte 14 of its local header at the start of the
+    // archive, little-endian: the CRC-32 that zlib gives for the member's bytes
+    CHECK(s.substr(14, 4) == std::string("\x85\x5D\x0A\x09", 4));
 }
 
 /******************************************************************************/
@@ -796,8 +817,6 @@ TEST_CASE("ROOT draws every plot kind from its GPlotSpec", "[plotting]") {
         const std::string m = macro(spec, {{1.}, {3.}});
         CHECK(m.contains("new TH1D(\"histD_0\", \"histD_0\",4, 1, 3.5);")); // a bin above
         CHECK(m.contains("histD_0->Fill(3.0000000000000000);"));
-        spec.n_bins_x = 4;
-        CHECK_THROWS(macro(spec, {})); // no data to take the range from
     }
     SECTION("1-d integer histogram") {
         GPlotSpec spec(PlotKind::HIST_1I);
@@ -1243,6 +1262,14 @@ TEST_CASE("Logarithmic axes reach every backend", "[plotting][logaxis]") {
         }
     }
 
+    SECTION("ROOT moves the title of an x axis with exponents down, clear of them") {
+        const std::string moved = "else if(gPad->GetLogx()) h->GetXaxis()->SetTitleOffset(";
+        const std::string s = scriptFor(PlotBackend::ROOT, {{log_x}});
+        CHECK(s.contains(moved));
+        CHECK(s.find("Draw(") < s.find(moved));
+        CHECK_FALSE(scriptFor(PlotBackend::ROOT, {{linear}}).contains(moved));
+    }
+
     SECTION("gnuplot switches the scale on, and off again for the next pad") {
         const std::string s = scriptFor(PlotBackend::GNUPLOT, {{log_x}, {linear}, {log_y}});
         const auto on = s.find("set logscale x");
@@ -1313,13 +1340,8 @@ TEST_CASE(
         CHECK(s.contains("->SetLineColor(8);"));
         CHECK(s.contains("->SetMarkerColor(8);"));
         CHECK(s.contains("new TLegend(0.3, 0.21);")); // ROOT's own placement
-        CHECK(s.contains("first->SetMinimum("));
-        CHECK(s.contains("first->GetXaxis()->SetLimits("));
-        // The frame takes in the error bars too, or those of the extreme points are cut off.
-        CHECK(s.contains("g->GetErrorYlow(i)"));
-        CHECK(s.contains("g->GetErrorYhigh(i)"));
-        CHECK(s.contains("g->GetErrorXlow(i)"));
-        CHECK(s.contains("g->GetErrorXhigh(i)"));
+        CHECK(s.contains("graph_0->SetMinimum("));
+        CHECK(s.contains("graph_0->GetXaxis()->SetLimits("));
         // The frame and the legend come after the last graph is drawn.
         CHECK(drawnBeforeLegend(s));
     }
@@ -1873,7 +1895,7 @@ TEST_CASE(
     CHECK(root.contains("legend->SetTextSize(0.025);"));
     CHECK(root.contains("\"series 5\""));
     CHECK_FALSE(root.contains("\"series 6\", "));
-    CHECK(root.contains("legend->AddEntry((TObject *)nullptr, \"and 3 more series\", \"\");"));
+    CHECK(root.contains("legend->AddEntry((TObject *)nullptr, \"and 3 more\", \"\");"));
     CHECK(occurrences(root, "legend->AddEntry(") == 7);
 }
 /******************************************************************************/
@@ -2010,6 +2032,292 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+namespace {
+
+/**
+ * The numbers of the first call in a macro that matches.
+ * @param macro The macro
+ * @param call The call up to its opening bracket
+ * @return Its arguments that are numbers
+ */
+std::vector<double> argumentsOf(const std::string &macro, const std::string &call) {
+    CAPTURE(call);
+    const auto at = macro.find(call + "(");
+    REQUIRE(at != std::string::npos);
+    std::istringstream in(
+        macro.substr(at + call.size() + 1, macro.find(')', at) - at - call.size() - 1)
+    );
+    in.imbue(std::locale::classic());
+    std::vector<double> numbers;
+    for(std::string part; std::getline(in, part, ',');) {
+        std::istringstream text(part);
+        text.imbue(std::locale::classic());
+        if(double v = 0.; text >> v) {
+            numbers.push_back(v);
+        }
+    }
+    return numbers;
+}
+
+/**
+ * Checks that an axis holds two values with some room, and no more than that.
+ * @param lo The lower end of the axis
+ * @param hi Its upper end
+ * @param lowest The lowest value it has to hold
+ * @param highest The highest value
+ */
+void checkHolds(double lo, double hi, double lowest, double highest) {
+    CAPTURE(lo, hi);
+    const double room = 0.11 * (highest - lowest);
+    CHECK(lo <= lowest);
+    CHECK(lo >= lowest - room);
+    CHECK(hi >= highest);
+    CHECK(hi <= highest + room);
+}
+
+} // namespace
+
+// ROOT takes the axes of a pad from its first series and draws of the others only what lies on them,
+// so the macro sets a range that holds everything. The cases below read its numbers.
+TEST_CASE(
+    "ROOT's frame holds every graph and error bar and marker of a 2-d pad",
+    "[plotting][overlay]"
+) {
+    const auto frame = [](const std::vector<Series> &pad, const std::string &graph) {
+        const std::string macro = render(pad, PlotBackend::ROOT);
+        const auto x = argumentsOf(macro, graph + "->GetXaxis()->SetLimits");
+        const auto lo = argumentsOf(macro, graph + "->SetMinimum");
+        const auto hi = argumentsOf(macro, graph + "->SetMaximum");
+        REQUIRE(x.size() == 2);
+        return std::array{x[0], x[1], lo.at(0), hi.at(0)};
+    };
+    const GPlotSpec graph = specOf(PlotKind::GRAPH_2D);
+
+    SECTION("two graphs, the second with error bars beyond the first") {
+        const auto f = frame(
+            {Series{specOf(PlotKind::GRAPH_2D_ERR), {{0., 0., 0., 0.}, {1., 0., 1., 0.}}},
+             Series{specOf(PlotKind::GRAPH_2D_ERR), {{5., 1., 7., 2.}}}},
+            "graph__0"
+        );
+        checkHolds(f[0], f[1], 0., 6.);
+        checkHolds(f[2], f[3], 0., 9.);
+    }
+    SECTION("a marker beside a single graph") {
+        GPlotSpec marked = graph;
+        marked.markers.push_back(PlotMarker{.x = 20., .y = 50., .label = "far away"});
+        const auto f = frame({Series{marked, {{0., 0.}, {3., 9.}}}}, "graph_0");
+        checkHolds(f[0], f[1], 0., 20.);
+        checkHolds(f[2], f[3], 0., 50.);
+        // One within the graph's range leaves ROOT's own frame
+        marked.markers.front() = PlotMarker{.x = 2., .y = 4.};
+        CHECK_FALSE(
+            render({Series{marked, {{0., 0.}, {3., 9.}}}}, PlotBackend::ROOT).contains("SetLimits")
+        );
+    }
+    SECTION("a value of 0 on a logarithmic axis does not push the others out of the frame") {
+        // ROOT begins an axis whose lower end is 0 at a thousandth of its upper end
+        GPlotSpec best = graph;
+        best.y_log = true;
+        const Series falling{best, {{0., 1e4}, {1., 1e-3}, {2., 1e-11}, {3., 0.}}};
+        const Series mean{graph, {{0., 1e4}, {1., 1.}, {2., 1e-2}, {3., 1e-3}}};
+        for(const auto &pad : {std::vector{falling}, std::vector{falling, mean}}) {
+            const auto f = frame(pad, "graph_0");
+            CHECK(f[2] > 0.);
+            CHECK(f[2] <= 1e-11);
+            CHECK(f[2] > 1e-12);
+            CHECK(f[3] >= 1e4);
+            checkHolds(f[0], f[1], 0., 3.);
+        }
+    }
+}
+
+TEST_CASE("ROOT draws overlaid histograms and functions into one frame", "[plotting][overlay]") {
+    // x1, y1, x2, y2 of the empty frame drawn before the series
+    const auto frame = [](const std::string &macro) {
+        CHECK(macro.find("DrawFrame(") < macro.find("->Draw(\"same\")"));
+        CHECK_FALSE(macro.contains("->Draw(\"\")")); // no series brings axes of its own
+        return argumentsOf(macro, "gPad->DrawFrame");
+    };
+    const Series low{histogramOf(PlotKind::HIST_1D, 2, std::tuple{0., 2.}), {{0.5}, {1.5}}};
+    const Series high{
+        histogramOf(PlotKind::HIST_1D, 2, std::tuple{4., 8.}),
+        {{4.}, {5.}, {5.5}, {8.}}
+    };
+
+    SECTION("1-d histograms: all bins, up to the fullest one") {
+        const auto f = frame(render({low, high}, PlotBackend::ROOT));
+        REQUIRE(f.size() == 4);
+        checkHolds(f[0], f[2], 0., 8.);
+        CHECK(f[1] == 0.);
+        checkHolds(0., f[3], 0., 3.);
+        const std::string macro = render({low, high}, PlotBackend::ROOT);
+        CHECK(macro.contains("histD_0->SetLineColor(4);"));
+        CHECK(macro.contains("histD_0_0->SetLineColor(2);"));
+        CHECK_FALSE(render({low}, PlotBackend::ROOT).contains("DrawFrame"));
+        CHECK_FALSE(render({low}, PlotBackend::ROOT).contains("SetLineColor"));
+    }
+    SECTION("a logarithmic axis begins below a bin of one entry") {
+        Series first = low;
+        first.spec.y_log = true;
+        const auto f = frame(render({first, high}, PlotBackend::ROOT));
+        CHECK(f.at(1) > 0.);
+        CHECK(f.at(1) < 1.);
+    }
+    SECTION("a marker beside a single histogram") {
+        Series marked = low;
+        marked.spec.markers.push_back(PlotMarker{.x = 9., .y = 5.});
+        const auto f = frame(render({marked}, PlotBackend::ROOT));
+        checkHolds(f.at(0), f.at(2), 0., 9.);
+        checkHolds(0., f.at(3), 0., 5.);
+    }
+    SECTION("2-d histograms, in matplotlib too, whose axes would be the last one's") {
+        GPlotSpec map = histogramOf(PlotKind::HIST_2D, 2, std::tuple{0., 1.});
+        map.range_y = std::tuple{0., 1.};
+        GPlotSpec other = histogramOf(PlotKind::HIST_2D, 2, std::tuple{30., 31.});
+        other.range_y = std::tuple{20., 21.};
+        const std::vector<Series> pad{{map, {{0.5, 0.5}}}, {other, {{30.5, 20.5}}}};
+        const auto f = argumentsOf(render(pad, PlotBackend::ROOT), "gPad->DrawFrame");
+        checkHolds(f.at(0), f.at(2), 0., 31.);
+        checkHolds(f.at(1), f.at(3), 0., 21.);
+        const std::string python = render(pad, PlotBackend::MATPLOTLIB);
+        CHECK(argumentsOf(python, "ax.set_xlim") == std::vector{0., 31.});
+        CHECK(argumentsOf(python, "ax.set_ylim") == std::vector{0., 21.});
+    }
+    SECTION("1-d functions: the macro looks up their values") {
+        GPlotSpec f1 = specOf(PlotKind::FUNCTION_1D);
+        f1.function = "x*x";
+        f1.range_x = std::tuple{-1., 1.};
+        GPlotSpec f2 = f1;
+        f2.function = "10*x*x+5";
+        f2.range_x = std::tuple{-3., 3.};
+        const std::string macro = render({Series{f1, {}}, Series{f2, {}}}, PlotBackend::ROOT);
+        CHECK(macro.contains("for(TF1 *f : {func1D_0, func1D_0_0})"));
+        CHECK(macro.contains("func1D_0->SetLineColor(4);"));
+        CHECK(macro.contains("func1D_0_0->SetLineColor(2);"));
+        const auto f = frame(macro);
+        checkHolds(f.at(0), f.at(1), -3., 3.);
+        CHECK_FALSE(render({Series{f1, {}}}, PlotBackend::ROOT).contains("DrawFrame"));
+    }
+}
+
+TEST_CASE("ROOT's box holds what lies beside the first 3-d graph", "[plotting][overlay]") {
+    const Series points{specOf(PlotKind::GRAPH_3D), {{0., 0., 0.}, {1., 1., 1.}, {0., 1., 2.}}};
+    const Series beside{specOf(PlotKind::GRAPH_3D), {{20., -3., 1.}}};
+    const std::string cloud = render({points, beside}, PlotBackend::ROOT);
+    CHECK(cloud.contains("graph__0->SetHistogram(box_graph__0);"));
+    // The cells, the range of x, the cells, the range of y
+    const auto box = argumentsOf(cloud, "box_graph__0 = new TH2D");
+    REQUIRE(box.size() == 6);
+    CHECK(std::vector(box.begin() + 1, box.begin() + 3) == std::vector{0., 20.});
+    CHECK(std::vector(box.begin() + 4, box.end()) == std::vector{-3., 1.});
+    CHECK_FALSE(render({points, points}, PlotBackend::ROOT).contains("SetHistogram"));
+
+    // A surface ends where its points end: ROOT would continue it at 0 to the walls of the box
+    Series surface = points;
+    surface.spec.projection = SurfaceProjection::FLOOR;
+    const std::string mapped = render({surface, beside}, PlotBackend::ROOT);
+    CHECK(mapped.contains("graph__0->Draw(\"TRI1Z\");"));
+    CHECK(mapped.contains("if(x_c < 0 || x_c > 1 || y_c < 0 || y_c > 1) continue;"));
+    CHECK(render({surface, points}, PlotBackend::ROOT).contains("graph__0->Draw(\"SURF1Z\");"));
+
+    // A marker beside the points, on a 3-d and on a 4-d graph
+    Series marked = points;
+    marked.spec.markers.push_back(PlotMarker{.x = 0.5, .y = 0.5, .z = 7.});
+    CHECK(argumentsOf(render({marked}, PlotBackend::ROOT), "graph__0->SetMaximum").at(0) == 7.);
+    Series cloud_4d{specOf(PlotKind::GRAPH_4D), {{0., 0., 0., 1.}, {1., 1., 1., 2.}}};
+    cloud_4d.spec.markers = marked.spec.markers;
+    CHECK(argumentsOf(render({cloud_4d}, PlotBackend::ROOT), "TH3F").back() == 7.);
+}
+
+TEST_CASE("ROOT's box of points that agree in a coordinate is not empty", "[plotting]") {
+    // Guards against a box without a height, which ROOT cannot draw, and a colour that is 0 / 0
+    const auto values = GENERATE(3., -2e7, 1e300);
+    CAPTURE(values);
+    const std::vector<double> row{values, values, values, 1.};
+    const auto box = argumentsOf(
+        render({Series{specOf(PlotKind::GRAPH_4D), {row, row}}}, PlotBackend::ROOT),
+        "TH3F"
+    );
+    REQUIRE(box.size() == 9);
+    for(const std::size_t axis : {1UZ, 4UZ, 7UZ}) {
+        CHECK(box[axis] < values);
+        CHECK(values < box[axis + 1]);
+    }
+    GPlotSpec map = specOf(PlotKind::GRAPH_3D);
+    map.projection = SurfaceProjection::FLOOR;
+    map.surface = false;
+    const std::string macro = render(
+        {Series{map, {{0., 0., values}, {1., 0., values}, {0., 1., values}}}},
+        PlotBackend::ROOT
+    );
+    CHECK(
+        argumentsOf(macro, "graph__0->SetMinimum").at(0) <
+        argumentsOf(macro, "graph__0->SetMaximum").at(0)
+    );
+}
+
+TEST_CASE(
+    "3-d points and Octave's histograms have the colour of their place",
+    "[plotting][overlay]"
+) {
+    const Series points{specOf(PlotKind::GRAPH_3D), {{0., 0., 0.}, {1., 1., 1.}}};
+    const std::string root = render({points, points, points}, PlotBackend::ROOT);
+    CHECK(root.contains("graph__0->SetMarkerColor(4);"));
+    CHECK(root.contains("graph__0_0->SetMarkerColor(2);"));
+    CHECK(root.contains("graph__0_1->SetMarkerColor(8);"));
+    const std::string python = render({points, points, points}, PlotBackend::MATPLOTLIB);
+    const std::string octave = render({points, points, points}, PlotBackend::OCTAVE);
+    for(const char *colour : {"#0000ff", "#ff0000", "#59d354"}) {
+        CHECK(python.contains(std::format("color=\"{}\"", colour)));
+    }
+    for(const char *colour : {"[0 0 1]", "[1 0 0]", "[0.35 0.83 0.33]"}) {
+        CHECK(octave.contains(std::format("'Color', {}", colour)));
+    }
+    // Alone in its pad a cloud is red
+    CHECK(render({points}, PlotBackend::ROOT).contains("graph__0->SetMarkerColor(2);"));
+    CHECK(render({points}, PlotBackend::MATPLOTLIB).contains("color=\"#ff0000\""));
+
+    const Series bars{histogramOf(PlotKind::HIST_1D, 2), {{0.5}, {1.5}}};
+    const std::string histograms = render({bars, bars}, PlotBackend::OCTAVE);
+    CHECK(histograms.contains("set(b_(1), 'FaceColor', [0 0 1]);"));
+    CHECK(histograms.contains("set(b_(1), 'FaceColor', [1 0 0]);"));
+    CHECK_FALSE(render({bars}, PlotBackend::OCTAVE).contains("set(b_(1)"));
+}
+
+TEST_CASE("an overlay's own option does not wipe the pad in ROOT", "[plotting][overlay]") {
+    // "A" draws axes, and an option without "same" clears the pad first
+    const auto drawn = [](PlotKind kind, std::size_t n_columns, const std::string &args) {
+        GPlotSpec spec = specOf(kind);
+        const std::vector<std::vector<double>> rows{
+            std::vector<double>(n_columns, 0.),
+            std::vector<double>(n_columns, 1.)
+        };
+        const Series first{spec, rows};
+        spec.drawing_args = args;
+        const std::string macro = render({first, Series{spec, rows}}, PlotBackend::ROOT);
+        const auto last = macro.rfind("->Draw(\"");
+        return macro.substr(last + 8, macro.find('"', last + 8) - last - 8);
+    };
+    CHECK(drawn(PlotKind::GRAPH_2D, 2, "AP") == "P,same");
+    CHECK(drawn(PlotKind::GRAPH_2D, 2, "alp") == "lp,same");
+    CHECK(drawn(PlotKind::GRAPH_2D, 2, "AL,same") == "L,same");
+    CHECK(drawn(PlotKind::GRAPH_2D, 2, "L,same") == "L,same");
+    CHECK(drawn(PlotKind::GRAPH_2D_ERR, 4, "AP") == "P,same");
+    CHECK(drawn(PlotKind::GRAPH_3D, 3, "P0") == "P0,same");
+    CHECK(drawn(PlotKind::HIST_1D, 1, "E") == "E,same");
+}
+
+TEST_CASE("a 2-d curve whose points lie at one place is a visible marker in ROOT", "[plotting]") {
+    const GPlotSpec curve = specOf(PlotKind::GRAPH_2D);
+    CHECK(render({Series{curve, {{1., 2.}}}}, PlotBackend::ROOT).contains("SetMarkerStyle(20)"));
+    CHECK(render({Series{curve, {{1., 2.}, {1., 2.}}}}, PlotBackend::ROOT)
+              .contains("SetMarkerStyle(20)"));
+    CHECK_FALSE(
+        render({Series{curve, {{1., 2.}, {2., 2.}}}}, PlotBackend::ROOT).contains("SetMarkerStyle")
+    );
+}
+
+/******************************************************************************/
 // A figure whose data leave no corner free makes room for its legend: the frame leaves the legend a
 // band of its own below (or above) the data.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one section per case; the count comes from the assertion macros
@@ -2025,7 +2333,7 @@ TEST_CASE("A pad can leave its legend a band of its own", "[plotting][overlay][l
     const std::string below = render(pad, PlotBackend::ROOT);
     CHECK(below.contains("the legend's band: no data under the legend, by construction"));
     CHECK(below.contains("const double edge = 0.31; // of the pad"));
-    CHECK(below.contains("if(new_lo < lo) first->SetMinimum(g(new_lo));"));
+    CHECK(below.contains("if(new_lo < lo) graph_0->SetMinimum(g(new_lo));"));
     // The macro is the user's: it carries no notes for a test that reads it
     CHECK_FALSE(below.contains("// legend room:"));
     CHECK_FALSE(below.contains("// legend entries:"));
@@ -2033,7 +2341,7 @@ TEST_CASE("A pad can leave its legend a band of its own", "[plotting][overlay][l
     first.legend = LegendPosition::TOP_LEFT;
     const std::string above = render(pad, PlotBackend::ROOT);
     CHECK(above.contains("const double edge = 0.7; // of the pad"));
-    CHECK(above.contains("if(new_hi > hi) first->SetMaximum(g(new_hi));"));
+    CHECK(above.contains("if(new_hi > hi) graph_0->SetMaximum(g(new_hi));"));
     // No band where the legend lies in no corner.
     first.legend = LegendPosition::CENTER_RIGHT;
     CHECK_FALSE(render(pad, PlotBackend::ROOT).contains("the legend's band"));
@@ -2256,8 +2564,8 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
 
     SECTION("gnuplot gives each dataset its dash pattern, which its key takes") {
         const std::string s = render(pad(true), PlotBackend::GNUPLOT);
-        CHECK(s.contains("title \"upper\" dashtype \"-\""));
-        CHECK(s.contains("title \"lower\" dashtype \".\""));
+        CHECK(s.contains("with linespoints dashtype \"-\" title \"upper\""));
+        CHECK(s.contains("with linespoints dashtype \".\" title \"lower\""));
     }
 
     SECTION("matplotlib draws each line and its legend sample in its style") {
@@ -2300,7 +2608,7 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
         const std::vector<Series> g{Series{spec, {{1., 0.1, 2., 0.2}, {2., 0.1, 3., 0.2}}}};
         CHECK(render(g, PlotBackend::ROOT).contains("->SetLineStyle(4);"));
         CHECK(
-            render(g, PlotBackend::GNUPLOT).contains("with xyerrorlines notitle dashtype \"-.\"")
+            render(g, PlotBackend::GNUPLOT).contains("with xyerrorlines dashtype \"-.\" notitle")
         );
         CHECK(render(g, PlotBackend::MATPLOTLIB)
                   .contains(R"(fmt="", marker="o", linestyle="-.", label=)"));
@@ -2342,6 +2650,616 @@ TEST_CASE("A line style reaches every backend and the legend", "[plotting][lines
         curve.line_style = LineStyle::DOTTED;
         CHECK(drawStyleOf(curve).line);
         CHECK(drawStyleOf(curve).line_style == LineStyle::STRAIGHT);
+    }
+}
+
+/******************************************************************************/
+// gnuplot refuses an option of a dataset's style that follows its title once the style has an
+// option before it; guards against a scatter plot with a line width that gnuplot cannot read.
+TEST_CASE("a point or marker that holds NaN or infinity is left out of a picture", "[plotting]") {
+    // Guards against one such value costing the figure: nan and inf are no literals of a ROOT macro
+    // or a Python script, and a range or an order that a NaN enters is none
+    constexpr double INF = std::numeric_limits<double>::infinity();
+    constexpr double QUIET_NAN = std::numeric_limits<double>::quiet_NaN();
+    auto const backend = GENERATE(
+        PlotBackend::ROOT,
+        PlotBackend::GNUPLOT,
+        PlotBackend::MATPLOTLIB,
+        PlotBackend::OCTAVE
+    );
+    auto const bad = GENERATE_COPY(QUIET_NAN, -QUIET_NAN, INF, -INF);
+
+    SECTION("a point: the document is that of the other points") {
+        auto const [kind, n_columns] = GENERATE(
+            std::pair{PlotKind::GRAPH_2D, 2UZ},
+            std::pair{PlotKind::GRAPH_2D_ERR, 4UZ},
+            std::pair{PlotKind::GRAPH_3D, 3UZ},
+            std::pair{PlotKind::GRAPH_4D, 4UZ},
+            std::pair{PlotKind::HIST_1D, 1UZ},
+            std::pair{PlotKind::HIST_2D, 2UZ}
+        );
+        bool const histogram = kind == PlotKind::HIST_1D or kind == PlotKind::HIST_2D;
+        if(histogram and backend == PlotBackend::GNUPLOT) {
+            return; // draws none
+        }
+        GPlotSpec const spec = histogram ? histogramOf(kind, 5) : specOf(kind, "s");
+        auto const row = [n_columns](double first) {
+            std::vector<double> values;
+            values.reserve(n_columns);
+            for(std::size_t c = 0; c < n_columns; ++c) {
+                values.push_back(first + (0.5 * static_cast<double>(c * c)));
+            }
+            return values;
+        };
+        std::vector<std::vector<double>> const rows{row(3.), row(1.), row(2.), row(5.)};
+        for(std::size_t column = 0; column < n_columns; ++column) {
+            for(std::size_t at = 0; at <= rows.size(); ++at) {
+                auto with_bad = rows;
+                auto bad_row = row(4.);
+                bad_row[column] = bad;
+                with_bad.insert(with_bad.begin() + static_cast<std::ptrdiff_t>(at), bad_row);
+                INFO("column " << column << ", row " << at);
+                CHECK(
+                    render({{.spec = spec, .rows = with_bad}}, backend) ==
+                    render({{.spec = spec, .rows = rows}}, backend)
+                );
+            }
+        }
+    }
+
+    SECTION("a marker, one whose contour point was not found, say") {
+        GPlotSpec without = specOf(PlotKind::GRAPH_2D, "s");
+        without.markers = {PlotMarker{.x = 1., .y = 2.}};
+        GPlotSpec with = without;
+        with.markers.push_back(PlotMarker{.x = 1., .y = bad});
+        std::vector<std::vector<double>> const rows{{0., 1.}, {1., 2.}};
+        CHECK(
+            render({{.spec = with, .rows = rows}}, backend) ==
+            render({{.spec = without, .rows = rows}}, backend)
+        );
+    }
+
+    SECTION("a series sorted by its first column") {
+        auto const sorted = [backend](std::vector<double> const &x) {
+            GDataLog log("sorted", 1, 1);
+            auto const id = log.declareSeries(specOf(PlotKind::GRAPH_2D, "s"));
+            log.setSortByFirstColumn(id, true);
+            for(double const v : x) {
+                log.append(id, v, 0.);
+            }
+            return log.plot(backend);
+        };
+        CHECK(sorted({3., bad, 1., 2.}) == sorted({3., 1., 2.}));
+    }
+}
+
+TEST_CASE("a series that lost its points to NaN is left out of the picture", "[plotting]") {
+    // Guards against a script that its tool refuses, or a figure that is not written at all, because
+    // no row of a series could be drawn: every value is NaN when a quantity could never be computed
+    constexpr double QUIET_NAN = std::numeric_limits<double>::quiet_NaN();
+    auto const backend = GENERATE(
+        PlotBackend::ROOT,
+        PlotBackend::GNUPLOT,
+        PlotBackend::MATPLOTLIB,
+        PlotBackend::OCTAVE
+    );
+    GPlotSpec surface = specOf(PlotKind::GRAPH_3D);
+    surface.projection = SurfaceProjection::FLOOR;
+    auto const [spec, n_columns, n_left] = GENERATE_COPY(
+        std::tuple{specOf(PlotKind::GRAPH_2D), 2UZ, 0UZ},
+        std::tuple{specOf(PlotKind::GRAPH_2D_ERR), 4UZ, 0UZ},
+        std::tuple{specOf(PlotKind::GRAPH_3D), 3UZ, 0UZ},
+        std::tuple{surface, 3UZ, 2UZ},
+        std::tuple{specOf(PlotKind::GRAPH_4D), 4UZ, 0UZ},
+        std::tuple{histogramOf(PlotKind::HIST_1D, 5), 1UZ, 0UZ},
+        std::tuple{histogramOf(PlotKind::HIST_2D, 5), 2UZ, 0UZ}
+    );
+    bool const histogram = spec.kind == PlotKind::HIST_1D or spec.kind == PlotKind::HIST_2D;
+    CAPTURE(backend, spec.kind);
+    auto const rows = [n = n_columns](std::size_t n_rows, double first) {
+        std::vector<std::vector<double>> r;
+        r.reserve(n_rows);
+        for(std::size_t i = 0; i < n_rows; ++i) {
+            r.emplace_back(n, first + static_cast<double>(i));
+        }
+        return r;
+    };
+    Series lost{.spec = spec, .rows = rows(4, QUIET_NAN)};
+    lost.spec.name = "lost";
+    lost.spec.x_label = "the x of the pad";
+    // Too few rows for the kind are lost as well
+    std::ranges::copy(rows(n_left, 1.), std::back_inserter(lost.rows));
+
+    // Alone in its pad: a frame with the pad's title, which says so
+    auto const alone = render({lost}, backend);
+    CHECK(alone.contains("no point to draw"));
+    CHECK(alone.contains("lost"));
+    CHECK(alone.contains("the x of the pad"));
+    // The frame's corners are drawn by no backend; ROOT draws no axes without a marker or line
+    if(backend == PlotBackend::ROOT) {
+        CHECK(alone.contains("->Draw(\"AP\")"));
+        CHECK(alone.contains("->SetMarkerColor(0)"));
+    }
+    CHECK((backend != PlotBackend::GNUPLOT or alone.contains("points pointsize 0")));
+    CHECK((backend != PlotBackend::OCTAVE or alone.contains("'Marker', 'none'")));
+    CHECK_FALSE(alone.contains("nan"));
+
+    // Before another one: the pad is that of the other one, with the labels of the first
+    if(not histogram or backend != PlotBackend::GNUPLOT) {
+        Series kept{.spec = spec, .rows = rows(5, 1.)};
+        kept.spec.projection.reset(); // an overlay is no surface
+        kept.spec.name = "kept";
+        auto const with = render({lost, kept}, backend);
+        kept.spec.x_label = lost.spec.x_label;
+        CHECK(with == render({kept}, backend));
+    }
+}
+
+TEST_CASE("a series with too few rows for its kind does not cost its neighbours", "[plotting]") {
+    // The rule for a series that lost its rows holds for one that never had them, or whose points give
+    // no surface. Guards against a figure that its tool refuses, or that is not written at all,
+    // because one of its series is empty
+    auto const backend = GENERATE(
+        PlotBackend::ROOT,
+        PlotBackend::GNUPLOT,
+        PlotBackend::MATPLOTLIB,
+        PlotBackend::OCTAVE
+    );
+    GPlotSpec projected = specOf(PlotKind::GRAPH_3D, "few");
+    projected.projection = SurfaceProjection::FLOOR;
+    GPlotSpec surface = specOf(PlotKind::GRAPH_3D, "few");
+    surface.drawing_args = "SURF1Z";
+    GPlotSpec logarithmic = specOf(PlotKind::GRAPH_2D, "few");
+    logarithmic.y_log = true;
+    using Rows = std::vector<std::vector<double>>;
+    const auto [spec, n_columns, rows] = GENERATE_COPY(
+        std::tuple{specOf(PlotKind::GRAPH_2D, "few"), 2UZ, Rows{}},
+        std::tuple{logarithmic, 2UZ, Rows{{0., 0.}, {1., 0.}}}, // no place on the axis
+        std::tuple{specOf(PlotKind::GRAPH_4D, "few"), 4UZ, Rows{}},
+        std::tuple{histogramOf(PlotKind::HIST_1D, 5), 1UZ, Rows{}},
+        std::tuple{projected, 3UZ, Rows{{0., 0., 1.}, {1., 1., 2.}}},
+        std::tuple{projected, 3UZ, Rows{{0., 0., 1.}, {1., 3., 2.}, {2., 6., 3.}, {3., 9., 5.}}},
+        std::tuple{surface, 3UZ, Rows{{0., 1., 1.}, {1., 1., 2.}, {2., 1., 3.}}}
+    );
+    CAPTURE(backend, spec.kind, rows);
+    if(spec.kind == PlotKind::HIST_1D and backend == PlotBackend::GNUPLOT) {
+        return; // gnuplot draws no histograms
+    }
+    const Series few{spec, rows};
+    CHECK(render({few}, backend).contains("no point to draw"));
+
+    // Beside a series with rows it is left out, before it and after it
+    GPlotSpec kept_spec = specOf(spec.kind, "kept");
+    kept_spec.n_bins_x = spec.n_bins_x;
+    kept_spec.y_log = spec.y_log;
+    const Series kept{
+        kept_spec,
+        {std::vector<double>(n_columns, 1.), std::vector<double>(n_columns, 2.)}
+    };
+    CHECK(render({few, kept}, backend) == render({kept}, backend));
+    if(not spec.projection.has_value()) { // an overlay is no projected surface
+        CHECK(render({kept, few}, backend) == render({kept}, backend));
+    }
+}
+
+TEST_CASE("the markers of a 2-d pad without a point to draw are drawn", "[plotting]") {
+    GPlotSpec spec = specOf(PlotKind::GRAPH_2D, "s");
+    spec.markers.push_back(PlotMarker{.x = 3., .y = 4., .label = "the optimum"});
+    const auto macro = render({Series{spec, {}}}, PlotBackend::ROOT);
+    CHECK(macro.contains("the optimum"));
+    CHECK(macro.contains("new TMarker(3, 4, "));
+    CHECK_FALSE(macro.contains("no point to draw"));
+}
+
+TEST_CASE(
+    "every backend draws the points of best w of a 4-d graph that asks for them",
+    "[plotting]"
+) {
+    const std::vector<std::vector<double>>
+        rows{{10., 0., 0., 3.}, {11., 0., 1., 1.}, {12., 1., 2., 2.}, {13., 1., 3., 4.}};
+    const auto reduced = [&rows](std::vector<std::size_t> const &kept) {
+        std::vector<std::vector<double>> r;
+        r.reserve(kept.size());
+        for(std::size_t const i : kept) {
+            r.push_back(rows[i]);
+        }
+        return r;
+    };
+    GPlotSpec all = specOf(PlotKind::GRAPH_4D, "s");
+    GPlotSpec best = all;
+    best.n_best = 2;
+    for(auto const backend :
+        {PlotBackend::ROOT, PlotBackend::GNUPLOT, PlotBackend::MATPLOTLIB, PlotBackend::OCTAVE}) {
+        CAPTURE(backend);
+        if(backend == PlotBackend::ROOT) {
+            continue; // its markers are scaled by all points, see below
+        }
+        best.small_w_large_marker = all.small_w_large_marker = true;
+        CHECK(render({{best, rows}}, backend) == render({{all, reduced({1, 2})}}, backend));
+        best.small_w_large_marker = all.small_w_large_marker = false;
+        CHECK(render({{best, rows}}, backend) == render({{all, reduced({3, 0})}}, backend));
+    }
+    // ROOT: the second best is as large among the two as it is among all
+    best.small_w_large_marker = all.small_w_large_marker = true;
+    const std::string two = render({{best, rows}}, PlotBackend::ROOT);
+    CHECK(occurrences(two, "new TPolyMarker3D(1);") == 2);
+    const std::regex second(R"(pm3d__0_1->SetMarkerSize\([^)]*\);)");
+    std::smatch of_two;
+    REQUIRE(std::regex_search(two, of_two, second));
+    CHECK(render({{all, rows}}, PlotBackend::ROOT).contains(of_two.str()));
+    // The export keeps every row; its script takes the best of them
+    best.small_w_large_marker = false;
+    const auto csv = render({{best, rows}}, PlotBackend::CSV);
+    CHECK(csv.contains("11,0,1,1"));
+    CHECK(textOf(csvManifest(csv).at("matplotlib"))
+              .contains("[numpy.argsort(-_data[\"series_0\"][:, 3], kind=\"stable\")[:2]]"));
+}
+
+TEST_CASE(
+    "a number that a script cannot hold is refused by the name of its setting",
+    "[plotting]"
+) {
+    constexpr double QUIET_NAN = std::numeric_limits<double>::quiet_NaN();
+    constexpr double INFINITE = std::numeric_limits<double>::infinity();
+    const auto refused = [](const GPlotSpec &spec, std::size_t n_columns, const std::string &name) {
+        CAPTURE(name);
+        CHECK_THROWS_WITH(
+            render({Series{spec, {std::vector<double>(n_columns, 1.)}}}, PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring("\"" + name + "\"")
+        );
+    };
+    for(const auto &[lo, hi] :
+        {std::pair{QUIET_NAN, 1.}, std::pair{-INFINITE, INFINITE}, std::pair{10., 0.}}) {
+        refused(histogramOf(PlotKind::HIST_1D, 5, std::tuple{lo, hi}), 1, "range_x");
+        GPlotSpec map = histogramOf(PlotKind::HIST_2D, 5);
+        map.range_y = std::tuple{lo, hi};
+        refused(map, 2, "range_y");
+        GPlotSpec cloud = specOf(PlotKind::GRAPH_4D);
+        cloud.marker_size = std::tuple{lo, hi};
+        refused(cloud, 4, "marker_size");
+    }
+    for(const double size : {QUIET_NAN, INFINITE, -1.}) {
+        GPlotSpec graph = specOf(PlotKind::GRAPH_2D);
+        graph.markers.push_back(PlotMarker{.x = 1., .y = 1., .size = size});
+        refused(graph, 2, "size");
+    }
+}
+
+TEST_CASE("of a marker of size 0 the label alone is drawn", "[plotting]") {
+    GPlotSpec spec = specOf(PlotKind::GRAPH_2D);
+    spec.markers.push_back(PlotMarker{.x = 1., .y = 2., .size = 0., .label = "here"});
+    const Series s{spec, {{0., 0.}, {3., 3.}}};
+    CHECK_FALSE(render({s}, PlotBackend::ROOT).contains("TMarker"));
+    CHECK_FALSE(render({s}, PlotBackend::OCTAVE).contains("'MarkerSize', 0"));
+    for(auto const backend :
+        {PlotBackend::ROOT, PlotBackend::GNUPLOT, PlotBackend::MATPLOTLIB, PlotBackend::OCTAVE}) {
+        CHECK(render({s}, backend).contains("here"));
+    }
+}
+
+TEST_CASE("a text that is no UTF-8 is drawn with question marks", "[plotting]") {
+    // Guards against a script or a manifest that its reader refuses as a whole for one byte
+    GPlotSpec spec = specOf(
+        PlotKind::GRAPH_2D,
+        "Gr\xf6\xdf"
+        "e"
+    ); // Latin-1
+    spec.x_label = "Gr\xc3\xb6\xc3\x9f"
+                   "e in \xc2\xb5m"; // UTF-8
+    spec.y_label = std::string("a\0b", 3);
+    spec.pad_title = std::string("cut \xc3");
+    spec.markers.push_back(PlotMarker{.x = 0., .y = 0., .label = "\xfc"});
+    const Series s{spec, {{0., 0.}, {1., 1.}}};
+    const std::string python = padLog({s}, "\xe4").plot(PlotBackend::MATPLOTLIB);
+    CHECK(python.contains("\"Gr??e\""));
+    CHECK(python.contains("\"" + spec.x_label + "\""));
+    CHECK(python.contains("\"a?b\""));
+    CHECK(python.contains("\"cut ?\""));
+    CHECK(python.contains("suptitle(\"?\")"));
+    const auto manifest = csvManifest(render({s}, PlotBackend::CSV));
+    CHECK(textOf(manifest.at("series").as_array().at(0).at("name")) == "Gr??e");
+}
+
+TEST_CASE("the script of a data export reads the arrays of the series it draws", "[plotting]") {
+    // The first series holds no point that can be drawn, so the script begins with the second one.
+    // Guards against arrays counted by the series drawn, which gives every later one the data of another
+    Series const lost{
+        .spec = specOf(PlotKind::GRAPH_2D, "lost"),
+        .rows = {{std::numeric_limits<double>::quiet_NaN(), 0.}}
+    };
+    Series const kept{.spec = specOf(PlotKind::GRAPH_2D, "kept"), .rows = {{0., 1.}, {1., 2.}}};
+    auto const csv = logOf("export", 2, 1, {{lost, kept}, {kept}}).plot(PlotBackend::CSV);
+    auto const script = textOf(csvManifest(csv).at("matplotlib"));
+    CHECK_FALSE(script.contains("series_0"));
+    CHECK(script.contains("series_1"));
+    CHECK(script.contains("series_2"));
+}
+
+TEST_CASE("a data export holds NaN and infinity and its script leaves them out", "[plotting]") {
+    Series const s{
+        .spec = specOf(PlotKind::GRAPH_2D, "s"),
+        .rows = {{0., 1.}, {1., std::numeric_limits<double>::quiet_NaN()}, {2., -3.}}
+    };
+    auto const csv = render({s}, PlotBackend::CSV);
+    CHECK(csv.contains("1,nan"));
+    CHECK(textOf(csvManifest(csv).at("matplotlib")).contains("numpy.isfinite"));
+}
+
+TEST_CASE("ROOT gives the points of a 4-d graph with equal w one marker size", "[plotting]") {
+    // Guards against 0 / 0 as the size, which the macro cannot hold
+    for(bool const small_w_large_marker : {true, false}) {
+        GPlotSpec spec = specOf(PlotKind::GRAPH_4D, "s");
+        spec.small_w_large_marker = small_w_large_marker;
+        auto const macro = render(
+            {{.spec = spec, .rows = {{0., 0., 0., 7.}, {1., 1., 1., 7.}, {2., 2., 2., 7.}}}},
+            PlotBackend::ROOT
+        );
+        CHECK_FALSE(macro.contains("nan"));
+        CHECK(occurrences(macro, "SetMarkerSize(1)") == 2); // the third is drawn as the best
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("gnuplot writes a dataset's title after its style and options", "[plotting]") {
+    Series cloud = labelled(decadesGraph(false, false), "cloud");
+    cloud.spec.plot_mode = GraphPlotMode::SCATTER;
+    cloud.spec.line_width = 2;
+    const std::vector<Series> g{cloud, labelled(decadesGraph(false, false), "curve")};
+    const std::string s = render(g, PlotBackend::GNUPLOT);
+    CHECK(s.contains(R"(with points pointtype 7 linewidth 2 title "cloud")"));
+    CHECK(s.contains(R"(with linespoints title "curve")"));
+}
+
+/******************************************************************************/
+// A series' own line and marker colours reach every backend, its legend sample shows them, and a
+// series without them keeps the colour of its place.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) -- one section per backend; the count comes from the assertion macros
+TEST_CASE("A colour of a series' own reaches every backend and the legend", "[plotting][colour]") {
+    // An orange curve, and a dark-green curve with violet markers
+    const auto pad = [](bool set) {
+        Series first = labelled(decadesGraph(false, false), "upper");
+        Series second = labelled(decadesGraph(false, false), "lower");
+        if(set) {
+            first.spec.line_colour = Color::ORANGE;
+            second.spec.line_colour = Color::DARK_GREEN;
+            second.spec.marker_colour = Color::VIOLET;
+        }
+        return std::vector<Series>{first, second};
+    };
+
+    SECTION("ROOT colours each graph's line and markers, and the legend copies the graphs") {
+        const std::string s = render(pad(true), PlotBackend::ROOT);
+        CHECK(s.contains("graph_0->SetLineColor(807);\n"));
+        CHECK(s.contains("graph_0->SetMarkerColor(807);\n"));
+        CHECK(s.contains("graph_0_0->SetLineColor(418);\n"));
+        CHECK(s.contains("graph_0_0->SetMarkerColor(882);\n"));
+        CHECK(s.contains(R"(legend->AddEntry(graph_0, "upper", "lp");)"));
+        CHECK(s.contains(R"(legend->AddEntry(graph_0_0, "lower", "lp");)"));
+    }
+
+    SECTION("without colours of their own the graphs keep the colours of their places") {
+        const std::string s = render(pad(false), PlotBackend::ROOT);
+        CHECK(s.contains("graph_0->SetLineColor(4);\n   graph_0->SetMarkerColor(4);\n"));
+        CHECK(s.contains("graph_0_0->SetLineColor(2);\n   graph_0_0->SetMarkerColor(2);\n"));
+        auto first = pad(false);
+        first.front().spec.line_colour = Color::BROWN;
+        const std::string mixed = render(first, PlotBackend::ROOT);
+        CHECK(mixed.contains("graph_0->SetLineColor(803);"));
+        CHECK(mixed.contains("graph_0_0->SetLineColor(2);"));
+    }
+
+    SECTION("a graph alone in its pad takes its own colour, and none without one") {
+        Series alone = decadesGraph(false, false);
+        CHECK_FALSE(render({alone}, PlotBackend::ROOT).contains("SetLineColor"));
+        alone.spec.line_colour = Color::MAGENTA;
+        const std::string s = render({alone}, PlotBackend::ROOT);
+        CHECK(s.contains("graph_0->SetLineColor(6);"));
+        CHECK(s.contains("graph_0->SetMarkerColor(6);"));
+    }
+
+    SECTION("gnuplot draws each dataset, and so its key sample, in the line's colour") {
+        const std::string s = render(pad(true), PlotBackend::GNUPLOT);
+        CHECK(s.contains(R"(with linespoints linecolor rgb "#ff6600" title "upper")"));
+        CHECK(s.contains(R"(with linespoints linecolor rgb "#009900" title "lower")"));
+        CHECK_FALSE(render(pad(false), PlotBackend::GNUPLOT).contains("linecolor"));
+    }
+
+    SECTION("matplotlib draws each line and its markers, and makes their legend samples alike") {
+        const std::string s = render(pad(true), PlotBackend::MATPLOTLIB);
+        CHECK(s.contains(R"(marker="o", color="#ff6600", label="upper")"));
+        CHECK(s.contains(
+            R"(marker="o", color="#009900", markerfacecolor="#6600cc", markeredgecolor="#6600cc", label="lower")"
+        ));
+        // The orange sample takes the colour its series was drawn in; the violet markers are
+        // given to the second sample before the legend is built.
+        CHECK(s.contains(
+            R"(ax.legend(handles=[_legend_sample(_colours[0], "LINE_AND_MARKER", 0, "-"), _sample_1])"
+        ));
+        CHECK(s.contains(
+            "_sample_1 = _legend_sample(_colours[1], \"LINE_AND_MARKER\", 0, \"-\")\n"
+            "_sample_1.set_markerfacecolor(\"#6600cc\")\n"
+            "_sample_1.set_markeredgecolor(\"#6600cc\")\n"
+        ));
+        const std::string plain = render(pad(false), PlotBackend::MATPLOTLIB);
+        CHECK_FALSE(plain.contains("color=\""));
+        CHECK_FALSE(plain.contains("_sample_"));
+    }
+
+    SECTION("Octave draws each line and its markers, and its legend samples, in their colours") {
+        const std::string s = render(pad(true), PlotBackend::OCTAVE);
+        CHECK(s.contains("], '-o', 'Color', [1 0.4 0]);"));
+        CHECK(s.contains("], '-o', 'Color', [0 0.6 0], 'MarkerEdgeColor', [0.4 0 0.8]);"));
+        CHECK(s.contains("'Marker', 'o', 'Color', cs_{1});"));
+        CHECK(s.contains("'Marker', 'o', 'Color', cs_{2}, 'MarkerEdgeColor', [0.4 0 0.8]);"));
+        CHECK_FALSE(render(pad(false), PlotBackend::OCTAVE).contains("MarkerEdgeColor"));
+    }
+
+    SECTION("the data export names the colours of each series") {
+        const auto series =
+            csvManifest(padLog(pad(true), "data").plot(PlotBackend::CSV)).at("series").as_array();
+        REQUIRE(series.size() == 2);
+        CHECK(textOf(series.at(0).at("line_colour")) == "ORANGE");
+        CHECK_FALSE(series.at(0).as_object().contains("marker_colour"));
+        CHECK(textOf(series.at(1).at("line_colour")) == "DARK_GREEN");
+        CHECK(textOf(series.at(1).at("marker_colour")) == "VIOLET");
+    }
+
+    SECTION("a scatter plot takes its marker colour in every backend") {
+        Series cloud = labelled(decadesGraph(false, false), "cloud");
+        cloud.spec.plot_mode = GraphPlotMode::SCATTER;
+        cloud.spec.marker_colour = Color::CYAN;
+        const std::vector<Series> g{cloud, labelled(decadesGraph(false, false), "curve")};
+        const std::string root = render(g, PlotBackend::ROOT);
+        CHECK(root.contains("graph_0->SetLineColor(4);")); // no line drawn: its place's colour
+        CHECK(root.contains("graph_0->SetMarkerColor(7);"));
+        CHECK(render(g, PlotBackend::GNUPLOT)
+                  .contains(R"(with points pointtype 7 linecolor rgb "#00ffff" title "cloud")"));
+        CHECK(render(g, PlotBackend::MATPLOTLIB)
+                  .contains(R"(linestyle="none", color="#00ffff", label="cloud")"));
+        CHECK(render(g, PlotBackend::OCTAVE).contains("], 'o', 'Color', [0 1 1]);"));
+    }
+
+    SECTION("a graph with errors draws its line and its error bars in its colour") {
+        GPlotSpec spec = specOf(PlotKind::GRAPH_2D_ERR);
+        spec.line_colour = Color::RED;
+        const std::vector<Series> g{Series{spec, {{1., 0.1, 2., 0.2}, {2., 0.1, 3., 0.2}}}};
+        CHECK(render(g, PlotBackend::ROOT).contains("graph__0->SetLineColor(2);"));
+        CHECK(render(g, PlotBackend::GNUPLOT)
+                  .contains(R"(with xyerrorlines linecolor rgb "#ff0000" notitle)"));
+        CHECK(render(g, PlotBackend::MATPLOTLIB).contains(R"(fmt="-o", color="#ff0000", label=)"));
+        CHECK(render(g, PlotBackend::OCTAVE).contains("], '-o', 'Color', [1 0 0]);"));
+    }
+
+    SECTION("a 1-d function draws its line in its colour") {
+        GPlotSpec f = specOf(PlotKind::FUNCTION_1D);
+        f.function = "x*x";
+        f.range_x = std::make_tuple(-1., 1.);
+        CHECK_FALSE(render({Series{f, {}}}, PlotBackend::ROOT).contains("SetLineColor"));
+        f.line_colour = Color::BROWN;
+        CHECK(render({Series{f, {}}}, PlotBackend::ROOT).contains("func1D_0->SetLineColor(803);"));
+    }
+
+    SECTION("the colours travel through a GPlotSpec and its JSON") {
+        const GPlotSpec spec = pad(true).back().spec;
+        CHECK(spec.toJson().contains("\"line_colour\": \"DARK_GREEN\""));
+        CHECK(spec.toJson().contains("\"marker_colour\": \"VIOLET\""));
+        CHECK_FALSE(pad(false).back().spec.toJson().contains("colour"));
+        CHECK(drawStyleOf(spec).marker_colour == Color::VIOLET);
+        CHECK(drawStyleOf(pad(true).front().spec).marker_colour == Color::ORANGE);
+    }
+
+    SECTION("a 3-d path takes its colours in every backend") {
+        GPlotSpec path = specOf(PlotKind::GRAPH_3D);
+        path.name = "path";
+        path.plot_mode = GraphPlotMode::CURVE;
+        const auto drawn = [&path](PlotBackend backend) {
+            const std::vector<std::vector<double>> rows{{1., 2., 3.}, {2., 3., 4.}, {3., 5., 4.}};
+            GPlotSpec cloud = specOf(PlotKind::GRAPH_3D);
+            cloud.name = "cloud";
+            return render({Series{cloud, rows}, Series{path, rows}}, backend);
+        };
+        // Without colours of its own: ROOT's black line, the markers in the colour of its place
+        const std::string plain = drawn(PlotBackend::ROOT);
+        CHECK(plain.contains("lines_graph__0_0->SetLineWidth(3);\n"));
+        CHECK_FALSE(plain.contains("lines_graph__0_0->SetLineColor"));
+
+        path.line_colour = Color::BLACK; // the markers follow the line
+        const std::string root = drawn(PlotBackend::ROOT);
+        CHECK(root.contains("lines_graph__0_0->SetLineColor(1);\n"));
+        CHECK(root.contains("graph__0_0->SetMarkerColor(1);\n"));
+        CHECK_FALSE(root.contains("graph__0->SetMarkerColor(1);\n"));
+
+        path.line_colour = Color::BROWN;
+        path.marker_colour = Color::VIOLET;
+        const std::string both = drawn(PlotBackend::ROOT);
+        CHECK(both.contains("lines_graph__0_0->SetLineColor(803);\n"));
+        CHECK(both.contains("graph__0_0->SetMarkerColor(882);\n"));
+        // The legend's sample is copied from the drawn objects
+        CHECK(both.contains("SetLineColor(lines_graph__0_0->GetLineColor());"));
+
+        CHECK(drawn(PlotBackend::GNUPLOT).contains("linecolor rgb"));
+        CHECK(drawn(PlotBackend::MATPLOTLIB).contains(R"(markerfacecolor="#6600cc")"));
+        CHECK(drawn(PlotBackend::OCTAVE).contains("'MarkerEdgeColor', [0.4 0 0.8]"));
+    }
+
+    SECTION("a kind without a line of its own refuses the colours, naming them") {
+        GPlotSpec histogram = histogramOf(PlotKind::HIST_1D, 4);
+        histogram.line_colour = Color::RED;
+        CHECK_THROWS_WITH(
+            render({Series{histogram, {{1.}, {2.}}}}, PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring("\"line_colour\"")
+        );
+        GPlotSpec points = specOf(PlotKind::GRAPH_4D);
+        points.marker_colour = Color::RED;
+        CHECK_THROWS_WITH(
+            render({Series{points, {{1., 2., 3., 4.}, {2., 3., 4., 5.}}}}, PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring("\"marker_colour\"")
+        );
+    }
+
+    SECTION("every colour has a name and a colour of its own in the script backends") {
+        std::vector<std::string> hexes;
+        for(const auto &[colour, name] : gem_enum_names(Color{})) {
+            CHECK(Gem::Common::enumName(colour) == name);
+            GPlotSpec s = specOf(PlotKind::GRAPH_2D);
+            s.line_colour = colour;
+            const std::string script =
+                render({Series{s, {{1., 2.}, {2., 3.}}}}, PlotBackend::GNUPLOT);
+            const std::string prefix = "linecolor rgb \"";
+            const auto at = script.find(prefix);
+            REQUIRE(at != std::string::npos);
+            hexes.push_back(script.substr(at + prefix.size(), 7));
+        }
+        // guards against a colour that the script backends draw as another one
+        std::ranges::sort(hexes);
+        CHECK(std::ranges::adjacent_find(hexes) == hexes.end());
+    }
+}
+
+/******************************************************************************/
+// A legend outside the frame: every backend puts it right of the frame, which makes room for it.
+TEST_CASE("A legend can lie outside the frame at its right", "[plotting][legend]") {
+    GPlotSpec first = specOf(PlotKind::GRAPH_2D, "first");
+    first.legend = LegendPosition::OUTSIDE_RIGHT;
+    const std::vector<Series> pad{
+        Series{first, {{1., 2.}, {2., 3.}}},
+        Series{specOf(PlotKind::GRAPH_2D, "second"), {{1., 3.}, {2., 4.}}}
+    };
+
+    SECTION("ROOT narrows the frame and puts the legend beside it") {
+        const std::string s = render(pad, PlotBackend::ROOT);
+        const auto [x1, y1, x2, y2] = legendBox(LegendPosition::OUTSIDE_RIGHT, 2);
+        CHECK(x1 > 0.6);
+        CHECK(x2 <= 1.);
+        CHECK(y2 == 0.9);
+        CHECK(s.contains("TLegend *legend = new TLegend(0.66, 0.74, 0.98, 0.9);"));
+        CHECK(s.contains("gPad->SetRightMargin(0.36); // the frame ends left of the legend"));
+        // A long label widens the box towards the frame, which the margin follows
+        CHECK(s.contains("legend->SetX1(TMath::Min(x1, TMath::Max(0.5, x2 - width)));"));
+        CHECK(s.contains("gPad->SetRightMargin(1. - legend->GetX1() + 0.02);"));
+        CHECK(drawnBeforeLegend(s));
+    }
+
+    SECTION("a legend inside the frame leaves the frame as it is") {
+        GPlotSpec corner = first;
+        corner.legend = LegendPosition::TOP_RIGHT;
+        const std::vector<Series> inside{
+            Series{corner, {{1., 2.}, {2., 3.}}},
+            Series{specOf(PlotKind::GRAPH_2D, "second"), {{1., 3.}, {2., 4.}}}
+        };
+        CHECK_FALSE(render(inside, PlotBackend::ROOT).contains("SetRightMargin"));
+    }
+
+    SECTION("the script backends put it outside in their own words") {
+        CHECK(render(pad, PlotBackend::GNUPLOT).contains("set key outside right top"));
+        CHECK(render(pad, PlotBackend::MATPLOTLIB)
+                  .contains(R"(loc="upper left", bbox_to_anchor=(1.02, 1.0), borderaxespad=0.0))"));
+        CHECK(render(pad, PlotBackend::OCTAVE).contains("legend('location', 'northeastoutside');"));
+    }
+
+    SECTION("the place travels through the spec's JSON") {
+        CHECK(first.toJson().contains("\"legend\": \"OUTSIDE_RIGHT\""));
     }
 }
 
@@ -2408,19 +3326,7 @@ TEST_CASE("the script backends name every legend corner in their own words", "[p
 /******************************************************************************/
 // The ROOT backend refuses what it cannot draw, naming the cause, instead of writing a macro that
 // ROOT then rejects.
-TEST_CASE(
-    "the ROOT backend refuses a surface of too few points and an empty function range",
-    "[plotting]"
-) {
-    SECTION("a projected surface of two points") {
-        GPlotSpec spec = specOf(PlotKind::GRAPH_3D);
-        spec.projection = SurfaceProjection::FLOOR;
-        CHECK_THROWS_WITH(
-            render({Series{spec, {{0., 0., 1.}, {1., 1., 2.}}}}, PlotBackend::ROOT),
-            Catch::Matchers::ContainsSubstring("at least three points")
-        );
-    }
-
+TEST_CASE("the ROOT backend refuses an empty function range", "[plotting]") {
     SECTION("a function whose lower boundary is not below its upper boundary") {
         GPlotSpec f = specOf(PlotKind::FUNCTION_1D);
         f.function = "x";
@@ -2566,9 +3472,7 @@ TEST_CASE("every backend bins a histogram over its fixed range", "[plotting]") {
     const std::string oct2 = render(h2, PlotBackend::OCTAVE);
     CHECK(oct2.contains("ex_ = linspace(-2, 2, nbx_ + 1)"));
     CHECK(oct2.contains("ey_ = linspace(0, 6, nby_ + 1)"));
-    CHECK(
-        render(h2x, PlotBackend::OCTAVE).contains("ey_ = linspace(min(hy_), max(hy_), nby_ + 1)")
-    );
+    CHECK(render(h2x, PlotBackend::OCTAVE).contains("ey_ = linspace(0.5, 1.5, nby_ + 1)"));
     CHECK_FALSE(render(h1a, PlotBackend::OCTAVE).contains("linspace("));
 
     // The data export carries the range for the external renderer, in the CSV's manifest
@@ -2579,6 +3483,89 @@ TEST_CASE("every backend bins a histogram over its fixed range", "[plotting]") {
     const auto h2x_series = firstSeriesOf(render(h2x, PlotBackend::CSV));
     CHECK(h2x_series.at("range_x").as_array() == boost::json::array{-2., 2.});
     CHECK_FALSE(h2x_series.contains("range_y"));
+}
+
+/******************************************************************************/
+// ROOT counts a value on the upper edge of a range as beyond it, the other backends into the last bin:
+// the macro fills such a value into the middle of that bin. Guards against a histogram of 0..10 over
+// (0, 10) whose largest values are missing.
+TEST_CASE("ROOT counts a value on the upper edge of a fixed range", "[plotting]") {
+    const std::tuple range{0., 10.};
+    const auto macro = [](const GPlotSpec &spec, const std::vector<std::vector<double>> &rows) {
+        return render({Series{spec, rows}}, PlotBackend::ROOT);
+    };
+    const std::string reals =
+        macro(histogramOf(PlotKind::HIST_1D, 5, range), {{0.}, {10.}, {10.5}});
+    CHECK(reals.contains("histD_0->Fill(0.0000000000000000);"));
+    CHECK(reals.contains("histD_0->Fill(9.0000000000000000);"));
+    CHECK(reals.contains("histD_0->Fill(10.500000000000000);")); // beyond the range as before
+    CHECK(macro(histogramOf(PlotKind::HIST_1I, 10, range), {{3.}, {10.}})
+              .contains("histI_0->Fill(9.5);"));
+    GPlotSpec map = histogramOf(PlotKind::HIST_2D, 5, range);
+    map.n_bins_y = 2;
+    map.range_y = std::tuple{0., 4.};
+    CHECK(
+        macro(map, {{1., 4.}, {10., 1.}}).contains("Fill(1.0000000000000000, 3.0000000000000000)")
+    );
+    CHECK(
+        macro(map, {{1., 4.}, {10., 1.}}).contains("Fill(9.0000000000000000, 1.0000000000000000)")
+    );
+    // A range from the data ends above the largest value
+    CHECK(
+        macro(histogramOf(PlotKind::HIST_1D, 5), {{0.}, {10.}}).contains("Fill(10.000000000000000)")
+    );
+}
+
+TEST_CASE("Octave shows the bin of a 2-d histogram of equal values", "[plotting]") {
+    const std::string octave = render(
+        {Series{histogramOf(PlotKind::HIST_2D, 10), {{3., 7.}, {3., 7.}}}},
+        PlotBackend::OCTAVE
+    );
+    CHECK(octave.contains("ex_ = linspace(2.5, 3.5, "));
+    CHECK(octave.contains("ey_ = linspace(6.5, 7.5, "));
+}
+
+/******************************************************************************/
+TEST_CASE("a semicolon in a title does not become ROOT's axis title", "[plotting]") {
+    // ROOT reads "a;b" as a title and the title of the x axis
+    GPlotSpec spec = specOf(PlotKind::GRAPH_2D, "loss; train #; test");
+    spec.x_label = "steps; all";
+    const Series s{spec, {{0., 0.}, {1., 1.}}};
+    const std::string graph = render({s}, PlotBackend::ROOT);
+    CHECK(graph.contains("graph_0->SetTitle(\"loss#; train #; test\");"));
+    CHECK(graph.contains("GetXaxis()->SetTitle(\"steps; all\");")); // read as it is
+    spec.pad_title = "a;b";
+    CHECK(render({Series{spec, s.rows}}, PlotBackend::ROOT).contains("n->SetTitle(\"a#;b\");"));
+}
+
+TEST_CASE("ROOT gets the letters of Latin-1 as it reads them", "[plotting]") {
+    const std::string macro = render(
+        {Series{
+            specOf(
+                PlotKind::GRAPH_2D,
+                "Gr\xc3\xb6\xc3\x9f"
+                "e 5 \xc2\xb5m"
+            ),
+            {{0., 0.}}
+        }},
+        PlotBackend::ROOT
+    );
+    CHECK(macro.contains(R"("Gr\366\337e 5 \265m")"));
+}
+
+TEST_CASE("a whole number beyond 64 bits is a floating-point number in a script", "[plotting]") {
+    // Python reads 12345678901234567168 as an integer that numpy has no type for
+    const Series large{histogramOf(PlotKind::HIST_1D, 5), {{1.2345678901234567e19}, {-3e19}, {4.}}};
+    CHECK(render({large}, PlotBackend::MATPLOTLIB).contains("[12345678901234567168.0, -3e+19, 4]"));
+}
+
+TEST_CASE("Octave draws the errors in x", "[plotting]") {
+    const std::string octave = render(
+        {Series{specOf(PlotKind::GRAPH_2D_ERR), {{1., 0.5, 7., 0.25}, {2., 0.125, 8., 0.75}}}},
+        PlotBackend::OCTAVE
+    );
+    CHECK(octave.contains("x_ = [1, 2]; dx_ = [0.5, 0.125]; y_ = [7, 8];"));
+    CHECK(octave.contains("plot([x_ - dx_; x_ + dx_], [y_; y_], '-', 'Color', c_);"));
 }
 
 /******************************************************************************/
@@ -2707,6 +3694,10 @@ TEST_CASE("the CSV export quotes a column name that holds a comma or a quote", "
         log.plot(PlotBackend::CSV),
         Catch::Matchers::ContainsSubstring("\n\"time, in s\",\"the \"\"y\"\"\"\n1,2\n")
     );
+    // An only column without a name would leave a blank line, which ends a section
+    GPlotSpec unnamed(PlotKind::HIST_1D);
+    unnamed.columns = {""};
+    CHECK(render({Series{unnamed, {{1.}}}}, PlotBackend::CSV).ends_with("\n\"\"\n1\n"));
 }
 
 /******************************************************************************/
@@ -2811,6 +3802,125 @@ TEST_CASE("a marker and its label reach every backend", "[plotting]") {
         CHECK(markers[0].as_object().at("label").as_string() == "min");
         CHECK(not markers[1].as_object().contains("label"));
         CHECK(not markers[1].as_object().contains("z"));
+    }
+}
+
+/******************************************************************************/
+// A marker with a legend label is an entry of the pad's legend after the series, and the sample is
+// the marker itself, in its shape, size and colour.
+TEST_CASE("a marker's legend label reaches the legend of every backend", "[plotting]") {
+    GPlotSpec first = specOf(PlotKind::GRAPH_2D, "first");
+    first.markers = {
+        PlotMarker{.x = 1., .y = 2.}, // not in the legend
+        PlotMarker{
+            .x = 3.,
+            .y = 4.,
+            .shape = Marker::CLOSED_STAR,
+            .colour = Color::RED,
+            .size = 3.,
+            .legend_label = "the star"
+        }
+    };
+    const std::vector<std::vector<double>> rows{{0., 1.}, {4., 5.}};
+    const std::vector<Series> alone{{.spec = first, .rows = rows}};
+    std::vector<Series> two = alone;
+    two.push_back({.spec = specOf(PlotKind::GRAPH_2D, "second"), .rows = rows});
+
+    SECTION("ROOT") {
+        const std::string s = render(two, PlotBackend::ROOT);
+        const auto second = s.find(R"(, "second", "lp");)");
+        const auto star = s.find(R"(legend->AddEntry(marker_0_1, "the star", "p");)");
+        REQUIRE(second != std::string::npos);
+        REQUIRE(star != std::string::npos);
+        CHECK(second < star);
+        CHECK(s.find("marker_0_1->SetMarkerSize(3);") < star);
+        CHECK_FALSE(s.contains("AddEntry(marker_0_0"));
+        CHECK_FALSE(s.contains("marker_0_1->SetName(")); // a TMarker has none
+    }
+
+    SECTION("gnuplot") {
+        const std::string s = render(two, PlotBackend::GNUPLOT);
+        CHECK(s.contains(R"(pointsize 3 linecolor rgb "#ff0000" title "the star")"));
+        CHECK(s.contains(R"(pointsize 1 linecolor rgb "#000000" notitle)"));
+    }
+
+    SECTION("matplotlib") {
+        const std::string s = render(two, PlotBackend::MATPLOTLIB);
+        CHECK(s.contains("_marker_1, = ax.plot([3], [4], marker=\"*\", markersize=18"));
+        CHECK_FALSE(s.contains("_marker_0"));
+        CHECK(s.contains(R"(, _marker_1], labels=["first", "second", "the star"])"));
+    }
+
+    SECTION("Octave") {
+        const std::string s = render(two, PlotBackend::OCTAVE);
+        CHECK(s.contains("m_1_ = plot(3, 4, "));
+        CHECK(s.contains("s_(end + 1) = m_1_;"));
+        CHECK(s.contains("legend(s_, {'first', 'second', 'the star'});"));
+    }
+
+    SECTION("the data export") {
+        const auto manifest = csvManifest(render(two, PlotBackend::CSV));
+        const auto &series = manifest.at("series").as_array();
+        const auto &markers = series.at(0).as_object().at("markers").as_array();
+        CHECK_FALSE(markers.at(0).as_object().contains("legend_label"));
+        CHECK(textOf(markers.at(1).as_object().at("legend_label")) == "the star");
+        CHECK(textOf(series.at(0).as_object().at("legend_sample")) == "LINE_AND_MARKER");
+    }
+
+    SECTION("a single series is the pad's title; the legend lists the marker alone") {
+        const std::string root = render(alone, PlotBackend::ROOT);
+        CHECK(root.contains(R"(legend->AddEntry(marker_0_1, "the star", "p");)"));
+        CHECK_FALSE(root.contains("legend->AddEntry(graph"));
+        CHECK(render(alone, PlotBackend::MATPLOTLIB)
+                  .contains(R"(ax.legend(handles=[_marker_1], labels=["the star"])"));
+    }
+
+    SECTION("the entry still names its marker when one before it cannot be drawn") {
+        auto lost = two;
+        lost.front().spec.markers.front().x = std::numeric_limits<double>::quiet_NaN();
+        CHECK(render(lost, PlotBackend::ROOT)
+                  .contains(R"(legend->AddEntry(marker_0_0, "the star", "p");)"));
+        lost.front().spec.markers.back().y = std::numeric_limits<double>::quiet_NaN();
+        CHECK_FALSE(render(lost, PlotBackend::ROOT).contains("the star"));
+    }
+
+    SECTION("a pad without a point to draw keeps the place of its legend") {
+        auto empty = alone;
+        empty.front().spec.legend = LegendPosition::OUTSIDE_RIGHT;
+        const std::string outside = "bbox_to_anchor";
+        REQUIRE(render(empty, PlotBackend::MATPLOTLIB).contains(outside));
+        empty.front().rows.clear();
+        const std::string s = render(empty, PlotBackend::MATPLOTLIB);
+        CHECK(s.contains(R"(labels=["the star"])"));
+        CHECK(s.contains(outside));
+    }
+
+    SECTION("on a 3-d pad") {
+        GPlotSpec space = specOf(PlotKind::GRAPH_3D, "space");
+        space.markers = {
+            PlotMarker{.x = 1., .y = 2., .z = 3., .size = 2., .legend_label = "the top"}
+        };
+        const std::vector<Series> pad{{.spec = space, .rows = {{0., 0., 0.}, {1., 2., 3.}}}};
+        CHECK(render(pad, PlotBackend::ROOT)
+                  .contains(R"(legend->AddEntry(marker_0_0, "the top", "p");)"));
+        CHECK(render(pad, PlotBackend::GNUPLOT).contains(R"( title "the top")"));
+        const std::string python = render(pad, PlotBackend::MATPLOTLIB);
+        CHECK(python.contains("_marker_0, = ax.plot([1], [2], [3], "));
+        CHECK(python.contains(R"(ax.legend(handles=[_marker_0], labels=["the top"])"));
+        const std::string octave = render(pad, PlotBackend::OCTAVE);
+        CHECK(octave.contains("m_0_ = plot3(1, 2, 3, "));
+        CHECK(octave.contains("s_(end + 1) = m_0_;"));
+    }
+
+    SECTION("a marker without a shape has no sample to show and is refused") {
+        auto bare = alone;
+        bare.front().spec.markers.back().size = 0.;
+        CHECK_THROWS_WITH(
+            render(bare, PlotBackend::ROOT),
+            Catch::Matchers::ContainsSubstring(
+                "marker 1 of series \"first\" has a legend label, but no shape"
+            )
+        );
     }
 }
 
@@ -3176,4 +4286,136 @@ TEST_CASE("a data export the matplotlib backend cannot draw carries no script", 
     CHECK(npz.contains("'shape': (0, 0)"));
     CHECK_FALSE(manifest.contains("matplotlib"));
     CHECK(textOf(manifest.at("matplotlib_refused")).contains("does not support"));
+}
+
+/******************************************************************************/
+// Whole scripts, compared with stored ones that were read line by line: a histogram with an exchanged
+// range or bin count, or a pad drawn into another one's place, still makes a script that runs.
+TEST_CASE("the ROOT script of the three kinds of histogram", "[plotting][stored]") {
+    GPlotSpec widths = histogramOf(PlotKind::HIST_1D, 4, std::make_tuple(0., 2.));
+    widths.name = "widths";
+    widths.x_label = "width";
+    widths.y_label = "count";
+    GPlotSpec numbers = histogramOf(PlotKind::HIST_1I, 3, std::make_tuple(0., 3.));
+    numbers.name = "numbers";
+    GPlotSpec pairs = histogramOf(PlotKind::HIST_2D, 2, std::make_tuple(0., 1.));
+    pairs.name = "pairs";
+    pairs.x_label = "left";
+    pairs.y_label = "right";
+    pairs.n_bins_y = 5;
+    pairs.range_y = std::make_tuple(-1., 1.5);
+    const std::vector<std::vector<Series>> pads{
+        {Series{widths, {{0.5}, {1.25}}}},
+        {Series{numbers, {{1.}}}},
+        {Series{pairs, {{0.25, 0.75}}}}
+    };
+    const std::string script = logOf("hists", 1, 3, pads).plot(PlotBackend::ROOT);
+    CHECK(script.contains("graphPad->Divide(1,3);"));
+    // What follows the canvas: the declarations, the data and the pads
+    const auto start = script.find("   //===================  Header Section");
+    REQUIRE(start != std::string::npos);
+    CHECK(
+        script.substr(start) == R"root(   //===================  Header Section ====================
+
+   // Header data for the primary series
+   TH1D *histD_0 = new TH1D("histD_0", "histD_0",4, 0, 2);
+
+
+   // Header data for the primary series
+   TH1I *histI_1 = new TH1I("histI_1", "histI_1",3, 0, 3);
+
+
+   // Header data for the primary series
+   TH2D *hist2D_2 = new TH2D("hist2D_2", "hist2D_2",2, 0, 1,5, -1, 1.5);
+
+
+   //===================  Data Section ======================
+
+   // Body data for the primary series
+   histD_0->Fill(0.50000000000000000);
+   histD_0->Fill(1.2500000000000000);
+
+
+   // Body data for the primary series
+   histI_1->Fill(1);
+
+
+   // Body data for the primary series
+   hist2D_2->Fill(0.25000000000000000, 0.75000000000000000);
+
+
+   //===================  Plot Section ======================
+
+   graphPad->cd(1);
+   // Footer data for the primary series
+   histD_0->SetTitle("widths");
+   histD_0->GetXaxis()->SetTitle("width");
+   histD_0->GetYaxis()->SetTitle("count");
+   histD_0->Draw("");
+
+
+   graphPad->cd(2);
+   // Footer data for the primary series
+   histI_1->SetTitle("numbers");
+   histI_1->GetXaxis()->SetTitle("");
+   histI_1->GetYaxis()->SetTitle("");
+   histI_1->Draw("");
+
+
+   graphPad->cd(3);
+   // Footer data for the primary series
+   hist2D_2->SetTitle("pairs");
+   hist2D_2->GetXaxis()->SetTitle("left");
+   hist2D_2->GetYaxis()->SetTitle("right");
+   hist2D_2->Draw("");
+
+
+   graphPad->cd();
+   cc->cd();
+}
+)root"
+    );
+}
+
+TEST_CASE("the gnuplot script of two pads", "[plotting][stored]") {
+    GPlotSpec course = specOf(PlotKind::GRAPH_2D, "course");
+    course.x_label = "step";
+    course.y_label = "value";
+    GPlotSpec path = specOf(PlotKind::GRAPH_3D, "path");
+    path.x_label = "x";
+    path.y_label = "y";
+    path.z_label = "z";
+    const std::vector<std::vector<Series>> pads{
+        {Series{course, {{1., 2.}, {3., 4.5}}}},
+        {Series{path, {{1., 2., 3.}, {4., 5., 6.}}}}
+    };
+    const std::string script = logOf("graphs", 2, 1, pads).plot(PlotBackend::GNUPLOT);
+    CHECK(script == R"plot($D0 << EOD
+1 2
+3 4.5
+EOD
+$D1 << EOD
+1 2 3
+4 5 6
+EOD
+
+set multiplot layout 1,2 title "graphs"
+
+   set xlabel "step"
+   set ylabel "value"
+   set title "course"
+   unset key
+   plot $D0 with linespoints notitle
+
+   set key default
+   set xlabel "x"
+   set ylabel "y"
+   set zlabel "z"
+   set title "path"
+   unset key
+   splot $D1 with points pointtype 7 notitle
+
+   set key default
+unset multiplot
+)plot");
 }

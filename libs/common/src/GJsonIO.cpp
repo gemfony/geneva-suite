@@ -30,8 +30,14 @@
 #include "common/GJsonIO.hpp"
 
 // Standard library headers used directly in this translation unit
+#include <algorithm>
+#include <cstddef>
+#include <set>
 #include <sstream>
+#include <string>
+#include <string_view>
 #include <system_error>
+#include <vector>
 
 // Boost headers used directly in this translation unit
 #include <boost/json/kind.hpp>
@@ -40,6 +46,7 @@
 #include <boost/json/serialize.hpp>
 
 // Other Geneva headers whose symbols are used directly
+#include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctions.hpp" // loadTextDataFromFile(), replaceFileAtomically()
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
@@ -123,6 +130,76 @@ void prettyPrintImpl(std::ostream &os, boost::json::value const &jv, std::size_t
     }
 }
 
+/******************************************************************************/
+/**
+ * The end of a comment or a text of a document whose syntax is known to be right
+ *
+ * @param text The document
+ * @param begin The position of the comment's first '/' or of the text's opening quote
+ * @return The position of the last character of the comment, or of the closing quote
+ */
+std::size_t endOfCommentOrText(std::string_view text, std::size_t begin) {
+    if(text[begin] == '/') {
+        return text[begin + 1] == '/' ? std::min(text.find('\n', begin), text.size())
+                                      : text.find("*/", begin + 2) + 1;
+    }
+    std::size_t end = begin + 1;
+    while(text[end] != '"') {
+        end += text[end] == '\\' ? 2 : 1;
+    }
+    return end;
+}
+
+/******************************************************************************/
+/**
+ * Refuses a document with a key that stands twice in one object: of the two, Boost.JSON silently
+ * keeps the last. The text has been parsed, so its syntax is known to be right: outside of texts and
+ * comments a colon follows a key only.
+ *
+ * @param text The document
+ * @param context Where the document comes from, for the error message
+ * @throws GException naming the key and the line of its second place
+ */
+void refuseRepeatedKeys(std::string_view text, std::string_view context) {
+    std::vector<std::set<std::string_view>> objects; // the keys of the objects open at this place
+    std::string_view last_text;
+    // Counted along the way: checkThat() is handed its message on every call, also when it holds
+    std::size_t line = 1;
+    for(std::size_t i = 0; i < text.size(); ++i) {
+        char const c = text[i];
+        if(c == '\n') {
+            ++line;
+        }
+        else if(c == '{') {
+            objects.emplace_back();
+        }
+        else if(c == '}') {
+            objects.pop_back();
+        }
+        else if(c == '/' || c == '"') {
+            std::size_t const begin = i;
+            i = endOfCommentOrText(text, begin);
+            if(c == '"') {
+                last_text = text.substr(begin + 1, i - begin - 1);
+            }
+            else {
+                line += std::ranges::count(text.substr(begin, i - begin + 1), '\n');
+            }
+        }
+        else if(c == ':') {
+            Gem::Common::checkThat(
+                objects.back().insert(last_text).second,
+                "The key \"",
+                last_text,
+                "\" stands twice in one object of ",
+                context,
+                ", the second time in line ",
+                line
+            );
+        }
+    }
+}
+
 } /* anonymous namespace */
 
 namespace Gem::Common {
@@ -133,11 +210,15 @@ namespace Gem::Common {
  *
  * @param text The JSON text to parse
  * @param context An optional description of the source (used only in the error message)
+ * @param non_finite Whether NaN, Infinity and -Infinity are read as numbers
  * @return The parsed JSON value
  */
-boost::json::value parseJsonString(std::string_view text, std::string_view context) {
+boost::json::value
+parseJsonString(std::string_view text, std::string_view context, NonFiniteNumbers non_finite) {
+    boost::json::parse_options opts = gemParseOptions();
+    opts.allow_infinity_and_nan = non_finite == NonFiniteNumbers::ACCEPT;
     std::error_code ec;
-    boost::json::value result = boost::json::parse(text, ec, {}, gemParseOptions());
+    boost::json::value result = boost::json::parse(text, ec, {}, opts);
     if(ec) {
         throw GException(
             GErrorStreamer() << "Could not parse JSON"
@@ -155,9 +236,13 @@ boost::json::value parseJsonString(std::string_view text, std::string_view conte
  *
  * @param path The path of the JSON file to read
  * @return The parsed JSON value
+ * @throws GException if the file cannot be read or parsed, or a key stands twice in one object
  */
 boost::json::value parseJsonFile(std::filesystem::path const &path) {
-    return parseJsonString(loadTextDataFromFile(path), path.string());
+    std::string const text = loadTextDataFromFile(path);
+    boost::json::value document = parseJsonString(text, path.string());
+    refuseRepeatedKeys(text, path.string());
+    return document;
 }
 
 /******************************************************************************/
@@ -240,7 +325,10 @@ void applyConfigOverrides(boost::json::value &base, boost::json::value const &ov
         }
 
         boost::json::value &target = it->value();
-        if(target.is_object() && target.get_object().contains("value")) {
+        auto const *const value =
+            target.is_object() ? target.get_object().if_contains("value") : nullptr;
+        // The value of a parameter is never an object: one under "value" is a parameter of that name
+        if(value != nullptr && not value->is_object()) {
             // A parameter node: replace only its value, leaving the code-owned default/comment.
             target.get_object()["value"] = override_value;
         }
@@ -257,6 +345,46 @@ void applyConfigOverrides(boost::json::value &base, boost::json::value const &ov
             );
         }
     }
+}
+
+/******************************************************************************/
+/**
+ * The configuration files of a directory with overrides applied (see the declaration).
+ *
+ * @param directory The configuration directory
+ * @param overrides File name -> overrides of that file
+ * @return File name and indented JSON text of each file
+ * @throws GException if a file cannot be read, an override does not fit its file, or an override
+ *         names a file the directory does not hold
+ */
+std::vector<std::pair<std::filesystem::path, std::string>> configFilesWithOverrides(
+    std::filesystem::path const &directory,
+    boost::json::object const &overrides
+) {
+    std::vector<std::pair<std::filesystem::path, std::string>> files;
+    std::set<std::string> found;
+    for(auto const &entry : std::filesystem::directory_iterator(directory)) {
+        if(entry.path().extension() != ".json") {
+            continue;
+        }
+        std::string const name = entry.path().filename().string();
+        boost::json::value doc = parseJsonFile(entry.path());
+        if(auto const *const override_doc = overrides.if_contains(name)) {
+            applyConfigOverrides(doc, *override_doc);
+            found.insert(name);
+        }
+        files.emplace_back(name, prettyPrintJson(doc));
+    }
+    for(auto const &member : overrides) {
+        checkThat(
+            found.contains(std::string(member.key())),
+            "The configuration directory ",
+            directory.string(),
+            " holds no ",
+            std::string(member.key())
+        );
+    }
+    return files;
 }
 
 /******************************************************************************/

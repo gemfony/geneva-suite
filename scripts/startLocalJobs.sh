@@ -51,7 +51,7 @@
 #                 plus n_clients times in client mode over local TCP; "mqtt" is
 #                 started the same way, and every process is given the broker
 #                 (--mqtt_ip, --mqtt_port) and a topic prefix of this run's own
-#                 (--mqtt_topic), so that runs that share a broker stay apart. For
+#                 (--mqtt_topic_prefix), so that runs that share a broker stay apart. For
 #                 "mpi" the program is launched ONCE via mpirun (one process that
 #                 internally splits into the rank-0 master and the worker ranks);
 #                 there are no separate client invocations and no port.
@@ -185,7 +185,7 @@ else
     SERVER_OUT=./output/output_server
     echo "Starting server (${CONSUMER}) on port ${PORT} ..."
     TOPIC_OPTS=()
-    [ "${CONSUMER}" = "mqtt" ] && TOPIC_OPTS=("--mqtt_topic=gem-local-$$")
+    [ "${CONSUMER}" = "mqtt" ] && TOPIC_OPTS=("--mqtt_topic_prefix=gem-local-$$")
     ( "${PROG}" -c "${CONSUMER}" "${SERVER_OPTS[@]}" "--${PORT_OPT}=${PORT}" "${TOPIC_OPTS[@]}" \
         "${EXTRA_ARGS[@]}" >& "${SERVER_OUT}" ) &
     SERVER_PID=$!

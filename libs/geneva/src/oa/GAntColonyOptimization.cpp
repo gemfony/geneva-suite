@@ -28,6 +28,8 @@
  ********************************************************************************/
 
 #include "geneva/oa/GAntColonyOptimization.hpp"
+
+#include "hap/GRandomDistributionsT.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
 #include <algorithm>
@@ -60,7 +62,7 @@ using Gem::Geneva::ActivityMode;
 /******************************************************************************/
 /**
  * Refuses settings that do not fit: the base's, an archive of fewer than two solutions, no ants, and
- * a q or xi that is not positive.
+ * a q below 1e-150 or an xi that is not positive.
  */
 void GAntColonyOptimizationSettings::check() const {
     GOptimizationAlgorithmSettings::check();
@@ -71,8 +73,11 @@ void GAntColonyOptimizationSettings::check() const {
         "; it must be at least 2"
     );
     Gem::Common::checkThat(n_ants > 0, "n_ants is ", n_ants, "; it must be at least 1");
-    Gem::Common::checkThat(q > 0., "q is ", q, "; it must be > 0");
+    // The weights divide by 2 (q archive_size)^2, which is 0 for a smaller q; long before, only the best
+    // solution is chosen
+    Gem::Common::checkThat(q >= 1e-150, "q is ", q, "; it must be at least 1e-150");
     Gem::Common::checkThat(xi > 0., "xi is ", xi, "; it must be > 0");
+    submission.checkWaitsForAll("ant colony optimization");
 }
 
 /******************************************************************************/
@@ -113,6 +118,7 @@ void GAntColonyOptimization::adjustPopulation_() {
         );
     }
 
+    this->leaveOutRepeatedGiven_(1);
     this->resizePopulation_(settings_.archive_size, SlotFill::CLONE);
 }
 
@@ -151,8 +157,8 @@ void GAntColonyOptimization::init() {
 
 /******************************************************************************/
 /**
- * Builds the run state of a new run: seeds the initial archive into the first k population slots (member
- * 0 keeps the registered start individual; the rest are randomized uniformly inside the box).
+ * Builds the run state of a new run: seeds the initial archive into the first k population slots (the
+ * first ones keep the individuals the run was given; the rest are randomized uniformly inside the box).
  */
 void GAntColonyOptimization::initRunState_() {
     GOptimizationAlgorithmT<GAntColonyOptimization>::initRunState_();
@@ -161,8 +167,8 @@ void GAntColonyOptimization::initRunState_() {
 
 /******************************************************************************/
 /**
- * Seeds the k initial candidates into the first k population slots: slot 0 keeps the registered start
- * individual unchanged, the remaining k-1 are randomized uniformly within the parameter bounds. The
+ * Seeds the k initial candidates into the first k population slots: the first ones keep the individuals
+ * the run was given unchanged, the others are randomized uniformly within the parameter bounds. The
  * archive itself starts EMPTY and is sized to k here; it is filled from those slots once the first
  * cycleLogic_() iteration has evaluated them (an unevaluated seed has no fitness to be ranked by).
  */
@@ -170,9 +176,9 @@ void GAntColonyOptimization::seedInitialArchive() {
     archive_.clear();
     archive_.setMaxSize(settings_.archive_size);
 
-    // Members 1..k-1: random restarts within the bounds (reuses the genome's randomInit channel).
-    // Member 0 is the (user-supplied) start individual and stays untouched.
-    for(std::size_t l = 1; l < settings_.archive_size; ++l) {
+    // The first members are the individuals given and stay untouched; the others are drawn within the
+    // bounds (reuses the genome's randomInit channel).
+    for(std::size_t l = this->nGiven_(); l < settings_.archive_size; ++l) {
         population().at(l)->randomInit(ActivityMode::ADAPTED);
     }
 }
@@ -206,12 +212,15 @@ std::size_t GAntColonyOptimization::getNProcessableItems_() const {
 /******************************************************************************/
 /**
  * The evaluations the next iteration requests (the look-ahead of the limit on evaluations): the
- * items cycleLogic_() submits, getNProcessableItems_(). The count is exact.
+ * items cycleLogic_() submits, getNProcessableItems_(), without the seeds that arrived evaluated. The
+ * count is exact.
  *
  * @return The number of evaluations of the next iteration
  */
 std::optional<std::uint64_t> GAntColonyOptimization::nextIterationEvaluations_() const {
-    return static_cast<std::uint64_t>(this->getNProcessableItems_());
+    std::size_t const n = this->getNProcessableItems_();
+    return archive_.empty() ? countDue(population() | std::views::take(n))
+                            : static_cast<std::uint64_t>(n);
 }
 
 /******************************************************************************/
@@ -242,11 +251,12 @@ void GAntColonyOptimization::computeSelectionProbabilities() {
  * slots. Each ant is built dimension by dimension and independently: a guiding archive member is chosen
  * by roulette wheel, its xi-scaled mean-distance bandwidth is computed, and the new coordinate is
  * sampled from a Gaussian kernel. This is an ES-style mutation that reuses the inherited RNG (gr_) and
- * std::normal_distribution, exactly as GSepCmaEvolutionStrategy / GStandardPSO2011 do.
+ * hap's normal distribution, exactly as GSepCmaEvolutionStrategy / GStandardPSO2011 do.
  */
 // clang-format off
 //! [acor-construct-ants]
 void GAntColonyOptimization::constructAnts() {
+    Gem::Hap::GNormalDistributionT<double> gauss;
     for(std::size_t a = 0; a < settings_.n_ants; ++a) {
         std::vector<double> x_new(n_fp_parms_, 0.);
 
@@ -273,8 +283,7 @@ void GAntColonyOptimization::constructAnts() {
             );
 
             // 3. Sample the new coordinate ~ N(mu, sigma).
-            std::normal_distribution<double> gauss(mu, sigma);
-            x_new[i] = gauss(gr_);
+            x_new[i] = gauss(gr_, decltype(gauss)::param_type(mu, sigma));
         }
 
         // Write the sampled vector through the genome; the constrained parameter
@@ -288,7 +297,8 @@ void GAntColonyOptimization::constructAnts() {
 
 /******************************************************************************/
 /**
- * Merges the freshly evaluated m ants (population slots 0..m-1) into the archive. Ranking the union
+ * Merges the freshly evaluated m ants (population slots 0..m-1) into the archive, without the slots
+ * of failed ants, which hold copies of others: a point counted twice narrows the kernels. Ranking the union
  * best-first and dropping everything past the best k is the bounded priority queue's own contract, so
  * this is one bulk add rather than an append/sort/truncate sequence.
  */
@@ -296,7 +306,9 @@ void GAntColonyOptimization::updateArchive() {
     std::vector<ACOSolution> new_ants;
     new_ants.reserve(settings_.n_ants);
     for(std::size_t a = 0; a < settings_.n_ants; ++a) {
-        new_ants.push_back(solutionFromSlot(a));
+        if(not outcome_.slots.at(a).filled) {
+            new_ants.push_back(solutionFromSlot(a));
+        }
     }
 
     archive_.add(std::move(new_ants), /* replace = */ false);
@@ -310,8 +322,45 @@ void GAntColonyOptimization::updateArchive() {
  * place).
  */
 void GAntColonyOptimization::evaluatePopulation_() {
-    // The consumer returns every slot evaluated (a failed one refilled with a marked substitute).
-    this->workOnPopulation(0, this->getNProcessableItems_());
+    outcome_ = this->workOnPopulation(0, this->getNProcessableItems_());
+}
+
+/******************************************************************************/
+/**
+ * The bests of an iteration are those it evaluated, as cycleLogic_() reports them: the seeds in the first
+ * one, afterwards the ants, which stand in the first slots. The slots behind the ants still hold seeds of
+ * the first iteration.
+ *
+ * @param best_individuals The archive of the iteration
+ */
+void GAntColonyOptimization::updateIterationBestsPQ_(
+    Genome::GGenomeFixedSizePriorityQueue &best_individuals
+) {
+    auto const n_evaluated = static_cast<std::ptrdiff_t>(outcome_.slots.size());
+    best_individuals.addClone(
+        population().begin(),
+        population().begin() + n_evaluated,
+        /* replace = */ true
+    );
+}
+
+/******************************************************************************/
+/**
+ * Draws failed seeds anew and leaves the rest to the default (see the header).
+ *
+ * @param items The individuals submitted
+ * @param outcome The outcome of the submission so far
+ * @param more_rounds Whether an individual marked due will be evaluated
+ */
+void GAntColonyOptimization::repairSlots_(
+    std::span<std::unique_ptr<Genome::GGenome>> items,
+    const Gem::Courtier::GBatchOutcome &outcome,
+    bool more_rounds
+) {
+    if(archive_.empty() && more_rounds) {
+        redrawSlots_(items, outcome);
+    }
+    GOptimizationAlgorithmBase::repairSlots_(items, outcome, more_rounds);
 }
 
 /******************************************************************************/

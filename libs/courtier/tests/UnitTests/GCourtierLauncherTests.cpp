@@ -31,7 +31,7 @@
  * @file
  * The launcher (courtier/GLauncherT.hpp) on the item type GSimpleContainer, with the consumer
  * modules of launcher/: the default consumer from its module, --help and --show_all, a malformed
- * command line, the refusals (an unknown consumer, a module that cannot be loaded, a module for
+ * command line, the refusals (a shortened switch that is read before the parse, an unknown consumer, a module that cannot be loaded, a module for
  * another item type, --client for a consumer without clients, a consumer that misses a
  * prerequisite, a second item type, a second run()), a choice in main() against options given
  * explicitly, prepare() and the release of the consumer, the client gate (--wait_for_clients,
@@ -55,7 +55,6 @@
 #include <memory>
 #include <optional>
 #include <span>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -66,12 +65,14 @@
 // Catch2 header files go here
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 // Geneva header files go here
 #include "GDemoProcessingContainers.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GScopeExitT.hpp"
 #include "common/record/GRecorder.hpp"
+#include "common/testing/GCapturedStream.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
@@ -111,20 +112,6 @@ GConsumerModules testModules() {
     };
 }
 
-/** @brief Collects what is written to std::cout while it lives */
-struct GCoutCapture {
-    std::ostringstream text;
-    std::streambuf *old = std::cout.rdbuf(text.rdbuf());
-    GCoutCapture() = default;
-    GCoutCapture(const GCoutCapture &) = delete;
-    GCoutCapture &operator=(const GCoutCapture &) = delete;
-    GCoutCapture(GCoutCapture &&) = delete;
-    GCoutCapture &operator=(GCoutCapture &&) = delete;
-    ~GCoutCapture() {
-        std::cout.rdbuf(old);
-    }
-};
-
 /** @brief Submits eight items through the process consumer @return How many came back processed */
 std::size_t submitEight() {
     const auto consumer =
@@ -139,7 +126,7 @@ std::size_t submitEight() {
     }
     consumer->processBatch(
         std::span<std::unique_ptr<GSimpleContainer>>(batch.data(), batch.size()),
-        Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
+        Gem::Courtier::waitForAll()
     );
     std::size_t processed = 0;
     for(const auto &item : batch) {
@@ -194,7 +181,7 @@ TEST_CASE("Launcher: --help and --show_all return 0 and produce nothing", "[laun
         int code = -1;
         std::string help;
         {
-            const GCoutCapture capture;
+            const Gem::Common::Testing::GCapturedStream capture(std::cout);
             code = launcher.run({
                 .user_options =
                     [&](Gem::Common::GParserBuilder &gpb) {
@@ -211,7 +198,7 @@ TEST_CASE("Launcher: --help and --show_all return 0 and produce nothing", "[laun
                         return 0;
                     },
             });
-            help = capture.text.str();
+            help = capture.text();
         }
         INFO(help);
         CHECK(code == 0);
@@ -398,6 +385,30 @@ TEST_CASE("Launcher: a consumer the program put in its place is not released", "
     registry.clear();
 }
 
+// A consumer named on the command line wins over the one main() builds, as over one it chooses.
+// Guards against a submitter that runs on the program's own consumer while the clients of the same
+// command line wait for a server that does not exist.
+TEST_CASE(
+    "Launcher: --consumer on the command line wins over the program's own consumer",
+    "[launcher]"
+) {
+    needySupplied() = true;
+    lastNeedyConfig().reset();
+    GCommandLine cl({"--consumer", "needy"});
+    launcher_type launcher(cl.argc(), cl.argv());
+    launcher.setConsumerModules(testModules());
+    int made = 0;
+    launcher.setConsumer([&] -> launcher_type::consumer_ptr {
+        ++made;
+        return std::make_shared<Gem::Courtier::GStdThreadConsumerT<GSimpleContainer>>(
+            Gem::Courtier::GStdThreadConsumerConfig{.n_threads = 2}
+        );
+    });
+    CHECK(launcher.run({.produce = [] { return submitEight() == 8 ? 0 : 1; }}) == 0);
+    CHECK(made == 0);
+    CHECK(lastNeedyConfig().has_value()); // the consumer that was built
+}
+
 TEST_CASE("Launcher: the program's own consumer is built on the submitter", "[launcher]") {
     GCommandLine cl({});
     launcher_type launcher(cl.argc(), cl.argv());
@@ -419,16 +430,27 @@ namespace {
 class GGatedConsumer final : public Gem::Courtier::GBaseConsumerT<GSimpleContainer> {
 public:
     using answer_type = std::function<std::optional<std::size_t>()>;
-    /** @param answer What connectedClients() answers, asked once per call */
-    explicit GGatedConsumer(answer_type answer)
-      : answer_(std::move(answer)) {
+    /**
+     * @param answer What connectedClients() answers, asked once per call
+     * @param most What maxClients() answers
+     */
+    explicit GGatedConsumer(answer_type answer, std::optional<std::size_t> most = std::nullopt)
+      : answer_(std::move(answer))
+      , most_(most) {
+    }
+    [[nodiscard]] std::optional<std::size_t> maxClients() const override {
+        return most_;
     }
     [[nodiscard]] std::optional<std::size_t> connectedClients() const override {
         return answer_();
     }
 
 private:
-    void dispatch_(std::span<item_ptr> items) override {
+    void dispatch_(
+        std::span<item_ptr> items,
+        const Gem::Courtier::GSubmissionPolicy & /* policy */,
+        std::span<Gem::Courtier::GSlotReport> /* reports */
+    ) override {
         for(auto &item : items) {
             if(item && item->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
                 item->process();
@@ -436,6 +458,7 @@ private:
         }
     }
     answer_type answer_;
+    std::optional<std::size_t> most_;
 };
 
 } // namespace
@@ -460,24 +483,26 @@ TEST_CASE("Launcher: the client gate of --wait_for_clients and --client_wait_lim
 
     std::size_t asked = 0; // how often connectedClients() was asked
     std::optional<std::size_t> asked_before_produce;
-    std::string out; // what the run wrote to std::cout
-    // Runs the launcher on "needy" with a GGatedConsumer; returns the refusal, empty if none
+    std::string out;                 // what the run wrote to std::cout
+    std::optional<std::size_t> most; // how many clients the consumer can have
+    // Runs the launcher with the options of "needy" and a GGatedConsumer; returns the refusal, empty
+    // if none
     const auto run = [&](std::vector<std::string> args, GGatedConsumer::answer_type answer) {
-        args.insert(args.begin(), {"--consumer", "needy"});
         GCommandLine cl(std::move(args));
         launcher_type launcher(cl.argc(), cl.argv());
         launcher.setConsumerModules(testModules());
-        launcher.setConsumer([&answer] -> launcher_type::consumer_ptr {
-            return std::make_shared<GGatedConsumer>(std::move(answer));
+        launcher.setConsumer(GNeedyConsumerConfig{});
+        launcher.setConsumer([&] -> launcher_type::consumer_ptr {
+            return std::make_shared<GGatedConsumer>(std::move(answer), most);
         });
-        const GCoutCapture capture;
+        const Gem::Common::Testing::GCapturedStream capture(std::cout);
         const std::string msg = refusalOf([&] {
             (void)launcher.run({.produce = [&] {
                 asked_before_produce = asked;
                 return submitEight() == 8 ? 0 : 1;
             }});
         });
-        out = capture.text.str();
+        out = capture.text();
         return msg;
     };
 
@@ -512,6 +537,22 @@ TEST_CASE("Launcher: the client gate of --wait_for_clients and --client_wait_lim
         CHECK(
             Gem::Courtier::GConsumerRegistryT<GSimpleContainer>::instance().consumer() == nullptr
         );
+    }
+    SECTION("more clients than the consumer can ever have are refused at once") {
+        most = 2;
+        const auto start = std::chrono::steady_clock::now();
+        const std::string msg = run({"--wait_for_clients", "3", "--client_wait_limit", "20"}, [&] {
+            ++asked;
+            return std::optional<std::size_t>(0);
+        });
+        CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(10));
+        CHECK(msg.contains("--wait_for_clients asks for 3 clients"));
+        CHECK(msg.contains("can have 2 at most"));
+        CHECK_FALSE(asked_before_produce.has_value());
+        // As many as it can have are waited for
+        CHECK(run({"--wait_for_clients", "2"}, [&] {
+                  return std::optional<std::size_t>(2);
+              }).empty());
     }
     SECTION("a consumer that cannot tell how many clients it has is not waited for") {
         CHECK(run({"--wait_for_clients", "2"}, [&] {
@@ -681,6 +722,30 @@ TEST_CASE("Launcher: --update_configs runs the program on the default consumer",
     }
 }
 
+// The switches that are read before the parse, by their full names, are refused when the parser
+// takes a shortened form of them: guards against a program that runs in full where the user asked
+// it only to write its configuration files.
+TEST_CASE("Launcher: a shortened --update_configs is refused", "[refresh]") {
+    for(const char *shortened : {"--update_config", "--ignore_unknown"}) {
+        INFO(shortened);
+        GCommandLine cl({shortened});
+        launcher_type launcher(cl.argc(), cl.argv());
+        launcher.setConsumerModules(testModules());
+        int produced = 0;
+        CHECK_THROWS_WITH(
+            launcher.run(
+                {.produce =
+                     [&] {
+                         ++produced;
+                         return 0;
+                     }}
+            ),
+            Catch::Matchers::ContainsSubstring("must be written in full")
+        );
+        CHECK(produced == 0);
+    }
+}
+
 /******************************************************************************/
 // The options of the shipped providers, parsed as the launcher parses them
 
@@ -698,10 +763,10 @@ parsedConfig(provider_type &provider, std::vector<std::string> args, std::string
     provider.registerOptions(gpb);
     GCommandLine cl(std::move(args));
     {
-        const GCoutCapture capture;
+        const Gem::Common::Testing::GCapturedStream capture(std::cout);
         (void)gpb.parseCommandLine(cl.argc(), cl.argv());
         if(help != nullptr) {
-            *help = capture.text.str();
+            *help = capture.text();
         }
     }
     return std::any_cast<config_type>(provider.configuration(gpb, std::any{}));
@@ -716,14 +781,16 @@ using GWebsocketConfig = Gem::Courtier::GWebsocketConsumerConfig;
 
 TEST_CASE("The io thread option of the websocket consumer takes effect", "[launcher][options]") {
     GWebsocketProvider provider;
-    CHECK(parsedConfig<GWebsocketConfig>(provider, {"--n_threads", "7"}).n_threads == 7);
     CHECK(
-        parsedConfig<GWebsocketConfig>(provider, {"--n_threads", "0"}).n_threads == 0
+        parsedConfig<GWebsocketConfig>(provider, {"--n_server_threads", "7"}).n_server_threads == 7
+    );
+    CHECK(
+        parsedConfig<GWebsocketConfig>(provider, {"--n_server_threads", "0"}).n_server_threads == 0
     ); // hardware
     // Without the option the documented default applies, not the number of hardware threads.
     CHECK(
-        parsedConfig<GWebsocketConfig>(provider, {}).n_threads ==
-        Gem::Courtier::CONSUMER_LISTENER_THREADS
+        parsedConfig<GWebsocketConfig>(provider, {}).n_server_threads ==
+        Gem::Courtier::CONSUMER_SERVER_THREADS
     );
 }
 
@@ -784,7 +851,7 @@ TEST_CASE("The websocket consumer's options default to its configuration", "[lau
     CHECK(websocket.port == Gem::Courtier::CONSUMER_DEFAULT_PORT);
     CHECK(websocket.listen_address == defaults.listen_address);
     CHECK(websocket.serialization_mode == defaults.serialization_mode);
-    CHECK(websocket.n_threads == defaults.n_threads);
+    CHECK(websocket.n_server_threads == defaults.n_server_threads);
     CHECK(websocket.ping_interval == defaults.ping_interval);
     CHECK(websocket.verbose_control_frames == defaults.verbose_control_frames);
     CHECK(websocket.client_prefetch_depth == defaults.client_prefetch_depth);
@@ -821,13 +888,12 @@ TEST_CASE(
             ++n_keys;
         }
     }
-    CHECK(n_keys == 15);
+    CHECK(n_keys == 13);
 
     std::filesystem::remove(file);
-    Gem::Common::writeSettings(
-        file,
-        GWebsocketConfig{.ip = "filehost", .client_prefetch_depth = 3}
-    );
+    GWebsocketConfig in_file{.ip = "filehost"};
+    in_file.client_prefetch_depth = 3;
+    Gem::Common::writeSettings(file, in_file);
     const auto websocket = parsedConfig<GWebsocketConfig>(provider, {"--prefetch_depth", "5"});
     CHECK(websocket.ip == "filehost");
     CHECK(websocket.client_prefetch_depth == 5);
@@ -853,21 +919,19 @@ TEST_CASE(
          "--websocket_port arg (=10000)",
          "--websocket_listen_address arg (=0.0.0.0)",
          "--serialization_mode arg (=BINARY)",
-         "--n_threads arg (=",
+         "--n_server_threads arg (=",
          "--ping_interval arg (=00:00:15)",
          "--prefetch_depth arg (=1)",
          "--parallel_evaluations arg (=1)",
          "--first_contact_limit arg (=00:00:00)",
-         "--reconnect_limit arg (=00:10:00)"}) {
+         "--reconnect_limit arg (=00:10:00)",
+         "--client_end_grace arg (=00:01:00)"}) {
         INFO(listed);
         CHECK(help.contains(listed));
         CHECK(all.contains(listed));
     }
     for(const std::string hidden :
         {"--websocket_verbose_control_frames [=arg(=1)] (=0)",
-         "--reclaim_lease arg (=00:00:00)",
-         "--give_up_window arg (=00:00:00)",
-         "--late_return_max_age arg (=2)",
          "--late_return_capacity_factor arg (=2)"}) {
         INFO(hidden);
         CHECK_FALSE(help.contains(hidden));
@@ -935,7 +999,11 @@ public:
     }
 
 private:
-    void dispatch_(std::span<item_ptr> items) override {
+    void dispatch_(
+        std::span<item_ptr> items,
+        const Gem::Courtier::GSubmissionPolicy & /* policy */,
+        std::span<Gem::Courtier::GSlotReport> /* reports */
+    ) override {
         for(auto &item : items) {
             if(item && item->processingStatus() == Gem::Courtier::ProcessingStatus::DO_PROCESS) {
                 item->process();

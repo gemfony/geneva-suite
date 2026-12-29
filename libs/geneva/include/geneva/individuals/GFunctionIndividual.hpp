@@ -93,7 +93,7 @@ enum class SolverFunction : Gem::Common::ENUMBASETYPE {
 
     /**
 	 * Generalized Rosenbrock function: f(x) = Σ[100(xᵢ₊₁-xᵢ²)²+(1-xᵢ)²].
-	 * Requires n ≥ 2. Global minimum: f=0 at x=(1,...,1). Domain: [-2, 2].
+	 * Requires n ≥ 2. Global minimum: f=0 at x=(1,...,1). Recommended domain: [-2, 2].
 	 * Unimodal for n≤3, strongly non-separable, with a narrow, curved banana-shaped
 	 * valley. The gradient along the valley floor is nearly zero, making gradient
 	 * descent slow and gradient-free methods prone to overshooting. A classic
@@ -107,7 +107,7 @@ enum class SolverFunction : Gem::Common::ENUMBASETYPE {
 	 * Requires n ≥ 2. Non-separable, multimodal.
 	 * NOTE: This is NOT the canonical Ackley function. It accumulates n-1 pairwise
 	 * terms and has a different, numerically approximated global minimum location.
-	 * For the standard formulation (a basic function of the CEC suites), use ACKLEY_CANONICAL (8).
+	 * For the standard formulation, use ACKLEY_CANONICAL (8).
 	 */
     ACKLEY = 3,
 
@@ -124,7 +124,7 @@ enum class SolverFunction : Gem::Common::ENUMBASETYPE {
 
     /**
 	 * Schwefel function: f(x) = -1/n · Σ xᵢ·sin(√|xᵢ|).
-	 * Global minimum: f≈-418.9829/n at xᵢ≈420.9687. Recommended domain: [-500, 500].
+	 * Global minimum: f≈-418.9829 (for every n) at xᵢ≈420.9687. Recommended domain: [-500, 500].
 	 * NOTE: Geneva normalises by 1/n; the standard formulation does not.
 	 * Deceptive: the global optimum lies far from the origin and near the boundary
 	 * of the search space. Secondary optima cluster near the origin, attracting
@@ -161,7 +161,7 @@ enum class SolverFunction : Gem::Common::ENUMBASETYPE {
 	 * (nearly zero gradient for large ‖x‖), suddenly dropping into a narrow global
 	 * basin at the origin. Gradient-based methods stall on the plateau; stochastic
 	 * and population-based methods are generally more effective. The canonical
-	 * formulation, a basic function of the CEC competition suites (not of BBOB).
+	 * formulation.
 	 */
     ACKLEY_CANONICAL = 8,
 
@@ -187,7 +187,7 @@ enum class SolverFunction : Gem::Common::ENUMBASETYPE {
 	 * each dimension's valley. Tests fine-grained
 	 * local search precision: the algorithm must resolve the global minimum from its
 	 * immediate neighbours, which become progressively closer in value as dimension
-	 * grows. Widely used in the IEEE CEC benchmark suite.
+	 * grows.
 	 */
     LEVY = 10,
 
@@ -544,12 +544,14 @@ public:
                 setting(
                     "min_var",
                     &Config::min_var,
-                    "The lower boundary of the initialization range for parameters"
+                    "The lower bound of every parameter; of an unbounded one (parameter_type) the "
+                    "lower end of its initialization range"
                 ),
                 setting(
                     "max_var",
                     &Config::max_var,
-                    "The upper boundary of the initialization range for parameters"
+                    "The upper bound of every parameter; of an unbounded one (parameter_type) the "
+                    "upper end of its initialization range"
                 ),
                 setting(
                     "parameter_type",
@@ -589,7 +591,7 @@ public:
      *  faithful drop-in for factory get_as<>() for callers that need a genome dimension differing from the
      *  config file (the dimension-sweeping benchmarks).
      */
-    static std::shared_ptr<GFunctionIndividual>
+    static std::unique_ptr<GFunctionIndividual>
     buildConfigured(const Config &c, std::filesystem::path const &config_file);
 
 protected:
@@ -645,8 +647,8 @@ using GFunctionIndividualFactory = Gem::Geneva::Genome::GIndividualFactoryT<GFun
 /******************************************************************************/
 /**
  * A simple constraint checker searching for valid solutions that fulfill
- * a given constraint. Here, the sum of all double variables needs to be smaller
- * than a given constant.
+ * a given constraint. Here, the sum of all double variables must not exceed a
+ * given constant (a sum equal to it is valid).
  */
 // clang-format off
 //! [constraints:declaration#1]
@@ -690,7 +692,7 @@ protected:
 
     //! [constraints:declaration#4]
     /**
-     * @brief Checks the constraint: the sum of parameters stays below the constant.
+     * @brief Checks the constraint: the sum of parameters does not exceed the constant.
      */
     double check_(const Genome::GGenome *p) const override;
     //! [constraints:declaration#4]
@@ -772,7 +774,7 @@ class GSphereConstraint // NOLINT(cppcoreguidelines-special-member-functions)
     /** @brief Single declaration of this class's local data members */
     template <typename self_type>
     auto localMembers_(this self_type &self) {
-        return std::make_tuple(Gem::Common::makeMember("diameter_", self.diameter_));
+        return std::make_tuple(Gem::Common::makeMember("radius_", self.radius_));
     }
     ///////////////////////////////////////////////////////////////////////
 public:
@@ -781,9 +783,9 @@ public:
 
     GSphereConstraint() = default;
     /**
-     * @brief Initialization with the diameter.
+     * @brief Initialization with the radius.
      */
-    explicit GSphereConstraint(const double &diameter);
+    explicit GSphereConstraint(const double &radius);
     /**
      * @brief The copy constructor.
      * @param cp A constant reference to another GSphereConstraint object
@@ -803,8 +805,8 @@ protected:
     // load_(), compare_(), name_() and clone_() are generated by the Gem::Common::GReflectiveInterfaceT base.
 
 private:
-    /** @brief The diameter of the sphere */
-    double diameter_ = 1.;
+    /** @brief The radius of the sphere around the origin that holds the valid parameters */
+    double radius_ = 1.;
 };
 
 /******************************************************************************/

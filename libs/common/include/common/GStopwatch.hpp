@@ -35,6 +35,7 @@
 // Standard headers go here
 #include <algorithm>
 #include <chrono>
+#include <optional>
 
 // Boost headers go here
 
@@ -116,6 +117,24 @@ public:
             return duration::max();
         }
         return std::max(limit_ - duration(stopwatch_.elapsed()), duration::zero());
+    }
+
+    /**
+     * @brief The point in time at which the limit is reached, for a wait that takes one.
+     * @return None for a limit of zero or less; now for a limit that has expired; the end of the
+     * clock for a limit beyond it
+     */
+    [[nodiscard]] std::optional<GStopwatch::clock::time_point> deadline() const noexcept {
+        using clock = GStopwatch::clock;
+        if(not hasLimit()) {
+            return std::nullopt;
+        }
+        const auto now = clock::now();
+        const duration left = this->remaining();
+        if(left >= clock::time_point::max() - now) {
+            return clock::time_point::max();
+        }
+        return now + std::chrono::duration_cast<clock::duration>(left);
     }
 
     /** @brief The time since the start. @return The elapsed time in the clock's unit */

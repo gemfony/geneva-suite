@@ -6,8 +6,9 @@
  * The whole population of each generation is scored in one bulk, runtime-compiled kernel launch
  * through courtier's batch consumer (Gem::Courtier::Batch::GBatchConsumerT) and its CUDA backend --
  * the SAME consumer example cuda-worker uses. No CUDA code is compiled at build time: the kernel
- * (kernels/benchmark_eval.cu via NVRTC) is loaded at run time from config/GCUDABackend.json. A CPU
- * run uses the individual's own evaluate() via a CPU consumer such as --consumer threads.
+ * (kernels/function_eval.cu via NVRTC) is loaded at run time from config/GCUDABackend.json. Kernel
+ * and marshaller are those of the example function-gpu, which evaluates the same individual and can
+ * run it on the CPU as well; this program always uses the batch consumer.
  */
 
 /********************************************************************************
@@ -39,7 +40,6 @@
  *
  ********************************************************************************/
 
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -49,8 +49,8 @@
 #include <vector>
 
 #include "GAlgorithmBenchmarkRunner.hpp"
-#include "GBenchmarkGPUMarshaller.hpp"
 #include "GBenchmarkResultWriter.hpp"
+#include "GFunctionGPUMarshaller.hpp"    // of the example function-gpu
 #include "common/GCommandLineParser.hpp" // registerCLParameter()
 #include "common/GConfigEmission.hpp"
 #include "common/GFatalReport.hpp"
@@ -204,7 +204,7 @@ int main(int argc, char **argv) {
     // config/GCUDABackend.json.
     auto const consumer =
         std::make_shared<Gem::Courtier::Batch::GBatchConsumerT<Genome::GGenome, double>>(
-            std::make_shared<GBenchmarkGPUMarshaller>()
+            std::make_unique<FunctionGPU::GFunctionGPUMarshaller>()
         );
     Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().setConsumer(consumer);
 

@@ -117,8 +117,8 @@ private:
 
 /******************************************************************************/
 /** @brief A problem with an offset of 1, which an archive loses */
-std::shared_ptr<GHiddenOffsetProblem> offsetOne() {
-    return std::make_shared<GHiddenOffsetProblem>(1.);
+std::unique_ptr<GHiddenOffsetProblem> offsetOne() {
+    return std::make_unique<GHiddenOffsetProblem>(1.);
 }
 
 } /* namespace Gem::Tests::IndividualKit */

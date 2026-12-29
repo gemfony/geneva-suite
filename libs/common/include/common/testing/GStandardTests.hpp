@@ -40,8 +40,9 @@
  * that does, never by a library of the collection.
  *
  * A type that has a public member `bool modifyForTest()` is changed with it before the comparisons, so
- * that a copy, clone or round-trip that loses a member shows. A type without one is tested unchanged;
- * the round-trip blocks that need a changed object are then skipped, with a notice.
+ * that a copy, clone or round-trip that loses a member shows. If it reports that nothing was changed, the
+ * test fails. A type without one must be named, with the reason, in unchangeable_for_test_v; it is
+ * tested unchanged, and the round-trip blocks that need a changed object are skipped, with a notice.
  *
  * A type that has a public member `useForTest()` is used with it after each copy, clone, load,
  * assignment and round-trip, and before them where an object's state could linger (see UsableForTest),
@@ -59,10 +60,12 @@
 // Standard header files go here
 #include <cmath>
 #include <concepts>
+#include <cstddef>
 #include <filesystem>
 #include <initializer_list>
 #include <iostream>
 #include <memory>
+#include <source_location>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -94,14 +97,14 @@ namespace Gem::Common::Testing {
  * standard tests are instantiated for that type.
  *
  * @tparam T The type of the object to be created for testing
- * @return A std::shared_ptr to a newly created T object
+ * @return A newly created T object
  */
 template <typename T>
-std::shared_ptr<T> makeTestObject() {
-    std::shared_ptr<T> p;
+std::unique_ptr<T> makeTestObject() {
+    std::unique_ptr<T> p;
 
     try {
-        p = std::make_shared<T>();
+        p = std::make_unique<T>();
     }
     catch(const GException &) {
         // Re-throw without slicing: bare `throw;` propagates the dynamic
@@ -298,6 +301,40 @@ concept ModifiableForTest = requires(T &t) {
 
 /******************************************************************************/
 /**
+ * @brief Why a type has no `modifyForTest()`: empty unless a test program says so. The standard tests
+ * fail for such a type without a reason, so that a class does not lose its round-trip test unnoticed.
+ * A type without data to change is exempted by a specialization before its tests are instantiated:
+ *
+ * @code
+ * template <>
+ * inline constexpr std::string_view Gem::Common::Testing::unchangeable_for_test_v<MyType> =
+ *     "has no members";
+ * @endcode
+ */
+template <typename T>
+inline constexpr std::string_view unchangeable_for_test_v{};
+
+/******************************************************************************/
+/**
+ * @brief Checks that a type can be changed for the standard tests, or is exempted with a reason
+ * (unchangeable_for_test_v), and that its `modifyForTest()` reports a change.
+ */
+template <typename T>
+void checkChangeForTest() {
+    if constexpr(ModifiableForTest<T>) {
+        std::unique_ptr<T> const t_ptr = makeTestObject<T>();
+        REQUIRE(t_ptr);
+        bool const changed_by_modify_for_test = t_ptr->modifyForTest();
+        CHECK(changed_by_modify_for_test);
+    }
+    else {
+        INFO("The type has no modifyForTest() and no reason in unchangeable_for_test_v");
+        CHECK_FALSE(unchangeable_for_test_v<T>.empty());
+    }
+}
+
+/******************************************************************************/
+/**
  * @brief Changes an object for the standard tests, if its type allows it.
  *
  * @param t The object to change
@@ -365,7 +402,7 @@ template <typename T>
  * There is no single common base to name: each category of types has its own root (in a user such
  * as Geneva, the genomes bottom out at GGenome). The root
  * is the type parameter of the Gem::Common::GCommonInterfaceT<Root> base, which is exactly the
- * element_type of the std::shared_ptr returned by the public (inherited) clone() method.
+ * element_type of the std::unique_ptr returned by the public (inherited) clone() method.
  */
 template <typename T>
 using category_root_t = decltype(std::declval<const T &>().clone())::element_type;
@@ -382,8 +419,8 @@ using category_root_t = decltype(std::declval<const T &>().clone())::element_typ
  * @return The (changed) object
  */
 template <typename T>
-std::shared_ptr<T> makeChangedForTest() {
-    std::shared_ptr<T> t_ptr;
+std::unique_ptr<T> makeChangedForTest() {
+    std::unique_ptr<T> t_ptr;
     REQUIRE_NOTHROW(t_ptr = makeTestObject<T>());
     REQUIRE(t_ptr);
     REQUIRE_NOTHROW(modifyForTestIfAvailable(*t_ptr));
@@ -397,8 +434,8 @@ std::shared_ptr<T> makeChangedForTest() {
  * @return The (used) object
  */
 template <typename T>
-std::shared_ptr<T> makeUsedTarget() {
-    std::shared_ptr<T> t_ptr;
+std::unique_ptr<T> makeUsedTarget() {
+    std::unique_ptr<T> t_ptr;
     REQUIRE_NOTHROW(t_ptr = makeTestObject<T>());
     REQUIRE(t_ptr);
     REQUIRE_NOTHROW(useForTestIfAvailable(*t_ptr));
@@ -406,34 +443,26 @@ std::shared_ptr<T> makeUsedTarget() {
 }
 
 /**
- * @brief Checks that a copy has its original's type, equals it and is its only owner's object. The type
+ * @brief Checks that a copy has its original's type, and equals it. The type
  * is checked first: a clone sliced to a base compares equal through the base's compare_().
  * @param gep The comparator
  * @param copy The copy (a clone, a loaded or an assigned object)
  * @param original The object it was made from
  */
 template <typename root_type>
-void checkCopyOf(
-    GEqualityPrinter const &gep,
-    std::shared_ptr<root_type> const &copy,
-    std::shared_ptr<root_type> const &original
-) {
-    root_type const &copy_ref = *copy;
-    root_type const &original_ref = *original;
-    CHECK(typeid(copy_ref) == typeid(original_ref));
-    CHECK(gep.isEqual(*copy, *original));
-    CHECK(gep.isSimilar(*copy, *original));
-    CHECK(copy.use_count() == 1);
-    CHECK(original.use_count() == 1);
+void checkCopyOf(GEqualityPrinter const &gep, root_type const &copy, root_type const &original) {
+    CHECK(typeid(copy) == typeid(original));
+    CHECK(gep.isEqual(copy, original));
+    CHECK(gep.isSimilar(copy, original));
 }
 
 /** @brief Copy construction gives an equal object. @param gep The comparator */
 template <typename T>
 void testCopyConstruction(GEqualityPrinter const &gep) {
-    std::shared_ptr<T> const original = makeChangedForTest<T>();
-    std::shared_ptr<T> copy;
-    REQUIRE_NOTHROW(copy = std::make_shared<T>(*original));
-    checkCopyOf(gep, copy, original);
+    std::unique_ptr<T> const original = makeChangedForTest<T>();
+    std::unique_ptr<T> copy;
+    REQUIRE_NOTHROW(copy = std::make_unique<T>(*original));
+    checkCopyOf(gep, *copy, *original);
     CHECK(usesAgree(*copy, *original));
 }
 
@@ -444,40 +473,30 @@ void testCopyConstruction(GEqualityPrinter const &gep) {
  */
 template <typename T>
 void testCloneToCategoryRoot(GEqualityPrinter const &gep) {
-    std::shared_ptr<category_root_t<T>> const original = makeChangedForTest<T>();
-    std::shared_ptr<category_root_t<T>> clone;
+    std::unique_ptr<category_root_t<T>> const original = makeChangedForTest<T>();
+    std::unique_ptr<category_root_t<T>> clone;
     REQUIRE_NOTHROW(clone = original->clone());
-    checkCopyOf(gep, clone, original);
+    checkCopyOf(gep, *clone, *original);
     CHECK(usesAgree(dynamic_cast<T &>(*clone), dynamic_cast<T &>(*original)));
 }
 
 /** @brief Cloning to T gives an equal object. @param gep The comparator */
 template <typename T>
 void testCloneToTarget(GEqualityPrinter const &gep) {
-    std::shared_ptr<T> const original = makeChangedForTest<T>();
-    std::shared_ptr<T> clone;
+    std::unique_ptr<T> const original = makeChangedForTest<T>();
+    std::unique_ptr<T> clone;
     REQUIRE_NOTHROW(clone = original->template clone<T>());
-    checkCopyOf(gep, clone, original);
+    checkCopyOf(gep, *clone, *original);
     CHECK(usesAgree(*clone, *original));
 }
 
-/** @brief Loading through a std::shared_ptr gives an equal object. @param gep The comparator */
+/** @brief Loading gives an equal object. @param gep The comparator */
 template <typename T>
-void testLoadThroughPointer(GEqualityPrinter const &gep) {
-    std::shared_ptr<T> const original = makeChangedForTest<T>();
-    std::shared_ptr<T> const loaded = makeUsedTarget<T>();
-    REQUIRE_NOTHROW(loaded->load(original));
-    checkCopyOf(gep, loaded, original);
-    CHECK(usesAgree(*loaded, *original));
-}
-
-/** @brief Loading through a reference gives an equal object. @param gep The comparator */
-template <typename T>
-void testLoadThroughReference(GEqualityPrinter const &gep) {
-    std::shared_ptr<T> const original = makeChangedForTest<T>();
-    std::shared_ptr<T> const loaded = makeUsedTarget<T>();
+void testLoad(GEqualityPrinter const &gep) {
+    std::unique_ptr<T> const original = makeChangedForTest<T>();
+    std::unique_ptr<T> const loaded = makeUsedTarget<T>();
     REQUIRE_NOTHROW(loaded->load(*original));
-    checkCopyOf(gep, loaded, original);
+    checkCopyOf(gep, *loaded, *original);
     CHECK(usesAgree(*loaded, *original));
 }
 
@@ -490,10 +509,10 @@ void testLoadThroughReference(GEqualityPrinter const &gep) {
 template <typename T>
 void testCopyAssignment(GEqualityPrinter const &gep) {
     if constexpr(std::is_copy_assignable_v<T>) {
-        std::shared_ptr<T> const original = makeChangedForTest<T>();
-        std::shared_ptr<T> const assigned = makeUsedTarget<T>();
+        std::unique_ptr<T> const original = makeChangedForTest<T>();
+        std::unique_ptr<T> const assigned = makeUsedTarget<T>();
         REQUIRE_NOTHROW(*assigned = *original);
-        checkCopyOf(gep, assigned, original);
+        checkCopyOf(gep, *assigned, *original);
         CHECK(usesAgree(*assigned, *original));
     }
 }
@@ -506,9 +525,8 @@ void testCopyAssignment(GEqualityPrinter const &gep) {
 template <typename T>
 void reportSkippedRoundTrip(std::string const &way, Gem::Common::SerializationMode mode) {
     std::cout << way << " (de-)serialization test for object with name "
-              << Gem::Common::typeName<T>()
-              << " not run because the object could not be changed / mode "
-              << Gem::Common::enumName(mode) << '\n';
+              << Gem::Common::typeName<T>() << " not run because the object could not be changed ("
+              << unchangeable_for_test_v<T> << ") / mode " << Gem::Common::enumName(mode) << '\n';
 }
 
 /**
@@ -519,9 +537,9 @@ void reportSkippedRoundTrip(std::string const &way, Gem::Common::SerializationMo
  */
 template <typename T>
 void testOwnRoundTrip(GEqualityPrinter const &gep, Gem::Common::SerializationMode mode) {
-    std::shared_ptr<T> const original = makeTestObject<T>();
+    std::unique_ptr<T> const original = makeTestObject<T>();
     REQUIRE(original);
-    std::shared_ptr<T> const restored = makeUsedTarget<T>();
+    std::unique_ptr<T> const restored = makeUsedTarget<T>();
 
     if(not modifyForTestIfAvailable(*original)) {
         reportSkippedRoundTrip<T>("Internal", mode);
@@ -540,9 +558,9 @@ void testOwnRoundTrip(GEqualityPrinter const &gep, Gem::Common::SerializationMod
  */
 template <typename T>
 void testHelperRoundTrip(GEqualityPrinter const &gep, Gem::Common::SerializationMode mode) {
-    std::shared_ptr<T> const original = makeTestObject<T>();
+    std::unique_ptr<T> const original = makeTestObject<T>();
     REQUIRE(original);
-    std::shared_ptr<T> const fresh = makeTestObject<T>();
+    std::unique_ptr<T> const fresh = makeTestObject<T>();
     REQUIRE(fresh);
 
     if(not modifyForTestIfAvailable(*original)) {
@@ -550,9 +568,8 @@ void testHelperRoundTrip(GEqualityPrinter const &gep, Gem::Common::Serialization
         return;
     }
     CHECK(not gep.isEqual(*original, *fresh));
-    std::string const serialized_object = Gem::Common::sharedPtrToString(original, mode);
-    std::shared_ptr<T> const restored =
-        Gem::Common::sharedPtrFromString<T>(serialized_object, mode);
+    std::string const serialized_object = Gem::Common::objectToString(*original, mode);
+    std::unique_ptr<T> const restored = Gem::Common::objectFromString<T>(serialized_object, mode);
     REQUIRE(restored);
     CHECK(gep.isSimilar(*original, *restored));
     CHECK(usesAgree(*restored, *original));
@@ -562,11 +579,11 @@ void testHelperRoundTrip(GEqualityPrinter const &gep, Gem::Common::Serialization
 /**
  * @brief The standard tests that every reflective value type should pass.
  *
- * Construction, copy construction, cloning (to the category root and to T), loading (through a pointer
- * and a reference), copy assignment and (de-)serialization round-trips in both modes (BINARY,
- * JSON), through the object's own functions and through the Gem::Common helpers. The round-trips
- * run only when the object could be changed (see ModifiableForTest). After each step the copy is used
- * and must give what its original gives, where the type allows it (see UsableForTest).
+ * Construction, copy construction, cloning (to the category root and to T), loading, copy
+ * assignment and (de-)serialization round-trips in both modes (BINARY, JSON), through the
+ * object's own functions and through the Gem::Common helpers. The type can be changed for the tests
+ * or is exempted with a reason (see checkChangeForTest()). After each step the copy is used and must give what
+ * its original gives, where the type allows it (see UsableForTest).
  *
  * @tparam T The tested type
  */
@@ -576,11 +593,11 @@ void checkRoundTrips() {
     INFO("Tested type: " << Gem::Common::typeName<T>());
     GEqualityPrinter const gep("checkRoundTrips", 1e-7, Gem::Common::CE_WITH_MESSAGES);
 
+    checkChangeForTest<T>();
     testCopyConstruction<T>(gep);
     testCloneToCategoryRoot<T>(gep);
     testCloneToTarget<T>(gep);
-    testLoadThroughPointer<T>(gep);
-    testLoadThroughReference<T>(gep);
+    testLoad<T>(gep);
     testCopyAssignment<T>(gep);
 
     for(auto const mode :
@@ -601,9 +618,9 @@ template <typename T>
 void checkMisuse() {
     INFO("Tested type: " << Gem::Common::typeName<T>());
 
-    std::shared_ptr<T> const t_ptr = makeTestObject<T>();
+    std::unique_ptr<T> const t_ptr = makeTestObject<T>();
     REQUIRE(t_ptr);
-    CHECK_THROWS_AS(t_ptr->load(t_ptr), GException);
+    CHECK_THROWS_AS(t_ptr->load(*t_ptr), GException);
 }
 
 /******************************************************************************/
@@ -623,6 +640,63 @@ void checkEnumNames(std::initializer_list<std::pair<enum_type, std::string_view>
         CHECK(Gem::Common::enumName(value) == name);
         CHECK(Gem::Common::enumFromName<enum_type>(name) == value);
     }
+}
+
+/******************************************************************************/
+/**
+ * @brief The spelling of an enumerator in the source, as the compiler gives it: "SQUARE" for
+ * Shape::SQUARE; empty for a value that is none of the enum's enumerators
+ * @tparam VALUE The value of the enum
+ * @return The spelling, without the enum's name
+ */
+template <auto VALUE>
+    requires std::is_enum_v<decltype(VALUE)>
+consteval std::string_view enumeratorSpelling() {
+    // "... [VALUE = Ns::Shape::SQUARE]" (clang), "... [with auto VALUE = Ns::Shape::SQUARE; ...]"
+    // (gcc); a value without an enumerator is shown as "(Ns::Shape)7"
+    std::string_view text = std::source_location::current().function_name();
+    text.remove_prefix(text.find("VALUE = ") + std::string_view("VALUE = ").size());
+    text = text.substr(0, text.find_first_of(";]"));
+    if(text.starts_with('(')) {
+        return {};
+    }
+    return text.substr(text.rfind(':') + 1);
+}
+
+/**
+ * @brief Checks an enum's name table against the enum itself: each entry has the spelling of its
+ * enumerator, and no enumerator is missing among the values up to 255 (where nearly all enums lie).
+ * It needs no list of the names; an enum whose names are other words than its enumerators is
+ * pinned with checkEnumNames().
+ *
+ * @tparam enum_type The enum
+ */
+template <typename enum_type>
+void checkEnumNamesAreSpellings() {
+    INFO("Tested enum: " << Gem::Common::typeName<enum_type>());
+    static constexpr auto NAMES = Gem::Common::Detail::enum_names_v<enum_type>;
+    [&]<std::size_t... ENTRIES>(std::index_sequence<ENTRIES...>) {
+        (
+            [&] {
+                CHECK(NAMES[ENTRIES].second == enumeratorSpelling<NAMES[ENTRIES].first>());
+                CHECK(
+                    Gem::Common::enumFromName<enum_type>(NAMES[ENTRIES].second) ==
+                    NAMES[ENTRIES].first
+                );
+            }(),
+            ...);
+    }(std::make_index_sequence<NAMES.size()>{});
+    [&]<std::size_t... VALUES>(std::index_sequence<VALUES...>) {
+        (
+            [&] {
+                constexpr std::string_view SPELLING =
+                    enumeratorSpelling<static_cast<enum_type>(VALUES)>();
+                if constexpr(not SPELLING.empty()) {
+                    CHECK(Gem::Common::enumName(static_cast<enum_type>(VALUES)) == SPELLING);
+                }
+            }(),
+            ...);
+    }(std::make_index_sequence<256>{});
 }
 
 /******************************************************************************/

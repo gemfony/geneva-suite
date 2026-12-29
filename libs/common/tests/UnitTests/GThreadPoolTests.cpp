@@ -28,16 +28,20 @@
  ********************************************************************************/
 
 // Standard headers go here
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
 #include <future>
 #include <memory>
 #include <new>
+#include <numeric>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <thread>
 #include <tuple>
 #include <type_traits>
@@ -50,11 +54,15 @@
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GExceptions.hpp"
 #include "common/concurrency/GThreadPool.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "weft/testing/GAllocationHook.hpp"
 
 using Gem::Common::Concurrency::GThreadPool;
 using namespace std::chrono_literals;
 using Gem::Weft::Testing::allocationControl;
+using Gem::Weft::Testing::GAllocationControl;
+using Gem::Weft::Testing::setAllocationControl;
+using Gem::Weft::Testing::setAllocationCounting;
 
 // A seam for one test: this executable replaces the global allocation functions (the allocation
 // hook), so that a thread can count its allocations and make one of them fail.
@@ -377,6 +385,92 @@ TEST_CASE(
     CHECK(empty.empty());
 }
 
+TEST_CASE(
+    "GThreadPool::for_each_or_rethrow hands the first failure to the caller",
+    "[common][thread-pool]"
+) {
+    GThreadPool pool(4);
+    std::vector<int> data(200);
+    std::ranges::iota(data, 0);
+
+    // Without a failure it is blocking_for_each()
+    pool.for_each_or_rethrow(std::span<int>(data), [](int &x) { x += 1; });
+    CHECK(std::ranges::is_sorted(data));
+    CHECK(data.front() == 1);
+    CHECK(data.back() == 200);
+
+    // Two elements fail, the one that stands first in the batch last in time: its exception
+    // arrives, with its type, after all elements have run
+    std::atomic<std::size_t> ran{0};
+    std::atomic<bool> later_failed{false};
+    const auto work = [&](const int &x) {
+        ran.fetch_add(1);
+        if(x == 150) {
+            later_failed = true;
+            throw std::runtime_error("element 150");
+        }
+        if(x == 7) {
+            (void)Gem::Common::Testing::eventually([&] { return later_failed.load(); });
+            throw std::out_of_range("element 7");
+        }
+    };
+    std::string caught;
+    try {
+        pool.for_each_or_rethrow(std::span<const int>(data), work);
+    }
+    catch(const std::out_of_range &e) {
+        caught = e.what();
+    }
+    CHECK(caught == "element 7");
+    CHECK(later_failed.load());
+    CHECK(ran.load() == data.size());
+
+    // The pool stays usable, and an empty batch is none
+    CHECK(pool.async_schedule([] { return 5; }).get() == 5);
+    pool.for_each_or_rethrow(std::span<const int>(), work);
+    CHECK(ran.load() == data.size());
+}
+
+/**
+ * The elements of a batch go to whichever worker is free: while one element holds a worker, the
+ * other workers run all the rest. Guards against a batch split into fixed shares per worker, where
+ * the elements behind a slow one would wait for it.
+ */
+TEST_CASE(
+    "GThreadPool::blocking_for_each lets free workers take the elements behind a slow one",
+    "[common][thread-pool]"
+) {
+    GThreadPool pool(3);
+    constexpr int N = 60;
+    std::vector<int> data(N, 0);
+    std::ranges::iota(data, 0);
+    std::atomic<int> others_done{0};
+    int seen_by_slow = -1;
+    pool.blocking_for_each(std::span<int>(data), [&](int &x) {
+        if(x == 0) {
+            (void)Gem::Common::Testing::eventually([&] { return others_done.load() == N - 1; });
+            seen_by_slow = others_done.load();
+        }
+        else {
+            others_done.fetch_add(1);
+        }
+    });
+    CHECK(seen_by_slow == N - 1);
+}
+
+/** A pool of one thread runs the elements of a batch one after the other, in their order. */
+TEST_CASE(
+    "GThreadPool::blocking_for_each on one thread runs the elements in order",
+    "[common][thread-pool]"
+) {
+    GThreadPool pool(1);
+    std::vector<int> data(100, 0);
+    std::ranges::iota(data, 0);
+    std::vector<int> order;
+    pool.blocking_for_each(std::span<int>(data), [&order](int &x) { order.push_back(x); });
+    CHECK(order == data);
+}
+
 /******************************************************************************/
 // Calls from a task of the same pool, and the pool's own-worker mark.
 
@@ -417,6 +511,26 @@ TEST_CASE(
     CHECK(f1.get());
     CHECK(f2.get());
     CHECK(nested_runs.load() == 0);
+}
+
+/** The refusal of for_each_or_rethrow() names the call that was made, not the one it is built on. */
+TEST_CASE(
+    "GThreadPool::for_each_or_rethrow from a task of the same pool is refused by its name",
+    "[common][thread-pool]"
+) {
+    GThreadPool pool(2);
+    std::vector<int> data(4, 0);
+    auto refused = pool.async_schedule([&pool, &data] {
+        try {
+            pool.for_each_or_rethrow(std::span<int>(data), [](int &x) { x = 1; });
+        }
+        catch(Gem::Common::GException const &e) {
+            return std::string(e.what());
+        }
+        return std::string();
+    });
+    CHECK(refused.get().contains("for_each_or_rethrow() was called from a task of the same"));
+    CHECK(data == std::vector<int>(4, 0));
 }
 
 /**
@@ -646,14 +760,15 @@ TEST_CASE(
  * When a submission of blocking_for_each() throws (out of memory), the tasks already queued, which
  * run on pointers into the caller's items and on its per_item, are waited for before the exception
  * leaves the call. One allocation of the calling thread during the
- * submissions fails (the seam above); the number of the first allocation of the second element's
- * submission is taken from a run with one element.
+ * submissions fails (the seam above): the first allocation beyond those of a run with one element,
+ * which submits one task. A batch of 64 on eight threads submits eight tasks, each of which
+ * allocates, so that allocation falls into a later submission.
  */
 TEST_CASE(
     "GThreadPool::blocking_for_each waits for its queued tasks before a failed submission leaves",
     "[common][thread-pool]"
 ) {
-    GThreadPool pool(2);
+    GThreadPool pool(8);
     std::atomic<int> started{0};
     std::atomic<int> finished{0};
     auto const per_item = [&started, &finished](int &x) {
@@ -664,16 +779,13 @@ TEST_CASE(
     };
 
     std::vector<int> one(1, 0);
-    allocationControl().counted = 0;
-    allocationControl().counting = true;
+    setAllocationControl(GAllocationControl{.counting = true});
     pool.blocking_for_each(std::span<int>(one), per_item);
-    allocationControl().counting = false;
+    setAllocationCounting(false);
     const std::size_t for_one = allocationControl().counted;
 
     std::vector<int> data(64, 0);
-    allocationControl().counted = 0;
-    allocationControl().failing = for_one + 1;
-    allocationControl().counting = true;
+    setAllocationControl(GAllocationControl{.counting = true, .failing = for_one + 1});
     bool threw = false;
     int running_at_exit = -1;
     try {
@@ -683,9 +795,76 @@ TEST_CASE(
         threw = true;
         running_at_exit = started.load() - finished.load();
     }
-    allocationControl().counting = false;
-    allocationControl().failing = 0;
+    setAllocationControl(GAllocationControl{});
     CHECK(threw);
     CHECK(running_at_exit == 0); // no task of the call ran on after it had left
     pool.wait();
+}
+
+/******************************************************************************/
+// The reporting form of blocking_for_each calls its function on the waiting thread while the batch
+// runs, with the number of elements not finished: first at once, then after each interval it
+// returns. Guards against a long batch on a local pool that cannot say that it still runs.
+TEST_CASE(
+    "GThreadPool::blocking_for_each reports while it waits for the batch",
+    "[concurrency][threadpool]"
+) {
+    GThreadPool pool(2);
+    std::vector<int> data(4, 0);
+    std::vector<std::size_t> open_seen;
+    const auto waiting = std::this_thread::get_id();
+    bool on_waiting_thread = true;
+    pool.blocking_for_each(
+        std::span<int>(data),
+        [](int &x) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(150));
+            x = 1;
+        },
+        [&](std::size_t open) {
+            open_seen.push_back(open);
+            on_waiting_thread = on_waiting_thread && std::this_thread::get_id() == waiting;
+            return std::chrono::milliseconds(20);
+        }
+    );
+    CHECK(std::ranges::all_of(data, [](int x) { return x == 1; }));
+    REQUIRE(open_seen.size() >= 3);
+    CHECK(open_seen.front() == 4);
+    CHECK(on_waiting_thread);
+    CHECK(std::ranges::is_sorted(open_seen, std::ranges::greater{}));
+}
+
+/******************************************************************************/
+// The elements work on items and per_item of the caller, which are gone once the call has returned
+
+TEST_CASE(
+    "GThreadPool blocking_for_each: an exception of while_waiting waits for the elements that run",
+    "[common][thread-pool]"
+) {
+    GThreadPool pool(2);
+    std::vector<int> items(20);
+    std::atomic<int> begun{0};
+    std::atomic<int> ended{0};
+    int calls = 0;
+    CHECK_THROWS_AS(
+        pool.blocking_for_each(
+            std::span<int>(items),
+            [&](int &) {
+                begun.fetch_add(1);
+                std::this_thread::sleep_for(50ms);
+                ended.fetch_add(1);
+            },
+            [&calls](std::size_t) {
+                if(++calls == 2) {
+                    throw std::runtime_error("the report fails");
+                }
+                return 20ms;
+            }
+        ),
+        std::runtime_error
+    );
+    int const begun_then = begun.load();
+    CHECK(ended.load() == begun_then);
+    CHECK(begun_then < 20);
+    pool.wait();
+    CHECK(begun.load() == begun_then); // no further element was begun
 }

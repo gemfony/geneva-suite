@@ -133,6 +133,29 @@ void fillDataGraph(GDataLog &log, SeriesId id) {
 
 /******************************************************************************/
 /**
+ * Adds a row with NaN and one with infinity to every series of a log that has floating-point rows:
+ * a figure leaves them out, and one that did not would be no valid input of its tool.
+ *
+ * @param log The log
+ */
+void appendUndrawable(GDataLog &log) {
+    for(SeriesId id = 0; id < log.nSeries(); ++id) {
+        if(log.rows(id).empty() or log.spec(id).kind == PlotKind::HIST_1I) {
+            continue;
+        }
+        for(const double bad :
+            {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity()}) {
+            // The first row with its last value replaced
+            std::vector<double> row = log.rows(id).front();
+            row.pop_back();
+            row.push_back(bad);
+            log.append(id, row);
+        }
+    }
+}
+
+/******************************************************************************/
+/**
  * A graph whose values span several decades on both axes, drawn with logarithmic axes: what the
  * real tool behind each backend has to accept when a plot asks for a logarithmic scale. Two
  * further graphs are laid over it; they lie below the first one, so the pad must make room for
@@ -219,6 +242,49 @@ SeriesId declareProjectedSurface(
 
 /******************************************************************************/
 /**
+ * Three series in colours of their own, with a legend outside the frame, at its right: orange
+ * points of a line width (which gnuplot reads only after their style), a dark-green curve with
+ * violet markers, and a dashed brown curve; the legend also names a single marker, a triangle.
+ *
+ * @param log The log the graphs are declared in
+ * @param tool The name of the backend, appended to the pad's title
+ */
+void declareOwnColours(GDataLog &log, const std::string &tool) {
+    GPlotSpec points_spec = scatterOf("points");
+    points_spec.pad_title = "colours of their own, a legend outside, " + tool;
+    points_spec.marker_colour = Color::ORANGE;
+    points_spec.line_width = 2;
+    points_spec.legend = LegendPosition::OUTSIDE_RIGHT;
+    const SeriesId points = log.declareSeries(points_spec);
+    GPlotSpec curve_spec = specOf(PlotKind::GRAPH_2D, "a curve with violet markers");
+    curve_spec.line_colour = Color::DARK_GREEN;
+    curve_spec.marker_colour = Color::VIOLET;
+    const SeriesId curve = log.overlaySeries(points, curve_spec);
+    GPlotSpec dashed_spec = specOf(PlotKind::GRAPH_2D, "a dashed curve");
+    dashed_spec.line_colour = Color::BROWN;
+    dashed_spec.line_style = LineStyle::SHORT_DASHED;
+    dashed_spec.markers.push_back(
+        PlotMarker{
+            .x = 0.5,
+            .y = 0.75,
+            .shape = Marker::CLOSED_TRIANGLE,
+            .colour = Color::MAGENTA,
+            .size = 2.,
+            .label = "T",
+            .legend_label = "T: a marker"
+        }
+    );
+    const SeriesId dashed = log.overlaySeries(points, dashed_spec);
+    for(int i = 0; i <= 10; ++i) {
+        const double x = 0.1 * static_cast<double>(i);
+        log.append(points, x, 1. - x);
+        log.append(curve, x, x * x);
+        log.append(dashed, x, 0.5);
+    }
+}
+
+/******************************************************************************/
+/**
  * A 2-d graph of a sine and one of a cosine over [-pi, pi), 200 points each, as the script
  * backends' figures show them: the sine with the cosine laid over it, and a helix.
  *
@@ -287,6 +353,85 @@ void declareHistograms(GDataLog &log, const std::string &tool) {
     }
 }
 
+/******************************************************************************/
+/**
+ * What real runs leave behind and a tool may stumble over: a pad whose first series has no point, one
+ * without any, a value of 0 on a logarithmic axis, a marker beside the data, points of one height of
+ * which the best are drawn, a constant colour map, and points beside a surface.
+ *
+ * @param log The log the pads are declared in
+ * @param tool The name of the backend, appended to every label
+ */
+void declareHardCases(GDataLog &log, const std::string &tool) {
+    const SeriesId empty = log.declareSeries(specOf(PlotKind::GRAPH_2D, "empty"));
+    const SeriesId kept =
+        log.overlaySeries(empty, specOf(PlotKind::GRAPH_2D, "beside an empty series, " + tool));
+    log.declareSeries(specOf(PlotKind::GRAPH_4D, "no point at all, " + tool));
+
+    GPlotSpec best_spec = specOf(PlotKind::GRAPH_2D, "ends at 0, " + tool);
+    best_spec.y_log = true;
+    const SeriesId best = log.declareSeries(best_spec);
+    const SeriesId mean = log.overlaySeries(best, specOf(PlotKind::GRAPH_2D, "does not"));
+    GPlotSpec marked_spec = scatterOf("a marker beside the data, " + tool);
+    marked_spec.markers.push_back(
+        PlotMarker{.x = 20., .y = 50., .label = "far", .legend_label = "a marker alone"}
+    );
+    const SeriesId marked = log.declareSeries(marked_spec);
+    GPlotSpec flat_spec = specOf(PlotKind::GRAPH_4D, "the three best, all of one z, " + tool);
+    flat_spec.n_best = 3;
+    const SeriesId flat = log.declareSeries(flat_spec);
+    for(int i = 0; i < 10; ++i) {
+        log.append(kept, i, i);
+        log.append(best, i, i < 9 ? std::pow(10., 3 - i) : 0.);
+        log.append(mean, i, std::pow(10., 4. - (0.5 * i)));
+        log.append(marked, 0.3 * i, i);
+        log.append(flat, i, i % 4, 1., i);
+    }
+
+    GPlotSpec map_spec = specOf(PlotKind::GRAPH_3D, "a constant map, " + tool);
+    map_spec.projection = SurfaceProjection::FLOOR;
+    GPlotSpec surface_spec = map_spec;
+    surface_spec.name = "points beside a surface, " + tool;
+    map_spec.surface = false;
+    const SeriesId map = log.declareSeries(map_spec);
+    const SeriesId surface = log.declareSeries(surface_spec);
+    for(int i = 0; i < 5; ++i) {
+        for(int j = 0; j < 5; ++j) {
+            log.append(map, i, j, 2.);
+            log.append(surface, i, j, i * j);
+        }
+    }
+    const SeriesId beside = log.overlaySeries(surface, specOf(PlotKind::GRAPH_3D, "beside"));
+    log.append(beside, 8., 8., 20.);
+    log.append(beside, -2., 1., 5.);
+}
+
+/**
+ * Two 1-d histograms and two 2-d histograms of values that lie beside one another, and one of whole
+ * numbers beyond 64 bits.
+ *
+ * @param log The log the histograms are declared in
+ * @param tool The name of the backend, appended to every label
+ */
+void declareOverlaidHistograms(GDataLog &log, const std::string &tool) {
+    const SeriesId low = log.declareSeries(specOf(PlotKind::HIST_1D, "low, " + tool));
+    const SeriesId high = log.overlaySeries(low, specOf(PlotKind::HIST_1D, "high, ten times more"));
+    const SeriesId near = log.declareSeries(specOf(PlotKind::HIST_2D, "near, " + tool));
+    const SeriesId far = log.overlaySeries(near, specOf(PlotKind::HIST_2D, "far"));
+    const SeriesId large = log.declareSeries(specOf(PlotKind::HIST_1D, "large numbers, " + tool));
+    for(int i = 0; i < 300; ++i) {
+        log.append(large, std::vector<double>{1.2345678901234567e19 * (1 + (i % 7))});
+        const double x = std::sin(static_cast<double>(i));
+        const double y = std::cos(1.3 * static_cast<double>(i));
+        if(i % 10 == 0) {
+            log.append(low, std::vector<double>{x});
+        }
+        log.append(high, std::vector<double>{5. + x});
+        log.append(near, x, y);
+        log.append(far, 5. + x, 5. + y);
+    }
+}
+
 /**
  * The two series of a data export: the graph of fillDataGraph() and a histogram of eight values.
  *
@@ -311,13 +456,13 @@ GDataLog dataLog(const std::string &label) {
 /**
  * Every kind ROOT draws, on one canvas -> result.C.
  */
-// NOLINTNEXTLINE(readability-function-size) -- one figure of fifteen pads, declared in their order
+// NOLINTNEXTLINE(readability-function-size) -- one figure of 26 pads, declared in their order
 void writeRootFigure() {
     std::tuple<double, double> const min_max_x(-std::numbers::pi, std::numbers::pi);
     std::tuple<double, double> const min_max_y(-std::numbers::pi, std::numbers::pi);
 
-    GDataLog log("Sine and cosine and 2D-functions", 3, 5);
-    log.setCanvasDimensions(1200, 2200);
+    GDataLog log("Sine and cosine and 2D-functions", 3, 9);
+    log.setCanvasDimensions(1200, 3960);
 
     GPlotSpec sine_spec =
         scatterOf("Sine and cosine functions, plotted through TGraph", "x", "sin(x) vs. cos(x)");
@@ -428,7 +573,21 @@ void writeRootFigure() {
             log.append(member, 0.1 * k, 0.1 * i, 0.05 * (i + k));
         }
     }
+    declareOwnColours(log, "ROOT");
+    declareHardCases(log, "ROOT");
+    declareOverlaidHistograms(log, "ROOT");
 
+    // A function laid over one of smaller values and a shorter range
+    GPlotSpec parabola = specOf(PlotKind::FUNCTION_1D, "a parabola");
+    parabola.function = "x*x";
+    parabola.range_x = std::make_tuple(-1., 1.);
+    const SeriesId small = log.declareSeries(parabola);
+    parabola.name = "a wider one";
+    parabola.function = "10*x*x+5";
+    parabola.range_x = std::make_tuple(-3., 3.);
+    log.overlaySeries(small, parabola);
+
+    appendUndrawable(log);
     log.writeToFile("result.C");
 }
 
@@ -436,7 +595,7 @@ void writeRootFigure() {
  * The graphs gnuplot draws -> result.gp.
  */
 void writeGnuplotFigure() {
-    GDataLog log("Graphs through gnuplot", 2, 3);
+    GDataLog log("Graphs through gnuplot", 2, 7);
     const SeriesId cosine = declareSineCosineHelix(log, "gnuplot");
     declareProjectedSurface(
         log,
@@ -454,6 +613,9 @@ void writeGnuplotFigure() {
     for(const auto &row : log.rows(cosine)) {
         log.append(cosine_alone, row);
     }
+    declareOwnColours(log, "gnuplot");
+    declareHardCases(log, "gnuplot");
+    appendUndrawable(log);
     log.writeToFile("result.gp", PlotBackend::GNUPLOT);
 }
 
@@ -461,7 +623,7 @@ void writeGnuplotFigure() {
  * The graphs and histograms matplotlib draws -> result.py.
  */
 void writeMatplotlibFigure() {
-    GDataLog log("Graphs and histograms through matplotlib", 2, 4);
+    GDataLog log("Graphs and histograms through matplotlib", 2, 9);
     declareSineCosineHelix(log, "matplotlib");
     declareHistograms(log, "matplotlib");
     declareProjectedSurface(
@@ -470,6 +632,10 @@ void writeMatplotlibFigure() {
         "a surface, its map on the floor, matplotlib"
     );
     declareDecades(log, "a power law with logarithmic axes, matplotlib");
+    declareOwnColours(log, "matplotlib");
+    declareHardCases(log, "matplotlib");
+    declareOverlaidHistograms(log, "matplotlib");
+    appendUndrawable(log);
     log.writeToFile("result.py", PlotBackend::MATPLOTLIB);
 }
 
@@ -478,7 +644,7 @@ void writeMatplotlibFigure() {
  * result.m.
  */
 void writeOctaveFigure() {
-    GDataLog log("Graphs and histograms through Octave", 2, 4);
+    GDataLog log("Graphs and histograms through Octave", 2, 10);
     declareSineCosineHelix(log, "octave");
     declareHistograms(log, "octave");
     declareProjectedSurface(
@@ -492,6 +658,15 @@ void writeOctaveFigure() {
     const SeriesId map =
         declareProjectedSurface(log, SurfaceProjection::FLOOR, "a map, Octave", "");
     log.spec(map).surface = false;
+    declareOwnColours(log, "Octave");
+    // Three points: their w values must not reach Octave as one RGB colour
+    const SeriesId three = log.declareSeries(specOf(PlotKind::GRAPH_4D, "three points, Octave"));
+    for(int i = 0; i < 3; ++i) {
+        log.append(three, i, i, i, 7. + i);
+    }
+    declareHardCases(log, "Octave");
+    declareOverlaidHistograms(log, "Octave");
+    appendUndrawable(log);
     log.writeToFile("result.m", PlotBackend::OCTAVE);
 }
 
@@ -509,10 +684,10 @@ void writeDataExports() {
     dataLog("Series data (NPZ)").writeToFile("result_data.npz", PlotBackend::NPZ);
 
     // A CSV export whose names hold a quote, a backslash and text that looks like key=value pairs,
-    // a column name with a comma, and a histogram of seven bins -> result_data_names.csv; the
-    // render validity test reads them back.
+    // column names with a comma, a line break or nothing, and a histogram of seven bins ->
+    // result_data_names.csv; the render validity test reads them back.
     {
-        GDataLog log(R"(a "canvas" c_x_div=7)", 1, 2);
+        GDataLog log(R"(a "canvas" c_x_div=7)", 1, 4);
         GPlotSpec fit_spec = specOf(PlotKind::GRAPH_2D, R"(fit "A" pad=3 of \5)");
         fit_spec.columns = {"time, in s", "y"};
         fillDataGraph(log, log.declareSeries(fit_spec));
@@ -523,6 +698,17 @@ void writeDataExports() {
         const SeriesId binned = log.declareSeries(binned_spec);
         for(std::size_t i = 0; i < 7; i++) {
             log.append(binned, std::vector<double>{static_cast<double>(i) + 0.5});
+        }
+        // An only column without a name, and a name that holds a line break
+        GPlotSpec unnamed_spec = specOf(PlotKind::HIST_1D, "unnamed");
+        unnamed_spec.columns = {""};
+        const SeriesId unnamed = log.declareSeries(unnamed_spec);
+        GPlotSpec broken_spec = specOf(PlotKind::GRAPH_2D, "broken");
+        broken_spec.columns = {"iteration\nnumber", " "};
+        const SeriesId broken = log.declareSeries(broken_spec);
+        for(int i = 1; i <= 3; ++i) {
+            log.append(unnamed, std::vector<double>{static_cast<double>(i)});
+            log.append(broken, i, 2. * i);
         }
         log.writeToFile("result_data_names.csv", PlotBackend::CSV);
     }
@@ -591,6 +777,7 @@ void writeDataExports() {
 
     // Logarithmic axes and two overlaid graphs: the manifest has to carry both to the renderer.
     declareDecades(log, "a power law with logarithmic axes, data export");
+    appendUndrawable(log);
     log.writeToFile("result_data_full.npz", PlotBackend::NPZ);
 }
 

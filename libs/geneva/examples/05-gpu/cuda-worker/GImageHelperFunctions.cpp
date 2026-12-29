@@ -33,14 +33,17 @@
 
 #include "GImageHelperFunctions.hpp"
 
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <memory>
 #include <print>
 #include <ranges>
+#include <string>
+#include <system_error>
 
-namespace Gem::Common {
+namespace Gem::Geneva::MonaLisa {
 
 namespace {
 
@@ -126,6 +129,92 @@ bool readPngRows(png_structp png_ptr, png_bytep *row_pointers) {
     }
     png_read_image(png_ptr, row_pointers);
     return true;
+}
+
+/******************************************************************************/
+/** @brief The text of an error number of the system @param number The number @return Its text */
+std::string systemError(int number) {
+    return std::generic_category().message(number);
+}
+
+/******************************************************************************/
+/** @brief Why libpng gave up on an image */
+struct PngError {
+    std::string text;     ///< What libpng says
+    int system_error = 0; ///< errno at that moment
+};
+
+/**
+ * Keeps the error libpng reports in the PngError given to the structure, and returns to the setjmp of
+ * the function that called libpng, as libpng requires.
+ *
+ * @param png_ptr The structure @param message What is wrong
+ */
+[[noreturn]] void onPngError(png_structp png_ptr, png_const_charp message) {
+    auto *const error = static_cast<PngError *>(png_get_error_ptr(png_ptr));
+    error->system_error = errno;
+    error->text = message;
+    png_longjmp(png_ptr, 1);
+}
+
+/******************************************************************************/
+/**
+ * Writes an image with 8 bits per channel, RGB. libpng reports an error by a longjmp to the setjmp
+ * here, so this function has no object with a destructor.
+ *
+ * @param png_ptr The write structure @param info_ptr The info structure
+ * @param fp The file, open for writing
+ * @param rgb The bytes of the image, row by row
+ * @param width The width in pixels @param height The height in pixels
+ * @return Whether libpng accepted and wrote the image
+ */
+bool writePng(
+    png_structp png_ptr,
+    png_infop info_ptr,
+    std::FILE *fp,
+    const unsigned char *rgb,
+    int width,
+    int height
+) {
+    // NOLINTNEXTLINE(modernize-avoid-setjmp-longjmp): libpng reports its errors by longjmp
+    if(setjmp(png_jmpbuf(png_ptr))) {
+        return false;
+    }
+    png_init_io(png_ptr, fp);
+    png_set_IHDR(
+        png_ptr,
+        info_ptr,
+        static_cast<png_uint_32>(width),
+        static_cast<png_uint_32>(height),
+        8,                  // bit depth
+        PNG_COLOR_TYPE_RGB, // color type
+        PNG_INTERLACE_NONE,
+        PNG_COMPRESSION_TYPE_DEFAULT,
+        PNG_FILTER_TYPE_DEFAULT
+    );
+    png_write_info(png_ptr, info_ptr);
+    for(int y = 0; y < height; ++y) {
+        png_write_row(
+            png_ptr,
+            rgb + static_cast<std::size_t>(y) * static_cast<std::size_t>(width) * 3
+        );
+    }
+    png_write_end(png_ptr, info_ptr);
+    return true;
+}
+
+/******************************************************************************/
+/**
+ * Reports an image that could not be written.
+ *
+ * @param filename The file @param cause Why
+ * @throws GException always
+ */
+[[noreturn]] void throwNotWritten(const std::string &filename, const std::string &cause) {
+    throw Gem::Common::GException(
+        Gem::Common::GErrorStreamer()
+        << "The image " << filename << " could not be written: " << cause << '\n'
+    );
 }
 
 } // namespace
@@ -219,9 +308,9 @@ bool loadPngToRGB(
      * @param rgb_data   A vector of unsigned char containing the RGB data.
      * @param width     The width of the image in pixels.
      * @param height    The height of the image in pixels.
-     * @return True if the PNG file was created successfully, otherwise false.
+     * @throws GException if the file could not be written, with its name and the cause
      */
-bool writeRGBtoPNG(
+void writeRGBtoPNG(
     const std::string &filename,
     const std::vector<unsigned char> &rgb_data,
     int width,
@@ -229,72 +318,39 @@ bool writeRGBtoPNG(
 ) {
     // Basic sanity check: ensure rgb_data has enough bytes
     if(rgb_data.size() < static_cast<size_t>(width) * height * 3) {
-        std::println(stderr, "Error: rgbData is too small for the given width/height.");
-        return false;
+        throwNotWritten(filename, "the image data is too small for its width and height");
     }
 
-    // Open the file in binary write mode; it is closed on every way out (owned before the setjmp
-    // below, so that no object with a destructor is created between the setjmp and a longjmp of libpng)
+    // Open the file in binary write mode; it is closed on every way out
     std::unique_ptr<std::FILE, int (*)(std::FILE *)> const fp(
         std::fopen(filename.c_str(), "wb"),
         &std::fclose
     );
     if(!fp) {
-        std::println(stderr, "Error creating PNG file: {}", filename);
-        return false;
+        throwNotWritten(filename, systemError(errno));
     }
 
-    // Create PNG write struct
-    png_structp png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING, nullptr, nullptr, nullptr);
-    if(!png_ptr) {
-        return false;
-    }
-
-    // Create PNG info struct
-    png_infop info_ptr = png_create_info_struct(png_ptr);
-    if(!info_ptr) {
-        png_destroy_write_struct(&png_ptr, nullptr);
-        return false;
-    }
-
-    // Error handling for libpng
-    // NOLINTNEXTLINE(modernize-avoid-setjmp-longjmp): libpng reports its errors by longjmp
-    if(setjmp(png_jmpbuf(png_ptr))) {
-        png_destroy_write_struct(&png_ptr, &info_ptr);
-        return false;
-    }
-
-    // Initialize PNG I/O
-    png_init_io(png_ptr, fp.get());
-
-    // Set header info (8 bits per channel, RGB)
-    png_set_IHDR(
-        png_ptr,
-        info_ptr,
-        static_cast<png_uint_32>(width),
-        static_cast<png_uint_32>(height),
-        8,                  // bit depth
-        PNG_COLOR_TYPE_RGB, // color type
-        PNG_INTERLACE_NONE,
-        PNG_COMPRESSION_TYPE_DEFAULT,
-        PNG_FILTER_TYPE_DEFAULT
-    );
-
-    // Write the header info
-    png_write_info(png_ptr, info_ptr);
-
-    // Write each row
-    for(int y = 0; y < height; ++y) {
-        png_write_row(png_ptr, &rgb_data[static_cast<size_t>(y) * width * 3]);
-    }
-
-    // Finalize writing
-    png_write_end(png_ptr, info_ptr);
-
-    // Cleanup
+    // libpng reports what is wrong to onPngError(), which keeps it here
+    PngError error;
+    png_structp png_ptr =
+        png_create_write_struct(PNG_LIBPNG_VER_STRING, &error, &onPngError, nullptr);
+    png_infop info_ptr = png_ptr != nullptr ? png_create_info_struct(png_ptr) : nullptr;
+    const bool written = info_ptr != nullptr &&
+                         writePng(png_ptr, info_ptr, fp.get(), rgb_data.data(), width, height);
     png_destroy_write_struct(&png_ptr, &info_ptr);
+    if(not written) {
+        // The system has a cause of its own only where a write to the file failed
+        throwNotWritten(
+            filename,
+            "libpng: " + (error.text.empty() ? "no memory for its structures" : error.text) +
+                (std::ferror(fp.get()) != 0 ? " (" + systemError(error.system_error) + ")" : "")
+        );
+    }
 
-    return true;
+    // The last bytes leave the buffer here, not in the close, which could not report a full disk
+    if(std::fflush(fp.get()) != 0) {
+        throwNotWritten(filename, systemError(errno));
+    }
 }
 
 /**
@@ -315,10 +371,10 @@ bool loadImageToRGB(
 ) {
     auto const suffix = std::filesystem::path(file_name).extension();
     if(suffix != ".PNG" && suffix != ".png") {
-        std::cout << "Common::loadImageToRGB: " << file_name << " is not a PNG file" << '\n';
+        std::cout << "loadImageToRGB: " << file_name << " is not a PNG file" << '\n';
         return false;
     }
-    if(not Common::loadPngToRGB(file_name, image_data_vec, width, height)) {
+    if(not loadPngToRGB(file_name, image_data_vec, width, height)) {
         std::cout << "Loading PNG image " << file_name << " from disc into RGB failed" << '\n';
         return false;
     }
@@ -350,8 +406,9 @@ bool loadImageToFloat(
 
     const std::size_t channel_size = image_data_vec.size();
     if(channel_size != static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 3U) {
-        throw GException(
-            GErrorStreamer() << "Invalid dimensions " << width << " / " << height << '\n'
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
+            << "Invalid dimensions " << width << " / " << height << '\n'
         );
     }
 
@@ -372,7 +429,8 @@ bool loadImageToFloat(
      * @param image_data_vec The RGB-data to be copied to disc
      * @param width The width of the target image
      * @param height The height of the target image
-     * @return A boolean indicating whether saving was successful
+     * @return Whether the format is supported
+     * @throws GException if the file could not be written
      */
 bool saveRGBImageToFile(
     const std::string &file_name,
@@ -383,7 +441,8 @@ bool saveRGBImageToFile(
     // The extension of the file name decides the format (only PNG is supported)
     auto const suffix = std::filesystem::path(file_name).extension();
     if(suffix == ".PNG" || suffix == ".png") {
-        return writeRGBtoPNG(file_name, image_data_vec, width, height);
+        writeRGBtoPNG(file_name, image_data_vec, width, height);
+        return true;
     }
 
     return false;
@@ -397,7 +456,8 @@ bool saveRGBImageToFile(
      * @param image_data_f_vec The float-data to be copied to disc
      * @param width The width of the target image
      * @param height The height of the target image
-     * @return A boolean indicating whether saving was successful
+     * @return Whether the format is supported
+     * @throws GException if the file could not be written
      */
 bool saveFloatImageToFile(
     const std::string &file_name,
@@ -408,11 +468,11 @@ bool saveFloatImageToFile(
     // Check the dimensions
     if(image_data_f_vec.size() !=
        static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 3U) {
-        throw GException(
-            GErrorStreamer() << "Invalid dimensions: " << "width = " << width << " / "
-                             << "height = " << height
-                             << " / width * height * 3 = " << width * height * 3
-                             << " / imageData_f_vec.size() = " << image_data_f_vec.size() << '\n'
+        throw Gem::Common::GException(
+            Gem::Common::GErrorStreamer()
+            << "Invalid dimensions: " << "width = " << width << " / "
+            << "height = " << height << " / width * height * 3 = " << width * height * 3
+            << " / imageData_f_vec.size() = " << image_data_f_vec.size() << '\n'
         );
     }
 
@@ -426,4 +486,4 @@ bool saveFloatImageToFile(
 
     return saveRGBImageToFile(file_name, image_data_vec, width, height);
 }
-} /* namespace Gem::Common */
+} /* namespace Gem::Geneva::MonaLisa */

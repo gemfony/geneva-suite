@@ -46,9 +46,10 @@
 # LAST_CLIENT_DELAY  (environment) seconds the last client is started after the others (default 0)
 # CLIENT_SIGNAL      (environment) a signal (USR1 or HUP) sent to the first client once the
 #                    server has all its clients, as a batch system warns a job before it ends it.
-#                    The client must go on serving: the run must still be going when the signal
-#                    arrives, and must end as without it.
+#                    The client halts and ends; the run must still be going when the signal
+#                    arrives, and must end as without it (another client finishes it).
 # WEBSOCKET_PORT     (environment) the port of the first websocket server instead of a drawn one
+# CLIENT_LOGS        (environment) if set, the clients' output is shown at the end as well
 # SERVER_SIGNAL      (environment) a signal sent to the server while it waits for its clients,
 #                    none of which is started then: the server must end with 0 within 10 s, and
 #                    its consumer's end-of-run report must be recorded (a header and one row in
@@ -69,7 +70,7 @@ choose_address() {
     case $consumer in
         websocket) where=(--websocket_ip 127.0.0.1 --websocket_port "$port") ;;
         mqtt)  where=(--mqtt_ip 127.0.0.1 --mqtt_port "$(cat "$broker_dir/port")"
-                      --mqtt_topic "gridmin$$-$RANDOM") ;;
+                      --mqtt_topic_prefix "gridmin$$-$RANDOM") ;;
         *)     echo "runServerAndClients.sh: no networked consumer: $consumer"; exit 2 ;;
     esac
 }
@@ -148,5 +149,8 @@ for pid in "${client_pids[@]}"; do
     if kill -0 "$pid" 2> /dev/null; then kill "$pid"; failed=1; echo "a client did not end"; fi
     wait "$pid" || failed=1
 done
+if [ -n "${CLIENT_LOGS:-}" ]; then
+    for ((i = 0; i < clients; i++)); do echo "client$i.log:"; cat "client$i.log"; done
+fi
 echo "server exit $server_exit, clients $([ $failed = 0 ] && echo ok || echo failed)"
 [ "$server_exit" = 0 ] && [ "$failed" = 0 ] && [ "$signal_failed" = 0 ]

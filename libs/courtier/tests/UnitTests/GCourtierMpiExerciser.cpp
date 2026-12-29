@@ -40,15 +40,14 @@
  *   clean          -- (the default) every item evaluates normally. The master starts its batch
  *                     when every client has asked for work (connectedClients()).
  *   throwing       -- every fifth item throws from its evaluation. The workers must survive, and
- *                     the clone-on-partial-return policy must leave every slot processed.
+ *                     every other slot must come back processed.
  *   never-started  -- the master builds its consumer and destroys it without starting the server.
  *                     Its clients, which wait for its greeting, are told that the run has ended
  *                     and end at once; so does the master.
  *   low-thread-level -- the program initializes MPI itself, below MPI_THREAD_MULTIPLE (single
  *                     rank). The consumer must refuse to be built.
  *   undecodable    -- each worker fails to load the first such item it is sent. The workers must
- *                     survive: each returns the item as failed (the tolerant policy refills its
- *                     slot), and no item is put back.
+ *                     survive: each returns the item as failed, and no item is put back.
  *   refusal        -- (two ranks) the client tries to build the consumer and the submitter tries
  *                     to build the client; each must be refused.
  *   client-limits  -- (three ranks) rank 1 has an item limit of 5 and a depth of 1: it processes
@@ -104,6 +103,8 @@
 #include <mpi.h>
 
 #include "GDemoProcessingContainers.hpp"
+#include "GLateCapacityTestSupport.hpp"
+#include "GVerdict.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
@@ -117,6 +118,7 @@ using Gem::Common::Testing::eventually;
 using Gem::Courtier::FaultMode;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::Consumers::GMPIEnvironment;
+using Gem::Courtier::Tests::verdict;
 namespace Courtier = Gem::Courtier;
 using client_type = Courtier::Consumers::GMPIConsumerWorkerNodeT<GFaultyContainer>;
 using consumer_type = Courtier::GMPIConsumerT<GFaultyContainer>;
@@ -127,11 +129,8 @@ static_assert(std::is_aggregate_v<Courtier::Consumers::MPIConsumerConfig>);
 
 namespace {
 
-/** Prints the outcome of a check and turns it into the exit code. */
-int verdict(bool ok, const std::string &what) {
-    std::println("{}: {}", ok ? "OK" : "FAIL", what);
-    return ok ? 0 : 1;
-}
+/// The tag of a client's word that its evaluation has begun (scenario stop-hanging)
+constexpr int EVALUATION_BEGAN_TAG = 1;
 
 /** Seconds since @p since */
 double secondsSince(clock_type::time_point since) {
@@ -214,7 +213,7 @@ std::vector<std::unique_ptr<GFaultyContainer>> makeItems(
 std::size_t runBatch(
     consumer_type &consumer,
     std::vector<std::unique_ptr<GFaultyContainer>> &items,
-    const Courtier::GSubmissionPolicy &policy = Courtier::GSubmissionPolicy::full_success_or_fatal()
+    const Courtier::GSubmissionPolicy &policy = Courtier::waitForAll()
 ) {
     consumer.processBatch(
         std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
@@ -287,6 +286,52 @@ int soak(consumer_type &consumer, std::size_t workers) {
 }
 
 /**
+ * Submits an item to every client and waits until all of them evaluate, which never ends
+ * (hangingClient()). Returns the thread of the submitter.
+ */
+std::jthread submitToHangingClients(consumer_type &consumer, std::size_t workers) {
+    std::jthread submitter([&consumer, workers] {
+        auto items = makeItems(workers);
+        std::ignore = runBatch(consumer, items, Courtier::waitForAll());
+    });
+    for(std::size_t i = 0; i < workers; ++i) {
+        MPI_Recv(
+            nullptr,
+            0,
+            MPI_BYTE,
+            MPI_ANY_SOURCE,
+            EVALUATION_BEGAN_TAG,
+            MPI_COMM_WORLD,
+            MPI_STATUS_IGNORE
+        );
+    }
+    return submitter;
+}
+
+/**
+ * Submits one fast item per client, then slow ones: soon every client is in an evaluation of 3 s
+ * (and holds a second item, at depth 2). Returns the thread of the submitter.
+ */
+std::jthread submitSlowItems(consumer_type &consumer, std::size_t workers) {
+    return std::jthread([&consumer, workers] {
+        std::vector<std::unique_ptr<GFaultyContainer>> items;
+        items.reserve(3 * workers);
+        for(std::size_t i = 0; i < 3 * workers; ++i) {
+            const bool slow = i >= workers;
+            items.push_back(
+                std::make_unique<GFaultyContainer>(
+                    i,
+                    slow ? FaultMode::SLEEP : FaultMode::NONE,
+                    slow ? 3000U : 0U
+                )
+            );
+        }
+        const auto processed = runBatch(consumer, items, Courtier::waitForAll());
+        std::println("stop-evaluating: the batch came back with {} items processed", processed);
+    });
+}
+
+/**
  * The stop cases: what the master does before it stops differs, the check is the same --
  * stopServer() returns within a bound (every client is told the end of the run: runClient()).
  */
@@ -303,24 +348,7 @@ int stopCase(consumer_type &consumer, const std::string &scenario, std::size_t w
         std::println("stop-parked: {} of {} requests parked", consumer.parkedCount(), workers);
     }
     else if(scenario == "stop-evaluating") {
-        // One fast item per client, then slow ones: when the master stops, every client is in
-        // an evaluation of 3 s (and holds a second item, at depth 2).
-        submitter = std::jthread([&consumer, workers] {
-            std::vector<std::unique_ptr<GFaultyContainer>> items;
-            for(std::size_t i = 0; i < 3 * workers; ++i) {
-                const bool slow = i >= workers;
-                items.push_back(
-                    std::make_unique<GFaultyContainer>(
-                        i,
-                        slow ? FaultMode::SLEEP : FaultMode::NONE,
-                        slow ? 3000U : 0U
-                    )
-                );
-            }
-            const auto processed =
-                runBatch(consumer, items, Courtier::GSubmissionPolicy::clone_on_partial_return());
-            std::println("stop-evaluating: the batch came back with {} items processed", processed);
-        });
+        submitter = submitSlowItems(consumer, workers);
         ok = eventually(
             [&] { return consumer.connectedClients().value_or(0) == workers; },
             std::chrono::seconds(10)
@@ -357,6 +385,9 @@ int stopCase(consumer_type &consumer, const std::string &scenario, std::size_t w
             workers,
             consumer.requeuedCount()
         );
+    }
+    else if(scenario == "stop-hanging") {
+        submitter = submitToHangingClients(consumer, workers);
     }
 
     const auto t1 = clock_type::now();
@@ -395,6 +426,22 @@ int clientVerdict(const std::string &scenario, const client_type &client, int ra
         );
     }
     return 0;
+}
+
+/** A client whose evaluation never ends; it leaves its process after its end grace */
+int hangingClient(const std::shared_ptr<GMPIEnvironment> &environment) {
+    Courtier::Consumers::MPIConsumerConfig config{};
+    config.client_end_grace.value = std::chrono::seconds(1);
+    const auto client = std::make_shared<client_type>(environment, config);
+    client->setItemProcessor([&environment](GFaultyContainer &) {
+        // The master may stop now: said on the program's own communicator
+        MPI_Send(nullptr, 0, MPI_BYTE, 0, EVALUATION_BEGAN_TAG, environment->base());
+        while(true) { // a function that cannot be stopped
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+        }
+    });
+    client->run(); // leaves the process
+    return verdict(false, "a client whose evaluation hangs left its process");
 }
 
 /** What a client does, by scenario; its exit code */
@@ -457,6 +504,10 @@ int runClient(
         return 0;
     }
 
+    if(scenario == "stop-hanging") {
+        return hangingClient(environment);
+    }
+
     if(scenario == "undecodable") {
         // the first such item this rank is sent fails to load
         GFaultyContainer::armLoadFaults(1);
@@ -471,7 +522,7 @@ int runClient(
 }
 
 /** @brief The scenarios main() runs besides low-thread-level and refusal */
-constexpr std::array<std::string_view, 14> SCENARIOS{
+constexpr std::array<std::string_view, 15> SCENARIOS{
     "clean",
     "throwing",
     "never-started",
@@ -484,6 +535,7 @@ constexpr std::array<std::string_view, 14> SCENARIOS{
     "stop-evaluating",
     "stop-late-rank",
     "stop-client-left",
+    "stop-hanging",
     "client-stops",
     "submitter-stops"
 };
@@ -514,7 +566,17 @@ int judgeBatch(
         return verdict(false, std::format("{} item(s) were put back: a result was lost", requeued));
     }
     if(scenario == "submitter-stops") {
-        return verdict(false, "the submitter ran on after it had stopped itself");
+        // The launcher continues it to end it: it may see then that its only client has left, and end
+        // its batch without the open items
+        return verdict(
+            outcome.processed < outcome.n_items,
+            std::format(
+                "the submitter stopped itself in the middle of the batch ({} of {} items "
+                "processed)",
+                outcome.processed,
+                outcome.n_items
+            )
+        );
     }
     if(scenario == "client-stops" && requeued == 0) {
         return verdict(false, "nothing of the stopped rank was put back");
@@ -544,12 +606,19 @@ int judgeBatch(
             );
         }
     }
+    // A throwing or undecodable item comes back failed and is reported so; every other item
+    // comes back processed
+    const auto failed = static_cast<std::size_t>(std::ranges::count_if(items, [](const auto &it) {
+        return it && it->has_errors();
+    }));
+    const bool fails_some = scenario == "throwing" || scenario == "undecodable";
     return verdict(
-        outcome.processed == outcome.n_items,
+        outcome.processed + failed == outcome.n_items && (failed > 0) == fails_some,
         std::format(
-            "{}/{} items processed over MPI ({} ranks)",
+            "{}/{} items processed, {} failed, over MPI ({} ranks)",
             outcome.processed,
             outcome.n_items,
+            failed,
             outcome.ranks
         )
     );
@@ -625,15 +694,8 @@ int batchScenario(
         items = makeItems(n_items, ms);
     }
 
-    // A throwing item is flagged by the worker and returned; the tolerant policy then refills
-    // its slot with a clone of a processed sibling. The others need every evaluation.
-    const std::size_t processed = runBatch(
-        consumer,
-        items,
-        scenario == "throwing" || scenario == "undecodable"
-            ? Courtier::GSubmissionPolicy::clone_on_partial_return()
-            : Courtier::GSubmissionPolicy::full_success_or_fatal()
-    );
+    // A throwing item is flagged by the worker and returned failed; the batch waits for every item
+    const std::size_t processed = runBatch(consumer, items, Courtier::waitForAll());
     batch_done.store(true);
     if(sampler.joinable()) {
         sampler.join();
@@ -654,6 +716,27 @@ int batchScenario(
     );
 }
 
+/**
+ * A master whose consumer never starts its server: it says how many late returns it keeps (as many
+ * as its configuration asks for, two of four), then goes. Its destructor stops the server, which
+ * never ran, and tells the clients that wait for it, at once, and they end.
+ */
+int neverStarted(std::shared_ptr<consumer_type> &consumer) {
+    const std::size_t kept = Courtier::Tests::keptLateReturns(*consumer, 4);
+    const auto t0 = clock_type::now();
+    consumer.reset();
+    const double took = secondsSince(t0);
+    return verdict(
+        took < 5.0 && kept == 2,
+        std::format(
+            "a master that was never started was destroyed after {:.2f} s; it kept {} of 4 late "
+            "returns, configured for 2",
+            took,
+            kept
+        )
+    );
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -668,7 +751,8 @@ int main(int argc, char **argv) {
         std::string("clean"),
         "what to exercise: clean | throwing | never-started | low-thread-level | undecodable"
         " | refusal | client-limits | client-time-limit | item-processor | soak | stop-parked"
-        " | stop-evaluating | stop-late-rank | stop-client-left | client-stops | submitter-stops"
+        " | stop-evaluating | stop-late-rank | stop-client-left | stop-hanging | client-stops | "
+        "submitter-stops"
     );
     gpb.registerCLParameter(
         "late_ms",
@@ -713,21 +797,16 @@ int main(int argc, char **argv) {
 
     // The keep-alive of the scenarios of a lost rank is short, so that the loss is found at once
     Courtier::Consumers::MPIConsumerConfig consumer_config{};
+    if(scenario == "never-started") {
+        consumer_config.late_return_capacity_factor = 0.5;
+    }
     if(scenario == "client-stops" || scenario == "submitter-stops") {
         consumer_config.ping_interval.value = std::chrono::seconds(1);
     }
     auto consumer = std::make_shared<consumer_type>(environment, consumer_config);
 
     if(scenario == "never-started") {
-        // The consumer's destructor stops the server, which never ran: it tells the clients that
-        // wait for it, at once, and they end
-        const auto t0 = clock_type::now();
-        consumer.reset();
-        const double took = secondsSince(t0);
-        return verdict(
-            took < 5.0,
-            std::format("a master that was never started was destroyed after {:.2f} s", took)
-        );
+        return neverStarted(consumer);
     }
     if(scenario == "soak") {
         return soak(*consumer, workers);

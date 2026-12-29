@@ -43,7 +43,6 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <iterator>
 #include <latch>
 #include <memory>
 #include <string>
@@ -52,13 +51,18 @@
 #include <utility>
 #include <vector>
 
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GLogger.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "weft/GBinaryArchive.hpp"
 
 using namespace Gem::Common;
+using Gem::Common::Testing::GCapturedLog;
+using Gem::Common::Testing::scratchPath;
 
 // ---------------------------------------------------------------------------
 // Tiny product + factory pair. The factory increments per-call counters so
@@ -72,8 +76,8 @@ struct Product {
 
 class GTestFactory : public GFactoryT<Product> {
 public:
-    [[nodiscard]] std::shared_ptr<GFactoryT<Product>> clone() const override {
-        return std::make_shared<GTestFactory>(*this);
+    [[nodiscard]] std::unique_ptr<GFactoryT<Product>> clone() const override {
+        return std::make_unique<GTestFactory>(*this);
     }
 
     explicit GTestFactory(std::filesystem::path const &p)
@@ -120,8 +124,8 @@ public:
       : GTestFactory(p) {
     }
 
-    std::shared_ptr<GFactoryT<Product>> clone() const override {
-        return std::make_shared<GClonableFactory>(*this);
+    std::unique_ptr<GFactoryT<Product>> clone() const override {
+        return std::make_unique<GClonableFactory>(*this);
     }
 };
 
@@ -174,7 +178,7 @@ TEST_CASE(
     CHECK(f.configuration_loaded_calls == 0);
     f.setConfigFile(p2);
     CHECK(f.configuration_loaded_calls == 1);
-    f.load(std::make_shared<GTestFactory>(p1));
+    f.load(GTestFactory(p1));
     CHECK(f.configuration_loaded_calls == 2);
 }
 
@@ -250,8 +254,8 @@ struct DerivedProduct : PolyProduct {
 
 class GDerivedFactory : public GFactoryT<PolyProduct> {
 public:
-    [[nodiscard]] std::shared_ptr<GFactoryT<PolyProduct>> clone() const override {
-        return std::make_shared<GDerivedFactory>(*this);
+    [[nodiscard]] std::unique_ptr<GFactoryT<PolyProduct>> clone() const override {
+        return std::make_unique<GDerivedFactory>(*this);
     }
 
     explicit GDerivedFactory(std::filesystem::path const &p)
@@ -324,8 +328,8 @@ TEST_CASE("GFactoryT::load() copies path/initialized from a sibling factory", "[
     auto p1 = makeConfig("load_src");
     auto const p2 = makeConfig("load_dst");
 
-    auto const src = std::make_shared<GTestFactory>(p1);
-    static_cast<void>(src->get()); // trigger initialized_ = true
+    GTestFactory src(p1);
+    static_cast<void>(src.get()); // trigger initialized_ = true
 
     GTestFactory dst(p2);
     dst.load(src);
@@ -358,13 +362,6 @@ TEST_CASE(
     REQUIRE(loaded.configFile() == p);
     static_cast<void>(loaded.get());
     CHECK(loaded.init_calls == 1);
-}
-
-TEST_CASE("GFactoryT::load() refuses an empty pointer", "[common][factory]") {
-    // load() checks the pointer it is handed before it dereferences it.
-    GTestFactory f(makeConfig("load_empty"));
-    CHECK_THROWS_AS(f.load(nullptr), GException);
-    CHECK(f.configFile() == makeConfig("load_empty")); // unchanged
 }
 
 // ---------------------------------------------------------------------------
@@ -411,8 +408,8 @@ namespace {
 /** @brief A factory that reads one integer option, so the applied configuration is observable. */
 class GValueReadingFactory : public GFactoryT<Product> {
 public:
-    [[nodiscard]] std::shared_ptr<GFactoryT<Product>> clone() const override {
-        return std::make_shared<GValueReadingFactory>(*this);
+    [[nodiscard]] std::unique_ptr<GFactoryT<Product>> clone() const override {
+        return std::make_unique<GValueReadingFactory>(*this);
     }
 
     explicit GValueReadingFactory(std::filesystem::path const &p)
@@ -506,7 +503,7 @@ TEST_CASE("GFactoryT: every re-keying of the factory drops the parse cache", "[c
         (void)target.get();
         REQUIRE(target.last_value == 1);
 
-        target.load(std::make_shared<GValueReadingFactory>(p_b));
+        target.load(GValueReadingFactory(p_b));
         (void)target.get();
         CHECK(target.last_value == 2);
     }
@@ -553,8 +550,8 @@ namespace {
 
 class GCountedInitFactory : public GFactoryT<Product> {
 public:
-    [[nodiscard]] std::shared_ptr<GFactoryT<Product>> clone() const override {
-        return std::make_shared<GCountedInitFactory>(
+    [[nodiscard]] std::unique_ptr<GFactoryT<Product>> clone() const override {
+        return std::make_unique<GCountedInitFactory>(
             this->configFile()
         ); // the counter is not copied
     }
@@ -620,8 +617,8 @@ namespace {
 /** @brief A factory whose getObject_() produces nothing and whose configureProduct_() dereferences. */
 class GEmptyProductFactory : public GFactoryT<Product> {
 public:
-    [[nodiscard]] std::shared_ptr<GFactoryT<Product>> clone() const override {
-        return std::make_shared<GEmptyProductFactory>(*this);
+    [[nodiscard]] std::unique_ptr<GFactoryT<Product>> clone() const override {
+        return std::make_unique<GEmptyProductFactory>(*this);
     }
 
     explicit GEmptyProductFactory(std::filesystem::path const &p)
@@ -664,38 +661,12 @@ TEST_CASE(
 // ---------------------------------------------------------------------------
 // writeConfigFile(): writes the registered options; without options it writes nothing and warns
 
-namespace {
-
-/** @brief A log target that records every message it is handed */
-struct CapturingLogTarget : GBaseLogTarget {
-    void log(
-        std::string const &msg,
-        Gem::Common::LogType /* severity */,
-        std::string const & /* source */
-    ) const override {
-        messages.push_back(msg);
-    }
-    mutable std::vector<std::string> messages;
-};
-
-/** @brief The path of an output file in the test directory that does not exist yet */
-std::filesystem::path freshOutput(std::string const &tag) {
-    auto const out =
-        Gem::Common::Testing::processScratchPath("gem_factory_tests") / (tag + ".json");
-    std::filesystem::create_directories(out.parent_path());
-    std::filesystem::remove(out);
-    return out;
-}
-
-} // namespace
-
 TEST_CASE("GFactoryT::writeConfigFile writes the registered options", "[common][factory]") {
-    auto const out = freshOutput("write_options");
+    auto const out = scratchPath("factory_write_options.json");
     GValueReadingFactory writer(out);
     writer.writeConfigFile("a header");
     REQUIRE(std::filesystem::exists(out));
-    std::ifstream in(out);
-    std::string const text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    std::string const text = loadTextDataFromFile(out);
     CHECK(text.contains("observed"));
     CHECK(text.contains("a header"));
 
@@ -710,22 +681,16 @@ TEST_CASE(
     "[common][factory]"
 ) {
     // The warning goes to the program's log targets, not to std::cout.
-    auto const out = freshOutput("write_no_options");
+    auto const out = scratchPath("factory_write_no_options.json");
     GTestFactory f(out);
 
-    auto const capture = std::make_shared<CapturingLogTarget>();
+    auto const capture = std::make_shared<GCapturedLog>();
     GEM_LOGGER.addLogTarget(capture);
     CHECK_NOTHROW(f.writeConfigFile("a header"));
     GEM_LOGGER.resetLogTargets();
 
     CHECK_FALSE(std::filesystem::exists(out));
-    bool warned = false;
-    for(auto const &m : capture->messages) {
-        if(m.contains(out.string())) {
-            warned = true;
-        }
-    }
-    CHECK(warned);
+    CHECK_FALSE(capture->messagesWith({out.string()}).empty());
 }
 
 // ---------------------------------------------------------------------------

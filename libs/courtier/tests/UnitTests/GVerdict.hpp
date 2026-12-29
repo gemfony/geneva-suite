@@ -29,23 +29,20 @@
 
 #pragma once
 
-// Global checks, defines and includes needed for all of Geneva
-#include "common/GGlobalDefines.hpp"
+// Standard headers go here
+#include <print>
+#include <string>
 
-namespace Gem::Courtier {
+namespace Gem::Courtier::Tests {
 
-/******************************************************************************/
 /**
- * Status information returned by the submission entry point (workOn) and its
- * helper functions: whether a complete set of current items was obtained and
- * whether any of them carried processing errors.
+ * @brief Prints the outcome of a check of a program that a test starts
+ * @param ok Whether the check held @param what What was checked
+ * @return The exit code: 0 if it held, else 1
  */
-struct SubmissionStatus {
-    bool is_complete = false; ///< Indicates whether a complete set of current items was obtained
-    bool has_errors =
-        false; ///< Indicates whether there were errors during processing of current items
-};
+inline int verdict(bool ok, const std::string &what) {
+    std::println("{}: {}", ok ? "OK" : "FAIL", what);
+    return ok ? 0 : 1;
+}
 
-/******************************************************************************/
-
-} /* namespace Gem::Courtier */
+} /* namespace Gem::Courtier::Tests */

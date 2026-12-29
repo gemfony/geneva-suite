@@ -138,12 +138,14 @@ private:
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * This monitor records the fitness of the best individuals: in every reported iteration, for each
- * of the first n globally best individuals (setNMonitorIndividuals()), its raw primary fitness and
- * that of the individual of the same rank among the iteration's bests. Its stream (default
- * "best_fitness", setStreamName()) has the columns algorithm, iteration, chain_iteration
- * (GMonitorStream), rank, global_best and iteration_best, one row per rank; there are fewer rows
- * when an algorithm has fewer bests (as a Pareto run may, from iteration to iteration).
+ * This monitor records the fitness of the best individuals: in every reported iteration, and in the last
+ * one of each algorithm, for each of the first n globally best individuals (setNMonitorIndividuals()),
+ * its raw primary fitness and that of the individual of the same rank among the iteration's bests. The last
+ * one is recorded whatever the report_interval (but 0), so that the last rows hold the result. Its
+ * stream (default "best_fitness", setStreamName()) has the columns algorithm, iteration,
+ * chain_iteration (GMonitorStream), rank, global_best and iteration_best, one row per rank; there
+ * are fewer rows when an algorithm has fewer bests (as a Pareto run may, from iteration to
+ * iteration).
  *
  * Like every recording monitor (GRecordingMonitor) it declares its stream at the first INIT -- in a
  * GOptimizer chain one stream for the whole chain -- and the stream ends with the run (courtier's
@@ -199,9 +201,15 @@ protected:
 private:
     /************************************************************************/
     /**
-     * @brief Declares the stream at the first INIT and records the bests at ITERATION
+     * @brief Declares the stream at the first INIT and records the bests at ITERATION, those of a last
+     * iteration that was not reported at END
      */
     void observe_(InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override;
+    /** @brief Appends the rows of the bests, each beginning with the given values */
+    void recordBests_(
+        OA::GOptimizationAlgorithmBase const &algorithm,
+        Gem::Common::Record::GRow const &start_of_row
+    );
 
     /************************************************************************/
 
@@ -404,7 +412,7 @@ private:
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * This monitor records the values of chosen floating-point variables (setProfileSpec()) of the
+ * This monitor records the values of chosen parameters of type double (setProfileSpec()) of the
  * best individual or of all individuals of each reported iteration, with their primary fitness,
  * and draws them: fitness over one variable, over two (optionally above a heat map of the
  * objective function, setLandscapeResolution()) or colour-coded over three. Its stream (default
@@ -465,7 +473,7 @@ public:
     GProgressPlotMonitor &operator=(const GProgressPlotMonitor &cp);
     ~GProgressPlotMonitor() override = default;
 
-    /** @brief Sets the floating-point variables to be profiled (other types in it are ignored) */
+    /** @brief Sets the double parameters to be profiled; a specification of another type is refused */
     void setProfileSpec(std::string const &par_str);
     /** @brief Names the profiled variables in their columns and on the axes, in profile order */
     void setVariableNames(std::vector<std::string> variable_names);
@@ -533,8 +541,11 @@ private:
     std::vector<std::string> variable_names_; ///< The names of the profiled variables
     std::size_t landscape_resolution_ = 0; ///< grid points per axis of the 2-d landscape (0: none)
 
-    /// transient: the plot sink that draws the landscape, if one is asked for; a copy has none
-    std::shared_ptr<Detail::GLandscapePlotSink> landscape_sink_;
+    /**
+     * transient: the plot sink that draws the landscape, if one is asked for; owned by stream_, whose
+     * handle keeps it until the next stream is declared; a copy has none
+     */
+    Detail::GLandscapePlotSink *landscape_sink_ = nullptr;
 };
 
 /******************************************************************************/

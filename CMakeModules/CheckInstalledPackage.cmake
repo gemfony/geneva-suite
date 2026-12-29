@@ -64,10 +64,6 @@
 #  4b. the delay probe (libs/geneva/tests/OutOfTree/DelayProbe), a user's program with the
 #     GDelayIndividual that libgemfony-geneva carries and an evolutionary algorithm built in code, is
 #     configured, built and run for two iterations with the local consumer and, when Geneva has the
-#     MPI consumer, with "mpirun -np 3 ... -c mpi", without LD_LIBRARY_PATH;
-#  4b. the delay probe (libs/geneva/tests/OutOfTree/DelayProbe), a user's program with the
-#     GDelayIndividual that libgemfony-geneva carries and an evolutionary algorithm built in code, is
-#     configured, built and run for two iterations with the local consumer and, when Geneva has the
 #     MPI consumer, in an MPI job of three processes (-c mpi), without LD_LIBRARY_PATH;
 #  5. the config package says whether the installation has the MPI consumer
 #     (GENEVA_MPI) and the CUDA backend (GENEVA_CUDA_BACKEND), as the build was configured,

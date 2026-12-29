@@ -55,7 +55,7 @@ namespace Gem::Courtier::Tests {
  * @brief A networked consumer without a transport. Its protected calls are public, so that a test
  * thread plays the clients (checkout, process, checkin) against processBatch() or dispatch_() on
  * other threads. Everything the consumer does between those calls -- routing a result to its slot by
- * the correlation id, the lease and the give-up window, put-backs, late returns, parked pulls -- runs
+ * the correlation id, the lease, copies, put-backs, late returns, parked pulls -- runs
  * as it does under a real transport.
  */
 template <typename processable_type>
@@ -67,12 +67,15 @@ public:
     using base_type::checkin;
     using base_type::checkout;
     using base_type::checkoutOrPark;
+    using base_type::describeProbableHang_;
     using base_type::dispatch_;
     using base_type::lateReturnBufferSize;
     using base_type::lateReturnDroppedCount;
+    using base_type::noteClientEnded;
     using base_type::requestStop;
     using base_type::requeue;
-    using base_type::setLateReturnBuffer;
+    using base_type::setClientLimit;
+    using typename base_type::CheckoutLease;
 };
 
 /** @brief The consumer of most tests: the demo item that can be made to fail */

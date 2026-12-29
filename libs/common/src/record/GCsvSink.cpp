@@ -73,7 +73,9 @@ std::string headerLine(std::vector<GColumn> const &columns) {
 /******************************************************************************/
 /**
  * @brief Reads one CSV record (RFC 4180): a line, and while a quoted field of it is open, the
- * lines that follow, joined by their line breaks. The one reader of a record of a CSV file.
+ * lines that follow, joined by their line breaks. The one reader of a record of a CSV file. A record
+ * ends with a line feed, as GCsvSink writes it, or with CR LF, as the RFC has it; a CR inside a quoted
+ * field belongs to the text.
  * @param in The file
  * @param record The record, without its last line break
  * @return Whether a complete record was read; false at the end of the file, and for a last record
@@ -89,7 +91,13 @@ bool readCsvRecord(std::istream &in, std::string &record) {
         record += '\n';
         record += more;
     }
-    return not in.eof() && quotes % 2 == 0;
+    if(in.eof() || quotes % 2 != 0) {
+        return false;
+    }
+    if(record.ends_with('\r')) { // no quoted field is open: the CR is part of the line break
+        record.pop_back();
+    }
+    return true;
 }
 
 /******************************************************************************/
@@ -190,6 +198,27 @@ std::string csvField(std::string_view text) {
     }
     out += '"';
     return out;
+}
+
+/******************************************************************************/
+/**
+ * The next row of a CSV text (RFC 4180): a line, or several lines where a quoted field holds a line
+ * break. A row ends with a line feed or with CR LF. The header line is a row like any other.
+ *
+ * A last row without a line break is taken as cut (a crash ended its writing) and not returned; the
+ * RFC allows such a row, so a text of another program that ends without a line break lacks its last
+ * row here unless one is appended.
+ *
+ * @param in The text, at the beginning of a row
+ * @return The row's fields, unquoted; none at the end of the text and for a last row without its line
+ *         break
+ */
+std::optional<std::vector<std::string>> readCsvRow(std::istream &in) {
+    std::string record;
+    if(not readCsvRecord(in, record)) {
+        return std::nullopt;
+    }
+    return fieldsOf(record);
 }
 
 /******************************************************************************/
@@ -304,12 +333,10 @@ GCsvSink::readRows(std::filesystem::path const &file, std::vector<GColumn> const
     if(not hasHeader(in, columns)) {
         return std::nullopt;
     }
-    std::string line;
     std::vector<std::vector<std::string>> rows;
-    while(readCsvRecord(in, line)) {
-        std::vector<std::string> fields = fieldsOf(line);
-        if(fields.size() == columns.size()) {
-            rows.push_back(std::move(fields));
+    while(auto fields = readCsvRow(in)) {
+        if(fields->size() == columns.size()) {
+            rows.push_back(std::move(*fields));
         }
     }
     return rows;

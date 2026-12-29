@@ -57,7 +57,8 @@ missing and how to fix it.
   installs, from the distribution's packages, what INSTALL names for building
   Geneva on Debian/Ubuntu: BOTH GCC and Clang, CMake, Catch2 and Boost (JSON,
   ProgramOptions, Process; Ubuntu 26.10 ships 1.90.0), plus Doxygen and Graphviz
-  for `make doc` and mosquitto for the MQTT tests, OpenMPI in the MPI variant, and
+  for `make doc`, mosquitto for the MQTT tests and a German locale (decimal comma) for the
+  tests of locale-independent number formats, OpenMPI in the MPI variant, and
   the CUDA toolkit and libpng in the CUDA variant. Nothing is built from source:
   an image takes about a minute (1.2 GB), the CUDA one about seven (8.8 GB).
 * **Boost must be 1.90 or newer.** The image build reads `BOOST_VERSION` from the
@@ -109,7 +110,12 @@ cell runs only where its container sees a GPU; otherwise it is refused, and the
 report says why (see "GPU / CUDA passthrough"). `--full` also adds one Sanitize cell
 (Debug with ThreadSanitizer), built with clang only. gcc's ThreadSanitizer reports a race inside
 Boost.Asio's reference counting, whose atomic fence it does not support (gcc warns so itself with
-`-Wtsan`), so its Sanitize cell would fail on a false report of the tool.
+`-Wtsan`), so its Sanitize cell would fail on a false report of the tool. clang's ThreadSanitizer
+does not model that fence either and reports the same race now and then; the Boost of Ubuntu 26.10
+(1.90) does not yet tell it about the fence, as newer Boost releases do. Every command of the
+Sanitize cell, and every test of a ThreadSanitizer build of the tree, therefore reads the
+suppressions of `CMakeModules/TsanSuppressions.txt` (`TSAN_OPTIONS`), which names only that
+function of Boost.Asio and says why.
 
 **Every build is a clean build.** `build.sh --clean` is always invoked
 (in both `--quick` and `--full`), so each matrix cell compiles from a pristine
@@ -161,7 +167,7 @@ built, MPI off, no GPU) is reported as `skip` with the reason.
 | `build/configure` | SHORT (LONG for RelWithDebInfo, Sanitize) | `scripts/build.sh --clean` with a `.gcfg` generated for the cell configures without a CMake error |
 | `build/core`, `build/gemfony-build-all` | as configure | the libraries, then everything (tests, examples, benchmarks where enabled) build without a compiler or linker error in the output |
 | `build/doc` | SHORT | `make doc` (Doxygen) ends with 0 |
-| `test/ctest` | SHORT (LONG for Sanitize) | `ctest -LE XL`: every test passes and at least one ran |
+| `test/ctest` | SHORT (LONG for Sanitize) | `ctest -LE XL`: every test passes and at least one ran; tests that skipped themselves are named |
 | `test/standard` | SHORT | `GenevaStandardTests` passes and runs at least one assertion |
 | `consumer/threaded` | SHORT | the simple optimizer runs to its end with the threaded consumer |
 | `consumer/websocket` | SHORT | the simple optimizer as a websocket server and two clients on localhost (`scripts/startLocalJobs.sh`): the server ends with 0 after an iteration, each client processed at least one item |
@@ -213,7 +219,8 @@ python3 release_test.py report
 Useful flags: `--backend {podman,auto}`, `--workdir PATH`,
 `--config PATH`, `--build-type TYPE[,TYPE...]` (restrict to e.g. only `Release`
 or only `Debug`), `--filter key=value[,...]` (keys: `os`, `compiler`,
-`buildtype`, `label`), `--verbose`.
+`buildtype`, `label`; a value may name alternatives separated by `|`, e.g.
+`--filter "label=base|minimal|full"` for every cell but the CUDA ones), `--verbose`.
 
 Configuration lives in `config.yaml`; every key has a built-in default, so the
 file is optional. On a shared host, `jobs` (cells at once) times

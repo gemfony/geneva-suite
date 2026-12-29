@@ -150,11 +150,11 @@ public:
      * and only that one. A program, for example, also writes a library's stream "transfers" as
      * JSON Lines:
      * @code
-     * recorder().addSink("transfers", std::make_shared<GJsonLinesSink>());
+     * recorder().addSink("transfers", std::make_unique<GJsonLinesSink>());
      * @endcode
      * A stream of that name that is open already is refused: its earlier rows would be missing.
      */
-    void addSink(std::string const &name, std::shared_ptr<GSink> sink);
+    void addSink(std::string const &name, std::unique_ptr<GSink> sink);
 
 private:
     friend class Detail::GStreamCore;
@@ -166,7 +166,7 @@ private:
         std::filesystem::path(".") / "records"; ///< See setDirectory()
     std::map<std::string, std::shared_ptr<Detail::GStreamCore>, std::less<>>
         streams_; ///< The open streams, by name
-    std::map<std::string, std::vector<std::shared_ptr<GSink>>, std::less<>>
+    std::map<std::string, std::vector<std::unique_ptr<GSink>>, std::less<>>
         added_sinks_; ///< Sinks for the next declaration of a name (addSink())
 };
 

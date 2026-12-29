@@ -32,17 +32,19 @@
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GConfigEmission.hpp"
 #include "common/GEnumerate.hpp"
+#include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GFactoryT.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GProviderT.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/GTypeToStringT.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
-#include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
+#include "geneva/genome/GIndividualFile.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GOAFactoryT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
@@ -53,9 +55,13 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <memory>
+#include <optional>
+#include <ostream>
 #include <ranges>
 #include <string>
+#include <system_error>
 #include <typeindex>
 #include <typeinfo>
 #include <utility>
@@ -74,15 +80,18 @@ GOptimizer::GOptimizer() = default;
  * The driver of a program on the launcher, built from Geneva's description after the parse.
  */
 GOptimizer::GOptimizer(const GOptimizationDescription &description)
-  : copy_best_individuals_only_(description.copyBestIndividualsOnly())
-  , cp_file_(description.checkpointFile())
+  : cp_file_(description.checkpointFile())
+  , start_individual_file_(description.startIndividualFile())
+  , best_individual_file_(description.bestIndividualFile())
   , cl_algorithms_(description.algorithms())
   , cl_algorithms_source_(description.algorithmsSource()) {
     if(const auto individual = description.loadedIndividual()) {
         this->claimContentCreator_(individual, IndividualSource::LOADED);
     }
     if(description.recordBestFitness()) {
-        this->registerMonitor(std::make_shared<GFitnessMonitor>());
+        auto const monitor = std::make_shared<GFitnessMonitor>();
+        monitor->setStreamName(std::string(RUN_BEST_FITNESS_STREAM));
+        this->registerMonitor(monitor);
     }
 }
 
@@ -105,8 +114,8 @@ void GOptimizer::registerDefaultAlgorithm(std::string const &mn) {
 /**
  * @brief Allows to register a default algorithm to be used when no other algorithms have been specified.
  *
- * When others have been specified, this algorithm will not be used. An algorithm object that
- * carries individuals is refused (refuseIndividualsIn_()).
+ * When others have been specified, this algorithm will not be used. The object itself runs, as with
+ * addAlgorithm(). An algorithm object that carries individuals is refused (refuseIndividualsIn_()).
  *
  * @param default_algorithm A smart pointer to the optimization algorithm to use as the default
  */
@@ -177,31 +186,9 @@ bool GOptimizer::hasMonitors() const {
 
 /******************************************************************************/
 /**
- * @brief Specifies whether only the best individuals of an algorithm go on to the next algorithm of
- * the chain, or its whole last population. The results do not depend on it:
- * getBestGlobalIndividual(s)() return the bests of the whole run either way.
- *
- * @param copy_best_individuals_only If true, only the best individuals are carried over between algorithms
- */
-void GOptimizer::setCopyBestIndividualsOnly(bool copy_best_individuals_only) {
-    copy_best_individuals_only_ = copy_best_individuals_only;
-}
-
-/******************************************************************************/
-/**
- * @brief Checks whether only the best individuals are copied.
- *
- * @return true if only the best individuals are carried over between algorithms, false otherwise
- */
-bool GOptimizer::copyBestIndividualsOnly() const {
-    return copy_best_individuals_only_;
-}
-
-/******************************************************************************/
-/**
  * @brief Adds a seed of the run; a null pointer is refused (see the declaration).
  */
-void GOptimizer::push_back(std::shared_ptr<Genome::GGenome> seed) {
+void GOptimizer::push_back(std::unique_ptr<Genome::GGenome> seed) {
     Gem::Common::checkThat(
         seed != nullptr,
         "GOptimizer::push_back() was given an empty pointer instead of an individual"
@@ -235,6 +222,7 @@ bool GOptimizer::empty() const noexcept {
  */
 void GOptimizer::clear() noexcept {
     seeds_.clear();
+    n_left_by_run_ = 0;
 }
 
 /******************************************************************************/
@@ -407,9 +395,87 @@ GOptimizer &GOptimizer::optimize_() {
         std::exit(0);
     }
     this->ensureAlgorithmPresent();
+    this->prepareBestIndividualFile_();
     std::uint32_t const first_algorithm_offset = this->prepareInitialPopulation();
+    this->refuseNamedPostProcessors_();
     this->runAlgorithmChain(first_algorithm_offset);
+
+    // The final report names every algorithm of the chain that ended early
+    if(not early_ends_.empty()) {
+        Gem::Common::GErrorStreamer report;
+        report << "The run is complete, but " << early_ends_.size()
+               << " algorithm(s) of its chain ended early or without a result:" << '\n';
+        for(const auto &end : early_ends_) {
+            report << "- " << end.algorithm << " (position " << end.position << " of the chain), "
+                   << "in iteration " << end.iteration << ": " << end.reason << '\n';
+        }
+        GEM_LOGGER << std::string(report) << GEM_WARNING;
+    }
+
+    // --best_individual: the best of a run with a result, for the program that started this one.
+    // After the report, which says why a run has none. Individuals held without a result do not
+    // count: after a run that evaluated nothing they are those it was given
+    bool has_best = false;
+    this->lastAlgorithm_().visitBestGlobalIndividuals([&has_best](Genome::GGenome const &) {
+        has_best = true;
+        return false; // the best only
+    });
+    if(best_individual_file_ and has_best and not seeds_.empty()) {
+        Genome::writeIndividualFile(*best_individual_file_, *this->getBestGlobalIndividual_());
+    }
     return *this;
+}
+
+/******************************************************************************/
+/**
+ * @brief Prepares the file of --best_individual before the run: a place that cannot be written is
+ * refused now, not after the run, and a file an earlier run left is removed, since it would pass for
+ * the best of a run without one. A file that is the start individual as well stays, whatever the
+ * spelling of its two names: it may be the only copy, and a run with a result replaces it as a whole.
+ */
+void GOptimizer::prepareBestIndividualFile_() const {
+    if(not best_individual_file_) {
+        return;
+    }
+    auto const &file = *best_individual_file_;
+    // The trial has a name of its own beside the file, so that neither the file nor another is touched
+    std::filesystem::path trial = file;
+    trial += std::format(".{:016x}.trial", Gem::Common::randomBits64());
+    Gem::Common::replaceFileAtomically(
+        trial,
+        [](std::ostream &) { /* an empty file */ },
+        "--best_individual " + file.string()
+    );
+    std::filesystem::remove(trial);
+    Gem::Common::checkThat(
+        file.has_filename() and not std::filesystem::is_directory(file),
+        "--best_individual ",
+        file.string(),
+        " names a directory, not a file"
+    );
+    std::error_code none; // one of the two does not exist: they are not the same file
+    if(not start_individual_file_ or
+       not std::filesystem::equivalent(file, *start_individual_file_, none)) {
+        std::filesystem::remove(file);
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Refuses a post-processor that is allowed by name for an algorithm of the chain which cannot
+ * work with changed individuals. Each algorithm refuses it itself when it starts; here the whole chain is
+ * looked at before the first one runs. The individuals of the run are the seeds, or the population a
+ * checkpoint gave the first algorithm.
+ */
+void GOptimizer::refuseNamedPostProcessors_() const {
+    for(auto const &alg : algorithms_cnt_) {
+        for(auto const &seed : seeds_) {
+            alg->refuseNamedPostProcessor_(*seed);
+        }
+        for(auto const &ind : *algorithms_cnt_.front()) {
+            alg->refuseNamedPostProcessor_(*ind);
+        }
+    }
 }
 
 /******************************************************************************/
@@ -465,16 +531,24 @@ void GOptimizer::ensureAlgorithmPresent() {
                        << GEM_LOGGING;
         }
 
-        algorithms_cnt_.push_back(default_algorithm_->clone<OA::GOptimizationAlgorithmBase>());
+        algorithms_cnt_.push_back(default_algorithm_); // the object itself, as addAlgorithm() does
     }
 }
 
 /******************************************************************************/
 /**
- * @brief Loads a checkpoint into the first algorithm, or fills the population from the content creator.
+ * @brief Loads a checkpoint into the first algorithm, or the start individual, or fills the
+ * population from the content creator.
  *
  * A checkpoint brings the whole population: the individuals registered with this object are then
- * dropped, as they belong to the start of a new run.
+ * dropped, as they belong to the start of a new run. They, or one individual of the content creator, say
+ * which problem the program optimizes: a checkpoint of another one is refused
+ * (refuseCheckpointOfAnotherProblem_()). The individual of --start_individual comes
+ * first among the start individuals, and the first algorithm fills its population from them: a run
+ * that starts from a given individual searches around it, so the content creator is not asked for
+ * the population (it makes one individual, to check that the start individual is of its class and
+ * layout, as the seeds given in code are, where there are some). The start individual is due: the
+ * run evaluates it itself.
  *
  * Returns the iteration offset for the FIRST algorithm only (0, or the one a checkpoint resume
  * gives); every subsequent algorithm in the chain starts at iteration 0 so it gets its
@@ -485,11 +559,17 @@ void GOptimizer::ensureAlgorithmPresent() {
  *         checkpoint's last iteration when resuming from a checkpoint)
  */
 std::uint32_t GOptimizer::prepareInitialPopulation() {
+    Gem::Common::checkThat(
+        not(cp_file_ and start_individual_file_),
+        "A run starts either from a checkpoint or from an individual (--start_individual), not "
+        "from both"
+    );
     this->validateCheckpointFitsFirstAlgorithm();
 
     // Load the checkpoint file or create individuals from the content creator
     if(cp_file_) {
         algorithms_cnt_[0]->loadCheckpoint(cp_file_.value());
+        this->refuseCheckpointOfAnotherProblem_();
         // The checkpoint holds the whole population of the run: the individuals registered with this
         // object (push_back) start a new run only, as the content creator does. Kept, they would be
         // added to the restored population (runAlgorithmChain()), beyond its size.
@@ -498,10 +578,69 @@ std::uint32_t GOptimizer::prepareInitialPopulation() {
         return algorithms_cnt_[0]->iteration() + 1;
     }
 
-    this->fillPopulationFromContentCreator();
+    if(start_individual_file_) {
+        auto start = Genome::readIndividualFile(*start_individual_file_);
+        // It joins the seeds given in code, or the individuals the content creator makes
+        if(auto const reference = this->referenceIndividual_()) {
+            Genome::checkIndividualFits(
+                *start,
+                *reference,
+                "The start individual of " + start_individual_file_->string()
+            );
+        }
+        // Evaluated in this run, so that every fitness the run compares is its own
+        start->mark_as_due_for_processing();
+        seeds_.insert(seeds_.begin(), std::move(start));
+    }
+    this->warnOfUnusedSeeds_();
+    if(not start_individual_file_) {
+        this->fillPopulationFromContentCreator();
+    }
     this->checkIndividualRegistered();
     this->checkIndividualHasParameters();
     return 0;
+}
+
+/******************************************************************************/
+/**
+ * @brief An individual of the problem this program optimizes: a copy of the first seed, or without one
+ * an individual the content creator makes for it.
+ *
+ * @return The individual, empty if the program has neither
+ */
+std::unique_ptr<Genome::GGenome> GOptimizer::referenceIndividual_() const {
+    if(not seeds_.empty()) {
+        return seeds_.front()->clone();
+    }
+    return content_creator_ptr_ ? content_creator_ptr_->get() : nullptr;
+}
+
+/******************************************************************************/
+/**
+ * @brief Throws if the checkpoint the first algorithm has loaded holds individuals of another class or
+ * layout than the program's own: the run would go on with the problem of the checkpoint, whatever the
+ * program and its configuration say now. A program without individuals of its own has nothing to
+ * compare with.
+ */
+void GOptimizer::refuseCheckpointOfAnotherProblem_() {
+    auto const reference = this->referenceIndividual_();
+    if(not reference) {
+        return;
+    }
+    // A refused checkpoint leaves nothing of its run in the algorithm
+    Gem::Common::GScopeExitT drop_run([this] { algorithms_cnt_[0]->resetToOptimizationStart(); });
+    for(auto const &ind : *algorithms_cnt_[0]) {
+        Genome::checkIndividualFits(
+            *ind,
+            *reference,
+            "The checkpoint " + cp_file_.value().string() +
+                " belongs to another problem than this program optimizes, so it cannot be resumed "
+                "(a "
+                "new run, e.g. with changed bounds, may start from an individual of the changed "
+                "problem: --start_individual). An individual of the checkpoint"
+        );
+    }
+    drop_run.release();
 }
 
 /******************************************************************************/
@@ -568,6 +707,27 @@ void GOptimizer::validateCheckpointFitsFirstAlgorithm() const {
 
 /******************************************************************************/
 /**
+ * @brief Warns if individuals were given for this run, with push_back() or --start_individual, and the first
+ * algorithm uses fewer than there are. That some are left out is normal for those of a content creator,
+ * which come later, for those an algorithm of a chain hands on, and for the bests of the run before.
+ */
+void GOptimizer::warnOfUnusedSeeds_() const {
+    auto const used = algorithms_cnt_.at(0)->startIndividualsUsed();
+    if(seeds_.size() <= used.n or seeds_.size() <= n_left_by_run_) {
+        return;
+    }
+    GEM_LOGGER
+        << "The run has " << seeds_.size() << " start individuals, but the algorithm "
+        << algorithms_cnt_.at(0)->algorithmMnemonic() << " uses " << used.n << " of them"
+        << (used.setting.empty() ? "" : " (setting " + used.setting + ")")
+        << ". It takes the best of those that are evaluated already first, then the others in "
+           "their order."
+        << '\n'
+        << GEM_WARNING;
+}
+
+/******************************************************************************/
+/**
  * @brief Completes the start population: the individuals given with push_back() are seeds and
  * stay first and unchanged; a content creator fills the rest up to the first algorithm's
  * population size. Without a content creator the algorithm fills up from the seeds; without
@@ -595,9 +755,9 @@ void GOptimizer::fillPopulationFromContentCreator() {
     // creator runs empty, but throw if there is not a single individual
     for(std::size_t ind = seeds_.size(); ind < algorithms_cnt_.at(0)->configuredPopulationSize();
         ind++) {
-        std::shared_ptr<Genome::GGenome> const p_ind = content_creator_ptr_->get();
+        std::unique_ptr<Genome::GGenome> p_ind = content_creator_ptr_->get();
         if(p_ind) {
-            seeds_.push_back(p_ind);
+            seeds_.push_back(std::move(p_ind));
         }
         else {                   // No valid item received, the factory has run empty
             if(seeds_.empty()) { // Still empty?
@@ -617,10 +777,15 @@ void GOptimizer::fillPopulationFromContentCreator() {
 /**
  * @brief Runs the registered algorithms in sequence, threading the individuals from one algorithm to the next.
  *
- * Only the first algorithm honours the offset (checkpoint resume / user offset); subsequent algorithms
+ * Only the first algorithm honours the offset of a resumed checkpoint; subsequent algorithms
  * start at 0 (full iteration budget). Each algorithm is told how many iterations of the chain ran
  * before it (GOptimizationAlgorithmBase::setChainOffset()), so that it can count its iterations
  * through the chain.
+ *
+ * What goes on from one algorithm to the next is the content of its archive of the best
+ * individuals, never its population. An algorithm that broke off, by an early end or a halt within
+ * an iteration, before it evaluated anything itself has nothing to hand on: the next one gets the
+ * individuals this one was given, and a warning says so (not after a stop request).
  *
  * An algorithm that a stop request ended before it evaluated anything ends the chain without a
  * result: no individual is copied back, and the run ends regularly with an empty GOptimizer.
@@ -629,23 +794,30 @@ void GOptimizer::fillPopulationFromContentCreator() {
  */
 void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
     total_iterations_ = 0;
+    early_ends_.clear();
     for(auto const &[alg_index, alg_ptr] : Gem::Common::enumerate(algorithms_cnt_)) {
         // Every algorithm submits through the one process consumer (registered in GConsumerRegistry
         // by the launcher). A standalone algorithm with none set builds the default consumer on
         // first use.
+
+        // On every way out, an exception included, the algorithm gives its individuals back and keeps
+        // the monitors the program registered with it, not those added here
+        auto own_monitors = alg_ptr->pluggable_monitors_cnt_;
+        Gem::Common::GScopeExitT const leave_algorithm([&alg_ptr, &own_monitors] {
+            alg_ptr->clear();
+            alg_ptr->pluggable_monitors_cnt_ = std::move(own_monitors);
+        });
 
         // Add the pluggable optimization monitors to the algorithm
         for(auto const &pm_ptr : pluggable_monitors_cnt_) {
             alg_ptr->registerMonitor(pm_ptr);
         }
 
-        // Add the individuals to the algorithm
+        // Add copies of the individuals to the algorithm; ours stay for the case that it
+        // evaluates nothing
         for(const auto &ind_ptr : seeds_) {
             alg_ptr->push_back(ind_ptr->clone());
         }
-
-        // Remove our local copies
-        seeds_.clear();
 
         // The iterations of the chain before this algorithm. The first algorithm of a run resumed
         // from a checkpoint keeps the offset its checkpoint holds: that says where in the earlier
@@ -671,34 +843,109 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
         // so far. It is not the next algorithm's start iteration, which is 0.
         total_iterations_ += alg_ptr->iteration();
 
+        bool const stopped_unevaluated =
+            Gem::Common::stopRequested() and
+            std::ranges::none_of(alg_ptr->population(), [](auto const &ind_ptr) {
+                return ind_ptr->is_processed();
+            });
+
+        this->takeOver_(*alg_ptr, static_cast<std::size_t>(alg_index), stopped_unevaluated);
+
         // A stop request that ended the algorithm before it evaluated anything leaves no result: the
         // chain ends here, a regular end without one (GOptimizer then holds no individual)
-        if(Gem::Common::stopRequested() and
-           std::ranges::none_of(alg_ptr->population(), [](auto const &ind_ptr) {
-               return ind_ptr->is_processed();
-           })) {
+        if(stopped_unevaluated) {
             GEM_LOGGER << "The run was stopped before anything was evaluated, so it has no result"
                        << '\n'
                        << GEM_LOGGING;
-            alg_ptr->clear();
-            alg_ptr->resetMonitors();
+            seeds_.clear();
             break;
         }
+    }
+    n_left_by_run_ = seeds_.size();
+}
 
-        // Unload the individuals from the last algorithm and store them again in this object
-        if(copy_best_individuals_only_) {
-            for(auto &best_ind_ptr : alg_ptr->getBestGlobalIndividuals<Genome::GGenome>()) {
-                seeds_.push_back(std::move(best_ind_ptr));
-            }
-        }
-        else { // copy all individuals
-            for(const auto &ind_ptr : alg_ptr->population()) {
-                seeds_.push_back(ind_ptr->clone());
-            }
-        }
+/******************************************************************************/
+namespace {
+/**
+ * @brief Why an algorithm of the chain evaluated nothing, in words that follow the cause
+ * @param early_end Why it ended early, if it did
+ * @param halted What is known about a halt that broke it off, if one did
+ * @return The text, whole lines
+ */
+std::string nothingEvaluatedText(
+    std::optional<std::string> const &early_end,
+    std::optional<std::string> const &halted
+) {
+    std::string const nothing = "NOTHING AT ALL WAS EVALUATED in this run of the algorithm";
+    if(not early_end and halted) {
+        return *halted + nothing + ": the halt came before any evaluation had succeeded.\n";
+    }
+    return early_end.value_or("It ended without an evaluated individual.\n") + nothing +
+           ", which almost certainly means an error in the evaluation or in the set-up of the "
+           "run.\n";
+}
+} /* namespace */
 
-        alg_ptr->clear();         // Get rid of local individuals in the algorithm
-        alg_ptr->resetMonitors(); // Get rid of the algorithm's pluggable optimization monitors
+/******************************************************************************/
+/**
+ * @brief Takes over from an algorithm of the chain that has ended: seeds_ become what it hands on,
+ * the content of its archive. An algorithm that broke off within an iteration and evaluated nothing
+ * hands nothing on: seeds_ stay what it was given, with a warning. An early end is kept for
+ * earlyEnds() and the final report.
+ *
+ * @param alg The algorithm, before its individuals are cleared
+ * @param position Its position in the chain
+ * @param stopped_unevaluated Whether a stop request ended it before it evaluated anything, which is
+ * no error and ends the chain
+ */
+void GOptimizer::takeOver_(
+    OA::GOptimizationAlgorithmBase const &alg,
+    std::size_t position,
+    bool stopped_unevaluated
+) {
+    bool const given = not seeds_.empty(); // not: it was resumed from a checkpoint
+    // What the algorithm hands on: the content of its archive
+    std::vector<std::unique_ptr<Genome::GGenome>> bests;
+    alg.visitBestGlobalIndividuals([&bests](const Genome::GGenome &best) {
+        bests.push_back(best.clone());
+        prepareForHandOver(*bests.back());
+    });
+
+    // A run that broke off within an iteration, by an early end or a halt, and evaluated nothing
+    // hands nothing on, also when its archive holds individuals that arrived evaluated: the chain
+    // goes on with what it was given (one resumed from a checkpoint was given nothing here; its
+    // archive came with the checkpoint). A run that evaluated nothing because nothing was left to
+    // do did not break off.
+    std::optional<std::string> ended = alg.earlyEnd();
+    bool const halted = not ended and alg.haltedWithinIteration();
+    bool const has_result = not bests.empty() and (alg.evaluatedAnything() or not(ended or halted));
+    if(has_result or seeds_.empty()) {
+        seeds_ = std::move(bests);
+    }
+    // A stop request is the user's wish: it needs no warning
+    if(not has_result and not(stopped_unevaluated or (halted and Gem::Common::stopRequested()))) {
+        ended = nothingEvaluatedText(ended, alg.haltedWithinIteration());
+        *ended += std::format(
+            "The {} the {} individual(s) {}.\n",
+            position + 1 < algorithms_cnt_.size() ? "chain goes on with" : "run ends with",
+            seeds_.size(),
+            given ? "this algorithm started from" : "recorded as the best in its checkpoint"
+        );
+        GEM_LOGGER << "The algorithm " << alg.algorithmMnemonic() << " (position " << position
+                   << " of the chain) has no result:" << '\n'
+                   << *ended << GEM_WARNING;
+    }
+
+    // An early end is part of the result: kept, and named in the final report
+    if(ended) {
+        early_ends_.push_back(
+            GEarlyEnd{
+                .algorithm = alg.algorithmMnemonic(),
+                .position = position,
+                .iteration = alg.iteration(),
+                .reason = std::move(*ended)
+            }
+        );
     }
 }
 
@@ -724,29 +971,16 @@ GOptimizer::provider_(std::string const &mnemonic) {
 
 /******************************************************************************/
 /**
- * @brief The bests of the whole run, best first, as the algorithms of the chain recorded them in
- * their global archives.
+ * @brief The bests of the whole run, best first: the global archive of the chain's last algorithm.
  *
- * With copy_best_individuals_only the bests of each algorithm went on into the next one and, before
- * its first iteration, into its archive (GOptimizationAlgorithmBase::addCleanStoredBests()): the last
- * algorithm's archive holds the bests of the whole chain. Otherwise each archive holds what its own
- * algorithm found, and they are merged. Either way as many are returned as the last archive holds;
- * getBestGlobalIndividuals() refuses an empty archive, so the result is never empty and the merge
- * is bounded (a bound of 0 would mean unlimited).
+ * The bests of each algorithm went on into the next one and, before its first iteration, into its
+ * archive (GOptimizationAlgorithmBase::addCleanStoredBests()), so the last archive holds the bests
+ * of the whole chain. getBestGlobalIndividuals() refuses an empty archive.
  *
  * @return Copies of the best individuals of the run, best first
  */
 std::vector<std::unique_ptr<Genome::GGenome>> GOptimizer::bestsOfRun_() const {
     auto last_bests = this->lastAlgorithm_().getBestGlobalIndividuals<Genome::GGenome>();
-    if(not copy_best_individuals_only_) {
-        Genome::GGenomeFixedSizePriorityQueue bests(last_bests.size());
-        bests.add(std::move(last_bests), false);
-        for(auto const &alg_ptr : algorithms_cnt_ | std::views::take(algorithms_cnt_.size() - 1)) {
-            bests.add(alg_ptr->getBestGlobalIndividuals<Genome::GGenome>(), false);
-        }
-        last_bests = bests.cloneToVector();
-    }
-
     for(auto const &[pos, ind_ptr] : Gem::Common::enumerate(last_bests)) {
         Gem::Common::checkThat(
             ind_ptr->is_processed(),
@@ -766,7 +1000,7 @@ std::vector<std::unique_ptr<Genome::GGenome>> GOptimizer::bestsOfRun_() const {
  */
 OA::GOptimizationAlgorithmBase const &GOptimizer::lastAlgorithm_() const {
     Gem::Common::checkThat(
-        total_iterations_ > 0,
+        chain_resolved_ and not algorithms_cnt_.empty(),
         "No optimization has run yet: optimize() comes first"
     );
     return *algorithms_cnt_.back();

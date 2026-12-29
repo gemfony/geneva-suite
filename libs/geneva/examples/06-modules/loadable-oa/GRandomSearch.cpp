@@ -48,16 +48,6 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * @brief Random search cannot tolerate a missing/failed evaluation: submit under full-success-or-fatal.
- *
- * @return The full-success-or-fatal submission policy
- */
-Gem::Courtier::GSubmissionPolicy GRandomSearch::getSubmissionPolicy_() const {
-    return Gem::Courtier::GSubmissionPolicy::full_success_or_fatal();
-}
-
-/******************************************************************************/
-/**
  * @brief The per-iteration business logic: re-randomize the whole population, evaluate it, report the best.
  *
  * @return A tuple holding the raw and transformed fitness of the best individual found this iteration
@@ -78,21 +68,11 @@ Fitness GRandomSearch::cycleLogic_() {
 /******************************************************************************/
 /**
  * @brief Triggers fitness calculation of the whole population through the process consumer. The
- * consumer reconciles the batch by the submission policy (getSubmissionPolicy_()): under
- * full-success-or-fatal every individual comes back evaluated, or the run ends.
+ * consumer evaluates the batch by the submission policy of the settings (submission); the base class
+ * puts a copy of an evaluated individual in the slot of one whose evaluation failed.
  */
 void GRandomSearch::evaluatePopulation_() {
     this->workOnPopulation(0, this->size());
-}
-
-/******************************************************************************/
-/**
- * @brief Retrieves the number of processable items for the current iteration (the whole population).
- *
- * @return The population size (every individual is (re-)evaluated each iteration)
- */
-std::size_t GRandomSearch::getNProcessableItems_() const {
-    return this->size();
 }
 
 /******************************************************************************/

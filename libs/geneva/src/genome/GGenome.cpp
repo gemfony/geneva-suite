@@ -49,6 +49,7 @@
 #include "common/GLogger.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
+#include "hap/GRandomDistributionsT.hpp"
 #include "hap/GRandomLeasePool.hpp"
 
 #include "common/GEnumerate.hpp"
@@ -57,6 +58,8 @@
 #include <chrono>
 #include <cmath>
 #include <limits>
+#include <mutex>
+#include <set>
 #include <sstream>
 
 namespace Gem::Geneva::Genome {
@@ -64,11 +67,104 @@ namespace Gem::Geneva::Genome {
 using Gem::Common::checkThat;
 
 /******************************************************************************/
+namespace {
+/**
+ * The largest relative change of a start value on its way into the genome that is not warned about: a
+ * tenth of a percent. A float in a range as ordinary as [0, 1) changes by some millionths, which is no
+ * reason for a warning.
+ */
+constexpr double START_VALUE_TOLERANCE = 1e-3;
+
+/**
+ * @brief Refuses a raw result that no other result could ever replace, as an evaluation error like an
+ * exception of evaluate(): NaN, which cannot be ordered, and the best value possible, the infinity or the
+ * largest double of the better side. The worst side is what an evaluation without a value returns.
+ * @param raw The raw result @param pos The criterion it belongs to @param policy The problem's policy
+ */
+void requireReplaceableResult(double raw, std::size_t pos, GProblemPolicy const &policy) {
+    const bool maximize = MaxMode::MAXIMIZE == policy.settings().max_mode;
+    const double best = policy.bestCase();
+    if(maximize ? raw < best : raw > best) { // false for NaN
+        return;
+    }
+    checkThat(not std::isnan(raw), "Result ", pos, " of the evaluation is not a number (NaN).");
+    throw Gem::Common::GException(
+        Gem::Common::GErrorStreamer()
+        << "Result " << pos << " of the evaluation is " << raw << ", the best value possible when "
+        << (maximize ? "maximizing" : "minimizing")
+        << ": no other candidate could ever replace this one. It mostly comes from a mistake, such "
+           "as "
+        << "the logarithm of 0 or an error code with the wrong sign." << '\n'
+        << "Where the objective has no value, evaluate() returns worstCase() for each result."
+        << '\n'
+    );
+}
+
+/**
+ * @brief Whether a layout is met for the first time by the warning about start values, so that the many
+ * individuals of a problem cause one warning
+ * @param id The content id of the layout @return true the first time
+ */
+bool firstWarningOf(const LayoutId &id) {
+    struct WarnedLayouts {
+        std::mutex mutex;       ///< Guards ids
+        std::set<LayoutId> ids; ///< The layouts warned about
+    };
+    // Kept for the life of the process: an individual may be built by the destructor of another static
+    // NOLINTNEXTLINE(cppcoreguidelines-owning-memory,readability-identifier-naming): never destroyed
+    static auto *const warned = new WarnedLayouts();
+    const std::scoped_lock lock(warned->mutex);
+    return warned->ids.insert(id).second;
+}
+} // namespace
+
+/******************************************************************************/
+/**
+ * @brief Warns, once per layout, about a start value that reads back changed. The genome holds a value as
+ * a position in its range, so its steps have the size of the range's rounding: a small value in a wide
+ * range is held coarsely, and in float a value below about 3e-8 of the range not at all.
+ * @tparam T The floating-point type of the channel
+ * @param external The start values as they were given @param internal As the genome holds them
+ */
+template <typename T>
+void GGenome::warnAboutLostStartValues_(
+    std::vector<T> const &external,
+    std::vector<T> const &internal
+) const {
+    const ChannelLayout<T> &ch = channelLayout<T>();
+    for(std::size_t k = 0; k < external.size(); ++k) {
+        const T read = externalValue<T>(ch, internal[k], k);
+        const double change =
+            std::abs(static_cast<double>(read) - static_cast<double>(external[k]));
+        if(not(change > START_VALUE_TOLERANCE * std::abs(static_cast<double>(external[k]))) ||
+           external[k] == T(0) || (ch.fold[k] != 0 && not(ch.lower[k] < ch.upper[k]))) {
+            continue;
+        }
+        if(firstWarningOf(layout_->layoutId())) {
+            GEM_LOGGER
+                << "The start value " << external[k] << " of " << CHANNEL_NAME<T> << " parameter "
+                << k << " reads back as " << read
+                << ": the genome holds a value as a position in its range, here of the width "
+                << ngScale<T>(ch, k) << ", and that is too coarse for it." << '\n'
+                << "The search moves on the same coarse grid. For a range over many decades make "
+                << "the logarithm of the quantity the parameter"
+                << (std::is_same_v<T, float> ? ", or use double." : ".") << '\n'
+                << "(Said once for this genome; other parameters of it may be concerned too.)"
+                << '\n'
+                << GEM_WARNING;
+        }
+        return;
+    }
+}
+
+/******************************************************************************/
 /**
  * @brief Installs the value arrays and shared structural layout produced by a GGenomeBuilder.
  * @param g The GGenomeData bundle (double/float/int/bool value arrays plus the shared layout) to install
  */
 void GGenome::setGenome(GGenomeData const &g) {
+    this->beforeContentChange_("setGenome()");
+
     // Install the new layout (re-keys the parameter-count cache).
     this->setLayout(g.layout_ ? g.layout_ : std::make_shared<const GGenomeLayout>());
 
@@ -96,6 +192,7 @@ void GGenome::setGenome(GGenomeData const &g) {
     // store (range-validated). The int / bool channels are not normalized and are stored as-is; a
     // bounded int32 start value is refused outside [lower, upper], as a double one is.
     const auto to_internal = [this]<typename T>(std::vector<T> const &external) {
+        requireFinite_<T>(external, channelLayout<T>(), ActivityMode::ALL);
         std::vector<T> internal(external.size());
         for(std::size_t k = 0; k < external.size(); ++k) {
             internal[k] = externalToInternalChecked<T>(
@@ -109,6 +206,8 @@ void GGenome::setGenome(GGenomeData const &g) {
     };
     dv_ = to_internal(g.doubles_);
     fv_ = to_internal(g.floats_);
+    warnAboutLostStartValues_(g.doubles_, dv_);
+    warnAboutLostStartValues_(g.floats_, fv_);
     for(std::size_t k = 0; k < g.int32s_.size(); ++k) {
         const auto &ch = layout_->i;
         Gem::Common::checkThat(
@@ -240,7 +339,7 @@ bool GGenome::randomInitInt(ActivityMode am, Gem::Hap::GRandomBase &gr) {
  * @return true if at least one entry was modified, false otherwise
  */
 bool GGenome::randomInitBool(ActivityMode am, Gem::Hap::GRandomBase &gr) {
-    std::bernoulli_distribution dist(0.5);
+    Gem::Hap::GBernoulliDistributionT dist(0.5);
     const std::size_t n_initialized =
         forSelected(bv_.size(), layout_->b.active, am, [&](std::size_t k, std::size_t) {
             bv_[k] = dist(gr) ? static_cast<std::uint8_t>(1) : static_cast<std::uint8_t>(0);
@@ -277,8 +376,8 @@ std::size_t GGenome::getCrossOverPos(const std::size_t lower, const std::size_t 
  * @param cp_base A constant reference to the other parent (a GGenome)
  * @return A newly created GGenome holding the crossed-over genome, upcast to GGenome
  */
-std::shared_ptr<GGenome> GGenome::crossOverWith(GGenome const &cp_base) const {
-    std::shared_ptr<GGenome> this_cp = this->clone<GGenome>();
+std::unique_ptr<GGenome> GGenome::crossOverWith(GGenome const &cp_base) const {
+    std::unique_ptr<GGenome> this_cp = this->clone<GGenome>();
     this_cp->crossOverInPlace(cp_base);
     return this_cp;
 }
@@ -294,6 +393,8 @@ std::shared_ptr<GGenome> GGenome::crossOverWith(GGenome const &cp_base) const {
  * @param other The other parent, whose tails this genome takes
  */
 void GGenome::crossOverInPlace(GGenome const &other) {
+    this->beforeContentChange_("crossOverInPlace()");
+
     const bool same_layout = (layout_ == other.layout_);
     // The internal value of an external one (a floating-point value), or the value itself
     const auto internal_of = [&]<typename T>(T x, std::size_t k) -> T {
@@ -335,28 +436,47 @@ void GGenome::crossOverInPlace(GGenome const &other) {
 
 /******************************************************************************/
 /**
- * @brief Retrieves parameters relevant for the evaluation from another GGenome.
- * @param cp The foreign genome (a GGenome) whose evaluation-relevant parameters are absorbed
- *   into this one; it is moved-from and cleared
+ * @brief Takes over the parameter values, the layout and the raw fitness of another GGenome, all or
+ * nothing: if a step throws (a constraint that throws on the new values, say), neither this genome
+ * nor @p cp has changed. The steps that may throw come first, with the new values in place; what
+ * follows only assigns.
+ * @param cp The foreign genome (a GGenome), processed and without errors, whose evaluation-relevant
+ *   parameters are absorbed into this one; on success its values are moved out and cleared
  */
 void GGenome::cannibalize(GGenome &cp) {
     Gem::Common::checkThat(
         not(cp.is_due_for_processing() || cp.has_errors()),
         "cp isn't processed or has errors"
     );
+    this->beforeContentChange_("cannibalize()");
+    cp.beforeContentChange_("cannibalize()"); // its values are moved out
+    std::vector<double> const fitness = cp.rawFitnesses();
 
-    dv_ = std::move(cp.dv_);
-    fv_ = std::move(cp.fv_);
-    iv_ = std::move(cp.iv_);
-    bv_ = std::move(cp.bv_);
-    this->setLayout(cp.layout_);
+    // The new values in place: swaps, which throw nothing and are undone the same way
+    auto const exchange = [this, &cp] noexcept {
+        std::swap(dv_, cp.dv_);
+        std::swap(fv_, cp.fv_);
+        std::swap(iv_, cp.iv_);
+        std::swap(bv_, cp.bv_);
+        std::swap(layout_, cp.layout_);
+    };
+    exchange();
+    PreparedFitness prepared;
+    try {
+        prepared = this->prepareFitness_(fitness);
+    }
+    catch(...) {
+        exchange();
+        throw;
+    }
 
+    // Only assignments from here on
+    cp.layout_ = layout_;
     cp.dv_.clear();
     cp.fv_.clear();
     cp.iv_.clear();
     cp.bv_.clear();
-
-    this->setFitness_(cp.rawFitnesses());
+    this->commitFitness_(prepared);
 }
 
 /******************************************************************************/
@@ -408,7 +528,7 @@ boost::json::object GGenome::toJSON() const {
     emit(b_data, "bool");
     body["vars"] = std::move(vars);
 
-    body["transformationPolicy"] = Gem::Common::enumName(this->settings().eval_policy);
+    body["eval_policy"] = Gem::Common::enumName(this->settings().eval_policy);
 
     body["n_results"] = this->numberOfResults();
     Json::array results;
@@ -471,8 +591,8 @@ GGenome::GGenome(GGenome const &cp) {
 
 /******************************************************************************/
 /**
- * @brief Installs the shared problem policy (the 1:N feasibility/ranking rules).
- * @param policy The shared policy to reference (must not be empty)
+ * @brief Installs a problem policy (the 1:N feasibility/ranking rules).
+ * @param policy The policy (must not be empty); the individual shares it with whoever else holds it
  */
 void GGenome::setPolicy(std::shared_ptr<GProblemPolicy> policy) {
     Gem::Common::checkThat(policy != nullptr, "Tried to install an empty problem policy");
@@ -518,8 +638,6 @@ GIndividualProcessingResult GGenome::processWith_(
     const std::vector<GIndividualProcessingResult> &res_vec,
     evaluation_function *evaluation
 ) {
-    this->recordProcessingStart_();
-
     // The full lifecycle (precondition, reset, timed pre -> core -> guarded post, exception funneling,
     // error epilogue) is stated ONCE, on GProcessable::runProcessingLifecycle_. Only the evaluation
     // core is geneva-specific (processingCore_()).
@@ -532,39 +650,6 @@ GIndividualProcessingResult GGenome::processWith_(
 
     // This part of the code is only reached on success (the lifecycle throws on any error)
     return this->storedResults().at(0);
-}
-
-/******************************************************************************/
-/**
- * @brief Keeps the parameter values and the layout as the processing finds them (see the header)
- */
-void GGenome::recordProcessingStart_() {
-    if(not this->processorsMayRun_()) {
-        processing_start_.reset(); // nothing but a processor may change the individual
-        return;
-    }
-    processing_start_ = ProcessingStart{
-        .dv = dv_,
-        .fv = fv_,
-        .iv = iv_,
-        .bv = bv_,
-        .layout = layout_,
-    };
-}
-
-/******************************************************************************/
-/**
- * @brief Whether the last processing by process() changed this individual (see the header)
- */
-bool GGenome::changedInProcessing_() const {
-    if(not processing_start_) {
-        return false;
-    }
-    const ProcessingStart &start = *processing_start_;
-    const bool layout_changed =
-        start.layout != layout_ && start.layout->layoutId() != layout_->layoutId();
-    return layout_changed || start.dv != dv_ || start.fv != fv_ || start.iv != iv_ ||
-           start.bv != bv_;
 }
 
 /******************************************************************************/
@@ -637,8 +722,8 @@ void GGenome::processingCore_(
 /**
  * @brief Adopts the raw results into the result store -- from a non-empty res_vec, from the
  * evaluation supplied to process(), or from a local evaluate(). Worst-cases the whole surface and
- * rethrows on any failure. A result that is not a number (NaN) is such a failure: it cannot be
- * ordered.
+ * rethrows on any failure. A result that no other could replace, NaN or the best value possible, is such
+ * a failure (requireReplaceableResult()).
  * @param res_vec Optional pre-computed raw results
  * @param evaluation The evaluation to call in place of evaluate(), or nullptr
  */
@@ -675,15 +760,7 @@ void GGenome::adoptRawResults_(
             "constructor, with setNumberOfResults(<number>).\n"
         );
         for(std::size_t pos = 0; pos < raw.size(); ++pos) {
-            // A result that is not a number cannot be ordered: every sort by fitness would be
-            // undefined, and no comparison would ever replace it. It is an evaluation error, like an
-            // exception of evaluate().
-            checkThat(
-                not std::isnan(raw[pos]),
-                "Result ",
-                pos,
-                " of the evaluation is not a number (NaN)."
-            );
+            requireReplaceableResult(raw[pos], pos, *policy_);
             this->setResult(pos, raw[pos]);
         }
     }
@@ -704,8 +781,8 @@ void GGenome::runEvaluation_(
     const std::vector<GIndividualProcessingResult> &res_vec,
     evaluation_function *evaluation
 ) {
-    // Find out whether this is a valid solution (must be called first, to fill validity_level_).
-    validity_level_ = this->checkConstraints();
+    // Find out whether this is a valid solution (must be called first, to fill invalidity_).
+    invalidity_ = this->checkConstraints();
     if(this->isFeasible() || EvaluationPolicy::SIMPLE == this->settings().eval_policy) {
         this->finalizeFeasibleEvaluation_(res_vec, evaluation);
     }
@@ -755,6 +832,18 @@ double GGenome::transformed_(double raw) const {
  * @param f_cnt A vector of raw fitness values (size must match the criteria count)
  */
 void GGenome::setFitness_(std::vector<double> const &f_cnt) {
+    this->commitFitness_(this->prepareFitness_(f_cnt));
+}
+
+/******************************************************************************/
+/**
+ * @brief The first step of setFitness_(): the invalidity of the current values and, for a
+ * feasible candidate (or the policy SIMPLE), the results of the raw values. Changes nothing.
+ * @param f_cnt The raw values, one per criterion
+ * @return What commitFitness_() assigns
+ * @throws GException if the number of values is wrong; whatever a constraint throws
+ */
+GGenome::PreparedFitness GGenome::prepareFitness_(std::vector<double> const &f_cnt) const {
     checkThat(
         f_cnt.size() == this->numberOfResults(),
         "Invalid size of fitness vector: ",
@@ -763,19 +852,29 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
         this->numberOfResults()
     );
 
-    validity_level_ = this->checkConstraints();
-    if(this->isFeasible() || EvaluationPolicy::SIMPLE == this->settings().eval_policy) {
-        std::vector<GIndividualProcessingResult> processing_results(
-            f_cnt.size(),
-            GIndividualProcessingResult()
-        );
-
-        for(auto &&[p, f] : std::views::zip(processing_results, f_cnt)) {
+    PreparedFitness prepared;
+    prepared.invalidity = this->checkConstraints();
+    if(prepared.invalidity <= 1. || EvaluationPolicy::SIMPLE == this->settings().eval_policy) {
+        prepared.results.assign(f_cnt.size(), GIndividualProcessingResult());
+        for(auto &&[p, f] : std::views::zip(prepared.results, f_cnt)) {
             p.reset(f);
             p.setTransformedFitnessTo(this->transformed_(f));
         }
+    }
+    return prepared;
+}
 
-        this->markAsProcessedWith(processing_results);
+/******************************************************************************/
+/**
+ * @brief The second step of setFitness_(): assigns what prepareFitness_() found -- the
+ * invalidity and the results, which mark the candidate PROCESSED, or the invalidity policy's
+ * values.
+ * @param prepared What prepareFitness_() returned
+ */
+void GGenome::commitFitness_(PreparedFitness const &prepared) {
+    invalidity_ = prepared.invalidity;
+    if(not prepared.results.empty()) {
+        this->markAsProcessedWith(prepared.results);
     }
     else {
         this->applyInvalidityPolicy_();
@@ -786,7 +885,7 @@ void GGenome::setFitness_(std::vector<double> const &f_cnt) {
 /**
  * @brief Applies the configured invalidity policy to a constraint-violating candidate: worst-case
  * the whole quality surface (WORST_CASE_FOR_INVALID), or assign the sigmoid barrier value derived
- * from the validity level (SIGMOID). Shared by runEvaluation_() and setFitness_().
+ * from the invalidity (SIGMOID). Shared by runEvaluation_() and setFitness_().
  */
 void GGenome::applyInvalidityPolicy_() {
     if(EvaluationPolicy::WORST_CASE_FOR_INVALID == this->settings().eval_policy) {
@@ -794,9 +893,9 @@ void GGenome::applyInvalidityPolicy_() {
     }
     else if(EvaluationPolicy::SIGMOID == this->settings().eval_policy) {
         const double sign = MaxMode::MAXIMIZE == this->settings().max_mode ? -1. : 1.;
-        const double uniform_fitness_value = std::numeric_limits<double>::max() == validity_level_
+        const double uniform_fitness_value = std::numeric_limits<double>::max() == invalidity_
                                                ? this->worstCase()
-                                               : sign * validity_level_ * this->settings().barrier;
+                                               : sign * invalidity_ * this->settings().barrier;
         this->setAllFitnessTo(this->worstCase(), uniform_fitness_value);
     }
 }
@@ -840,7 +939,7 @@ bool GGenome::isGoodEnough(std::vector<double> const &boundaries) const {
 /******************************************************************************/
 /**
  * @brief Checks whether this candidate is processed and feasible.
- * @return true if the validity level stored by the evaluation is <= 1 (all constraints fulfilled)
+ * @return true if the invalidity stored by the evaluation is <= 1 (all constraints fulfilled)
  */
 bool GGenome::isValid() const {
     checkThat(
@@ -848,7 +947,7 @@ bool GGenome::isValid() const {
         "Function was called for unprocessed or erroneous individual"
     );
 
-    return validity_level_ <= 1.;
+    return invalidity_ <= 1.;
 }
 
 /******************************************************************************/
@@ -859,6 +958,7 @@ bool GGenome::isValid() const {
  * @return Whether a value was drawn (false for a genome without such parameters)
  */
 bool GGenome::randomInit(ActivityMode am) {
+    this->beforeContentChange_("randomInit()"); // before an override of randomInit_() writes
     bool const modifications_made = this->randomInit_(am);
     if(modifications_made) {
         this->mark_as_due_for_processing();
@@ -923,10 +1023,10 @@ void GGenome::addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) {
  *
  * The pointer-preserving counterpart of a networked return: the server keeps the originally-submitted
  * population element (its address, its genome, its evolved OA scratch) and copies in only what the worker
- * computed -- the processing lifecycle (via the base), the evaluation-derived local state (validity level,
- * …) and the result store. Deliberately NOT copied: the genome value channels (absorbed separately, and
- * only for an `evaluated_and_modified` return) and the OA scratch. This mirrors the subset of load_()
- * that a return legitimately carries, minus the genome and scratch.
+ * computed -- the processing lifecycle (via the base), the evaluation-derived local state
+ * (invalidity, …) and the result store. Deliberately NOT copied: the genome value channels
+ * (absorbed separately, and only for an `evaluated_and_modified` return) and the OA scratch. This
+ * mirrors the subset of load_() that a return legitimately carries, minus the genome and scratch.
  *
  * @param src The returned, evaluated item whose results + lifecycle are absorbed
  */
@@ -942,29 +1042,29 @@ void GGenome::absorbResultsFrom_(const Gem::Courtier::GProcessable &src) {
     }
 
     // An `evaluation` return carries exactly the two evaluation OUTPUTS a worker computes: the result store
-    // (taken by the base above) and the feasibility (validity) level. Everything else the server already
+    // (taken by the base above) and the invalidity. Everything else the server already
     // holds correctly and keeps: the genome and OA scratch (kept by not re-copying them), and the config
     // veto flags / assigned iteration (unchanged by processing, so identical on both sides).
-    this->setValidityLevel(p_load->validityLevel());
+    this->setInvalidity(p_load->invalidity());
 }
 
 /******************************************************************************/
 /**
  * @brief Replaces this element's whole content with a deep copy of @p src, in place (no relocation).
  *
- * The in-place equivalent of clone(): used by the clone-on-partial-return refill to substitute a viable
- * sibling into a failed slot without changing the slot's heap address (so a concurrent snapshot of
+ * The in-place equivalent of clone(): used by the repair of a failed slot to copy an evaluated
+ * individual into it without changing the slot's heap address (so a concurrent snapshot of
  * population addresses stays valid). Delegates to load_() -- a full deep copy of genome + results +
- * scratch -- and returns true to signal the consumer that no clone-and-replace fallback is needed. The
- * caller mints a fresh lineage id afterwards (a refill is a new individual).
+ * scratch -- and returns true to tell the caller that no clone-and-replace fallback is needed.
+ * The element keeps its lineage id.
  *
  * @param src The source item to deep-copy in place
- * @return true (the optimization individual supports in-place substitution)
+ * @return true (the optimization individual can be loaded in place)
  */
 bool GGenome::loadContentFrom_(const Gem::Courtier::GProcessable &src) {
     const auto *p_load = dynamic_cast<const GGenome *>(&src);
     if(p_load == nullptr) {
-        return false; // not an individual -> let the consumer fall back to clone-and-replace
+        return false; // not an individual -> let the caller fall back to clone-and-replace
     }
     this->load_(p_load); // full polymorphic deep copy in place (most-derived load_ runs)
     return true;

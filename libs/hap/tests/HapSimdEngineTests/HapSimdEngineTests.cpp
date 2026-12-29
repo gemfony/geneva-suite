@@ -142,3 +142,13 @@ TEST_CASE("Hap SIMD engine: discard and default construction", "[hap][simd]") {
         CHECK((GXoshiro256ppSimd::max)() == UINT64_MAX);
     }
 }
+
+// Every generator of the collection expands its seed with splitmix64. The values are the first ones
+// for the seed 0 of the reference implementation of Vigna (prng.di.unimi.it/splitmix64.c).
+TEST_CASE("splitmix64 gives the published values", "[hap][simd]") {
+    std::uint64_t state = 0;
+    CHECK(Gem::Hap::Detail::splitmix64(state) == 0xe220a8397b1dcdafULL);
+    CHECK(Gem::Hap::Detail::splitmix64(state) == 0x6e789e6aa1b965f4ULL);
+    CHECK(Gem::Hap::Detail::splitmix64(state) == 0x06c45d188009454fULL);
+    CHECK(Gem::Hap::Detail::splitmix64(state) == 0xf88bb8a8724c81ecULL);
+}

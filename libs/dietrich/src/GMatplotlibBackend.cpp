@@ -31,6 +31,7 @@
 #include "common/GClassicStream.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GEnumerate.hpp"
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -84,14 +85,18 @@ std::string_view mplMarker(Marker m) {
 }
 
 /**
- * @brief The markers of a pad (padMarkers()), drawn after its data and outside its legend, each a
- * one-point plot at zorder 5, and a label beside its point; on a flat Axes without their heights
+ * @brief The markers of a pad (padMarkers()), drawn after its data, each a one-point plot at zorder
+ * 5, and a label beside its point; on a flat Axes without their heights. A marker the legend names is
+ * kept as `_marker_<place>`, the legend's sample.
  */
 std::string mplMarkers(const PlotPad &pad, bool three_d) {
     GClassicStream out;
-    for(const auto &m : padMarkers(pad)) {
+    for(const auto &[pos, m] : Gem::Common::enumerate(padMarkers(pad))) {
         const std::string_view colour = scriptColour(m.colour).hex;
         if(m.shape != Marker::NONE) {
+            if(isLegendLabel(m.legend_label)) {
+                out << "_marker_" << pos << ", = ";
+            }
             out << "ax.plot(" << markerCoordinates(m, three_d, ", ", "[", "]") << ", marker=\""
                 << mplMarker(m.shape) << "\", markersize=" << 6. * m.size << ", color=\"" << colour
                 << "\", markerfacecolor=\""
@@ -112,20 +117,6 @@ std::string mplMarkers(const PlotPad &pad, bool three_d) {
         }
     }
     return out.str();
-}
-
-/**
- * @brief The place of the next series a script draws among the series of the export it reads from
- * @param data How the script holds its data
- * @param next_series The place of the next series drawn; advanced
- * @return The place; none for a script that holds its data
- */
-std::optional<std::size_t> exportedPlace(ScriptData data, std::size_t &next_series) {
-    const std::size_t place = next_series++;
-    if(data == ScriptData::LITERALS) {
-        return std::nullopt;
-    }
-    return place;
 }
 
 /** @brief The keyword argument for a line width that was set (", linewidth=N"), or nothing */
@@ -195,6 +186,25 @@ std::string mplLineAndMarker(const GDrawStyle &style) {
     return args;
 }
 
+/**
+ * @brief The keyword arguments of a series' colours of its own: the line's colour (or, without a
+ * line, the markers') as the series' colour, and the markers' where they differ from the line's;
+ * empty for a series drawn in the colour matplotlib gives it
+ */
+std::string mplColourArguments(const GDrawStyle &style) {
+    std::string args;
+    if(const auto colour = style.line ? style.line_colour : style.marker_colour;
+       colour.has_value()) {
+        args += std::format(R"(, color="{}")", scriptColour(*colour).hex);
+    }
+    if(ownMarkerColour(style.line and style.markers, style.line_colour, style.marker_colour)) {
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access) -- ownMarkerColour() checked it
+        const std::string_view marker = scriptColour(*style.marker_colour).hex;
+        args += std::format(R"(, markerfacecolor="{}", markeredgecolor="{}")", marker, marker);
+    }
+    return args;
+}
+
 /** @brief matplotlib's format string of a style: "-o", "o", "-", or "none" */
 std::string_view mplFormat(const GDrawStyle &style) {
     if(style.line and style.markers) {
@@ -219,6 +229,8 @@ std::string_view matplotlibLegendLocation(LegendPosition position) {
         return "lower right";
     case LegendPosition::CENTER_RIGHT:
         return "center right";
+    case LegendPosition::OUTSIDE_RIGHT: // anchored beside the Axes (see emitMatplotlib())
+        return "upper left";
     case LegendPosition::AUTO:
     case LegendPosition::FREEST: // FREEST is resolved before (PlotPad::legend_place)
         break;
@@ -227,10 +239,82 @@ std::string_view matplotlibLegendLocation(LegendPosition position) {
 }
 
 /**
+ * @brief The legend of a pad as the description lists it (scriptLegendEntries()), with samples made
+ * from it: no artist that is not listed can enter, and a series whose artist cannot carry a legend
+ * entry (a filled contour map) is listed all the same. The sample of a marker is the marker as
+ * mplMarkers() drew it. Empty for a pad without a legend.
+ * @param plot_pad The pad
+ * @param three_d Whether its Axes are 3-d
+ * @return The statements, which use the colours its series were drawn in (`_colours`)
+ */
+std::string mplLegend(const PlotPad &plot_pad, bool three_d) {
+    GClassicStream result;
+    if(const auto entries = scriptLegendEntries(plot_pad); not entries.empty()) {
+        // The sample of a series whose markers have a colour apart from its line's is made
+        // first, and its markers given their colour.
+        const auto sample = [](const GLegendEntry &e) {
+            return std::format(
+                R"(_legend_sample(_colours[{}], "{}", {}, {}))",
+                e.series,
+                Gem::Common::enumName(e.sample),
+                e.line_width,
+                mplLineStyle(e.line_style)
+            );
+        };
+        const auto own_marker = [](const GLegendEntry &e) {
+            return not e.marker.has_value() and ownMarkerColour(
+                                                    e.sample == LegendSample::LINE_AND_MARKER,
+                                                    e.line_colour,
+                                                    e.marker_colour
+                                                );
+        };
+        for(const auto &e : entries | std::views::filter(own_marker)) {
+            // NOLINTNEXTLINE(bugprone-unchecked-optional-access) -- own_marker checked it
+            const std::string_view marker = scriptColour(*e.marker_colour).hex;
+            result << "_sample_" << e.series << " = " << sample(e) << '\n'
+                   << "_sample_" << e.series << ".set_markerfacecolor(\"" << marker << "\")" << '\n'
+                   << "_sample_" << e.series << ".set_markeredgecolor(\"" << marker << "\")"
+                   << '\n';
+        }
+        result << "ax.legend(handles=[";
+        for(const auto &[i, e] : Gem::Common::enumerate(entries)) {
+            result << (i == 0 ? "" : ", ");
+            if(e.marker.has_value()) {
+                result << "_marker_" << *e.marker;
+            }
+            else {
+                result << (own_marker(e) ? "_sample_" + std::to_string(e.series) : sample(e));
+            }
+        }
+        result << "], labels=[";
+        for(const auto &[i, e] : Gem::Common::enumerate(entries)) {
+            result << (i == 0 ? "" : ", ") << "\"" << backslashEscape(e.label) << "\"";
+        }
+        result << "]";
+        // AUTO on a 3-d Axes is the upper left: matplotlib's "best" place is computed in the
+        // flat projection and put the legend over the box and the axis labels.
+        std::string location{matplotlibLegendLocation(plot_pad.legend_place)};
+        if(location.empty() and three_d) {
+            location = "upper left";
+        }
+        if(not location.empty()) {
+            result << ", loc=\"" << location << "\"";
+        }
+        if(plot_pad.legend_place == LegendPosition::OUTSIDE_RIGHT) {
+            // Beside the Axes, its top level with theirs; tight_layout() narrows the Axes.
+            result << ", bbox_to_anchor=(1.02, 1.0), borderaxespad=0.0";
+        }
+        result << ")" << '\n';
+    }
+    return result.str();
+}
+
+/**
  * @brief Emit the matplotlib plotting call(s) for ONE series into the named Axes `ax`. The data are
  * written as inline Python list literals; `ax` is a 2-d Axes for a 2-d graph or a histogram, a 3-d Axes
  * for a 3-d or 4-d graph. `fig` is the figure name (used for the colour bar of GRAPH_4D and HIST_2D). All statements are emitted at
- * column 0 -- Python is whitespace-sensitive, so no indentation is applied.
+ * column 0 -- Python is whitespace-sensitive, so no indentation is applied. @p place is the series'
+ * place in a pad that holds several: 3-d points, which are red otherwise, then have its colour.
  */
 std::string
 // NOLINTNEXTLINE(readability-function-size) -- one switch over the plot kinds, each case the call that draws it
@@ -239,7 +323,8 @@ mplPlotCall(
     PlotKind k,
     const std::string &ax,
     const std::string &fig,
-    std::optional<std::size_t> exported
+    std::optional<std::size_t> exported,
+    std::optional<std::size_t> place
 ) {
     GClassicStream call;
     const std::string label = backslashEscape(p.spec.name);
@@ -263,8 +348,8 @@ mplPlotCall(
         }
         else {
             call << "_a = " << ax << ".plot(" << column(0) << ", " << column(1)
-                 << mplLineAndMarker(style) << ", label=\"" << label << "\"" << lineWidthArgument(p)
-                 << ")" << '\n'
+                 << mplLineAndMarker(style) << mplColourArguments(style) << ", label=\"" << label
+                 << "\"" << lineWidthArgument(p) << ")" << '\n'
                  << "_c = _a[0].get_color()" << '\n';
         }
     } break;
@@ -276,7 +361,8 @@ mplPlotCall(
                                      : "\"" + std::string(mplFormat(style)) + "\"";
         call << "_a = " << ax << ".errorbar(" << column(0) << ", " << column(2)
              << ", xerr=" << column(1) << ", yerr=" << column(3) << ", fmt=" << format
-             << ", label=\"" << label << "\"" << lineWidthArgument(p) << ")" << '\n'
+             << mplColourArguments(style) << ", label=\"" << label << "\"" << lineWidthArgument(p)
+             << ")" << '\n'
              << "_c = _a[0].get_color()" << '\n';
     } break;
     case PlotKind::GRAPH_3D: {
@@ -284,10 +370,7 @@ mplPlotCall(
             // A surface over the scattered (x, y) points, and the same colour map as filled
             // contours on the floor or ceiling of the box; the z range is pinned to the data so
             // the map lies exactly at its minimum or maximum.
-            auto [z_lo, z_hi] = columnRange(cols[2]);
-            if(not(z_hi > z_lo)) {
-                z_hi = z_lo + 1.; // a flat surface still needs a z range to be drawn in
-            }
+            const auto [z_lo, z_hi] = surfaceRange(cols[2]);
             const double plane = (proj == SurfaceProjection::FLOOR) ? z_lo : z_hi;
             // matplotlib sorts 3-d artists by a computed depth, which puts a map and a path drawn
             // at the same height in arbitrary order; a fixed order is used instead: the map, then
@@ -323,11 +406,15 @@ mplPlotCall(
                 call << ax << ".scatter(" << column(0) << ", " << column(1) << ", zs=" << ax
                      << ".get_zlim()[0], s=2, c=\"0.6\", zorder=1)" << '\n';
             }
-            // Points (red, as ROOT draws them), a line through them, or a line alone.
+            // Points (in their own colour or that of their place, as ROOT draws them), a line through
+            // them, or a line alone.
+            std::string colour = mplColourArguments(style);
+            if(colour.empty() and not style.line) {
+                colour = std::format(R"(, color="{}")", placeColour(place.value_or(1)).script.hex);
+            }
             call << "_a = " << ax << ".plot(" << column(0) << ", " << column(1) << ", " << column(2)
-                 << mplLineAndMarker(style) << (style.markers ? ", markersize=3" : "")
-                 << (style.line ? "" : ", color=\"red\"") << lineWidthArgument(p) << ", label=\""
-                 << label << "\", zorder=2)" << '\n'
+                 << mplLineAndMarker(style) << (style.markers ? ", markersize=3" : "") << colour
+                 << lineWidthArgument(p) << ", label=\"" << label << "\", zorder=2)" << '\n'
                  << "_c = _a[0].get_color()" << '\n';
         }
     } break;
@@ -363,19 +450,40 @@ mplPlotCall(
     return call.str();
 }
 
+/**
+ * @brief The statements that take from the arrays of an export, which hold every row, the points of best
+ * w of each 4-d graph that asks for them (GPlotSpec::n_best), the best first, as drawable() does
+ */
+std::string mplBestRows(const PlotDocument &document) {
+    GClassicStream out;
+    for(const PlotPad &pad : document.pads) {
+        for(const PadSeries &p : pad.series) {
+            if(p.place.has_value() and p.spec.n_best.has_value()) {
+                const std::string array = std::format(R"(_data["series_{}"])", *p.place);
+                out << array << " = " << array << "[numpy.argsort("
+                    << (p.spec.small_w_large_marker.value_or(true) ? "" : "-") << array
+                    << "[:, 3], kind=\"stable\")[:" << *p.spec.n_best << "]]" << '\n';
+            }
+        }
+    }
+    return out.str();
+}
+
 } // anonymous namespace
 
 /******************************************************************************/
 /**
  * The script of a document (see the declaration): per pad an Axes (a 3-d Axes for the 3-d graphs),
  * its axis labels and title, and its series drawn into it. For a data export
- * (ScriptData::EXPORT) the k-th series drawn reads its columns from `_data["series_<k>"]`: the
- * export holds the series of the pads in the same order, so the script draws the export's arrays.
+ * (ScriptData::EXPORT) a series reads its columns from `_data["series_<k>"]`, k its
+ * place in the document (PadSeries::place), so the script draws the export's arrays.
  */
 // NOLINTNEXTLINE(readability-function-size) -- one script, emitted line by line in the order Python runs it
 std::string emitMatplotlib(const PlotDocument &document, ScriptData data) {
-    // The place of the next series drawn among the exported ones, for a script of an export.
-    std::size_t next_series = 0;
+    // The array of the export a series is read from; none for a script that holds its data
+    const auto exported = [data](const PadSeries &s) {
+        return data == ScriptData::EXPORT ? s.place : std::nullopt;
+    };
     const std::size_t cols = document.canvas.x_div;
     const std::size_t rows = document.canvas.y_div;
     const std::size_t max_plots = cols * rows;
@@ -395,10 +503,25 @@ std::string emitMatplotlib(const PlotDocument &document, ScriptData data) {
     // NOTE: Python is whitespace-sensitive, so every statement below is emitted at column 0 (the
     // canvas's indentation does not apply to a Python script).
 
+    // A pad is five inches wide, half as much again where a legend lies beside an Axes: there
+    // tight_layout() narrows the Axes by the legend's width.
+    const bool legend_beside = std::ranges::any_of(document.pads, [](const PlotPad &pad) {
+        return pad.legend_place == LegendPosition::OUTSIDE_RIGHT and not pad.legend.empty();
+    });
+    const double pad_width = legend_beside ? 7.5 : 5.;
+
     // Script preamble: select the headless Agg backend BEFORE importing pyplot, then create the
     // figure. Pads are added individually via fig.add_subplot(rows, cols, idx[, projection='3d']) so a
     // 3-d pad gets an mplot3d Axes while 2-d pads stay flat -- a single plt.subplots() grid cannot mix
     // the two.
+    if(data == ScriptData::EXPORT) {
+        // The export holds every row, the figure only those that can be drawn (see drawable())
+        result << "import numpy" << '\n'
+               << "_data = {k: v[numpy.isfinite(v).all(axis=1)] for k, v in _data.items()"
+                  " if k.startswith(\"series_\")}"
+               << '\n';
+        result << mplBestRows(document);
+    }
     result << "import matplotlib" << '\n'
            << "matplotlib.use(\"Agg\")" << '\n'
            << "import matplotlib.pyplot as plt" << '\n'
@@ -418,7 +541,7 @@ std::string emitMatplotlib(const PlotDocument &document, ScriptData data) {
            << R"(    return Line2D([], [], color=colour, linestyle=style if line else "none",)"
            << R"( marker="o" if marker else "none", **extra))" << '\n'
            << '\n'
-           << "fig = plt.figure(figsize=(" << (cols == 0 ? 1 : cols) * 5 << ", "
+           << "fig = plt.figure(figsize=(" << (cols == 0 ? 1 : cols) * pad_width << ", "
            << (rows == 0 ? 1 : rows) * 4 << "))" << '\n';
     if(document.canvas.show_canvas_label) {
         result << "fig.suptitle(\"" << backslashEscape(document.canvas.label) << "\")" << '\n';
@@ -456,46 +579,21 @@ std::string emitMatplotlib(const PlotDocument &document, ScriptData data) {
 
         // The primary series, then its overlays on the same Axes; the colour
         // each series is drawn in is kept for its legend sample.
-        result << "_colours = []" << '\n'
-               << mplPlotCall(p, k, "ax", "fig", exportedPlace(data, next_series))
-               << "_colours.append(_c)" << '\n';
-        for(const auto &sp : plot_pad.series | std::views::drop(1)) {
-            result << mplPlotCall(
-                          sp,
-                          scriptKindOf(sp, MATPLOTLIB_BACKEND),
-                          "ax",
-                          "fig",
-                          exportedPlace(data, next_series)
-                      )
-                   << "_colours.append(_c)" << '\n';
+        result << "_colours = []" << '\n';
+        const bool shared = plot_pad.series.size() > 1;
+        for(const auto &[pos, sp] : Gem::Common::enumerate(plot_pad.series)) {
+            const auto place = shared ? std::optional(static_cast<std::size_t>(pos)) : std::nullopt;
+            result << mplPlotCall(sp, k, "ax", "fig", exported(sp), place) << "_colours.append(_c)"
+                   << '\n';
+        }
+        if(shared and k == PlotKind::HIST_2D) {
+            // hist2d() sets the axes to the range of its own data: the last one's would remain
+            const PadRange range = rangeOf(plot_pad);
+            result << "ax.set_xlim(" << range.x.first << ", " << range.x.second << ")" << '\n'
+                   << "ax.set_ylim(" << range.y.first << ", " << range.y.second << ")" << '\n';
         }
         result << mplMarkers(plot_pad, three_d);
-        // The legend the description lists (PlotPad::legend), with samples made from
-        // it: no artist that is not listed can enter, and a series whose artist cannot carry a
-        // legend entry (a filled contour map) is listed all the same.
-        if(const auto entries = scriptLegendEntries(plot_pad); not entries.empty()) {
-            result << "ax.legend(handles=[";
-            for(const auto &[i, e] : Gem::Common::enumerate(entries)) {
-                result << (i == 0 ? "" : ", ") << "_legend_sample(_colours[" << e.series << "], \""
-                       << Gem::Common::enumName(e.sample) << "\", " << e.line_width << ", "
-                       << mplLineStyle(e.line_style) << ")";
-            }
-            result << "], labels=[";
-            for(const auto &[i, e] : Gem::Common::enumerate(entries)) {
-                result << (i == 0 ? "" : ", ") << "\"" << backslashEscape(e.label) << "\"";
-            }
-            result << "]";
-            // AUTO on a 3-d Axes is the upper left: matplotlib's "best" place is computed in the
-            // flat projection and put the legend over the box and the axis labels.
-            std::string location{matplotlibLegendLocation(plot_pad.legend_place)};
-            if(location.empty() and three_d) {
-                location = "upper left";
-            }
-            if(not location.empty()) {
-                result << ", loc=\"" << location << "\"";
-            }
-            result << ")" << '\n';
-        }
+        result << mplLegend(plot_pad, three_d);
         result << '\n';
     }
 

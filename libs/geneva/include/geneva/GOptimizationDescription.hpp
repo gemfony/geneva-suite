@@ -64,6 +64,12 @@ class GOptimizer;
  */
 inline constexpr std::string_view GOPTIMIZER_CONFIG_FILE = "./config/GOptimizer.json";
 
+/**
+ * The stream the key record_best_fitness records into, and the meta-optimizer's process mode reads. It is
+ * not the default stream of GFitnessMonitor, so that a program may register one of its own beside it
+ */
+inline constexpr std::string_view RUN_BEST_FITNESS_STREAM = "run_best_fitness";
+
 /******************************************************************************/
 /**
  * @brief Where Geneva's consumer modules lie: next to libgemfony-geneva, the module of the
@@ -107,14 +113,14 @@ parseAlgorithmList(const std::string &value, const std::string &source = "-a");
 /**
  * @brief What Geneva, the producer of optimization work, says about itself to courtier's launcher
  * (Gem::Courtier::GLauncherT<GGenome>), in every process of a program:
- *  - the keys of the configuration file (n_random_number_threads, copy_best_individuals_only,
- *    individual, optimization_algorithms, checkpoint, record_best_fitness, gpu_random_numbers) and
- *    the option --individual,
- *    read before modules are loaded;
+ *  - the keys of the configuration file (n_random_number_threads, individual,
+ *    optimization_algorithms, checkpoint, record_best_fitness, gpu_random_numbers) and the option
+ *    --individual, read before modules are loaded;
  *  - what Geneva takes from a module (an individual, optimization algorithms, evaluation
  *    marshallers) and the module of the individual; the consumer modules of GGenome
  *    (consumerModules());
- *  - the options -a, --checkpoint and --gpu_random_numbers;
+ *  - the options -a, --checkpoint, --start_individual, --best_individual and
+ *    --gpu_random_numbers;
  *  - once the role of the process is known: the random number factory, GPU random numbers on the
  *    submitter if they are chosen, and the check that every polymorphic type is archivable.
  *
@@ -144,7 +150,7 @@ public:
     /** @brief Geneva's consumer modules @return consumerModules() */
     [[nodiscard]] std::optional<Gem::Courtier::GConsumerModules> consumerModules() const override;
     /**
-     * @brief -a, --checkpoint and --gpu_random_numbers
+     * @brief -a, --checkpoint, --start_individual, --best_individual and --gpu_random_numbers
      * @param gpb The launcher's parser
      * @throws GException if the module named by --individual carries no individual
      */
@@ -175,12 +181,18 @@ public:
      */
     [[nodiscard]] const std::optional<std::filesystem::path> &checkpointFile() const;
     /**
-     * @brief Whether only the best individuals pass from one algorithm to the next
-     * @return The key copy_best_individuals_only
+     * @brief The individual the run starts from, named with --start_individual
+     * @return Its file; not set if none is named
      */
-    [[nodiscard]] bool copyBestIndividualsOnly() const;
+    [[nodiscard]] const std::optional<std::filesystem::path> &startIndividualFile() const;
     /**
-     * @brief Whether the run records its best fitness (GFitnessMonitor)
+     * @brief The file the best individual of the run is written to, named with --best_individual
+     * @return The file; not set if none is named
+     */
+    [[nodiscard]] const std::optional<std::filesystem::path> &bestIndividualFile() const;
+    /**
+     * @brief Whether the run records its best fitness (a GFitnessMonitor with the stream
+     * RUN_BEST_FITNESS_STREAM)
      * @return The key record_best_fitness
      */
     [[nodiscard]] bool recordBestFitness() const;
@@ -202,7 +214,6 @@ private:
     [[nodiscard]] std::pair<std::optional<std::string>, std::string_view> algorithmsGiven_() const;
 
     std::uint16_t n_random_number_threads_ = 0;  ///< The key n_random_number_threads
-    bool copy_best_individuals_only_ = true;     ///< The key copy_best_individuals_only
     bool record_best_fitness_ = false;           ///< The key record_best_fitness
     std::optional<std::string> file_individual_; ///< The key individual
     bool gpu_random_numbers_ = false;          ///< The key gpu_random_numbers, --gpu_random_numbers
@@ -210,7 +221,9 @@ private:
     std::optional<std::string> cl_algorithms_; ///< -a, as given
     std::optional<std::string> file_algorithms_;      ///< The key optimization_algorithms, as given
     std::optional<std::filesystem::path> checkpoint_; ///< The key checkpoint, --checkpoint
-    LoadedModule taken_;                              ///< What the modules contributed
+    std::optional<std::filesystem::path> start_individual_; ///< --start_individual
+    std::optional<std::filesystem::path> best_individual_;  ///< --best_individual
+    LoadedModule taken_;                                    ///< What the modules contributed
 };
 
 /******************************************************************************/

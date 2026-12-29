@@ -61,6 +61,8 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  */
 struct GRandomSearchSettings : GOptimizationAlgorithmSettings {
     std::size_t population_size = 100; ///< The size of the population
+    /// How slow, missing and failed evaluations are treated (it waits for every one: all-values)
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -74,16 +76,18 @@ struct GRandomSearchSettings : GOptimizationAlgorithmSettings {
                     "size",
                     &GRandomSearchSettings::population_size,
                     "The size of the population (the number of random samples drawn per iteration)"
-                )
+                ),
+                Gem::Common::settingBlock("submission", &GRandomSearchSettings::submission)
             )
         );
     }
 
-    /** @brief Refuses settings that do not fit: the base's, and an empty population */
+    /** @brief Refuses settings that do not fit: the base's, an empty population, a submission policy that does not fit */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
     void check() const {
         GOptimizationAlgorithmSettings::check();
         Gem::Common::checkThat(population_size > 0, "The population size is 0");
+        submission.check();
     }
 
     /** @brief Compares two settings @return Whether they are equal */
@@ -171,12 +175,6 @@ public:
 
 private:
     /**
-     * @brief Random search cannot tolerate a missing/failed evaluation: submit under full-success-or-fatal.
-     * @return The full-success-or-fatal submission policy
-     */
-    Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const override;
-
-    /**
      * @brief The per-iteration business logic: re-randomize the whole population, evaluate it, report the
      * iteration's best.
      * @return A tuple holding the best raw and transformed fitness achieved this iteration
@@ -184,11 +182,6 @@ private:
     Fitness cycleLogic_() override;
     /** @brief Triggers fitness calculation of the whole population through the process consumer. */
     void evaluatePopulation_() override;
-    /**
-     * @brief Retrieves the number of processable items for the current iteration (the whole population).
-     * @return The number of items that can be processed in the current iteration
-     */
-    std::size_t getNProcessableItems_() const override;
     /** @brief Brings the population to the configured size (resizePopulation_()). */
     void adjustPopulation_() override;
 

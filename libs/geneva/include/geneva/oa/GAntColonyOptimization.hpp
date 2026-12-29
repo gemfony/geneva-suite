@@ -163,6 +163,12 @@ struct GAntColonyOptimizationSettings : GOptimizationAlgorithmSettings {
     double xi = 0.85;        ///< The evaporation / convergence-speed parameter (> 0)
 
     /**
+     * How slow, missing and failed evaluations are treated (the all-values preset: the algorithm
+     * takes no late results, so it waits for every one)
+     */
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
+
+    /**
      * @brief The description of the settings: the base's and this struct's
      * @return A tuple of the entries
      */
@@ -189,7 +195,12 @@ struct GAntColonyOptimizationSettings : GOptimizationAlgorithmSettings {
                     "The ACOR locality / intensification parameter q (> 0; small = strong "
                     "intensification)"
                 ),
-                setting("xi", &S::xi, "The ACOR evaporation / convergence-speed parameter xi (> 0)")
+                setting(
+                    "xi",
+                    &S::xi,
+                    "The ACOR evaporation / convergence-speed parameter xi (> 0)"
+                ),
+                Gem::Common::settingBlock("submission", &S::submission)
             )
         );
     }
@@ -316,7 +327,7 @@ struct GAntColonyOptimizationSettings : GOptimizationAlgorithmSettings {
  *       so that maximisation problems are handled transparently;</li>
  *   <li>the per-dimension Gaussian kernel sampling is an ES-style mutation; it
  *       reuses the algorithm's inherited random-number generator
- *       (GOptimizationAlgorithmBase::gr_) together with std::normal_distribution
+ *       (GOptimizationAlgorithmBase::gr_) together with hap's normal distribution
  *       and the inherited uniform_real_distribution_ (the latter for the roulette
  *       wheel), exactly as the swarm and sep-CMA-ES strategies draw their
  *       randomness;</li>
@@ -427,12 +438,25 @@ private:
     /** @brief Triggers fitness calculation of the relevant individuals via the one process consumer */
     void evaluatePopulation_() override;
 
-    /** @brief Retrieves the number of processable items for the current iteration */
-    std::size_t getNProcessableItems_() const override;
+    /**
+     * @brief Draws a failed seed anew: the archive needs k seeds, and copies would narrow the kernels
+     * sampled around them. The slot of a failed ant, and of a seed after the last round, gets the
+     * default's copy; such an ant does not enter the archive (updateArchive()).
+     */
+    void repairSlots_(
+        std::span<std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome,
+        bool more_rounds
+    ) override;
+
+    /** @brief Fills the archive of the iteration with the individuals it evaluated */
+    void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
+    /** @brief The number of items the current iteration evaluates */
+    [[nodiscard]] std::size_t getNProcessableItems_() const;
 
     /**
-     * @brief The evaluations of the next iteration: the seeded archive in the first iteration of a
-     * run, the new ants afterwards (exact)
+     * @brief The evaluations of the next iteration (exact): the seeds of the archive in the first
+     * iteration of a run, without those that arrived evaluated, the new ants afterwards
      * @return The number of evaluations of the next iteration
      */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
@@ -441,6 +465,10 @@ private:
     void adjustPopulation_() override;
     /** @brief The nominal size of the population: the archive size @return It */
     [[nodiscard]] std::size_t configuredPopulationSize_() const override;
+    /** @brief The start individuals a new run uses @return Their number and the key that sets it */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
+        return {.n = settings_.archive_size, .setting = "archive_size"};
+    }
 
     /***************************************************************************/
     // Algorithm-internal helpers
@@ -468,6 +496,9 @@ private:
 
     /// transient: the roulette wheel over the archive ranks (probabilities p_l), built from k and q in init()
     std::discrete_distribution<std::size_t> archive_choice_;
+
+    /// transient: the outcome of the iteration's submission, which says whose slots were filled
+    Gem::Courtier::GBatchOutcome outcome_;
 
     settings_type settings_; ///< The settings of this algorithm
 };

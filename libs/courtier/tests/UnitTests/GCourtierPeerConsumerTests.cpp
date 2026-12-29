@@ -32,6 +32,7 @@
 // roles that send their requests by hand.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <atomic>
 #include <chrono>
@@ -129,11 +130,13 @@ public:
      * @brief @param n_pulls PULLs sent when the connection is open
      * @param returns Whether a WORK is evaluated and returned
      * @param foreign Whether a return claims that another server process handed its item out
+     * @param cut Whether the end of a return is missing, so that its payload cannot be read
      */
-    GScriptedClient(std::size_t n_pulls, bool returns, bool foreign = false)
+    GScriptedClient(std::size_t n_pulls, bool returns, bool foreign = false, bool cut = false)
       : n_pulls_(n_pulls)
       , returns_(returns)
-      , foreign_(foreign) { /* nothing */
+      , foreign_(foreign)
+      , cut_(cut) { /* nothing */
     }
 
     /**
@@ -265,25 +268,27 @@ private:
                 outcome.submission_uuid[0] ^= 1U; // another process's lineage, the same id
                 frame.setOutcome(std::move(outcome));
             }
-            this->send_(frame);
+            this->send_(frame, cut_ ? 5 : 0);
             this->send_(GCommandContainerT<GFaultyContainer>{GFrameKind::PULL});
         }
     }
 
-    /** @brief Encodes and sends a frame, on the peer's executor @param frame The frame */
-    void send_(const GCommandContainerT<GFaultyContainer> &frame) {
+    /**
+     * @brief Encodes and sends a frame, on the peer's executor @param frame The frame
+     * @param n_cut How many bytes are missing at its end
+     */
+    void send_(const GCommandContainerT<GFaultyContainer> &frame, std::size_t n_cut = 0) {
         if(const auto peer = this->peer_()) {
-            peer->send(
-                Gem::Courtier::Consumers::makeMessage(
-                    Gem::Courtier::wireEncode(frame, nullptr, BIN)
-                )
-            );
+            std::string bytes = Gem::Courtier::wireEncode(frame, nullptr, BIN);
+            bytes.resize(bytes.size() - n_cut);
+            peer->send(Gem::Courtier::Consumers::makeMessage(std::move(bytes)));
         }
     }
 
     const std::size_t n_pulls_;
     const bool returns_;
     const bool foreign_;
+    const bool cut_;
     mutable std::mutex mutex_;
     std::weak_ptr<GPeerI> peer_weak_; ///< Under mutex_
     std::string closed_;              ///< Under mutex_
@@ -340,7 +345,7 @@ TEST_CASE(
         CHECK(listener->workEnded());
     }
     for(const auto &role : roles) {
-        // The server's end has ended; the client's onClosed may still be due.
+        // The server's end has ended; the client's on_closed may still be due.
         CHECK(eventually([&] { return role->closed() == "CLOSED_THERE:RUN_ENDED"; }));
         CHECK(role->nFrames() == 0);
     }
@@ -432,10 +437,7 @@ TEST_CASE(
 
     auto items = makeBatch(4);
     auto batch = std::async(std::launch::async, [&] {
-        shell.processBatch(
-            std::span(items.data(), items.size()),
-            Gem::Courtier::GSubmissionPolicy::clone_on_partial_return()
-        );
+        shell.processBatch(std::span(items.data(), items.size()), Gem::Courtier::waitForAll());
     });
 
     // The first client takes two items and holds them, then is lost.
@@ -619,48 +621,30 @@ private:
     std::atomic<bool> started_{false}; ///< start() has returned
 };
 
-/** @brief The in-process listener, with every server end wrapped in a GHeldStartPeer */
-class GHeldStartListener final : public Gem::Courtier::Consumers::GListenerI {
+/** @brief A listener whose ends are GHeldStartPeers and whose stop() is noted */
+class GHeldStartListener final : public Gem::Courtier::Tests::GWrappingListener {
 public:
     /** @brief @param listener The in-process listener @param hold Shared with the ends */
     GHeldStartListener(
         std::shared_ptr<GInProcessListener> listener,
         std::shared_ptr<StartHold> hold
     )
-      : listener_(std::move(listener))
+      : GWrappingListener(
+            std::move(listener),
+            [hold](const std::shared_ptr<GPeerI> &peer) {
+                return std::make_shared<GHeldStartPeer>(peer, hold);
+            }
+        )
       , hold_(std::move(hold)) { /* nothing */
-    }
-    /** @brief Wraps the ends @param executor See GListenerI @param on_peer See GListenerI */
-    void start(boost::asio::any_io_executor executor, on_peer_type on_peer) override {
-        listener_->start(
-            std::move(executor),
-            [hold = hold_, on_peer = std::move(on_peer)](
-                const std::shared_ptr<GPeerI> &peer,
-                Gem::Courtier::GWirePeerId id
-            ) mutable { on_peer(std::make_shared<GHeldStartPeer>(peer, hold), id); }
-        );
     }
     /** @brief Notes the stop, and forwards */
     void stop() override {
         hold_->stopped();
-        listener_->stop();
-    }
-    /** @brief Forwards */
-    void endWork() override {
-        listener_->endWork();
-    }
-    /** @brief Forwards @return The in-process listener's grace */
-    [[nodiscard]] std::chrono::milliseconds stopGrace() const override {
-        return listener_->stopGrace();
-    }
-    /** @brief Forwards @return The listener's interval */
-    [[nodiscard]] std::chrono::milliseconds keepAlive() const override {
-        return listener_->keepAlive();
+        GWrappingListener::stop();
     }
 
 private:
-    std::shared_ptr<GInProcessListener> listener_; ///< The in-process listener
-    std::shared_ptr<StartHold> hold_;              ///< Shared with the ends
+    std::shared_ptr<StartHold> hold_; ///< Shared with the ends
 };
 
 } /* anonymous namespace */
@@ -754,42 +738,44 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
- * With the user's reclaim lease (a listener without a keep-alive), a session's lease gives back
- * only its own checkout: client A holds item X until the lease puts it back, client B takes it, then
- * A is lost. A's lease must not take X from B: a third client C gets nothing, and X has been handed
- * out twice, not three times.
+ * A copy of an overdue item goes to another session, and a session's lease gives back only its own
+ * checkout (a listener without a keep-alive): client A holds item X until it is overdue, a copy goes
+ * to client B, then A is lost. A's lease must not take X from B: a third client C gets nothing, and X
+ * has been handed out twice, not three times. A first batch gives the submitter its return times.
  */
 TEST_CASE(
     "GPeerConsumerT: a lost client's lease gives back only its own checkout",
     "[courtier][peer][shell]"
 ) {
-    constexpr std::int64_t LEASE_MS = 2000;
     const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
     GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
     GIoThreads clients;
     GShell shell{listener, 2};
-    Gem::Courtier::GNetworkedConsumerConfig config;
-    config.reclaim_lease = {std::chrono::milliseconds(LEASE_MS)};
-    shell.applyNetworkedConfig(config);
     shell.startServer();
+    auto policy = Gem::Courtier::waitForAll();
+    policy.max_copies = 1;
+
+    {
+        auto seed = makeBatch(1);
+        const auto worker = std::make_shared<GScriptedClient>(1, true);
+        worker->connect(connector, clients.executor());
+        const auto seeded = std::async(std::launch::async, [&] {
+            shell.processBatch(std::span(seed.data(), seed.size()), policy);
+        });
+        REQUIRE(seeded.wait_for(PATIENCE) == std::future_status::ready);
+        worker->abort();
+        REQUIRE(eventually([&] { return shell.nActiveSessions() == 0; }));
+    }
 
     auto items = makeBatch(1);
     auto batch = std::async(std::launch::async, [&] {
-        auto policy = Gem::Courtier::GSubmissionPolicy::clone_on_partial_return();
-        policy.fatal_on_none_returned = false;
-        auto clone_template = std::make_unique<GFaultyContainer>(99);
-        clone_template->markAsProcessedWith({true});
-        shell
-            .processBatch(std::span(items.data(), items.size()), policy, std::move(clone_template));
+        shell.processBatch(std::span(items.data(), items.size()), policy);
     });
 
     auto a = std::make_shared<GScriptedClient>(1, false);
     a->connect(connector, clients.executor());
     const bool a_has_it = eventually([&] { return a->nWork() == 1; });
-    const bool put_back = eventually(
-        [&] { return shell.requeuedCount() == 1; },
-        std::chrono::milliseconds(3 * LEASE_MS)
-    );
+    const bool copied = eventually([&] { return shell.copyCount() == 1; });
     auto b = std::make_shared<GScriptedClient>(1, false);
     b->connect(connector, clients.executor());
     const bool b_has_it = eventually([&] { return b->nWork() == 1; });
@@ -805,24 +791,68 @@ TEST_CASE(
     shell.stopServer();
     batch.get();
     REQUIRE(a_has_it);
-    REQUIRE(put_back);
+    REQUIRE(copied);
     REQUIRE(b_has_it);
     REQUIRE(a_gone);
     REQUIRE(c_there);
     CHECK(c_work == 0);
-    CHECK(n_requeued == 1);
+    CHECK(n_requeued == 0);
+    CHECK(shell.copyCount() == 1);
+}
+
+/******************************************************************************/
+/**
+ * A session tells the consumer which hand-out its result belongs to: client A holds the item for ever,
+ * the copy of client B comes back at once, and the submitter's return times do not hold the wait for
+ * A (which would make every later limit a multiple of it).
+ */
+TEST_CASE(
+    "GPeerConsumerT: the return time of a copy does not hold the wait for its hanging original",
+    "[courtier][peer][shell]"
+) {
+    constexpr auto LIMIT = 1000ms;
+    const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
+    GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
+    GIoThreads clients;
+    GShell shell{listener, 2};
+    shell.startServer();
+    auto policy = Gem::Courtier::GSubmissionPolicy::allValues();
+    policy.overdue_after = Gem::Common::GHmsDuration{LIMIT};
+
+    auto items = makeBatch(1);
+    auto batch = std::async(std::launch::async, [&] {
+        shell.processBatch(std::span(items.data(), items.size()), policy);
+    });
+    const auto hanging = std::make_shared<GScriptedClient>(1, false);
+    hanging->connect(connector, clients.executor());
+    const bool held = eventually([&] { return hanging->nWork() == 1; });
+    const auto worker = std::make_shared<GScriptedClient>(1, true);
+    worker->connect(connector, clients.executor());
+
+    const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;
+    const auto figures = shell.returnTimes(policy.submitter);
+    shell.stopServer(); // ends the batch if it is not done
+    batch.get();
+    REQUIRE(held);
+    REQUIRE(done);
+    CHECK(shell.copyCount() == 1);
+    REQUIRE(figures.has_value());
+    CHECK(figures.value().longest < LIMIT);
 }
 
 /******************************************************************************/
 /**
  * A result whose item another server process handed out (a client that outlived its server) is
  * dropped; when its id happens to match an item this session holds, that item stays in the lease:
- * when the client is then lost, the item is put back and another client evaluates it.
+ * when the client is then lost, the item is put back and another client evaluates it. The same holds
+ * for a foreign result that cannot be read: it does not fail the item of this server.
  */
 TEST_CASE(
     "GPeerConsumerT: a foreign result does not free the item it names from the lease",
     "[courtier][peer][shell]"
 ) {
+    const bool cut = GENERATE(false, true);
+    CAPTURE(cut);
     const auto listener = std::make_shared<GInProcessListener>(GInProcessListener::Options{});
     GInProcessConnector connector{std::make_shared<GInProcessRoute>(listener)};
     GIoThreads clients;
@@ -831,15 +861,11 @@ TEST_CASE(
 
     auto items = makeBatch(1);
     auto batch = std::async(std::launch::async, [&] {
-        // A batch that the stop ends is filled with clones of a template, so that this is not fatal
-        auto policy = Gem::Courtier::GSubmissionPolicy::clone_on_partial_return();
-        policy.fatal_on_none_returned = false;
-        auto clone_template = std::make_unique<GFaultyContainer>(99);
-        clone_template->markAsProcessedWith({true});
-        shell
-            .processBatch(std::span(items.data(), items.size()), policy, std::move(clone_template));
+        // A batch that the stop ends returns with its slot outstanding
+        const auto policy = Gem::Courtier::waitForAll();
+        shell.processBatch(std::span(items.data(), items.size()), policy);
     });
-    const auto stranger = std::make_shared<GScriptedClient>(1, true, true);
+    const auto stranger = std::make_shared<GScriptedClient>(1, true, true, cut);
     stranger->connect(connector, clients.executor());
     const bool dropped = eventually([&] { return shell.foreignReturnCount() == 1; });
     stranger->abort();
@@ -854,6 +880,7 @@ TEST_CASE(
     REQUIRE(gone);
     CHECK(done);
     CHECK(worker->nWork() == 1);
+    CHECK(items.front()->is_processed());
 }
 
 /******************************************************************************/

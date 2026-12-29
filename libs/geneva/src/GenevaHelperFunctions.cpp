@@ -35,6 +35,7 @@
 #include "common/GLogger.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <tuple>
@@ -57,6 +58,33 @@ namespace Gem::Geneva {
 double minOnlyTransformedFitness(const Genome::GGenome &item, const std::size_t id) {
     const double f = item.transformedFitness(id);
     return MaxMode::MINIMIZE == item.settings().max_mode ? f : -f;
+}
+
+/******************************************************************************/
+/**
+ * @brief The limits of the floating-point parameters in the normalized internal coordinate. A bounded
+ * parameter lies in [-0.5, 0.5), so its largest value is the one below 0.5 in the type of the
+ * parameter: the double below 0.5 would be rounded to 0.5 in a float parameter and folded back.
+ *
+ * @param individual The individual whose parameters are meant
+ * @param am The activity mode that selects the parameters
+ * @return One entry per parameter, the double-typed ones first
+ */
+std::vector<Genome::Bounds<double>>
+internalFpLimits(const Genome::GGenome &individual, const ActivityMode am) {
+    constexpr double INF = std::numeric_limits<double>::infinity();
+    const std::size_t n_double = individual.countParameters<double>(am);
+    std::vector<Genome::Bounds<double>> limits;
+    for(const auto &bounds : individual.fpBounds(am)) {
+        const double below_half = limits.size() < n_double
+                                    ? std::nextafter(0.5, 0.)
+                                    : static_cast<double>(std::nextafter(0.5F, 0.F));
+        limits.push_back(
+            bounds ? Genome::Bounds<double>{.lower = -0.5, .upper = below_half}
+                   : Genome::Bounds<double>{.lower = -INF, .upper = INF}
+        );
+    }
+    return limits;
 }
 
 /******************************************************************************/

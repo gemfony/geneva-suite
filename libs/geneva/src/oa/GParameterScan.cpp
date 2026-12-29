@@ -30,7 +30,6 @@
 #include "geneva/oa/GParameterScan.hpp"
 #include "common/GChecks.hpp"
 #include "common/GCommonInterfaceT.hpp"
-#include "common/GCommonMathHelperFunctionsT.hpp" // evenlySpaced()
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
 #include "common/GLogger.hpp"
@@ -53,7 +52,7 @@
 #include <limits>
 #include <map>
 #include <memory>
-#include <ostream>
+#include <set>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -63,44 +62,6 @@ GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GParameterScan) // 
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
-/******************************************************************************/
-/**
- * @brief A simple output operator for ParSet objects, mostly meant for debugging.
- *
- * @param os The output stream to write the human-readable representation to
- * @param p_s The ParSet object whose boolean, integer, float and double parameters are printed
- * @return A reference to the output stream os, to allow chaining
- */
-std::ostream &operator<<(std::ostream &os, const ParSet &p_s) {
-    os << "###########################################################" << '\n'
-       << "# New parSet object:" << '\n';
-
-    // Each entry is printed as "position:value"
-    const auto emit = [&os](std::string_view title, const auto &pars) {
-        if(pars.empty()) {
-            return;
-        }
-        os << "# " << title << '\n';
-        for(std::size_t k = 0; k < pars.size(); ++k) {
-            os << (k == 0 ? "" : ", ") << pars[k].pos << ":";
-            if constexpr(std::is_same_v<std::remove_cvref_t<decltype(pars[k].value)>, bool>) {
-                os << (pars[k].value ? "true" : "false");
-            }
-            else {
-                os << pars[k].value;
-            }
-        }
-        os << '\n';
-    };
-    emit("Boolean data", p_s.b_par_vec);
-    emit("std::int32_t data", p_s.i_par_vec);
-    emit("float data", p_s.f_par_vec);
-    emit("double data", p_s.d_par_vec);
-    return os;
-}
-
-/******************************************************************************/
-////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
  * @brief The default constructor. A parameter scan needs no stall iterations: its maximum number of
@@ -138,20 +99,65 @@ GParameterScan::GParameterScan(const GParameterScan &cp)
  */
 void GParameterScan::resetToOptimizationStart_() {
     this->resetParameterObjects();
-    cycle_logic_halt_ = false;
-    scans_performed_ = 0;
+    scan_complete_ = false;
+    points_evaluated_ = 0;
     GOptimizationAlgorithmBase::resetToOptimizationStart_();
 }
 
 /******************************************************************************/
 /**
- * @brief The actual business logic to be performed during each iteration. Returns the best achieved fitness.
+ * @brief The actual business logic to be performed during each iteration: fills the points, has
+ * them evaluated and adds the late results of earlier points. Returns the best achieved fitness.
+ *
+ * An iteration none of whose points has a value is a gap as a whole: it reports the worst case, and the
+ * scan goes on. A scan of which no point has a value ends early after its last one.
  *
  * @return A tuple holding the best raw and transformed fitness achieved this iteration
  */
 Fitness GParameterScan::cycleLogic_() {
     this->fillPopulation_();
-    evaluatePopulation_();
+    const Gem::Courtier::GBatchOutcome outcome = this->evaluatePoints_();
+
+    // The results of points that came back after their batch had closed join this iteration's
+    // population, so that the archive sees them; the next iteration fills only its own points.
+    // After the last batch the scan waits once more, up to one time limit, for the values of its
+    // gaps, and reports those still missing.
+    auto late_returns = this->getOldWorkItems();
+    if(scan_complete_ && late_returns.size() < n_open_gaps_) {
+        for(auto &late : this->awaitOldWorkItems_(n_open_gaps_ - late_returns.size())) {
+            late_returns.push_back(std::move(late));
+        }
+    }
+    n_open_gaps_ -= std::min(n_open_gaps_, late_returns.size());
+    for(auto &late : late_returns) {
+        // A late return arrives with a stale personality: it gets this algorithm's
+        late->setAssignedIteration(this->iteration());
+        late->setPersonality(this->makePersonalityTraits());
+        population().push_back(std::move(late));
+    }
+    if(scan_complete_ && n_open_gaps_ > 0) {
+        GEM_LOGGER << "The parameter scan ends with " << n_open_gaps_
+                   << " point(s) without a result: they are gaps in its results" << '\n'
+                   << GEM_WARNING;
+    }
+
+    if(not population().front()->is_processed()) {
+        // None of this iteration's points has a value: one of them holds the place
+        if(population().size() == 1) {
+            double const worst = population().front()->worstCase();
+            // The best known fitness is part of a checkpoint: a resumed scan knows by it that a
+            // point had a value before
+            if(scan_complete_ && not this->evaluatedAnything() &&
+               this->bestGlobalFitness().transformed == worst) {
+                endEarly_(
+                    "No point of the parameter scan could be evaluated. The last ones:\n" +
+                    outcome.describe()
+                );
+            }
+            return Fitness{.raw = worst, .transformed = worst};
+        }
+        population().erase(population().begin()); // the late results take over
+    }
 
     // The best fitness found in this iteration (an individual that is not evaluated is refused)
     return bestFitness(population());
@@ -169,23 +175,30 @@ Fitness GParameterScan::cycleLogic_() {
  * @return The number of evaluations of the next iteration
  */
 std::optional<std::uint64_t> GParameterScan::nextIterationEvaluations_() const {
-    if(cycle_logic_halt_) {
+    if(scan_complete_) {
         return 0;
     }
-    std::size_t left = 0;
+    std::uint64_t left = 0;
     if(0 == simple_scan_items_) {
-        std::size_t n_sets = 1;
-        std::size_t current = 0;
+        // The current set and those behind it. The number of sets of a large scan does not fit into
+        // 64 bits; it then counts as the largest number, which such a scan never uses up.
+        constexpr std::uint64_t LARGEST = std::numeric_limits<std::uint64_t>::max();
+        auto const product = [](std::uint64_t a, std::uint64_t b) {
+            return b != 0 and a > LARGEST / b ? LARGEST : a * b;
+        };
+        left = 1;
+        std::uint64_t n_sets = 1; // of the parameters before this one
         this->forEachAxis_([&](auto const &axis) {
-            current += axis.step * n_sets;
-            n_sets *= axis.nPositions();
+            auto const n = std::max<std::uint64_t>(axis.nPositions(), 1);
+            std::uint64_t const behind = product(n - 1 - axis.step, n_sets);
+            left = behind > LARGEST - left ? LARGEST : left + behind;
+            n_sets = product(n_sets, n);
         });
-        left = n_sets > current ? n_sets - current : 0;
     }
     else {
-        left = simple_scan_items_ > scans_performed_ ? simple_scan_items_ - scans_performed_ : 0;
+        left = simple_scan_items_ > points_evaluated_ ? simple_scan_items_ - points_evaluated_ : 0;
     }
-    return static_cast<std::uint64_t>(std::min(this->configuredPopulationSize(), left));
+    return std::min<std::uint64_t>(this->configuredPopulationSize(), left);
 }
 
 /******************************************************************************/
@@ -196,18 +209,27 @@ std::optional<std::uint64_t> GParameterScan::nextIterationEvaluations_() const {
  * first position and the run ends (customHalt_()).
  */
 void GParameterScan::fillPopulation_() {
+    // The late results an earlier iteration held have reached the archive; the gaps it left are
+    // slots again
+    if(population().size() > this->configuredPopulationSize()) {
+        population().resize(this->configuredPopulationSize());
+    }
+    while(population().size() < this->configuredPopulationSize()) {
+        population().push_back(population().front()->clone());
+    }
     for(std::size_t ind_pos = 0; ind_pos < this->configuredPopulationSize(); ++ind_pos) {
         bool last = false;
+        ++points_evaluated_;
         if(0 == simple_scan_items_) {
             this->writeCurrentPoint_(*population().at(ind_pos));
             last = not this->switchToNextParameterSet();
         }
         else {
             population().at(ind_pos)->randomInit(ActivityMode::ADAPTED);
-            last = ++scans_performed_ >= simple_scan_items_;
+            last = points_evaluated_ >= simple_scan_items_;
         }
         if(last) {
-            cycle_logic_halt_ = true;
+            scan_complete_ = true;
             this->resetParameterObjects();
             population().resize(ind_pos + 1);
             return;
@@ -292,7 +314,7 @@ bool GParameterScan::switchToNextParameterSet() {
  * @return true if the scan has exhausted all parameter sets and should terminate, false otherwise
  */
 bool GParameterScan::customHalt_() const {
-    return cycle_logic_halt_;
+    return scan_complete_;
 }
 
 /******************************************************************************/
@@ -301,12 +323,20 @@ bool GParameterScan::customHalt_() const {
  * consumer.
  *
  * Items are evaluated up to a maximum position in the vector. Note that we always start the
- * evaluation with the first item in the vector. Throws if not every work item returned or if
- * any returned item carried errors.
+ * evaluation with the first item in the vector.
  */
 void GParameterScan::evaluatePopulation_() {
-    using namespace Gem::Courtier;
+    static_cast<void>(this->evaluatePoints_());
+}
 
+/******************************************************************************/
+/**
+ * A point without a result is a gap of the scan: logged and taken out of the population of this
+ * iteration (see the header).
+ *
+ * @return What became of the points
+ */
+Gem::Courtier::GBatchOutcome GParameterScan::evaluatePoints_() {
     GEM_DEBUG_CHECK(
         std::ranges::all_of(population(), [](auto const &p) { return p->is_due_for_processing(); }),
         "an individual is not due for processing"
@@ -315,22 +345,96 @@ void GParameterScan::evaluatePopulation_() {
     //--------------------------------------------------------------------------------
     // Submit all work items and wait for their return
 
-    // An incomplete or errored return cannot be accepted in a parameter scan: the strict submission
-    // policy (getSubmissionPolicy_()) ends the run then.
-    this->workOnPopulation(0, population().size());
+    // A point without a result is a gap of the scan: logged, taken out of the population of this
+    // iteration (the archives see only evaluated points), and filled when its result comes later
+    const Gem::Courtier::GBatchOutcome outcome = this->workOnPopulation(0, population().size());
+    if(outcome.anyUnresolved()) {
+        GEM_LOGGER << "The parameter scan has "
+                   << std::ranges::count_if(outcome.slots, &Gem::Courtier::GSlotOutcome::unresolved)
+                   << " gap(s) in iteration " << this->iteration()
+                   << "; a result that comes before the scan ends fills its gap:" << '\n'
+                   << outcome.describe() << GEM_WARNING;
+        for(std::size_t k = outcome.slots.size(); k-- > 0;) {
+            if(outcome.slots[k].unresolved()) {
+                ++n_open_gaps_;
+                if(population().size() > 1) { // the last one left has no value either: it stays
+                    population().erase(population().begin() + static_cast<std::ptrdiff_t>(k));
+                }
+            }
+        }
+    }
+    return outcome;
 }
 
 /******************************************************************************/
 /**
+ * An iteration none of whose points has a value has nothing to offer.
+ *
+ * @param best_individuals The bests of the run
+ */
+void GParameterScan::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) {
+    if(population().front()->is_processed()) {
+        GOptimizationAlgorithmBase::updateGlobalBestsPQ_(best_individuals);
+    }
+}
+
+/******************************************************************************/
+/**
+ * An iteration none of whose points has a value has no best individual; those of the iteration before are
+ * not kept as its own.
+ *
+ * @param best_individuals The iteration's bests
+ */
+void GParameterScan::updateIterationBestsPQ_(
+    Genome::GGenomeFixedSizePriorityQueue &best_individuals
+) {
+    if(population().front()->is_processed()) {
+        GOptimizationAlgorithmBase::updateIterationBestsPQ_(best_individuals);
+    }
+    else {
+        best_individuals.clear();
+    }
+}
+
+/******************************************************************************/
+namespace {
+/**
+ * @brief Refuses specifications that name one parameter twice: only the last of its ranges would count,
+ * and each of its points would be evaluated once for every value of the others.
+ * @param specs The specifications of one type
+ */
+template <typename T>
+void checkNamedOnce(std::vector<Genome::ScanSpec<T>> const &specs) {
+    std::set<std::size_t> named;
+    for(auto const &spec : specs) {
+        Gem::Common::checkThat(
+            named.insert(spec.index).second,
+            "The parameter scan's parameter_options names ",
+            Genome::CHANNEL_NAME<T>,
+            " parameter ",
+            spec.index,
+            " twice; each parameter has one range"
+        );
+    }
+}
+} // namespace
+
+/******************************************************************************/
+/**
  * @brief Refuses settings that do not fit: the base's, a parameter specification that cannot be
- * parsed (an empty one scans every parameter within its bounds), a scan mode that is none of the
- * modes, a standard deviation that is not positive and finite and a flip probability outside [0, 1].
+ * parsed (an empty one scans every parameter within its bounds) or that names a parameter twice, a
+ * scan mode that is none of the modes, a standard deviation that is not positive and finite and a flip
+ * probability outside [0, 1].
  */
 void GParameterScanSettings::check() const {
     GOptimizationAlgorithmSettings::check();
     if(not parameter_options.empty()) {
         // Throws if the specification cannot be parsed
-        static_cast<void>(Genome::parseScanSpecs(parameter_options));
+        const Genome::ScanSpecs specs = Genome::parseScanSpecs(parameter_options);
+        checkNamedOnce(specs.d);
+        checkNamedOnce(specs.f);
+        checkNamedOnce(specs.i);
+        checkNamedOnce(specs.b);
     }
     Gem::Common::checkThat(
         std::ranges::contains(Gem::Common::Detail::enum_values_v<ScanMode>, scan_mode),
@@ -351,6 +455,7 @@ void GParameterScanSettings::check() const {
         scan_flip_probability,
         "; it lies in [0, 1]"
     );
+    submission.check();
 }
 
 /******************************************************************************/
@@ -399,7 +504,7 @@ std::vector<Genome::ScanSpec<T>> specsFromBounds(Genome::ChannelLayout<T> const 
 
 /**
  * @brief Appends a scanned parameter per specification, in the scan mode of the settings. On a grid,
- * it holds the grid's values (a boolean both values). Around the start, each one scatters around the
+ * it takes the grid's values (a boolean both values). Around the start, each one scatters around the
  * start individual's value: a numeric one with the standard deviation of the settings (a fraction of
  * the range of its specification, or in its own units; an integer one at least 0.5), reflected into
  * that range, a boolean one flipped with the flip probability of the settings.
@@ -421,16 +526,15 @@ void appendAxes(
     for(auto const &spec : specs) {
         ScanAxis<T> axis{.spec = spec, .mode = settings.scan_mode};
         if(ScanMode::GRID == settings.scan_mode) {
-            if constexpr(std::is_same_v<T, bool>) {
-                axis.grid = {false, true};
-            }
-            else {
-                axis.grid = Gem::Common::evenlySpaced(
-                    spec.n_steps,
-                    spec.lower_boundary,
-                    spec.upper_boundary
-                );
-            }
+            Gem::Common::checkThat(
+                axis.nPositions() >= 2,
+                "A grid needs at least two values of a parameter; the parameter scan asks for ",
+                axis.nPositions(),
+                " of ",
+                Genome::CHANNEL_NAME<T>,
+                " parameter ",
+                spec.index
+            );
         }
         else if(ScanMode::AROUND_START == settings.scan_mode) {
             axis.centre = start.at(spec.index);
@@ -564,12 +668,12 @@ std::size_t GParameterScan::nSimpleScans() const {
 
 /******************************************************************************/
 /**
- * @brief Retrieves the number of simple scans performed so far.
+ * @brief Retrieves the number of points of the scan evaluated so far, in every mode.
  *
- * @return The count of simple scans completed in the current optimization run
+ * @return The count of points of the current optimization run, those without a result included
  */
-std::size_t GParameterScan::nScansPerformed() const {
-    return scans_performed_;
+std::size_t GParameterScan::nPointsEvaluated() const {
+    return points_evaluated_;
 }
 
 /******************************************************************************/
@@ -580,19 +684,21 @@ void GParameterScan::init() {
     // To be performed before any other action
     GOptimizationAlgorithmBase::init();
 
-    cycle_logic_halt_ = false;
+    n_open_gaps_ = 0;
 }
 
 /******************************************************************************/
 /**
- * @brief Builds the run state of a new run: no random scans have been performed yet. A resumed run goes
- * on with the count of its checkpoint; the position of a grid scan lives in the parameter objects, which
- * the checkpoint carries.
+ * @brief Builds the run state of a new run: no point has been evaluated yet, and the last point
+ * is still to come. A resumed run goes on with the count and the mark of the end of its checkpoint, so
+ * that a scan that has ended is not repeated; the position of a grid scan lives in the parameter objects,
+ * which the checkpoint carries.
  */
 void GParameterScan::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
     this->buildScanParameters_();
-    scans_performed_ = 0;
+    points_evaluated_ = 0;
+    scan_complete_ = false;
 }
 
 /******************************************************************************/

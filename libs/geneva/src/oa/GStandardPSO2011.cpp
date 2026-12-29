@@ -28,6 +28,8 @@
  ********************************************************************************/
 
 #include "geneva/oa/GStandardPSO2011.hpp"
+
+#include "hap/GRandomDistributionsT.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
 #include <algorithm>
@@ -36,6 +38,7 @@
 #include <limits>
 #include <numbers>
 #include <random>
+#include <ranges>
 #include <tuple>
 #include <vector>
 
@@ -63,8 +66,8 @@ const double SPSO_C = 0.5 + std::numbers::ln2; ///< acceleration c = 1/2 + ln 2
 
 /******************************************************************************/
 /**
- * Refuses settings that do not fit: the base's, a swarm of fewer than two particles and no
- * informants.
+ * Refuses settings that do not fit: the base's, a swarm of fewer than two particles and
+ * particles that inform none.
  */
 void GStandardPSO2011Settings::check() const {
     GOptimizationAlgorithmSettings::check();
@@ -74,12 +77,8 @@ void GStandardPSO2011Settings::check() const {
         swarm_size,
         "; it must be at least 2"
     );
-    Gem::Common::checkThat(
-        n_informants > 0,
-        "n_informants is ",
-        n_informants,
-        "; it must be at least 1"
-    );
+    Gem::Common::checkThat(n_informed > 0, "n_informed is ", n_informed, "; it must be at least 1");
+    submission.checkWaitsForAll("PSO 2011");
 }
 
 /******************************************************************************/
@@ -94,13 +93,24 @@ std::size_t GStandardPSO2011::configuredPopulationSize_() const {
 
 /******************************************************************************/
 /**
+ * The copy constructor. The members are copied through localMembers_(), which clones the personal
+ * bests; the rest is transient and built at the start of every run.
+ *
+ * @param cp The original
+ */
+GStandardPSO2011::GStandardPSO2011(const GStandardPSO2011 &cp)
+  : GOptimizationAlgorithmT<GStandardPSO2011>(cp) {
+    Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
+}
+
+/******************************************************************************/
+/**
  * Resets the settings of this population to what was configured when optimize() was issued.
  */
 void GStandardPSO2011::resetToOptimizationStart_() {
     n_fp_parms_ = 0;
     velocities_.clear();
     personal_bests_.clear();
-    personal_best_fitness_.clear();
     global_best_fitness_ = 0.;
     informs_.clear();
     global_best_improved_ = true;
@@ -116,6 +126,7 @@ void GStandardPSO2011::resetToOptimizationStart_() {
  * individual; surplus particles are removed.
  */
 void GStandardPSO2011::adjustPopulation_() {
+    this->leaveOutRepeatedGiven_(1);
     this->resizePopulation_(settings_.swarm_size, SlotFill::CLONE);
     // The swarm works in the normalized internal coordinate (boundary-agnostic): a bounded parameter
     // occupies the unit interval [-0.5, 0.5) and an unbounded one its init-range image, so no per-parameter
@@ -136,15 +147,20 @@ void GStandardPSO2011::init() {
     informs_.assign(settings_.swarm_size, std::vector<bool>(settings_.swarm_size, false));
     global_best_improved_ = false;
 
-    auto const fits = [this](std::vector<std::vector<double>> const &rows) {
-        return rows.size() == settings_.swarm_size &&
-               std::ranges::all_of(rows, [this](auto const &row) {
-                   return row.size() == n_fp_parms_;
-               });
-    };
     Gem::Common::checkThat(
-        fits(velocities_) && fits(personal_bests_) &&
-            personal_best_fitness_.size() == settings_.swarm_size,
+        velocities_.size() == settings_.swarm_size &&
+            personal_bests_.size() == settings_.swarm_size &&
+            std::ranges::all_of(
+                velocities_,
+                [this](auto const &v) { return v.size() == n_fp_parms_; }
+            ) &&
+            std::ranges::all_of(
+                personal_bests_,
+                [this](auto const &best) {
+                    return not best ||
+                           best->countFpParameters(ActivityMode::ADAPTED) == n_fp_parms_;
+                }
+            ),
         "The swarm state does not fit the population: expected ",
         settings_.swarm_size,
         " particles with ",
@@ -152,31 +168,31 @@ void GStandardPSO2011::init() {
         " floating point parameters, found ",
         velocities_.size(),
         " particles with ",
-        personal_bests_.empty() ? 0UZ : personal_bests_.front().size(),
+        velocities_.empty() ? 0UZ : velocities_.front().size(),
         " parameters."
     );
 }
 
 /******************************************************************************/
 /**
- * Builds the run state of a new run: randomly initializes all particles (keeping particle 0 as the
- * registered start individual), seeds the velocities via the SPSO-2011 half-diff rule, and sets each
- * personal best to the start position.
+ * Builds the run state of a new run: randomly initializes all particles (but the first ones, which
+ * keep the individuals the run was given), draws each velocity component uniformly from
+ * [-0.5 - x_d, 0.5 - x_d] (SPSO 2011). The personal bests come with the first evaluation.
  */
 void GStandardPSO2011::initRunState_() {
     GOptimizationAlgorithmT<GStandardPSO2011>::initRunState_();
 
     velocities_.assign(settings_.swarm_size, std::vector<double>(n_fp_parms_, 0.));
-    personal_bests_.assign(settings_.swarm_size, std::vector<double>(n_fp_parms_, 0.));
-    personal_best_fitness_.assign(settings_.swarm_size, std::numeric_limits<double>::max());
+    personal_bests_.clear();
+    personal_bests_.resize(settings_.swarm_size);
     global_best_fitness_ = std::numeric_limits<double>::max();
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
         auto pos = population().at(i)->internalFpValues(ActivityMode::ADAPTED);
 
-        // Particle 0 keeps the registered start individual; all others are randomized uniformly within the
+        // The first particles keep the individuals given; all others are randomized uniformly within the
         // normalized unit interval [-0.5, 0.5) (an out-of-range value is folded back by the genome).
-        if(i != 0) {
+        if(i >= this->nGiven_()) {
             for(std::size_t d = 0; d < n_fp_parms_; ++d) {
                 pos[d] = uniform_real_distribution_(
                     gr_,
@@ -186,18 +202,27 @@ void GStandardPSO2011::initRunState_() {
             population().at(i)->setInternalFpValues(pos, ActivityMode::ADAPTED);
         }
 
-        // Half-diff velocity initialization: v_d = (U(-0.5, 0.5) - x_d) / 2 (SPSO-2011, normalized box).
+        // Velocity initialization of SPSO 2011 (Clerc, eq. 3.4) in the normalized box:
+        // v_d = U(-0.5 - x_d, 0.5 - x_d), so that the first move x + v lands inside the box.
         for(std::size_t d = 0; d < n_fp_parms_; ++d) {
-            const double sample = uniform_real_distribution_(
+            velocities_[i][d] = uniform_real_distribution_(
                 gr_,
-                std::uniform_real_distribution<double>::param_type(-0.5, 0.5)
+                std::uniform_real_distribution<double>::param_type(-0.5 - pos[d], 0.5 - pos[d])
             );
-            velocities_[i][d] = 0.5 * (sample - pos[d]);
         }
-
-        // Personal best initialized to the start position.
-        personal_bests_[i] = pos;
     }
+}
+
+/******************************************************************************/
+/**
+ * The evaluations the next iteration requests: every particle moves, but the first iteration evaluates the
+ * start points, of which one that arrived evaluated keeps its result.
+ *
+ * @return The number of evaluations of the next iteration
+ */
+std::optional<std::uint64_t> GStandardPSO2011::nextIterationEvaluations_() const {
+    return this->afterFirstIteration() ? static_cast<std::uint64_t>(this->size())
+                                       : countDue(population());
 }
 
 /******************************************************************************/
@@ -206,8 +231,35 @@ void GStandardPSO2011::initRunState_() {
  * EA's submission path (workOnPopulation reconciles the range in place).
  */
 void GStandardPSO2011::evaluatePopulation_() {
-    // The consumer returns every slot evaluated (a failed one refilled with a marked substitute).
     this->workOnPopulation(0, this->size());
+}
+
+/******************************************************************************/
+/**
+ * Sends the particles without a result to their personal bests and draws start points anew (see the
+ * header).
+ *
+ * @param items The whole swarm, as evaluatePopulation_() submits it
+ * @param outcome The outcome of the submission so far
+ * @param more_rounds Whether an individual marked due will be evaluated
+ */
+void GStandardPSO2011::repairSlots_(
+    std::span<std::unique_ptr<Genome::GGenome>> items,
+    const Gem::Courtier::GBatchOutcome &outcome,
+    bool more_rounds
+) {
+    if(this->inFirstIteration()) {
+        if(more_rounds) {
+            redrawSlots_(items, outcome);
+        }
+        GOptimizationAlgorithmBase::repairSlots_(items, outcome, more_rounds);
+        return;
+    }
+    for(std::size_t i = 0; i < items.size(); ++i) {
+        if(outcome.slots[i].unresolved()) {
+            fillSlotKeepingScratch_(items[i], *personal_bests_[i]);
+        }
+    }
 }
 
 /******************************************************************************/
@@ -222,7 +274,7 @@ void GStandardPSO2011::buildTopology() {
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
         informs_[i][i] = true; // a particle always informs itself
-        for(std::size_t k = 0; k < settings_.n_informants; ++k) {
+        for(std::size_t k = 0; k < settings_.n_informed; ++k) {
             // Draw a target uniformly at random in [0, settings_.swarm_size) (with replacement).
             const double u = uniform_real_distribution_(
                 gr_,
@@ -243,40 +295,34 @@ void GStandardPSO2011::buildTopology() {
 
 /******************************************************************************/
 /**
- * Determines the local best position of a particle: the best personal best among all particles that
- * inform it (including itself).
+ * Determines the local best of a particle: the best personal best among all particles that inform it
+ * (including itself).
+ *
+ * @param particle The particle @return The particle whose personal best it is
  */
-const std::vector<double> &GStandardPSO2011::localBest(std::size_t particle) const {
-    std::size_t best = particle;
-    double best_fit = std::numeric_limits<double>::max();
-    bool found = false;
-
-    for(std::size_t j = 0; j < settings_.swarm_size; ++j) {
-        // particle j informs 'particle'
-        if(informs_[j][particle] && (not found || personal_best_fitness_[j] < best_fit)) {
-            best = j;
-            best_fit = personal_best_fitness_[j];
-            found = true;
-        }
-    }
-
-    return personal_bests_[best];
+std::size_t GStandardPSO2011::localBest(std::size_t particle) const {
+    // Never empty: a particle informs itself (buildTopology())
+    auto informants = std::views::iota(0uz, settings_.swarm_size) |
+                      std::views::filter([&](std::size_t j) { return informs_[j][particle]; });
+    return *std::ranges::min_element(informants, {}, [this](std::size_t j) {
+        return minOnlyTransformedFitness(*personal_bests_[j]);
+    });
 }
 
 /******************************************************************************/
 /**
- * Updates the velocity and position of every particle using the SPSO-2011 hypersphere rule. Positions are
+ * Updates the velocity and position of every particle using the SPSO 2011 hypersphere rule. Positions are
  * contained by the genome's write-fold on assignment (no explicit boundary clamping).
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel: the SPSO-2011 hypersphere update per particle (center-of-gravity G, sampling radius, uniform direction draw, in-ball sample x', velocity clamp/position update), each step consuming the previous step's output; splitting would scatter one textbook algorithm
 void GStandardPSO2011::updatePositions() {
-    std::normal_distribution<double> gauss(0., 1.);
+    Gem::Hap::GNormalDistributionT<double> gauss(0., 1.);
 
     for(std::size_t i = 0; i < settings_.swarm_size; ++i) {
         auto x = population().at(i)->internalFpValues(ActivityMode::ADAPTED);
 
-        const std::vector<double> &p = personal_bests_[i];
-        const std::vector<double> &l = localBest(i);
+        const auto p = personal_bests_[i]->internalFpValues(ActivityMode::ADAPTED);
+        const auto l = personal_bests_[localBest(i)]->internalFpValues(ActivityMode::ADAPTED);
 
         // The particle is its own best informant iff its local best position equals its personal best.
         const bool p_is_local = (l == p);
@@ -316,12 +362,13 @@ void GStandardPSO2011::updatePositions() {
         }
         const double norm = std::sqrt(norm2);
 
-        // Uniform radius factor inside the ball: U(0,1)^(1/n) .
-        const double u = uniform_real_distribution_(
+        // The radius factor of the SPSO 2011 default, a uniform radius U(0,1): the draw is denser near G
+        // than a uniform draw from the ball would be (that one needs U(0,1)^(1/n), whose radius tends to
+        // the full radius in high dimension and stops the swarm from contracting).
+        const double radius_factor = uniform_real_distribution_(
             gr_,
             std::uniform_real_distribution<double>::param_type(0., 1.)
         );
-        const double radius_factor = std::pow(u, 1. / static_cast<double>(n_fp_parms_));
 
         // Sample x' inside the ball around G of radius r.
         std::vector<double> x_prime(n_fp_parms_, 0.);
@@ -335,12 +382,9 @@ void GStandardPSO2011::updatePositions() {
             x_prime = g_center;
         }
 
-        // Velocity and position update, with per-dimension velocity clamping (Vmax). Strict SPSO-2011
-        // omits Vmax and relies on the constriction (w<1) to contract, but in HIGH dimension the
-        // hypersphere radius factor U^(1/n) -> 1, so the trial point sits at distance ~||G-x|| from G
-        // every step: the velocity never decays, the swarm cannot contract, and coordinates get pinned to
-        // the box walls (it stagnates). Clamping the velocity to a fraction of the parameter range lets
-        // the swarm settle and refine.
+        // Velocity and position update, with per-dimension velocity clamping (Vmax), which SPSO 2011
+        // does not have. The swarm contracts without it; with it, the results on the sphere, Rastrigin
+        // and Rosenbrock functions are as good or slightly better (see the class documentation).
         std::vector<double> &v = velocities_[i];
         for(std::size_t d = 0; d < n_fp_parms_; ++d) {
             v[d] = ((1. / (2. * std::numbers::ln2)) * v[d]) + (x_prime[d] - x[d]);
@@ -370,9 +414,15 @@ Fitness GStandardPSO2011::updateBests() {
         const double fit = minOnlyTransformedFitness(ind);
 
         // Update the personal best (lower minimization fitness is always better).
-        if(fit < personal_best_fitness_[i]) {
-            personal_best_fitness_[i] = fit;
-            personal_bests_[i] = ind.internalFpValues(ActivityMode::ADAPTED);
+        auto &best = personal_bests_[i];
+        if(not best || fit < minOnlyTransformedFitness(*best)) {
+            if(best) {
+                best->load(ind);
+            }
+            else {
+                best = ind.clone<Genome::GGenome>();
+            }
+            best->resetPersonality(); // the best is a point, not a particle
         }
 
         // Update the global best.
@@ -415,13 +465,14 @@ Fitness GStandardPSO2011::cycleLogic_() {
 
 /******************************************************************************/
 /**
- * Changes this algorithm for the standard tests: the base's change and its number of informants.
+ * Changes this algorithm for the standard tests: the base's change and the number of particles each
+ * one informs.
  *
  * @return Whether the algorithm was changed (always true)
  */
 bool GStandardPSO2011::modifyForTest() {
     GOptimizationAlgorithmBase::modifyForTest();
-    settings_.n_informants = settings_.n_informants + 1;
+    settings_.n_informed = settings_.n_informed + 1;
     return true;
 }
 

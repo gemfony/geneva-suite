@@ -336,5 +336,28 @@ std::string moduleCompatMismatch(const GemCompat &module_compat);
 [[nodiscard]] std::filesystem::path directoryOf(const void *address_in_library);
 
 /******************************************************************************/
+/**
+ * @brief The file of the module @p name in @p directory: directory/(prefix + name + suffix), with
+ * the prefix and suffix the build gives a module's library by default (lib<name>.so). A user such
+ * as courtier's launcher finds a consumer's module so, and Geneva an individual's.
+ * @param directory Where the module lies
+ * @param name The name of the module (a consumer's mnemonic, an individual's name)
+ * @param prefix The file name before the name
+ * @param suffix The file name after the name
+ * @return The path of the module
+ */
+[[nodiscard]] inline std::filesystem::path moduleFile(
+    const std::filesystem::path &directory,
+    std::string_view name,
+    std::string_view prefix = "lib",
+    std::string_view suffix = ".so"
+) {
+    std::string file(prefix);
+    file += name;
+    file += suffix;
+    return directory / file;
+}
+
+/******************************************************************************/
 
 } /* namespace Gem::Common */

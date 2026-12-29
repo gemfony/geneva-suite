@@ -59,7 +59,8 @@ namespace Gem::Geneva::Interface {
  * derived classes through the private virtual hooks (the underscore-suffixed members).
  *
  * The accessors of the bests read the algorithm's archives without a lock: they are not called
- * concurrently with optimize() or with any other change of the algorithm. Pluggable monitors run
+ * concurrently with optimize() or with any other change of the algorithm. Every iteration changes the
+ * archives; with several evaluation criteria they are rebuilt and trimmed in each. Pluggable monitors run
  * in the thread of optimize(), between two updates of the archives, and may call them. What they
  * hand back is a copy, owned by the caller, which may then be used in any thread.
  *
@@ -100,7 +101,8 @@ public:
 	  * individual_type fails.
 	  *
 	  * @tparam individual_type The concrete individual type to cast the best individual to (must derive from Genome::GGenome)
-	  * @return A copy of the best individual found in the optimization run
+	  * @return A copy of the best individual found in the optimization run; with several criteria the
+	  * best by the first one
 	  */
     //! [results-accessor-signatures#1]
     template <typename individual_type>
@@ -124,7 +126,7 @@ public:
 	  * individuals as the algorithm records. Which individuals count as the bests is the
 	  * algorithm's to say: in its Pareto modes, GEvolutionaryAlgorithm keeps the non-dominated
 	  * individuals of the whole run. This is the order of the archive, not the order in which a run
-	  * hands its population on (OptimizationAlgorithms::orderForHandOver()): with several criteria
+	  * leaves its population (OptimizationAlgorithms::orderForHandOver()): with several criteria
 	  * the list is not ordered by fronts and hypervolume contribution. An algorithm that is given
 	  * the list brings it into hand-over order when its run starts.
 	  *

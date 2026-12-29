@@ -127,7 +127,7 @@ int main(int argc, char **argv) {
 
     consumer->processBatch(
         std::span<std::unique_ptr<GRandomNumberContainer>>(items.data(), items.size()),
-        Courtier::GSubmissionPolicy::full_success_or_fatal()
+        Courtier::waitForAll()
     );
 
     consumer->stopServer();

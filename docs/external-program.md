@@ -30,6 +30,8 @@ The keys of `./config/GExternalEvaluatorIndividual.json` that concern the progra
 | `init_values` | `random`, `min` or `max`: passed to `--setup` as `--initvalues`; the start when the setup does not say |
 | `parameter_file` | the name (without `.json`) of the parameter file of an evaluation |
 | `evaluation_time_limit` | seconds after which an evaluation is ended and counts as failed; 0: none |
+| `end_on_stop_request` | `true` (the default): a stop request ends a running evaluation program, which counts as failed -- a batch system's warning (SIGUSR1, SIGHUP) ends running evaluations so that the run stops in time, and a client at the end of a run stops its program; `false`: a running program is waited for |
+| `output_silence_limit` | seconds without a new line of output (standard output or error) after which an evaluation is ended and counts as failed; 0: none. The program must flush each line it writes (output to a file is block-buffered) |
 | `remove_exec_temporaries` | `false` keeps each run directory, with the program's output, for debugging |
 
 ## The calls
@@ -120,7 +122,12 @@ The values of `vars` are in the order of the setup's variables.
   order; `n_results` equals the setup's.
 - `rawResult` is the fitness of each criterion, one entry of `results` per criterion.
 - `isValid: false` marks a candidate the program could not evaluate: it gets the worst fitness, and no
-  `results` are read.
+  `results` are read. This is the clean way to say so.
+- A `rawResult` of `NaN` (no JSON, but what Python's `json.dump` writes for `float('nan')`) is an
+  evaluation error of its candidate alone, as in an `evaluate()` in C++. So is the best value
+  possible, which no other candidate could replace: when minimizing `-Infinity` and the lowest
+  double, when maximizing `Infinity` and the largest double. The infinity of the worst side
+  (`Infinity` when minimizing) is a result like any other.
 - A missing or malformed result file after an exit with 0 is an error naming the command.
 
 The archive document (`--archive`) has `"dataType": "archive_data"` and one entry in `individuals`
@@ -134,7 +141,8 @@ candidates, and the individual above evaluates its one candidate through the sam
 document then carries one entry in `individuals` per candidate (`n_individuals` the size of the batch),
 and the result document answers each in the same order. `isValid: false` fails its candidate alone; a
 failed call fails the whole batch. The backend's keys `program_name`, `custom_options`,
-`evaluation_time_limit` and `remove_exec_temporaries` are in `config/GProgramBackend.json` and mean
+`evaluation_time_limit`, `output_silence_limit`, `end_on_stop_request` and `remove_exec_temporaries` are in
+`config/GProgramBackend.json` and mean
 what they mean above. When the problem has constants, they reach the program as one more file of raw
 bytes, `--constants=FILE`.
 

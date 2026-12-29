@@ -76,8 +76,8 @@ namespace {
  * @param config The start values, bounds and target function
  * @return The individual
  */
-std::shared_ptr<GStarterIndividual> makeStarter(const GStarterIndividual::Config &config) {
-    auto p = std::make_shared<GStarterIndividual>();
+std::unique_ptr<GStarterIndividual> makeStarter(const GStarterIndividual::Config &config) {
+    auto p = std::make_unique<GStarterIndividual>();
     p->setGenome(GStarterIndividual::buildGenome(config));
     GStarterIndividual::applyConfig(*p, config);
     return p;
@@ -104,7 +104,7 @@ TEST_CASE(
     std::vector<double> const lower_boundaries(N_ENTRIES, 0.);
     std::vector<double> const upper_boundaries(N_ENTRIES, 2.);
 
-    std::shared_ptr<GStarterIndividual> p_test;
+    std::unique_ptr<GStarterIndividual> p_test;
     CHECK_NOTHROW(
         p_test = makeStarter(
             {.start_values = start_values,

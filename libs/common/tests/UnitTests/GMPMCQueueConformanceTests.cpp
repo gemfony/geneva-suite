@@ -44,6 +44,7 @@
 #include <memory>
 #include <stdexcept>
 #include <thread>
+#include <utility>
 #include <vector>
 
 // Catch2 headers go here
@@ -199,7 +200,11 @@ TEMPLATE_TEST_CASE("GMPMCQueueT push_wait / pop_wait timeouts", "[GMPMCQueueT]",
 // loaded host a case can run without blocking and then checks only the plain push and pop; it never
 // turns red for that reason.
 
-TEMPLATE_TEST_CASE("GMPMCQueueT blocking pop wakes on push", "[GMPMCQueueT]", MPMC_BACKENDS) {
+TEMPLATE_TEST_CASE(
+    "GMPMCQueueT blocking pop wakes on push",
+    "[GMPMCQueueT]",
+    MPMC_THREADED_BACKENDS
+) {
     typename TestType::template queue<int, 4> q;
     std::optional<int> popped;
 
@@ -215,7 +220,11 @@ TEMPLATE_TEST_CASE("GMPMCQueueT blocking pop wakes on push", "[GMPMCQueueT]", MP
 /******************************************************************************/
 // Blocking push wakes when space appears
 
-TEMPLATE_TEST_CASE("GMPMCQueueT blocking push wakes on pop", "[GMPMCQueueT]", MPMC_BACKENDS) {
+TEMPLATE_TEST_CASE(
+    "GMPMCQueueT blocking push wakes on pop",
+    "[GMPMCQueueT]",
+    MPMC_THREADED_BACKENDS
+) {
     typename TestType::template queue<int, 1> q;
     REQUIRE(q.try_push(1)); // full
 
@@ -271,7 +280,11 @@ TEMPLATE_TEST_CASE(
     REQUIRE_FALSE(q.try_pop().has_value());
 }
 
-TEMPLATE_TEST_CASE("GMPMCQueueT close wakes a blocked consumer", "[GMPMCQueueT]", MPMC_BACKENDS) {
+TEMPLATE_TEST_CASE(
+    "GMPMCQueueT close wakes a blocked consumer",
+    "[GMPMCQueueT]",
+    MPMC_THREADED_BACKENDS
+) {
     typename TestType::template queue<int, 4> q;
     std::atomic<bool> returned_empty{false};
 
@@ -286,7 +299,11 @@ TEMPLATE_TEST_CASE("GMPMCQueueT close wakes a blocked consumer", "[GMPMCQueueT]"
     REQUIRE(returned_empty.load());
 }
 
-TEMPLATE_TEST_CASE("GMPMCQueueT close wakes a blocked producer", "[GMPMCQueueT]", MPMC_BACKENDS) {
+TEMPLATE_TEST_CASE(
+    "GMPMCQueueT close wakes a blocked producer",
+    "[GMPMCQueueT]",
+    MPMC_THREADED_BACKENDS
+) {
     typename TestType::template queue<int, 1> q;
     REQUIRE(q.try_push(1)); // full
     std::atomic<bool> push_failed{false};
@@ -300,6 +317,66 @@ TEMPLATE_TEST_CASE("GMPMCQueueT close wakes a blocked producer", "[GMPMCQueueT]"
     q.close();
     producer.join();
     REQUIRE(push_failed.load());
+}
+
+/**
+ * close() wakes every thread blocked in the queue at once: three consumers in pop() and one in
+ * pop_wait() of an empty queue, and three producers in push() and one in push_wait() of a full one,
+ * each return within 250 ms of the close (the sleep of 10 ms before it is the one explained above).
+ * Guards against waiters that notice a close only at their timeout of 10 s, or when they look again
+ * after an interval of 250 ms or more. The bound leaves room for a ThreadSanitizer build on a loaded
+ * host, where the woken threads, one after the other, take tens of milliseconds.
+ */
+TEMPLATE_TEST_CASE(
+    "GMPMCQueueT close wakes every blocked thread at once",
+    "[GMPMCQueueT]",
+    MPMC_THREADED_BACKENDS
+) {
+    using clock = std::chrono::steady_clock;
+    typename TestType::template queue<int, 1> empty_q;
+    typename TestType::template queue<int, 1> full_q;
+    REQUIRE(full_q.try_push(0));
+
+    constexpr std::size_t N = 8;
+    std::atomic<std::size_t> started{0};
+    std::vector<clock::time_point> woke(N);
+    std::vector<std::thread> threads;
+    threads.reserve(N);
+    for(std::size_t k = 0; k < N; ++k) {
+        threads.emplace_back([&, k] {
+            started.fetch_add(1);
+            switch(k) {
+            case 3:
+                (void)empty_q.pop_wait(10s);
+                break;
+            case 7:
+                (void)full_q.push_wait(1, 10s);
+                break;
+            default:
+                if(k < 3) {
+                    (void)empty_q.pop();
+                }
+                else {
+                    (void)full_q.push(1);
+                }
+                break;
+            }
+            woke[k] = clock::now();
+        });
+    }
+    while(started.load() < N) {
+        std::this_thread::yield();
+    }
+    std::this_thread::sleep_for(10ms);
+    const auto closed_at = clock::now();
+    empty_q.close();
+    full_q.close();
+    for(auto &t : threads) {
+        t.join();
+    }
+    for(const auto &w : woke) {
+        CHECK(w - closed_at < 250ms);
+    }
 }
 
 TEMPLATE_TEST_CASE("GMPMCQueueT close is idempotent", "[GMPMCQueueT]", MPMC_BACKENDS) {
@@ -452,7 +529,7 @@ TEMPLATE_TEST_CASE(
 /******************************************************************************/
 // Multi-producer / multi-consumer conservation (correctness under concurrency)
 
-TEMPLATE_TEST_CASE("GMPMCQueueT MPMC conservation", "[GMPMCQueueT]", MPMC_BACKENDS) {
+TEMPLATE_TEST_CASE("GMPMCQueueT MPMC conservation", "[GMPMCQueueT]", MPMC_THREADED_BACKENDS) {
     constexpr int N_PRODUCERS = 4;
     constexpr int N_CONSUMERS = 4;
     constexpr int PER_PRODUCER = 20000;
@@ -506,4 +583,86 @@ TEMPLATE_TEST_CASE("GMPMCQueueT MPMC conservation", "[GMPMCQueueT]", MPMC_BACKEN
     REQUIRE(total_count.load() == EXPECTED_COUNT);
     REQUIRE(total_sum.load() == expected_sum);
     REQUIRE(q.empty());
+}
+
+/******************************************************************************/
+// The longest time limits: added to the time now they overflow the clock, and the wait must not end
+// at once for it
+
+TEST_CASE("waitLimit() cuts a limit to what the clock can hold", "[GMPMCQueueT]") {
+    using Gem::Common::Concurrency::waitLimit;
+    using clock_duration = std::chrono::steady_clock::duration;
+    constexpr auto LONGEST = clock_duration::max() / 2;
+    STATIC_REQUIRE(waitLimit(std::chrono::hours::max()) == LONGEST);
+    STATIC_REQUIRE(waitLimit(std::chrono::nanoseconds::max()) == LONGEST);
+    STATIC_REQUIRE(waitLimit(std::chrono::duration<double>::max()) == LONGEST);
+    STATIC_REQUIRE(waitLimit(250ms) == 250ms);
+    STATIC_REQUIRE(waitLimit(std::chrono::duration<double>(0.5)) == 500ms);
+    STATIC_REQUIRE(waitLimit(std::chrono::hours::min()) == clock_duration::zero());
+    STATIC_REQUIRE(waitLimit(-1ms) == clock_duration::zero());
+}
+
+TEMPLATE_TEST_CASE(
+    "GMPMCQueueT the longest wait waits for an item",
+    "[GMPMCQueueT]",
+    MPMC_THREADED_BACKENDS
+) {
+    typename TestType::template queue<int, 1> q;
+    {
+        std::jthread const producer([&q] {
+            std::this_thread::sleep_for(50ms);
+            (void)q.push(1);
+        });
+        CHECK(q.pop_wait(std::chrono::hours::max()) == 1);
+    }
+    REQUIRE(q.push(2));
+    std::jthread const consumer([&q] {
+        std::this_thread::sleep_for(50ms);
+        (void)q.pop();
+    });
+    CHECK(q.push_wait(3, std::chrono::hours::max()));
+}
+
+namespace {
+/** A payload whose first move throws; a copy starts anew, what was moved moves on without a throw */
+struct GThrowingMove {
+    explicit GThrowingMove(int v)
+      : v(v) {
+    }
+    GThrowingMove(GThrowingMove const &) = default;
+    // NOLINTNEXTLINE(performance-noexcept-move-constructor,bugprone-exception-escape): a move that throws is tested
+    GThrowingMove(GThrowingMove &&cp)
+      : v(cp.v)
+      , armed(false) {
+        if(std::exchange(cp.armed, false)) {
+            throw std::runtime_error("the move fails");
+        }
+    }
+    GThrowingMove &operator=(GThrowingMove const &) = delete;
+    GThrowingMove &operator=(GThrowingMove &&) = delete;
+    ~GThrowingMove() = default;
+
+    int v;
+    bool armed = true;
+};
+} // namespace
+
+TEMPLATE_TEST_CASE(
+    "GMPMCQueueT an item whose move throws at a pop stays in the queue",
+    "[GMPMCQueueT]",
+    MPMC_BACKENDS
+) {
+    typename TestType::template queue<GThrowingMove, 4> q;
+    GThrowingMove const first(1);
+    GThrowingMove const second(2);
+    REQUIRE(q.push(first)); // copied, so still armed
+    REQUIRE(q.push(second));
+    CHECK_THROWS_AS(q.try_pop(), std::runtime_error);
+    CHECK(q.size() == 2);
+    auto const again = q.try_pop();
+    REQUIRE(again.has_value());
+    CHECK(again.value().v == 1);
+    CHECK_THROWS_AS(q.try_pop(), std::runtime_error);
+    CHECK(q.try_pop().has_value());
+    CHECK(q.empty());
 }

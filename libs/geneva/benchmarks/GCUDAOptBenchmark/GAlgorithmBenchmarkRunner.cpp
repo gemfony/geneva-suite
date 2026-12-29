@@ -36,14 +36,15 @@
 #include <algorithm>
 #include <iostream>
 #include <ranges>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <tuple>
 #include <vector>
 
 #include "common/GCommonEnums.hpp"
+#include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
+#include "common/GStopwatch.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GParentChildAlgorithm.hpp"
 
@@ -64,10 +65,8 @@ Individuals::SolverFunction parseBenchmarkFunction(const std::string &name) {
         return *function;
     }
     // Integer fallback: accept the numbers of the functions as well.
-    std::istringstream number(name);
-    Individuals::SolverFunction function{};
-    if(number >> function && number.peek() == std::char_traits<char>::eof()) {
-        return function;
+    if(const auto function = Gem::Common::parseWhole<Individuals::SolverFunction>(name)) {
+        return *function;
     }
     throw std::invalid_argument(
         "GAlgorithmBenchmarkRunner: unknown benchmarkFunction '" + name + "'"
@@ -176,10 +175,6 @@ GBenchmarkRunResult GAlgorithmBenchmarkRunner::runOne(
     // The algorithm submits its populations through the process consumer (the batch consumer the
     // caller registered before run()).
 
-    // Attach termination monitor
-    auto const monitor = std::make_shared<GBenchmarkTerminationMonitor>();
-    alg->registerMonitor(monitor);
-
     // Build a fresh individual fully configured the way the factory's get_as<>() would be (base options
     // from the config file), with the benchmark's genome dimension, then set its demo function.
     // benchmarkFunction overrides whatever GFunctionIndividual.json specifies;
@@ -199,21 +194,47 @@ GBenchmarkRunResult GAlgorithmBenchmarkRunner::runOne(
     }
 
     // Time the optimization
-    const auto t0 = std::chrono::steady_clock::now();
+    const Gem::Common::GStopwatch stopwatch;
     alg->optimize();
-    const auto t1 = std::chrono::steady_clock::now();
+    const double wall_time_seconds = stopwatch.elapsedSeconds();
 
     GBenchmarkRunResult result;
     result.algorithm_tag = entry.tag;
     result.function_name = cfg_.function_name;
     result.n_dimensions = cfg_.n_dimensions;
     result.run_index = run_idx;
-    result.final_fitness = monitor->final_fitness;
-    result.iterations_consumed = monitor->final_iteration;
-    result.wall_time_seconds = std::chrono::duration<double>(t1 - t0).count();
-    result.termination_reason = monitor->termination_reason;
-    result.target_reached = monitor->target_reached;
+    // The final state is read from the finished algorithm: a monitor would see it only when the
+    // algorithm's report_interval is not 0
+    result.final_fitness = alg->bestGlobalFitness().raw;
+    result.iterations_consumed = alg->iteration();
+    result.wall_time_seconds = wall_time_seconds;
+    result.termination_reason = terminationReason(*alg);
+    result.target_reached = (result.termination_reason == TerminationReason::QUALITY_THRESHOLD);
     return result;
+}
+
+/******************************************************************************/
+/**
+ * @brief Tells why a finished run ended, from the public state of its algorithm.
+ *
+ * The stall criterion is active when max_stall_iterations is not 0, and the run halts as soon as the
+ * stall counter reaches it. A run with a quality threshold that ended before its iteration limit
+ * reached the threshold; every other run is counted as ended by its iteration limit.
+ *
+ * @param algorithm The algorithm after optimize() has returned
+ * @return The reason the run ended
+ */
+TerminationReason
+GAlgorithmBenchmarkRunner::terminationReason(OA::GOptimizationAlgorithmBase const &algorithm) {
+    auto const &settings = algorithm.settings();
+    if(settings.max_stall_iterations != 0u &&
+       algorithm.stallCounter() >= settings.max_stall_iterations) {
+        return TerminationReason::STALL_THRESHOLD;
+    }
+    if(settings.quality_threshold.has_value() && algorithm.iteration() < settings.max_iterations) {
+        return TerminationReason::QUALITY_THRESHOLD;
+    }
+    return TerminationReason::MAX_ITERATIONS;
 }
 
 /******************************************************************************/
@@ -248,7 +269,7 @@ GAlgorithmBenchmarkRunner::makeAlgorithm(const AlgorithmEntry &entry) {
                 .get<OA::GOptimizationAlgorithmBase>();
         if(entry.mnemonic == "gd") {
             if(auto *cgd = dynamic_cast<OA::GConjugateGradientDescent *>(p.get())) {
-                cgd->settings().gradient_method = OA::GradientMethod::STEEPEST_DESCENT;
+                cgd->settings().direction_rule = OA::DirectionRule::STEEPEST_DESCENT;
             }
         }
         return p;

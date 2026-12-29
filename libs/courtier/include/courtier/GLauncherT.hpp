@@ -111,7 +111,7 @@ struct GConsumerModules {
 
     /** @brief The module of a consumer @param mnemonic The consumer @return Its path */
     [[nodiscard]] std::filesystem::path moduleOf(const std::string &mnemonic) const {
-        return directory / (prefix + mnemonic + suffix);
+        return Gem::Common::moduleFile(directory, mnemonic, prefix, suffix);
     }
     /** @brief The consumers whose modules lie in the directory @return Their mnemonics */
     [[nodiscard]] std::vector<std::string> available() const;
@@ -316,7 +316,9 @@ public:
  *
  * run() first installs the handlers of a stop request (Gem::Common::installStopHandlers()), in
  * every process: a producer that asks for it ends its work cleanly (a user such as Geneva's
- * algorithms after the current iteration); a client or MPI worker goes on serving. Then it goes
+ * algorithms after the current iteration); a client or MPI worker halts: it takes no new work,
+ * and an evaluation whose program the request ended returns no result -- the server hands the
+ * item to another client (GPeerClientT). Then it goes
  * through these steps, in every process:
  *  1. --update_configs: configuration emission is begun, the consumer is the default one, the
  *     process is the submitter (no role is asked for), and in step 8 the configuration file of
@@ -341,7 +343,8 @@ public:
  *     is asked for;
  *  6. the description is configured; 7. prepare(role), which may end the program;
  *  8. a bystander returns 0; a client builds its client and runs it; the submitter builds the
- *     consumer (or the program's, setConsumer(make)), registers it as the process consumer,
+ *     consumer (or the program's, setConsumer(make), unless --consumer names one), registers it as
+ *     the process consumer,
  *     waits for the clients of --wait_for_clients (the client gate), calls produce() and releases
  *     the consumer again -- also if produce() or the gate throws; at its release a consumer that
  *     counts something records its end-of-run report (GBaseConsumerT::recordEndOfRun(), the
@@ -353,7 +356,8 @@ public:
  *
  * The client gate: with --wait_for_clients N the submitter asks its consumer every
  * 100 ms how many clients are connected (GBaseConsumerT::connectedClients()) until it
- * reports N, and throws if fewer have connected within --client_wait_limit seconds; a consumer that
+ * reports N, and throws if fewer have connected within --client_wait_limit seconds, or at once if
+ * so many can never connect (GBaseConsumerT::maxClients()); a consumer that
  * cannot tell (std::nullopt) is not waited for, and the output says so. A connected client asks
  * for work at once and waits until the first batch is submitted, so no item is processed before
  * every client is there -- the condition of a measurement, and of a run whose clients must all
@@ -405,7 +409,8 @@ public:
     }
     /**
      * @brief A consumer the program builds itself, on the submitter only (a networked consumer
-     * binds its port when it is built) @param make Builds it @return This launcher
+     * binds its port when it is built). With --consumer on the command line it is not built: the
+     * consumer named there is used. @param make Builds it @return This launcher
      */
     GLauncherT &setConsumer(Gem::Common::GMoveOnlyFunctionT<consumer_ptr()> make) {
         make_consumer_ = std::move(make);
@@ -524,7 +529,8 @@ private:
     /**
      * @brief The client gate (see the class comment) @param consumer The process consumer
      * @return false if a stop was requested while it waited
-     * @throws GException if fewer than --wait_for_clients clients connect within the limit
+     * @throws GException if fewer than --wait_for_clients clients connect within the limit, or can
+     *         connect at all
      */
     [[nodiscard]] bool waitForClients_(const GBaseConsumerT<processable_type> &consumer) const;
     /**
@@ -664,6 +670,22 @@ int GLauncherT<processable_type>::run_(GProducerDescriptionI &description, Steps
     catch(const Gem::Common::GCommandLineError &e) {
         std::cerr << e.what() << '\n' << e.usage() << '\n';
         return EXIT_FAILURE;
+    }
+    // The two switches of step 1 are read before the parse, by their full names; the parser also
+    // takes a shortened name, which step 1 has missed
+    for(const auto &[flag, early, parsed] :
+        {std::tuple{Gem::Common::CONFIG_EMISSION_FLAG, refresh_, cl_update_configs_},
+         std::tuple{
+             Gem::Common::IGNORE_UNKNOWN_KEYS_FLAG,
+             Gem::Common::commandLineHasFlag(argc_, argv_, Gem::Common::IGNORE_UNKNOWN_KEYS_FLAG),
+             cl_ignore_unknown_keys_
+         }}) {
+        if(early != parsed) {
+            throw refusal_(
+                "The switch " + std::string(flag) +
+                " is read before the command line is parsed and must be written in full."
+            );
+        }
     }
     if(gpb_.givenExplicitly("record_dir")) {
         Gem::Common::Record::recorder().setDirectory(cl_record_dir_);
@@ -882,8 +904,9 @@ int GLauncherT<processable_type>::runSubmitter_(
         }
     }
 
-    const consumer_ptr consumer =
-        make_consumer_ && not refresh_ ? make_consumer_() : provider.setup(spec);
+    // A consumer named on the command line wins over the one the program builds
+    const bool own_consumer = make_consumer_ && not refresh_ && cl_consumer_.empty();
+    const consumer_ptr consumer = own_consumer ? make_consumer_() : provider.setup(spec);
     if(not consumer) {
         throw refusal_("No consumer was built for \"" + mnemonic_ + "\".");
     }
@@ -961,6 +984,14 @@ bool GLauncherT<processable_type>::waitForClients_(
                   << wanted << " clients\n"
                   << std::flush;
         return true;
+    }
+    if(const auto most = consumer.maxClients(); most && *most < wanted) {
+        throw refusal_(
+            "--wait_for_clients asks for " + std::to_string(wanted) +
+            " clients, but the consumer \"" + mnemonic_ + "\" can have " + std::to_string(*most) +
+            " at most: an MPI job keeps the ranks it was started with, and one of them submits the "
+            "work. Start the job with more processes, or wait for fewer clients."
+        );
     }
     std::cout << "Waiting for " << wanted << " clients (at most " << cl_client_wait_limit_ << ")\n"
               << std::flush;

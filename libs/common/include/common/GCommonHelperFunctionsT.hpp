@@ -33,6 +33,8 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <algorithm>
+#include <atomic>
 #include <charconv>
 #include <chrono>
 #include <cmath>
@@ -47,6 +49,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <ratio>
 #include <source_location>
 #include <sstream>
@@ -161,15 +164,9 @@ to_type narrow(from_type value) {
         // the round trip gives back the original value, so a change of sign is
         // checked by itself.
         const auto converted = static_cast<ToCheck>(check_value);
-        // NOLINTNEXTLINE(misc-const-correctness): set in the branch the two types select
-        bool sign_changed = false;
-        if constexpr(std::is_signed_v<FromCheck> && not std::is_signed_v<ToCheck>) {
-            sign_changed = check_value < FromCheck{0};
-        }
-        else if constexpr(not std::is_signed_v<FromCheck> && std::is_signed_v<ToCheck>) {
-            sign_changed = converted < ToCheck{0};
-        }
-        if(sign_changed || static_cast<FromCheck>(converted) != check_value) {
+        constexpr bool SIGN_MAY_CHANGE = std::is_signed_v<FromCheck> != std::is_signed_v<ToCheck>;
+        if((SIGN_MAY_CHANGE && (converted < ToCheck{0}) != (check_value < FromCheck{0})) ||
+           static_cast<FromCheck>(converted) != check_value) {
             throw refuse(check_value);
         }
         return static_cast<to_type>(value);
@@ -303,10 +300,7 @@ std::optional<T> parseWhole(std::string_view text) {
             return std::nullopt;
         }
         else if constexpr(std::is_arithmetic_v<T> && not std::is_same_v<T, char>) {
-            std::string_view number{trimmed};
-            if(number.starts_with('+') && not number.substr(1).starts_with('-')) {
-                number.remove_prefix(1); // std::from_chars knows no '+'
-            }
+            const std::string_view number = Detail::withoutPlus(trimmed);
             T value{};
             const char *const last = number.data() + number.size();
             const auto [end, ec] = std::from_chars(number.data(), last, value);
@@ -326,6 +320,33 @@ std::optional<T> parseWhole(std::string_view text) {
             return value;
         }
     }
+}
+
+/******************************************************************************/
+/**
+ * @brief Reads the numbers of a text that separates them by white space, such as a line of a data
+ * file ("0.5  1.25"). Each word must be a number as parseWhole() reads it, so that a decimal comma
+ * or a remainder ("2,5", "2abc", "1.5.5") makes the result empty instead of giving other numbers.
+ * How many numbers a line must hold is for the caller to check.
+ *
+ * @tparam T The arithmetic type of the numbers
+ * @param text The text to read; runs of blanks and tabs separate like one, line ends as well
+ * @return The numbers in order (none for a blank text), or nothing if a word is no number of T
+ */
+template <typename T>
+    requires std::is_arithmetic_v<T>
+std::optional<std::vector<T>> parseNumbers(std::string_view text) {
+    std::vector<T> numbers;
+    for(std::size_t begin = text.find_first_not_of(WHITE_SPACE); begin != std::string_view::npos;) {
+        const std::size_t end = std::min(text.find_first_of(WHITE_SPACE, begin), text.size());
+        const std::optional<T> number = parseWhole<T>(text.substr(begin, end - begin));
+        if(not number) {
+            return std::nullopt;
+        }
+        numbers.push_back(*number);
+        begin = text.find_first_not_of(WHITE_SPACE, end);
+    }
+    return numbers;
 }
 
 /******************************************************************************/
@@ -617,8 +638,9 @@ std::string vecToString(const std::vector<T> &vec) {
 /**
  * @brief Deep-copies a shared_ptr to a cloneable/loadable object using clone()/load().
  *
- * Loads in place when the dynamic types match and deep-clones otherwise; an
- * empty source resets the target.
+ * Loads in place when the dynamic types match and nobody else holds the target, and deep-clones
+ * otherwise; an empty source resets the target. An object that others hold is not written to: they
+ * would see the copy, and two threads that each load into an owner of it would write it at once.
  *
  * @tparam T The pointee type (must satisfy CommonInterface)
  * @param from The source shared pointer to copy from
@@ -630,16 +652,18 @@ void copyCloneableSmartPointer(const std::shared_ptr<T> &from, std::shared_ptr<T
     if(not from) {
         to.reset();
     }
-    else if(not to or typeid(*to) != typeid(*from)) {
-        // Either nothing to load into, or the existing target has a different
-        // dynamic type than the source (e.g. polymorphic container slots whose
-        // element types differ after a structural change). load() assumes a
-        // matching concrete type, so in both cases deep-clone the source instead
-        // of loading into a type-incompatible target.
+    else if(not to or to.use_count() != 1 or typeid(*to) != typeid(*from)) {
+        // Nothing to load into; or a target that others hold as well; or one of another dynamic type
+        // than the source (e.g. polymorphic container slots whose element types differ after a
+        // structural change), while load() assumes a matching concrete type. The source is
+        // deep-cloned instead.
         to = from->T::template clone<T>();
     }
     else {
-        to->T::load(from);
+        // use_count() reads without order; what an owner that has just let go read comes before the write.
+        // No test holds this: x86 orders the two anyway, and ThreadSanitizer does not model a fence.
+        std::atomic_thread_fence(std::memory_order_acquire);
+        to->T::load(*from);
     }
 }
 
@@ -667,23 +691,6 @@ void copyCloneableSmartPointer(const std::unique_ptr<T> &from, std::unique_ptr<T
     else {
         to->T::load(*from);
     }
-}
-
-/******************************************************************************/
-/**
- * @brief Wraps a uniquely-owned object in a NON-OWNING std::shared_ptr (a no-op deleter).
- *
- * For APIs that still take a const std::shared_ptr<T>& but only read through it. The unique_ptr
- * retains sole ownership; the returned shared_ptr must not outlive it. Lets unique_ptr-owned objects
- * be passed to such read-only shared_ptr APIs without changing those APIs or co-owning the object.
- *
- * @tparam T The pointee type
- * @param p The uniquely-owned object to wrap (ownership is NOT transferred)
- * @return A non-owning shared_ptr aliasing p.get() with a do-nothing deleter
- */
-template <typename T>
-std::shared_ptr<T> nonOwningShared(const std::unique_ptr<T> &p) {
-    return std::shared_ptr<T>(p.get(), [](T *) { /* non-owning: do not delete */ });
 }
 
 /******************************************************************************/
@@ -737,31 +744,13 @@ void copyCloneableObjectsContainer(
     const c_type<T, std::allocator<T>> &from,
     c_type<T, std::allocator<T>> &to
 ) {
-    const std::size_t size_from = from.size();
-    const std::size_t size_to = to.size();
-
-    if(size_from == size_to) {
-        auto it_from = from.begin();
-        for(auto it_to = to.begin(); it_from != from.end(); ++it_from, ++it_to) {
-            it_to->T::load(*it_from);
-        }
+    for(auto &&[target, source] : std::views::zip(to, from)) {
+        target.T::load(source);
     }
-    else if(size_from > size_to) {
-        auto it_from = from.begin();
-        for(auto it_to = to.begin(); it_to != to.end(); ++it_from, ++it_to) {
-            it_to->T::load(*it_from);
-        }
-        for(auto it = from.begin() + size_to; it != from.end(); ++it) {
-            to.push_back(T(*it));
-        }
+    for(auto const &source : from | std::views::drop(to.size())) {
+        to.push_back(T(source));
     }
-    else { // size_from < size_to
-        auto it_from = from.begin();
-        for(auto it_to = to.begin(); it_from != from.end(); ++it_from, ++it_to) {
-            it_to->T::load(*it_from);
-        }
-        to.resize(size_from);
-    }
+    to.resize(from.size()); // drops the surplus of a longer target
 }
 
 /******************************************************************************/
@@ -849,7 +838,8 @@ decltype(auto) getMapItem(map_type &&m, const std::string &key) {
 /******************************************************************************/
 /**
  * @brief Adds an operator== to every object with a Gemfony-common interface; the language
- * rewrites x != y to not(x == y).
+ * rewrites x != y to not(x == y). An object equals itself, and two objects of different dynamic
+ * types are not equal, whatever they hold.
  *
  * @tparam gemfony_common_type The compared type (must satisfy CommonInterface)
  * @param x The left-hand operand
@@ -859,6 +849,13 @@ decltype(auto) getMapItem(map_type &&m, const std::string &key) {
 template <class gemfony_common_type>
     requires Gem::Common::CommonInterface<gemfony_common_type>
 bool operator==(const gemfony_common_type &x, const gemfony_common_type &y) {
+    // Both are settled here: compare() refuses one object, and converts y to the type of x
+    if(&x == &y) {
+        return true;
+    }
+    if(typeid(x) != typeid(y)) {
+        return false;
+    }
     try {
         x.compare(y, Gem::Common::Expectation::EQUALITY, CE_DEF_SIMILARITY_DIFFERENCE);
         return true;
@@ -870,7 +867,9 @@ bool operator==(const gemfony_common_type &x, const gemfony_common_type &y) {
 
 /******************************************************************************/
 /**
- * @brief Converts integral types (and int-convertible unscoped enums) to std::string.
+ * @brief Converts integral types (and int-convertible unscoped enums) to std::string. parseWhole()
+ * reads the text of a number back; a char gives its number ("65" for 'A'), which parseWhole<char>(),
+ * a reader of one character, does not.
  *
  * @tparam integral_type The integral or implicitly-int-convertible enum type
  * @param val The value to convert

@@ -35,12 +35,13 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <limits>
 #include <map>
 #include <optional>
-#include <set>
 #include <span>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -50,10 +51,13 @@
 // Geneva header files go here
 #include "common/GChecks.hpp"
 #include "common/GCommonHelperFunctions.hpp"
+#include "common/GCommonHelperFunctionsT.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GFileExchangeRun.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GStopRequest.hpp"
+#include "common/record/GCsvSink.hpp"
+#include "geneva/GOptimizationDescription.hpp" // RUN_BEST_FITNESS_STREAM
 #include "geneva/individuals/GMetaKnobs.hpp"
 
 namespace Gem::Geneva::Individuals {
@@ -97,10 +101,16 @@ Json::object tuningOf(std::string const &text) {
 /** @brief The budget of the tuning description, checked @param t The tuning description */
 OA::GMetaBudget budgetOf(Json::object const &t) {
     Json::object const &b = t.at("budget").as_object();
+    double const cap = tuningNumberOf(b, "cap");
+    checkThat(
+        cap <= std::numeric_limits<std::uint32_t>::max(),
+        "The budget needs cap <= ",
+        std::numeric_limits<std::uint32_t>::max()
+    );
     OA::GMetaBudget const budget{
         .start = tuningNumberOf(b, "start"),
         .factor = tuningNumberOf(b, "factor"),
-        .cap = static_cast<std::uint32_t>(tuningNumberOf(b, "cap"))
+        .cap = static_cast<std::uint32_t>(std::max(cap, 0.)) // a cap below 1 is refused below
     };
     checkThat(
         budget.start >= 1. and budget.factor >= 1. and budget.cap >= 1,
@@ -109,36 +119,40 @@ OA::GMetaBudget budgetOf(Json::object const &t) {
     return budget;
 }
 
+/** @brief The file a run records its best fitness in, relative to its directory @return Its path */
+std::filesystem::path recordedFitness() {
+    return std::filesystem::path("records") / (std::string(RUN_BEST_FITNESS_STREAM) + ".csv");
+}
+
 /**
- * @brief The best fitness in records/best_fitness.csv: the last row of rank 0, column global_best
+ * @brief The best fitness in the file recordedFitness(): the last row of rank 0, column global_best
  * @param csv The file's content @param dir The run directory, for messages
  */
 double bestFitnessOf(std::string const &csv, std::filesystem::path const &dir) {
+    std::string const file = (dir / recordedFitness()).string();
     std::istringstream in(csv);
-    std::string line;
-    std::getline(in, line);
-    auto const header = Gem::Common::splitFields(line, ",");
+    auto const header = Gem::Common::Record::readCsvRow(in).value_or(std::vector<std::string>{});
     auto const rank = std::ranges::find(header, "rank") - header.begin();
     auto const best = std::ranges::find(header, "global_best") - header.begin();
     checkThat(
         rank < std::ssize(header) and best < std::ssize(header),
-        "records/best_fitness.csv of the run in ",
-        dir.string(),
+        file,
         " has no columns rank and global_best"
     );
     std::optional<double> found;
-    while(std::getline(in, line)) {
-        auto const fields = Gem::Common::splitFields(line, ",");
-        if(fields.size() == header.size() and fields[rank] == "0") {
-            found = std::stod(fields[best]);
+    while(auto const fields = Gem::Common::Record::readCsvRow(in)) {
+        if(fields->size() == header.size() and (*fields)[rank] == "0") {
+            found = Gem::Common::parseWhole<double>((*fields)[best]);
+            checkThat(
+                found.has_value(),
+                file,
+                " has a global_best that is no number: \"",
+                (*fields)[best],
+                "\""
+            );
         }
     }
-    checkThat(
-        found.has_value(),
-        "records/best_fitness.csv of the run in ",
-        dir.string(),
-        " holds no row of rank 0"
-    );
+    checkThat(found.has_value(), file, " holds no row of rank 0");
     return found.value(); // checked above
 }
 
@@ -172,16 +186,16 @@ void GMetaOptimizerProgramIndividual::applyConfig(
     GMetaOptimizerProgramIndividual &ind,
     const Config &c
 ) {
-    checkThat(c.n_runs_per_optimization > 0, "n_runs_per_optimization must be at least 1");
+    checkThat(c.n_runs_per_candidate > 0, "n_runs_per_candidate must be at least 1");
     checkThat(c.max_concurrent_runs > 0, "max_concurrent_runs must be at least 1");
     ind.tuning_ = Gem::Common::loadTextDataFromFile(c.tuning_file);
-    ind.n_runs_per_optimization_ = c.n_runs_per_optimization;
+    ind.n_runs_per_candidate_ = c.n_runs_per_candidate;
     ind.max_concurrent_runs_ = c.max_concurrent_runs;
     checkThat(
-        c.sub_run_start_time >= 0. and c.sub_run_time_per_iteration >= 0.,
-        "sub_run_start_time and sub_run_time_per_iteration must not be negative"
+        c.sub_run_startup_allowance >= 0. and c.sub_run_time_per_iteration >= 0.,
+        "sub_run_startup_allowance and sub_run_time_per_iteration must not be negative"
     );
-    ind.sub_run_start_time_ = c.sub_run_start_time;
+    ind.sub_run_startup_allowance_ = c.sub_run_startup_allowance;
     ind.sub_run_time_per_iteration_ = c.sub_run_time_per_iteration;
     ind.run_directory_ = c.run_directory;
 }
@@ -204,14 +218,14 @@ std::size_t GMetaOptimizerProgramIndividual::maxConcurrentEvaluations() const {
  * @return The runs times the budget of the meta-iteration
  */
 double GMetaOptimizerProgramIndividual::iterationCost(std::uint32_t meta_iteration) const {
-    return static_cast<double>(n_runs_per_optimization_) *
+    return static_cast<double>(n_runs_per_candidate_) *
            budgetOf(tuningOf(tuning_)).iterations(meta_iteration);
 }
 
 /******************************************************************************/
 /**
- * The time a run in the meta-iteration may take: sub_run_start_time plus sub_run_time_per_iteration
- * times the budget of the meta-iteration, rounded up to whole seconds.
+ * The time a run in the meta-iteration may take: sub_run_startup_allowance plus
+ * sub_run_time_per_iteration times the budget of the meta-iteration, rounded up to whole seconds.
  *
  * @param meta_iteration The meta-iteration
  * @return The time limit; 0 (none) when sub_run_time_per_iteration is 0
@@ -224,7 +238,7 @@ GMetaOptimizerProgramIndividual::subRunTimeLimit(std::uint32_t meta_iteration) c
     double const budget = budgetOf(tuningOf(tuning_)).iterations(meta_iteration);
     return std::chrono::seconds(
         static_cast<std::int64_t>(
-            std::ceil(sub_run_start_time_ + (sub_run_time_per_iteration_ * budget))
+            std::ceil(sub_run_startup_allowance_ + (sub_run_time_per_iteration_ * budget))
         )
     );
 }
@@ -295,32 +309,16 @@ GMetaOptimizerProgramIndividual::configFiles(std::uint32_t meta_iteration) const
     );
     setJsonAt(overrides["GOptimizer.json"], "record_best_fitness", Json::value(true));
 
-    std::vector<std::pair<std::filesystem::path, std::string>> files;
-    std::set<std::string> found;
-    std::filesystem::path const base = tuningStringOf(t, "base_config_directory");
-    for(auto const &entry : std::filesystem::directory_iterator(base)) {
-        std::string const name = entry.path().filename().string();
-        if(entry.path().extension() != ".json") {
-            continue;
-        }
-        Json::value doc = Gem::Common::parseJsonFile(entry.path());
-        if(auto const it = overrides.find(name); it != overrides.end()) {
-            Gem::Common::applyConfigOverrides(doc, it->second);
-            found.insert(name);
-        }
-        files.emplace_back(
-            std::filesystem::path("config") / name,
-            Gem::Common::prettyPrintJson(doc)
-        );
+    Json::object overrides_by_file;
+    for(auto &[name, doc] : overrides) {
+        overrides_by_file[name] = std::move(doc);
     }
-    for(auto const &[name, doc] : overrides) {
-        checkThat(
-            found.contains(name),
-            "The base configuration directory ",
-            base.string(),
-            " holds no ",
-            name
-        );
+    std::vector<std::pair<std::filesystem::path, std::string>> files;
+    for(auto &[name, text] : Gem::Common::configFilesWithOverrides(
+            tuningStringOf(t, "base_config_directory"),
+            overrides_by_file
+        )) {
+        files.emplace_back(std::filesystem::path("config") / name, std::move(text));
     }
     return files;
 }
@@ -343,7 +341,7 @@ std::string GMetaOptimizerProgramIndividual::print() const {
 
 /******************************************************************************/
 /**
- * The mean best fitness of n_runs_per_optimization runs of the program, one after the other, each
+ * The mean best fitness of n_runs_per_candidate runs of the program, one after the other, each
  * with the configuration files of this candidate and the budget of its meta-iteration
  * (assignedIteration()).
  *
@@ -363,13 +361,13 @@ std::vector<double> GMetaOptimizerProgramIndividual::evaluate() const {
         spec.link_from = std::string(dir->as_string());
     }
     spec.inputs = this->configFiles(this->assignedIteration());
-    spec.result = std::filesystem::path("records") / "best_fitness.csv";
+    spec.result = recordedFitness();
     spec.run_inside = true;
     spec.limits.end_on_stop_request = true;
     spec.limits.time_limit = this->subRunTimeLimit(this->assignedIteration());
 
     std::vector<double> bests;
-    for(std::size_t run = 0; run < n_runs_per_optimization_; ++run) {
+    for(std::size_t run = 0; run < n_runs_per_candidate_; ++run) {
         if(Gem::Common::stopRequested()) {
             OA::throwSubRunInterrupted(class_name);
         }

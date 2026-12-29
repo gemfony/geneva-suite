@@ -38,6 +38,7 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <array>
 #include <chrono>
@@ -1390,4 +1391,101 @@ TEST_CASE(
     std::vector<std::shared_ptr<MemberCompared>> const v3{b, std::make_shared<MemberCompared>(*c)};
     CHECK_NOTHROW(compare(v1, v2, "v1", "v2", Expectation::EQUALITY, 0.));
     CHECK_THROWS_AS(compare(v1, v3, "v1", "v3", Expectation::EQUALITY, 0.), GExpectationViolation);
+}
+
+// ---------------------------------------------------------------------------
+// One object, and objects of different classes of one hierarchy: == and the comparison of pointers and
+// containers settle both by themselves. compare() called directly converts the other object to the
+// type of the first one, so it would read foreign memory in a release build.
+
+namespace {
+
+/** A sibling of GLimitDerived with other members */
+class GLimitSibling : public GReflectiveInterfaceT<GLimitSibling, GLimitRoot> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        return std::make_tuple(makeMember("i_", self.i));
+    }
+
+public:
+    static constexpr std::string_view class_name = "GLimitSibling";
+
+    int i = 1;
+};
+
+} // namespace
+
+TEST_CASE("operator==: an object equals itself", "[common][expectations][identity]") {
+    GLimitDerived const x;
+    GLimitDerived const &same = x;
+    CHECK(x == same);
+    CHECK_FALSE(x != same);
+    // compare() itself keeps its guard, which finds a test that compares an object with itself
+    CHECK_THROWS_AS(x.compare(same, Expectation::EQUALITY, 0.), GException);
+}
+
+TEST_CASE("operator==: objects of different types are not equal", "[common][expectations][types]") {
+    GLimitDerived const derived;
+    GLimitSibling const sibling;
+    GLimitRoot const root;
+    GLimitRoot const &derived_as_root = derived;
+    GLimitRoot const &sibling_as_root = sibling;
+    CHECK_FALSE(derived_as_root == sibling_as_root);
+    CHECK_FALSE(sibling_as_root == derived_as_root);
+    CHECK_FALSE(root == derived_as_root); // the same in both orders
+    CHECK_FALSE(derived_as_root == root);
+}
+
+TEST_CASE(
+    "compare<pointers>: one object is equal and objects of different types differ",
+    "[common][expectations][types][identity]"
+) {
+    using pointer_type = std::shared_ptr<GLimitRoot>;
+    pointer_type const derived = std::make_shared<GLimitDerived>();
+    pointer_type const sibling = std::make_shared<GLimitSibling>();
+
+    for(auto const e : {Expectation::EQUALITY, Expectation::FP_SIMILARITY}) {
+        CHECK_NOTHROW(compare(derived, derived, "x", "y", e));
+        CHECK_THROWS_WITH(
+            compare(derived, sibling, "x", "y", e),
+            Catch::Matchers::ContainsSubstring("x and y hold objects of different types")
+        );
+    }
+    CHECK_NOTHROW(compare(derived, sibling, "x", "y", Expectation::INEQUALITY));
+    CHECK_THROWS_WITH(
+        compare(derived, derived, "x", "y", Expectation::INEQUALITY),
+        Catch::Matchers::ContainsSubstring("hold the same object")
+    );
+
+    // Within a container, as the members of an object are compared
+    std::vector<pointer_type> const a{derived, derived};
+    std::vector<pointer_type> const b{derived, sibling};
+    CHECK_NOTHROW(compare(a, a, "a", "a", Expectation::EQUALITY));
+    CHECK_THROWS_AS(compare(a, b, "a", "b", Expectation::EQUALITY), GExpectationViolation);
+    CHECK_NOTHROW(compare(a, b, "a", "b", Expectation::INEQUALITY));
+}
+
+namespace {
+class GLimitPointers : public GPtrContainerT<GLimitRoot> {
+public:
+    ~GLimitPointers() override = default;
+};
+} // namespace
+
+TEST_CASE(
+    "GContainerT: containers that share an element compare and count() finds its own element",
+    "[common][expectations][types][identity]"
+) {
+    auto const shared = std::make_shared<GLimitDerived>();
+    GLimitPointers a;
+    GLimitPointers b;
+    a.push_back_noclone(shared);
+    b.push_back_noclone(shared);
+    CHECK_NOTHROW(a.compare_base(b, Expectation::EQUALITY, 0.));
+    a.push_back_noclone(std::make_shared<GLimitDerived>());
+    a.push_back_noclone(std::make_shared<GLimitSibling>());
+    CHECK(a.count(*shared) == 2);
+    CHECK(a.count(static_cast<GLimitRoot const &>(*shared)) == 2);
 }

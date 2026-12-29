@@ -37,6 +37,7 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <array>
@@ -46,7 +47,6 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
-#include <iterator>
 #include <locale>
 #include <optional>
 #include <sstream>
@@ -70,6 +70,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/testing/GCapturedStream.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "common/testing/GTestSupport.hpp"
@@ -80,31 +81,10 @@ using Catch::Matchers::ContainsSubstring;
 
 namespace {
 
+using Gem::Common::Testing::GCapturedStream;
 using Gem::Common::Testing::GCommandLine;
 using Gem::Common::Testing::GScopedEnvironmentVariable;
 using Gem::Common::Testing::scratchPath;
-
-/** Collects what std::cout receives while it lives */
-class GCoutCapture {
-public:
-    GCoutCapture()
-      : old_(std::cout.rdbuf(captured_.rdbuf())) {
-    }
-    ~GCoutCapture() {
-        std::cout.rdbuf(old_);
-    }
-    GCoutCapture(GCoutCapture const &) = delete;
-    GCoutCapture(GCoutCapture &&) = delete;
-    GCoutCapture &operator=(GCoutCapture const &) = delete;
-    GCoutCapture &operator=(GCoutCapture &&) = delete;
-    [[nodiscard]] std::string text() const {
-        return captured_.str();
-    }
-
-private:
-    std::ostringstream captured_;
-    std::streambuf *old_;
-};
 
 } // namespace
 
@@ -195,8 +175,7 @@ TEST_CASE(
         REQUIRE_NOTHROW(gpb.parseConfigFile(cfg));
     }
     {
-        std::ifstream in(cfg);
-        std::string const written{std::istreambuf_iterator<char>(in), {}};
+        std::string const written = loadTextDataFromFile(cfg);
         CAPTURE(written);
         CHECK_FALSE(written.contains("1,23")); // 1234.25 with a decimal comma, in any notation
         CHECK(written.contains("1234567"));    // no group separators
@@ -211,6 +190,29 @@ TEST_CASE(
         CHECK(scale == 1234.25);
         CHECK(count == 1234567);
     }
+    std::filesystem::remove(cfg);
+}
+
+TEST_CASE("GParserBuilder: a list of bool round-trips", "[common][parser-builder]") {
+    // Guards against a list of bool that is written as the texts "1" and "0" and refused when it is
+    // read. An element of a std::vector<bool> is a proxy object in libc++ also where the vector is
+    // const; only a build with libc++ can turn this red.
+    auto const cfg = scratchPath("rt_bools.json");
+    std::filesystem::remove(cfg);
+    std::vector<bool> const defaults{true, false};
+    {
+        GParserBuilder gpb;
+        std::vector<bool> flags;
+        gpb.registerFileParameter<bool>("flags", flags, defaults);
+        gpb.writeConfigFile(cfg, "");
+    }
+    auto const entry = Gem::Common::parseJsonFile(cfg).as_object().at("flags").as_object();
+    CHECK(entry.at("default") == boost::json::array{true, false});
+    GParserBuilder gpb;
+    std::vector<bool> flags;
+    gpb.registerFileParameter<bool>("flags", flags, defaults);
+    CHECK_NOTHROW(gpb.parseConfigFile(cfg));
+    CHECK(flags == defaults);
     std::filesystem::remove(cfg);
 }
 
@@ -290,19 +292,16 @@ TEST_CASE(
 // ---------------------------------------------------------------------------
 // file_at<>: locate a registered parameter by name.
 
-TEST_CASE(
-    "GParserBuilder::file_at<T> returns the matching shared_ptr",
-    "[common][parser-builder]"
-) {
+TEST_CASE("GParserBuilder::file_at<T> returns the matching parameter", "[common][parser-builder]") {
     GParserBuilder gpb;
     int sink = 0;
     gpb.registerFileParameter<int>("hit", sink, 5);
 
-    auto p = gpb.file_at<GFileParsableI>("hit");
+    auto *const p = gpb.file_at<GFileParsableI>("hit");
     REQUIRE(p);
     CHECK(p->GParsableI::optionName(0) == "hit");
 
-    auto miss = gpb.file_at<GFileParsableI>("nope");
+    auto *const miss = gpb.file_at<GFileParsableI>("nope");
     CHECK_FALSE(miss);
 }
 
@@ -572,7 +571,7 @@ TEST_CASE(
 
     std::string help;
     {
-        GCoutCapture const capture;
+        GCapturedStream const capture(std::cout);
         GCommandLine argv({"--help"});
         CHECK(gpb.parseCommandLine(argv.argc(), argv.argv()) == GCL_HELP_REQUESTED);
         help = capture.text();
@@ -1342,8 +1341,7 @@ TEST_CASE(
     const auto path = scratchPath("essential_only.json");
     gpb.writeConfigFile(path, "essential-only test", /*write_all=*/false);
 
-    std::ifstream in(path);
-    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::string text = loadTextDataFromFile(path);
     CHECK(text.contains("essential_option"));
     CHECK(not text.contains("secondary_option"));
 
@@ -1824,14 +1822,14 @@ TEST_CASE(
     goptimizer_help << selected << '\n';
 
     {
-        GCoutCapture const capture;
+        GCapturedStream const capture(std::cout);
         GCommandLine help({"--help"});
         CHECK(gpb.parseCommandLine(help.argc(), help.argv()) == GCL_HELP_REQUESTED);
         CHECK(capture.text() == goptimizer_help.str());
         CHECK_THAT(capture.text(), !ContainsSubstring("hidden_limit"));
     }
     {
-        GCoutCapture const capture;
+        GCapturedStream const capture(std::cout);
         GCommandLine show_all({"--show_all"});
         CHECK(gpb.parseCommandLine(show_all.argc(), show_all.argv()) == GCL_HELP_REQUESTED);
         CHECK(capture.text() == goptimizer_all.str());
@@ -1857,7 +1855,7 @@ TEST_CASE(
 
     std::string help_text;
     {
-        GCoutCapture const capture;
+        GCapturedStream const capture(std::cout);
         GCommandLine help({"-h"});
         CHECK(gpb.parseCommandLine(help.argc(), help.argv()) == GCL_HELP_REQUESTED);
         help_text = capture.text();
@@ -1869,7 +1867,7 @@ TEST_CASE(
 
     std::string all_text;
     {
-        GCoutCapture const capture;
+        GCapturedStream const capture(std::cout);
         GCommandLine show_all({"--show_all"});
         CHECK(gpb.parseCommandLine(show_all.argc(), show_all.argv()) == GCL_HELP_REQUESTED);
         all_text = capture.text();
@@ -1911,6 +1909,50 @@ TEST_CASE(
 
     GCommandLine with_value({"--client=true"});
     CHECK_THROWS_AS(gpb.parseCommandLine(with_value.argc(), with_value.argv()), GCommandLineError);
+}
+
+// A word that belongs to no option must not be skipped: the run would go on with other settings than
+// those typed (a flag given "false" would be set)
+TEST_CASE(
+    "GParserBuilder::parseCommandLine: a word that belongs to no option is refused",
+    "[common][parser-builder]"
+) {
+    struct Case {
+        std::vector<std::string> words;
+        std::string word;  // the word the message names
+        std::string place; // the option before it
+    };
+    auto const c = GENERATE(
+        Case{{"--client", "false"}, "\"false\"", "after --client"},
+        Case{{"--pop", "500", "600"}, "\"600\"", "after --pop"},
+        Case{{"--start", "1", "2", "3"}, "\"2\"", "after --start"},
+        Case{{"pop=500"}, "\"pop=500\"", ""},
+        Case{{"--pop=7", "--", "--client"}, "\"--client\"", "after --pop"}
+    );
+    CAPTURE(c.words);
+
+    GParserBuilder gpb;
+    bool client = false;
+    int pop = 0;
+    std::vector<double> start;
+    gpb.registerCLFlag("client", client, "run as a client");
+    gpb.registerCLParameter<int>("pop", pop, 100, "the size of the population");
+    gpb.registerCLRepeatableParameter("start", start, "a start value");
+
+    GCommandLine args(c.words);
+    // The early parse, for which options are missing, goes on ignoring such words
+    CHECK_NOTHROW(gpb.parseKnownOptions(args.argc(), args.argv()));
+    try {
+        gpb.parseCommandLine(args.argc(), args.argv());
+        FAIL("the command line was accepted");
+    }
+    catch(GCommandLineError const &e) {
+        std::string const what = e.what();
+        CAPTURE(what);
+        CHECK(what.contains(c.word));
+        CHECK(what.contains(c.place));
+        CHECK(e.usage().contains("--pop"));
+    }
 }
 
 TEST_CASE(
@@ -2097,12 +2139,12 @@ TEST_CASE(
 }
 
 // ---------------------------------------------------------------------------
-// GEM_CONFIG_BASENAME: the environment variable places the configuration files of a
+// GEM_CONFIG_BASE_DIR: the environment variable places the configuration files of a
 // process below one directory, for writeConfigFile() as for parseConfigFile(): a file a program
 // writes is the file parseConfigFile() then reads below that directory.
 
 TEST_CASE(
-    "GParserBuilder: GEM_CONFIG_BASENAME places the configuration files below its directory",
+    "GParserBuilder: GEM_CONFIG_BASE_DIR places the configuration files below its directory",
     "[common][parser-builder]"
 ) {
     // The working directory: a relative path that misses the base lands here
@@ -2111,7 +2153,7 @@ TEST_CASE(
     auto const base = top / "configs";
 
     {
-        GScopedEnvironmentVariable const env("GEM_CONFIG_BASENAME", base.string());
+        GScopedEnvironmentVariable const env("GEM_CONFIG_BASE_DIR", base.string());
         GParserBuilder gpb;
         int answer = 0;
         gpb.registerFileParameter<int>("answer", answer, 42);
@@ -2153,9 +2195,9 @@ TEST_CASE(
     std::filesystem::create_directories(top / "a-directory.json");
     std::ofstream(top / "settings.txt") << "{}\n";
 
-    SECTION("GEM_CONFIG_BASENAME names a directory that cannot be created") {
+    SECTION("GEM_CONFIG_BASE_DIR names a directory that cannot be created") {
         GScopedEnvironmentVariable const env(
-            "GEM_CONFIG_BASENAME",
+            "GEM_CONFIG_BASE_DIR",
             (top / "plain-file" / "below").string()
         );
         GParserBuilder gpb;
@@ -2165,13 +2207,18 @@ TEST_CASE(
                 ContainsSubstring("plain-file/below")
         );
     }
-    SECTION("GEM_CONFIG_BASENAME names a file") {
-        GScopedEnvironmentVariable const env("GEM_CONFIG_BASENAME", (top / "plain-file").string());
+    SECTION("GEM_CONFIG_BASE_DIR names a file") {
+        GScopedEnvironmentVariable const env("GEM_CONFIG_BASE_DIR", (top / "plain-file").string());
         GParserBuilder gpb;
         CHECK_THROWS_WITH(
             gpb.parseConfigFile("answer.json"),
             ContainsSubstring("plain-file is not a directory")
         );
+    }
+    SECTION("the variable is set under its former name GEM_CONFIG_BASENAME") {
+        // Ignored, it would have the files read from the working directory without a word
+        GScopedEnvironmentVariable const env("GEM_CONFIG_BASENAME", (top / "configs").string());
+        CHECK_THROWS_WITH(GParserBuilder(), ContainsSubstring("is called GEM_CONFIG_BASE_DIR now"));
     }
     SECTION("the configuration path is a directory") {
         GParserBuilder gpb;
@@ -2252,7 +2299,7 @@ TEST_CASE(
          "--module=b.so"}
     );
     {
-        GCoutCapture const capture;
+        GCapturedStream const capture(std::cout);
         REQUIRE_NOTHROW(gpb.parseKnownOptions(args.argc(), args.argv()));
         CHECK(capture.text().empty());
     }
@@ -2267,7 +2314,7 @@ TEST_CASE(
     gpb.registerCLParameter<std::string>("consumer", consumer, "threads", "the consumer");
     gpb.registerCLParameter<int>("port", port, 10000, "the port");
     {
-        GCoutCapture const capture;
+        GCapturedStream const capture(std::cout);
         CHECK(gpb.parseCommandLine(args.argc(), args.argv()) == GCL_HELP_REQUESTED);
     }
     GCommandLine without_help(
@@ -2612,4 +2659,28 @@ TEST_CASE(
     CHECK(doc.at("bounds").at("lower").at("comment") == boost::json::array{"the lower bound"});
     CHECK(doc.at("bounds").at("upper").at("comment") == boost::json::array{"the upper"});
     std::filesystem::remove(cfg);
+}
+
+// ---------------------------------------------------------------------------
+// A comment is streamed as into a std::ostream: a manipulator applies to the values after it, and
+// std::endl breaks the line. A manipulator without effect would show a user another number than
+// the one meant (an address in decimal where the text says 0x).
+
+TEST_CASE("GParserBuilder: manipulators format a streamed comment", "[common][parser-builder]") {
+    auto const cfg = scratchPath("comment_manipulators.json");
+    GParserBuilder gpb;
+    int value = 0;
+    // NOLINTBEGIN(performance-avoid-endl): std::endl is one of the manipulators tested
+    gpb.registerFileParameter<int>("mask", value, 5)
+        << "The mask, 0x" << std::hex << 255 << std::dec << " (" << 255 << ")" << std::endl
+        << "The flag, " << std::boolalpha << true << ", " << std::setprecision(3) << 0.123456;
+    // NOLINTEND(performance-avoid-endl)
+
+    GParserBuilder::setEmitTimestamp(false);
+    gpb.writeConfigFile(cfg);
+    GParserBuilder::resetProcessSettings();
+    CHECK(
+        Gem::Common::parseJsonFile(cfg).at("mask").at("comment") ==
+        boost::json::array{"The mask, 0xff (255)", "The flag, true, 0.123"}
+    );
 }

@@ -43,6 +43,7 @@
         "comment": [
             "0: none. The maximum number of evaluations of the run. It ends",
             "after the last iteration that keeps within it; an iteration is never cut.",
+            "A repeated evaluation of an item (max_failed_retries) is not counted.",
             "min_iterations and min_duration come first: until both are reached the",
             "run goes on, beyond this limit if need be"
         ],
@@ -70,7 +71,9 @@
             "0: no limit. How many \"best\" individuals are recorded in each iteration.",
             "Without a limit the global archive keeps every distinct individual",
             "offered to it, in the Pareto modes of the evolutionary algorithm the",
-            "non-dominated individuals of the whole run."
+            "non-dominated individuals of the whole run. With a limit it keeps the",
+            "best ones, in the Pareto modes the best of each criterion (with fewer",
+            "places than criteria those of the first) and an even spread between them."
         ],
         "default": 10,
         "value": 10
@@ -79,7 +82,10 @@
         "interval": {
             "comment": [
                 "-1: at every improvement, 0: never. The number of iterations after which",
-                "a checkpoint is written"
+                "a checkpoint is written. With checkpoints on, an algorithm that needs every",
+                "value (gradient descent, Nelder-Mead) and the parameter scan copy themselves",
+                "before every iteration, their population included, so that a halt drops the",
+                "iteration and the final checkpoint holds the state before it"
             ],
             "default": 0,
             "value": 0
@@ -94,7 +100,7 @@
         },
         "base_name": {
             "comment": [
-                "The significant part of a checkpoint's file name"
+                "The end of a checkpoint's file name, behind the algorithm, the iteration and the fitness: checkpoint-<algorithm>-<iteration>-<fitness>-<base_name>"
             ],
             "default": "geneva.cp",
             "value": "geneva.cp"
@@ -153,10 +159,25 @@
         "default": true,
         "value": true
     },
+    "on_unresolved": {
+        "comment": [
+            "What happens when the algorithm cannot go on with a submission (an evaluation",
+            "it needs is missing after its retries and copies, or nothing of a submission",
+            "could be evaluated). Options",
+            "END_ALGORITHM: the algorithm ends early and hands its best on",
+            "END_RUN: the run ends with an error that says what was observed"
+        ],
+        "names": [
+            "END_ALGORITHM",
+            "END_RUN"
+        ],
+        "default": "END_ALGORITHM",
+        "value": "END_ALGORITHM"
+    },
     "amalgamation_probability": {
         "comment": [
             "The probability for parent individuals to be \"fused\" together",
-            "rather than \"just\" being created through duplication schemes"
+            "rather than \"just\" being created as a copy of one parent"
         ],
         "default": 0E0,
         "value": 0E0
@@ -177,15 +198,18 @@
             "value": 2
         }
     },
-    "recombination_method": {
+    "parent_choice": {
         "comment": [
-            "The recombination method. Options",
-            "RANDOM: random selection from available parents (the default)",
-            "BY_FITNESS: selection according to the parent's value"
+            "How the parent of a child is chosen that is a copy of one parent. It has no",
+            "influence on a cross-over child, which is made from the best parent and",
+            "another one drawn at random. Options",
+            "RANDOM: every parent is equally likely (the default)",
+            "BY_RANK: the better the rank of a parent, the more likely it is; the",
+            "distance of the values has no influence"
         ],
         "names": [
             "RANDOM",
-            "BY_FITNESS"
+            "BY_RANK"
         ],
         "default": "RANDOM",
         "value": "RANDOM"
@@ -200,8 +224,9 @@
         },
         "max_population_size": {
             "comment": [
-                "Specifies the maximum amount of individuals in the population",
-                "if growth is enabled"
+                "The size the population does not grow beyond, if growth_rate is set. A step",
+                "of the growth is taken whole: the population ends at the last size that",
+                "fits, and does not grow at all if the first step does not fit"
             ],
             "default": 0,
             "value": 0
@@ -210,7 +235,9 @@
     "stall_counter_threshold": {
         "comment": [
             "0: never. The number of iterations without improvement after which",
-            "the adaption state of the parents, all but the best, is reset"
+            "the adaption state of the parents, all but the best, is reset. Under",
+            "step_control ONE_FIFTH and CSA this holds for int32 and bool parameters",
+            "only: the common step width of the floating-point ones is not reset"
         ],
         "default": 0,
         "value": 0
@@ -244,10 +271,14 @@
         "comment": [
             "The step-size control strategy. Options",
             "SELF_ADAPT: per-group sigma self-adaption, an automatic sigma_sigma is 0.2",
-            "SELF_ADAPT_SCALED: as SELF_ADAPT, an automatic sigma_sigma is the",
-            "dimension-scaled tau = c/sqrt(2n) [default]",
+            "SELF_ADAPT_SCALED: per-group sigma self-adaption, scaled with the number n",
+            "of adapted values where sigma_sigma is automatic: several Gauss groups",
+            "learn their sigmas from the steps taken, with the rate c/n, a single",
+            "one has the rate c/sqrt(2n), or c/sqrt(2 sqrt(n)) if it holds one value",
+            "[default]",
             "ONE_FIFTH: Rechenberg 1/5 success rule on a single global sigma",
-            "CSA: cumulative step-size adaptation on a single global sigma",
+            "CSA: as ONE_FIFTH, but sigma follows a success rate accumulated over the",
+            "iterations (not the path of the mean, as the CSA of sepcma does)",
             "A sigma_sigma given as a number is used as written by the two",
             "SELF_ADAPT modes, ONE_FIFTH and CSA do not use it and refuse bi-Gauss groups"
         ],
@@ -263,7 +294,7 @@
     "learning_rate_c": {
         "comment": [
             "The constant c of an automatic sigma_sigma under SELF_ADAPT_SCALED",
-            "(tau = c/sqrt(2n)), a given sigma_sigma does not use it"
+            "(see step_control), greater than 0. A given sigma_sigma does not use it"
         ],
         "default": 1E0,
         "value": 1E0
@@ -288,5 +319,80 @@
         ],
         "default": 9.5E-1,
         "value": 9.5E-1
+    },
+    "submission": {
+        "min_evaluated_share": {
+            "comment": [
+                "The share of a batch that must be evaluated before it may close (1: all), in",
+                "]0, 1]; an item that came back with an error does not count. Below 1 a batch also",
+                "closes when its time limit has passed AND this share is evaluated"
+            ],
+            "default": 9E-1,
+            "value": 9E-1
+        },
+        "overdue_basis": {
+            "comment": [
+                "The figure of the recent return times an item is compared with: LONGEST,",
+                "MEDIAN or MEAN"
+            ],
+            "names": [
+                "LONGEST",
+                "MEDIAN",
+                "MEAN"
+            ],
+            "default": "MEDIAN",
+            "value": "MEDIAN"
+        },
+        "overdue_factor": {
+            "comment": [
+                "An item is overdue after this times the basis (> 0)"
+            ],
+            "default": 3E0,
+            "value": 3E0
+        },
+        "overdue_after": {
+            "comment": [
+                "null: the estimate from the return times. A time, as hh:mm:ss, mm:ss or seconds,",
+                "after which an item is overdue; an item still open after its copies at that time is",
+                "given up"
+            ],
+            "default": null,
+            "value": null
+        },
+        "max_copies": {
+            "comment": [
+                "0: none. The copies of an overdue item that go to a free client, one after",
+                "another; the first result counts"
+            ],
+            "default": 0,
+            "value": 0
+        },
+        "on_copies_used_up": {
+            "comment": [
+                "What happens when the copies are used up: WAIT, with a log line at intervals, or",
+                "GIVE_UP: the batch returns without the item"
+            ],
+            "names": [
+                "WAIT",
+                "GIVE_UP"
+            ],
+            "default": "WAIT",
+            "value": "WAIT"
+        },
+        "max_failed_retries": {
+            "comment": [
+                "0: none. How often an item whose evaluation reported an error is evaluated again"
+            ],
+            "default": 0,
+            "value": 0
+        },
+        "keep_late_returns": {
+            "comment": [
+                "Whether a result that comes back after its batch closed is kept for the",
+                "algorithm"
+            ],
+            "default": true,
+            "value": true
+        }
     }
 }

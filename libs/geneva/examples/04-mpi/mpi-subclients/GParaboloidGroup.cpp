@@ -37,8 +37,6 @@
 #include <algorithm>
 #include <functional>
 #include <iostream>
-#include <stdexcept>
-#include <string>
 #include <vector>
 
 // Geneva header files go here
@@ -50,21 +48,9 @@ namespace Gem::Geneva {
 
 namespace {
 
-/******************************************************************************/
-/**
- * Throws if an MPI call failed; out of a half, that ends the MPI job (see GMPICascade).
- *
- * @param code What the call returned
- * @param what The call, for the message
- */
-void check(int code, const char *what) {
-    if(code != MPI_SUCCESS) {
-        throw std::runtime_error(
-            std::string("GParaboloidGroup: ") + what + " failed with " + std::to_string(code)
-        );
-    }
-}
+using Gem::Courtier::checkMPI;
 
+/******************************************************************************/
 /**
  * The part of one process of a group, the same on every process: the number of parameters
  * divided by the size of the group (the lead takes the rest).
@@ -85,7 +71,7 @@ int partSize(std::size_t n_parameters, int size) {
  */
 int groupSize(MPI_Comm group) {
     int size = 1;
-    check(MPI_Comm_size(group, &size), "MPI_Comm_size");
+    checkMPI(MPI_Comm_size(group, &size), "MPI_Comm_size");
     return size;
 }
 
@@ -114,7 +100,7 @@ double leadHalf(
     const int size = groupSize(group);
     const int part = partSize(parameters.size(), size);
     std::vector<double> own(static_cast<std::size_t>(part));
-    check(
+    checkMPI(
         Gem::Courtier::mpiScatter(
             parameters.data(),
             part,
@@ -132,7 +118,7 @@ double leadHalf(
     double sum = sumOfSquares(own, delay_per_parameter) + sumOfSquares(rest, delay_per_parameter);
 
     std::vector<double> sums(static_cast<std::size_t>(size));
-    check(
+    checkMPI(
         Gem::Courtier::mpiGather(&sum, 1, sums.data(), MPI_DOUBLE, 0, group, pause_min, pause_max),
         "mpiGather"
     );
@@ -177,13 +163,13 @@ void GParaboloidGroupMember::setPauses(
 void GParaboloidGroupMember::serveRound(MPI_Comm group) {
     const int part = partSize(n_parameters_, groupSize(group));
     std::vector<double> own(static_cast<std::size_t>(part));
-    check(
+    checkMPI(
         Gem::Courtier::
             mpiScatter(nullptr, part, own.data(), MPI_DOUBLE, 0, group, pause_min_, pause_max_),
         "mpiScatter"
     );
     double sum = sumOfSquares(own, delay_per_parameter_);
-    check(
+    checkMPI(
         Gem::Courtier::mpiGather(&sum, 1, nullptr, MPI_DOUBLE, 0, group, pause_min_, pause_max_),
         "mpiGather"
     );
@@ -197,7 +183,7 @@ void GParaboloidGroupMember::serveRound(MPI_Comm group) {
  */
 void GParaboloidGroupMember::tearDown(MPI_Comm group) {
     int rank = 0;
-    check(MPI_Comm_rank(group, &rank), "MPI_Comm_rank");
+    checkMPI(MPI_Comm_rank(group, &rank), "MPI_Comm_rank");
     std::cout << "GParaboloidGroup: member " << rank << " served " << rounds_ << " rounds\n";
 }
 

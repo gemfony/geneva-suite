@@ -134,16 +134,16 @@ int main() {
     }
 
     constexpr std::size_t N_PARENTS = 2;
-    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    ea->settings().population_size = 12;
-    ea->settings().n_parents = N_PARENTS;
-    ea->settings().max_iterations = 20;
+    OA::GEvolutionaryAlgorithm ea;
+    ea.settings().population_size = 12;
+    ea.settings().n_parents = N_PARENTS;
+    ea.settings().max_iterations = 20;
     for(std::size_t p = 0; p < N_PARENTS; ++p) {
         auto network = std::make_unique<GThreeLayerNetwork>();
         network->randomInit(ActivityMode::ALL);
-        ea->push_back(std::move(network));
+        ea.push_back(std::move(network));
     }
-    ea->setAdaptionRules(
+    ea.setAdaptionRules(
         std::make_shared<const OA::GAdaptionRules>("three_layer_network_adaption.json")
     );
 
@@ -152,9 +152,9 @@ int main() {
         Gem::Courtier::GStdThreadConsumerConfig{.n_threads = 1},
         consumerModules()
     );
-    ea->optimize();
+    ea.optimize();
 
-    const double best = ea->bestGlobalFitness().raw;
+    const double best = ea.bestGlobalFitness().raw;
     std::cout << "three_layer_network: mean squared error of the best network " << best << '\n';
     return std::isfinite(best) and best >= 0. ? 0 : 1;
 }

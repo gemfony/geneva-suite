@@ -216,20 +216,20 @@ int main() {
     //! [own-backend-register]
 
     constexpr std::size_t N_PARENTS = 2;
-    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    ea->settings().population_size = 32;
-    ea->settings().n_parents = N_PARENTS;
-    ea->settings().max_iterations = 20;
-    ea->settings().report_interval = 0;
+    OA::GEvolutionaryAlgorithm ea;
+    ea.settings().population_size = 32;
+    ea.settings().n_parents = N_PARENTS;
+    ea.settings().max_iterations = 20;
+    ea.settings().report_interval = 0;
     for(std::size_t p = 0; p < N_PARENTS; ++p) {
         auto parabola = std::make_unique<GParabola>();
         parabola->randomInit(ActivityMode::ALL);
-        ea->push_back(std::move(parabola));
+        ea.push_back(std::move(parabola));
     }
-    ea->setAdaptionRules(std::make_shared<const OA::GAdaptionRules>("own_backend_adaption.json"));
-    ea->optimize();
+    ea.setAdaptionRules(std::make_shared<const OA::GAdaptionRules>("own_backend_adaption.json"));
+    ea.optimize();
 
-    const double best = ea->bestGlobalFitness().raw;
+    const double best = ea.bestGlobalFitness().raw;
     std::cout << "own_backend: best fitness after 20 iterations " << best << '\n';
     return std::isfinite(best) and best >= 0. ? 0 : 1;
 }

@@ -160,16 +160,16 @@ public:
 
     /***************************************************************************/
     /**
-	  * Allows to register a pluggable optimization monitor
+	  * Registers a monitor for the algorithms this factory produces. It is cloned here, and every
+	  * algorithm gets a clone of its own, whichever call produces it: algorithms that run at the
+	  * same time do not write one monitor. So @p monitor itself is never called. A monitor whose
+	  * records are read after the run is registered with GOptimizer or with the algorithm, which
+	  * call the object they are given.
 	  *
-	  * @param pluggable_om The pluggable optimization monitor to register; must be non-empty
+	  * @param monitor The monitor (copied)
 	  */
-    void registerMonitor(const std::shared_ptr<GMonitorBase> &pluggable_om) {
-        Gem::Common::checkThat(
-            pluggable_om != nullptr,
-            "Tried to register empty pluggable optimization monitor"
-        );
-        pluggable_om_ = pluggable_om;
+    void registerMonitor(const GMonitorBase &monitor) {
+        pluggable_om_ = monitor.clone();
     }
 
     /***************************************************************************/
@@ -212,12 +212,11 @@ public:
     /**
 	  * Hands out a freshly configured algorithm -- the provider interface's spelling of the factory's
 	  * get(). Every call re-reads the configuration file and bumps the instance id, which is what
-	  * algorithm chaining (e.g. "ea,gd,swarm") relies on. The provider interface hands out shared
-	  * pointers, so the factory's sole-owner product is converted here.
+	  * algorithm chaining (e.g. "ea,gd,swarm") relies on.
 	  *
-	  * @return A shared pointer to a newly created, configured optimization algorithm
+	  * @return A newly created, configured optimization algorithm
 	  */
-    std::shared_ptr<oa_type> provide() override {
+    std::unique_ptr<oa_type> provide() override {
         return Gem::Common::GFactoryT<oa_type>::get();
     }
 
@@ -229,9 +228,9 @@ public:
 	  * one is written with the defaults and a present one is read.
 	  *
 	  * @param settings_file The algorithm's settings file
-	  * @return A shared pointer to a newly created algorithm, configured from @p settings_file
+	  * @return A newly created algorithm, configured from @p settings_file
 	  */
-    std::shared_ptr<oa_type> provideFrom(std::filesystem::path const &settings_file) const {
+    std::unique_ptr<oa_type> provideFrom(std::filesystem::path const &settings_file) const {
         auto const copy = this->clone();
         copy->setConfigFile(settings_file);
         return copy->get();
@@ -277,12 +276,12 @@ public:
      * takeFiles_() says. A name fileNames() does not have is refused.
      *
      * @param files The files, by name
-     * @return A shared pointer to a newly created, configured algorithm
+     * @return A newly created, configured algorithm
      */
-    std::shared_ptr<oa_type> provideWith(const GAlgorithmFiles &files) {
+    std::unique_ptr<oa_type> provideWith(const GAlgorithmFiles &files) {
         this->checkFileNames(files);
         const auto settings = files.find("settings");
-        std::shared_ptr<oa_type> alg =
+        std::unique_ptr<oa_type> alg =
             settings == files.end() ? this->provide() : this->provideFrom(settings->second);
         this->takeFiles_(*alg, files);
         return alg;
@@ -318,7 +317,7 @@ protected:
         // Check if any pluggable optimization monitor was registered. If so,
         // load it into the optimization algorithm
         if(pluggable_om_) {
-            p_alg->registerMonitor(pluggable_om_);
+            p_alg->registerMonitor(pluggable_om_->clone());
         }
 
         // Return the filled object to the audience
@@ -347,7 +346,8 @@ protected:
 
     /***************************************************************************/
 
-    std::shared_ptr<GMonitorBase> pluggable_om_; // A user-defined means for information retrieval
+    /// The monitor whose clones the products get; empty if none is registered
+    std::unique_ptr<GMonitorBase> pluggable_om_;
 
 private:
     /***************************************************************************/

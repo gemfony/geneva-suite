@@ -37,15 +37,20 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <chrono>
+#include <cmath>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <string>
 
 #include <unistd.h> // geteuid
 
 #include <boost/json.hpp>
 
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/testing/GStandardTests.hpp"
@@ -149,6 +154,25 @@ TEST_CASE("parseJsonString: throws a GException on malformed input", "[common][j
     );
 }
 
+TEST_CASE(
+    "parseJsonString: NaN and infinity are numbers only where the caller accepts them",
+    "[common][json-io]"
+) {
+    // A configuration file with such a number is malformed; the result document of another program
+    // may hold them, as Python writes them
+    std::string const text = R"({ "a": [NaN, Infinity, -Infinity, 1.5] })";
+    CHECK_THROWS_WITH(
+        parseJsonString(text, "config.json"),
+        ContainsSubstring("Could not parse JSON from config.json: ")
+    );
+    Json::value const v = parseJsonString(text, "results", NonFiniteNumbers::ACCEPT);
+    Json::array const &a = v.at("a").as_array();
+    CHECK(std::isnan(a.at(0).as_double()));
+    CHECK(a.at(1).as_double() == std::numeric_limits<double>::infinity());
+    CHECK(a.at(2).as_double() == -std::numeric_limits<double>::infinity());
+    CHECK(a.at(3).as_double() == 1.5);
+}
+
 // ---------------------------------------------------------------------------
 // File I/O: writeJsonFile then parseJsonFile round-trips and appends a newline.
 
@@ -160,8 +184,7 @@ TEST_CASE("writeJsonFile / parseJsonFile round-trip", "[common][json-io][file]")
     CHECK(parseJsonFile(path) == v);
 
     // The file ends in a single trailing newline.
-    std::ifstream ifs(path, std::ios::binary);
-    std::string content((std::istreambuf_iterator<char>(ifs)), (std::istreambuf_iterator<char>()));
+    std::string const content = loadTextDataFromFile(path);
     REQUIRE_FALSE(content.empty());
     CHECK(content.back() == '\n');
 
@@ -370,4 +393,68 @@ TEST_CASE(
         applyConfigOverrides(not_an_object, Json::object{}),
         ContainsSubstring("The configuration to overlay onto must be a JSON object")
     );
+}
+
+// A block copied by hand of which the first one was edited: the last one would win without a word
+TEST_CASE("parseJsonFile: a key that stands twice in one object is refused", "[common][json-io]") {
+    const auto path = scratchPath("twice.json");
+    const auto parsed = [&path](const std::string &text) {
+        std::ofstream(path) << text;
+        return parseJsonFile(path);
+    };
+    CHECK_THROWS_WITH(
+        parsed("{ \"size\": { \"value\": 500 },\n  \"other\": 1,\n  \"size\": { \"value\": 10 } }"),
+        ContainsSubstring("\"size\" stands twice") && ContainsSubstring("line 3") &&
+            ContainsSubstring(path.string())
+    );
+    CHECK_THROWS_WITH(
+        parsed(R"({ "a": [ { "value": 1, "value": 2 } ] })"),
+        ContainsSubstring("\"value\" stands twice")
+    );
+    // The lines of comments count, those named in texts do not
+    CHECK_THROWS_WITH(
+        parsed("/* one\n two */ {\n// three\n \"a\": \"\\n\",\n \"a\": 2 }"),
+        ContainsSubstring("\"a\" stands twice") && ContainsSubstring("line 5")
+    );
+
+    // One name in several objects, in comments and in texts is none twice in one object
+    CHECK_NOTHROW(parsed(R"({
+        // "a": 1, "a": 2 {
+        /* "b": } */
+        "a": { "value": "x\": \"a\": {", "b\\": "/* \"a\": */" },
+        "b": { "value": [ { "value": 1 }, { "value": 2 } ] }, // the last "a":
+    })"));
+    CHECK_NOTHROW(parsed("[1, 2] // a: comment without an end of line"));
+}
+
+// Guards against work on the whole text for each of its keys: in Debug this document would take minutes
+// instead of a fraction of a second, and every algorithm built from a configuration file pays for it
+TEST_CASE("parseJsonFile: the time grows with the size of the file only", "[common][json-io]") {
+    constexpr std::size_t N_OBJECTS = 50'000;
+    std::string text = "[\n";
+    for(std::size_t i = 0; i < N_OBJECTS; ++i) {
+        text += "{ \"comment\": \"a parameter\",\n  \"value\": 1 },\n";
+    }
+    text += "]\n";
+    const auto path = scratchPath("large.json");
+    std::ofstream(path) << text;
+
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(parseJsonFile(path).as_array().size() == N_OBJECTS);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(20));
+}
+
+TEST_CASE(
+    "applyConfigOverrides: a group with a parameter named value is a group",
+    "[common][json-io][override]"
+) {
+    auto config = parseJsonString(
+        R"({ "g": { "value": { "comment": ["c"], "value": 1 }, "other": { "value": 2 } } })"
+    );
+    applyConfigOverrides(config, parseJsonString(R"({ "g": { "value": 7, "other": 5 } })"));
+    const auto &group = config.at("g");
+    CHECK(group.at("other").at("value").as_int64() == 5);
+    REQUIRE(group.at("value").is_object());
+    CHECK(group.at("value").at("value").as_int64() == 7);
+    CHECK(group.at("value").as_object().contains("comment"));
 }

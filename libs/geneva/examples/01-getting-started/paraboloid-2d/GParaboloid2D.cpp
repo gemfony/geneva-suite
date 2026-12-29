@@ -61,8 +61,7 @@ int main(int argc, char **argv) {
         GOptimizer go(geneva);
 
         // Make an individual known to the optimizer
-        auto const p = std::make_shared<GParaboloidIndividual2D>();
-        go.push_back(p);
+        go.push_back(std::make_unique<GParaboloidIndividual2D>());
 
         // Add an evolutionary algorithm to the GOptimizer class.
         go.addAlgorithm("ea");

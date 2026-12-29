@@ -115,9 +115,13 @@ public:
     [[nodiscard]] bool addPrintCommand() const;
 
     /** @brief Sets whether the canvas label is shown as the figure's title (it is unless set) */
+    //! [coding-naming-example#2]
     void setShowCanvasLabel(bool show_canvas_label);
+    //! [coding-naming-example#2]
     /** @return Whether the canvas label is shown as the figure's title */
+    //! [coding-naming-example#1]
     [[nodiscard]] bool showCanvasLabel() const;
+    //! [coding-naming-example#1]
 
     /** @return The canvas label */
     [[nodiscard]] std::string const &canvasLabel() const;
@@ -128,7 +132,8 @@ public:
 
     /***************************************************************************/
     /**
-     * @brief The document of the plot as the given backend writes it
+     * @brief The document of the plot as the given backend writes it. A point or marker that holds
+     * NaN or infinity is left out of a picture, with a warning; CSV and NPZ hold every row
      * @param backend The backend (CSV or NPZ: the data, not a picture)
      * @param plot_name The name of the file the document goes to; a ROOT macro that prints
      *        itself names its picture after it
@@ -180,8 +185,10 @@ private:
     std::size_t c_y_div_;                                      ///< number of pad rows
     std::tuple<std::uint32_t, std::uint32_t> dims_{1024, 768}; ///< canvas pixel dimensions
     bool add_print_command_ = false; ///< whether a ROOT macro prints itself to a png file
-    bool show_canvas_label_ = true;  ///< whether the canvas label is the figure's title
-    std::vector<Series> series_;     ///< the declared series, in declaration order
+    //! [coding-naming-example#3]
+    bool show_canvas_label_ = true; ///< whether the canvas label is the figure's title
+    //! [coding-naming-example#3]
+    std::vector<Series> series_; ///< the declared series, in declaration order
 };
 
 /******************************************************************************/

@@ -90,53 +90,6 @@ GSwarmAlgorithmPersonalityTraits::operator=(const GSwarmAlgorithmPersonalityTrai
 
 /******************************************************************************/
 /**
- * @brief Sets the no_position_update_ flag to true
- */
-void GSwarmAlgorithmPersonalityTraits::setNoPositionUpdate() {
-    no_position_update_ = true;
-}
-
-/* ----------------------------------------------------------------------------------
- * Tested in GPersonalityTraitsTests.cpp (geneva's unit tests)
- * ----------------------------------------------------------------------------------
- */
-
-/******************************************************************************/
-/**
- * @brief Retrieves the current value of the no_position_update_ flag
- *
- * @return The current value of the no_position_update_ flag
- */
-bool GSwarmAlgorithmPersonalityTraits::noPositionUpdate() const {
-    return no_position_update_;
-}
-
-/* ----------------------------------------------------------------------------------
- * Tested in GPersonalityTraitsTests.cpp (geneva's unit tests)
- * ----------------------------------------------------------------------------------
- */
-
-/******************************************************************************/
-/**
- * @brief Retrieves and resets the current value of the no_position_update_ flag
- *
- * @return The value of the no_position_update_ flag at the time the function was called
- */
-bool GSwarmAlgorithmPersonalityTraits::checkNoPositionUpdateAndReset() {
-    bool const current = no_position_update_;
-    if(no_position_update_) {
-        no_position_update_ = false;
-    }
-    return current;
-}
-
-/* ----------------------------------------------------------------------------------
- * Tested in GPersonalityTraitsTests.cpp (geneva's unit tests)
- * ----------------------------------------------------------------------------------
- */
-
-/******************************************************************************/
-/**
  * @brief Registers a new personal best of the individual: the stored best becomes a copy of @p p
  * and p's quality is recorded. The copy is loaded into the stored best in place when there is one
  * of the same type, and is a clone otherwise. It carries no OA scratch (personality), so bests
@@ -151,7 +104,7 @@ void GSwarmAlgorithmPersonalityTraits::registerPersonalBest(const Genome::GGenom
     // which would deep-clone the stored best while it is being loaded. Taken out meanwhile, the best is
     // not part of that copy. The scratch is then cleared, so that the stored best is a bare individual
     // and the bests do not nest one inside the other.
-    std::shared_ptr<Genome::GGenome> best = std::exchange(personal_best_, nullptr);
+    std::unique_ptr<Genome::GGenome> best = std::exchange(personal_best_, nullptr);
     if(best && typeid(*best) == typeid(p)) {
         best->load(p);
     }
@@ -164,27 +117,19 @@ void GSwarmAlgorithmPersonalityTraits::registerPersonalBest(const Genome::GGenom
     personal_best_quality_ = p.fitness();
 }
 
-/* ----------------------------------------------------------------------------------
- * So far untested
- * ----------------------------------------------------------------------------------
- */
-
 /******************************************************************************/
 /**
- * @brief Allows to retrieve the personally best individual
+ * @brief The personally best individual, to look at. These traits own it: the pointer is valid until
+ * a new personal best is registered or the traits are gone.
  *
- * @return A shared pointer to the personally best individual
+ * @return The personally best individual (never nullptr)
+ * @throws GException if none was registered (hasPersonalBest())
  */
-std::shared_ptr<Genome::GGenome> GSwarmAlgorithmPersonalityTraits::personalBest() const {
+const Genome::GGenome *GSwarmAlgorithmPersonalityTraits::personalBest() const {
     checkThat(nullptr != personal_best_, "Tried to retrieve personal_best_ while pointer is empty");
 
-    return personal_best_;
+    return personal_best_.get();
 }
-
-/* ----------------------------------------------------------------------------------
- * So far untested
- * ----------------------------------------------------------------------------------
- */
 
 /******************************************************************************/
 /**
@@ -192,14 +137,9 @@ std::shared_ptr<Genome::GGenome> GSwarmAlgorithmPersonalityTraits::personalBest(
  * resetting the stored quality to (0., 0.).
  */
 void GSwarmAlgorithmPersonalityTraits::resetPersonalBest() {
-    personal_best_ = std::shared_ptr<Genome::GGenome>(); // empty
+    personal_best_.reset();
     personal_best_quality_ = Fitness{};
 }
-
-/* ----------------------------------------------------------------------------------
- * So far untested
- * ----------------------------------------------------------------------------------
- */
 
 /******************************************************************************/
 /**
@@ -210,11 +150,6 @@ void GSwarmAlgorithmPersonalityTraits::resetPersonalBest() {
 Fitness GSwarmAlgorithmPersonalityTraits::personalBestQuality() const {
     return personal_best_quality_;
 }
-
-/* ----------------------------------------------------------------------------------
- * So far untested
- * ----------------------------------------------------------------------------------
- */
 
 // load_() is generated by the Gem::Common::GReflectiveInterfaceT base from localMembers_()
 // (personal_best_ deep-clones via makeCloneableMember's loadOne).

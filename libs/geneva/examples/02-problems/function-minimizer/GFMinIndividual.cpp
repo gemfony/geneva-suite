@@ -135,10 +135,12 @@ Genome::GGenomeData GFMinIndividual::buildGenome(const Config &c) {
 
 /******************************************************************************/
 /**
- * Per-object post-config hook: applies the target function.
+ * Per-object post-config hook: applies the target function and draws the start values, which would
+ * otherwise all lie in the middle of the range.
  */
 void GFMinIndividual::applyConfig(GFMinIndividual &ind, const Config &c) {
     ind.setTargetFunction(c.target_function);
+    ind.randomInit(ActivityMode::ADAPTED);
 }
 
 /******************************************************************************/

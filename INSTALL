@@ -182,7 +182,7 @@ starts none; --mqtt_ip and --mqtt_port name it (default 127.0.0.1:1883).
    "set_tcp_nodelay true" (its default is false). Without it every second small
    message waits about 40 ms for the receiver's delayed acknowledgement: with 8
    clients and evaluations of 10 ms the speed-up was 1.6 instead of websocket's
-   6.0. With it, 402 clients reached 203 (websocket 286) at 10 ms and the same as
+   6.0. With it, 402 clients reached 205 (websocket 285) at 10 ms and the same as
    websocket from about 1 s on.
  - Server and clients connect anonymously and without encryption: run the
    broker on a trusted network only (see "Distributed runs need a trusted
@@ -191,7 +191,7 @@ starts none; --mqtt_ip and --mqtt_port name it (default 127.0.0.1:1883).
    of the server for each client, and the server's own for the joins. The 1024
    open files a broker started by systemd may have suffice for about 500 clients;
    raise its limit for more.
- - Runs that share a broker use different topic prefixes (--mqtt_topic): a
+ - Runs that share a broker use different topic prefixes (--mqtt_topic_prefix): a
    server takes every client that joins under its prefix.
  - A work item or a result travels as one MQTT packet of at most 2,000,000 bytes
    (mosquitto 2.1's default limit, and the fixed limit of every end); a larger
@@ -344,7 +344,7 @@ Every registered test carries exactly one of these. The three commands worth
 remembering:
 
 ctest -j$(nproc) -LE "L|XL"     while changing code -- seconds
-ctest -j$(nproc) -LE XL         before a commit, and before a push
+ctest -j$(nproc) -LE XL         before a larger commit, and before a merge
 ctest -j$(nproc) -L XL          once per larger piece of work, and not before
                                 a push -- it is a rot check, not a gate
 
@@ -356,10 +356,9 @@ test TestsCarryOwner checks it --, "example" for the end-to-end runs of libs/*/e
 "benchmark" for the runs of the programs whose whole purpose is a
 convergence- or throughput-scale measurement and for the checks of their tools,
 and "fuzz" for the short runs of the libFuzzer programs.
-The longest of them (GParallelisationOverhead with its reference run and, in a
-CUDA-backend build, GCUDAOptBenchmark) are XL, but it
-is their size that keeps them out of a commit gate, not their name -- a
-benchmark turned down to ten seconds would be an L and would gate like any
+The longest of them (GParetoArchiveTrim, and GParallelisationOverhead with its
+reference run) are XL, but it is their size that keeps them out of a commit
+gate, not their name -- a benchmark turned down to ten seconds would be an L and would gate like any
 other L. The exception are the three convergence shards of GenevaStandardTests
 (ea-highdim10k, ea-highdim, gsa): they are XL because they are convergence-scale
 runs (Invariant 22 in DEVELOPMENT-INVARIANTS.md), not because of their time,
@@ -399,7 +398,10 @@ in scripts/ (scripts/README describes each one in full):
    per compiler. Configure it again from scratch (--clean) only when its .gcfg
    changed or the directory is suspect; otherwise every build is incremental.
 
-2. Before each commit, run the gate with one compiler in Debug mode:
+2. Before a commit, check what the change can break (DEVELOPMENT-INVARIANTS.md,
+   Invariant 26): for a text its format, for a small change the library
+   concerned and its tests. Before a larger one, run the gate with one compiler
+   in Debug mode:
 
    $GENEVAHOME/scripts/gate.sh $HOME/build/geneva-clang
 

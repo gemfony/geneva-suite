@@ -54,6 +54,7 @@
 #include "common/GReflectiveInterfaceT.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GParentChildPersonalityTraits.hpp"
 
@@ -64,7 +65,6 @@ class GGenome;
 namespace Gem::Geneva::OptimizationAlgorithms {
 
 // The OA-owned adaption configuration, built from the population's shared genome layout.
-class GAdaptionConfig;
 class GAdaptionRules;
 struct AdaptionRateCounts;
 
@@ -83,14 +83,15 @@ struct GParentChildSettings : GOptimizationAlgorithmSettings {
     /// The size of the population (parents and children); a scheduled growth raises it in a run
     std::size_t population_size = 42;
     std::size_t n_parents = 2; ///< The number of parents
-    /// The recombination method
-    DuplicationScheme recombination_method = DuplicationScheme::RANDOM;
+    /// How the parent of a child is chosen that is a copy of one parent (no cross-over)
+    ParentChoice parent_choice = ParentChoice::RANDOM;
     std::size_t growth_rate = 0; ///< The number of individuals added per iteration (0: none)
-    /// The size up to which the population grows, if growth_rate is set
+    /// The size the population does not grow beyond, by whole steps, if growth_rate is set
     std::size_t max_population_size = 0;
     /**
      * The number of iterations without improvement after which the adaption state of the parents,
-     * all but the best, is reset (0: never)
+     * all but the best, is reset (0: never). Where one global step width steers the floating-point
+     * groups (step_control ONE_FIFTH and CSA of the EA), only that of the int32 and bool groups is
      */
     std::uint32_t stall_counter_threshold = 0;
 
@@ -109,7 +110,7 @@ struct GParentChildSettings : GOptimizationAlgorithmSettings {
                     "amalgamation_probability",
                     &S::amalgamation_probability,
                     "The probability for parent individuals to be \"fused\" together\n"
-                    "rather than \"just\" being created through duplication schemes"
+                    "rather than \"just\" being created as a copy of one parent"
                 ),
                 settingGroup(
                     "population",
@@ -117,13 +118,16 @@ struct GParentChildSettings : GOptimizationAlgorithmSettings {
                     setting("n_parents", &S::n_parents, "The number of parents in the population")
                 ),
                 setting(
-                    "recombination_method",
-                    &S::recombination_method,
-                    "The recombination method. Options\n"
-                    "RANDOM: random selection from available parents (the "
-                    "default)\n"
-                    "BY_FITNESS: selection according to the parent's value"
-                ),
+                    "parent_choice",
+                    &S::parent_choice,
+                    "How the parent of a child is chosen that is a copy of one parent. It has no\n"
+                    "influence on a cross-over child, which is made from the best parent and\n"
+                    "another one drawn at random. Options\n"
+                    "RANDOM: every parent is equally likely (the default)\n"
+                    "BY_RANK: the better the rank of a parent, the more likely it is; the\n"
+                    "distance of the values has no influence"
+                )
+                    .formerly("recombination_method"),
                 settingGroup(
                     "population_growth",
                     setting(
@@ -134,15 +138,19 @@ struct GParentChildSettings : GOptimizationAlgorithmSettings {
                     setting(
                         "max_population_size",
                         &S::max_population_size,
-                        "Specifies the maximum amount of individuals in the population\n"
-                        "if growth is enabled"
+                        "The size the population does not grow beyond, if growth_rate is set. A "
+                        "step\n"
+                        "of the growth is taken whole: the population ends at the last size that\n"
+                        "fits, and does not grow at all if the first step does not fit"
                     )
                 ),
                 setting(
                     "stall_counter_threshold",
                     &S::stall_counter_threshold,
                     "0: never. The number of iterations without improvement after which\n"
-                    "the adaption state of the parents, all but the best, is reset"
+                    "the adaption state of the parents, all but the best, is reset. Under\n"
+                    "step_control ONE_FIFTH and CSA this holds for int32 and bool parameters\n"
+                    "only: the common step width of the floating-point ones is not reset"
                 )
             )
         );
@@ -230,39 +238,15 @@ public:
     /** @brief The settings of this algorithm @return The settings */
     [[nodiscard]] const GParentChildSettings &settings() const override = 0;
 
-    /** @brief Retrieve the number of parents as set by the user */
+    /**
+     * @brief Retrieve the number of parents as set by the user. The parents are the first individuals
+     * of the population: individualAs<T>(i) with i < nParents() is a parent.
+     */
     std::size_t nParents() const;
     /** @brief Calculates the current number of children from the number of parents and the size of the vector. */
     std::size_t nChildren() const;
     /** @brief Retrieves the expected number of children (population size less parents) */
     std::size_t defaultNChildren() const;
-
-    /***************************************************************************/
-    /**
-     * Retrieves a specific parent individual and casts it to the desired type. The C++20
-     * `requires std::derived_from` constraint below makes this overload visible to the compiler only when
-     * parent_type is a derivative of GGenome.
-     *
-     * @tparam parent_type The concrete individual type to cast the parent to (must derive from GGenome)
-     * @param parent_id The id of the parent that should be returned
-     * @return A converted shared_ptr to the parent
-     */
-    template <typename parent_type>
-        requires std::derived_from<parent_type, Genome::GGenome>
-    std::shared_ptr<parent_type> parentIndividual(std::size_t parent_id) {
-        Gem::Common::checkThat(
-            parent_id < this->nParents(),
-            "no parent ",
-            parent_id,
-            " among ",
-            this->nParents()
-        );
-
-        // Does error checks on the conversion internally
-        return Gem::Common::ptrConversion<Genome::GGenome, parent_type>(
-            *(population().begin() + parent_id)
-        );
-    }
 
     /**
      * @brief Hands this mu/lambda algorithm an adaption config to use; it is copied here, so a later
@@ -285,15 +269,16 @@ public:
      * @return true if one was given (it is then adopted in place of the derived default)
      */
     [[nodiscard]] bool hasAdaptionConfig() const {
-        return provided_adaption_config_ != nullptr or adaption_rules_ != nullptr;
+        return provided_adaption_config_.has_value() or adaption_rules_ != nullptr;
     }
 
     /**
      * @brief The OA-owned adaption config adopted at the start of a run, for telemetry.
-     * @return A shared_ptr to the adaption configuration currently in effect
+     * @return The adaption configuration currently in effect, or nullptr before the first run; the
+     *         algorithm owns it and may replace it when the next run starts
      */
-    std::shared_ptr<const GAdaptionConfig> adaptionConfig() const override {
-        return adaption_config_;
+    const GAdaptionConfig *adaptionConfig() const override {
+        return adaption_config_ ? &*adaption_config_ : nullptr;
     }
 
 protected:
@@ -352,6 +337,8 @@ private:
     void adjustPopulation_() override;
 
 protected:
+    /** @brief Resets the adaption state of the parents, all but the best; an algorithm may reset less */
+    void actOnStalls_() override;
     /** @brief Performs initialization work before the optimization loop starts */
     void init() override;
     /** @brief Builds the run state of a new run: the adaption state in the slots' scratch */
@@ -379,21 +366,13 @@ protected:
     void fixAfterJobSubmission();
 
     /**
-     * @brief The EA reuses late returns: an asynchronously-returned child is admitted as an extra
-     * candidate and kept only if the subsequent selection finds it competitive.
-     * @return true (mu/lambda algorithms reap late returns)
+     * @brief Takes over the adaption configuration, or the rules of an adaption file, that another
+     * algorithm was given; load_() does not, as they are no part of a checkpoint
+     * @param cp The other algorithm
      */
-    bool reapsLateReturns() const override {
-        return true;
-    }
-    /**
-     * @brief The EA admits a late return only from the current or immediately-preceding iteration: a child
-     * evaluated in iteration N typically returns during N+1, so a one-generation window catches exactly
-     * those late returns and drops staler ones.
-     * @return 1 (a one-generation age window)
-     */
-    std::uint32_t lateReturnMaxAge() const override {
-        return 1;
+    void takeAdaptionFrom_(const GParentChildAlgorithm &cp) {
+        provided_adaption_config_ = cp.provided_adaption_config_;
+        adaption_rules_ = cp.adaption_rules_;
     }
 
     /** @brief Increases the population size if requested by the user */
@@ -407,14 +386,14 @@ protected:
 
     /***************************************************************************/
     /**
-     * @brief transient: the OA-owned adaption configuration in effect for this run: the
+     * @brief transient: the OA-owned adaption configuration in effect for this run:
      * a copy of the externally-provided config (validated and copied in adjustPopulation_(), so that
      * what the algorithm rewrites -- the EA's step control -- stays with it), or the derived
      * default. Run scratch: NOT serialized, NOT compared, NOT part of localMembers_(); a clone
      * re-adopts it at the start of its own run. Read-only during the parallel adaptChildren_, so it
      * is shared safely.
      */
-    std::shared_ptr<GAdaptionConfig> adaption_config_;
+    std::optional<GAdaptionConfig> adaption_config_;
 
     /**
      * @brief transient: an optionally externally-supplied adaption configuration (set via
@@ -423,7 +402,7 @@ protected:
      * of the layout-derived default.
      * Transient run scratch: NOT serialized, NOT compared, NOT part of localMembers_().
      */
-    std::shared_ptr<const GAdaptionConfig> provided_adaption_config_;
+    std::optional<GAdaptionConfig> provided_adaption_config_;
     /**
      * @brief transient: the rules of an adaption file (setAdaptionRules()), resolved for the
      * population's genome at the start of a run. NOT serialized, NOT compared.
@@ -437,9 +416,44 @@ protected:
      */
     Fitness cycleLogic_() override;
 
+    /**
+     * @brief The default repair, for an algorithm of parents and children: a filled slot is no trial of
+     * its own, so its individual carries no parent id, and the measurement of the children's
+     * success leaves it out as it does a child made by cross-over. The first iteration evaluates the
+     * parents too. A start individual the algorithm was given (by the user, or by the algorithm before
+     * it in a chain) is not replaced when its evaluation reports an error: nothing is repaired, and
+     * the algorithm ends early. A parent the algorithm filled in at random is drawn anew while
+     * further rounds follow, and takes a copy of an evaluated individual, as any other slot, when none
+     * does. A parent that did not come back in time takes a copy, since its result may still come as
+     * a late return, and so does any at a halt.
+     */
+    void repairSlots_(
+        std::span<std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome,
+        bool more_rounds
+    ) override;
+
+    /**
+     * @brief Whether a position holds a parent that the algorithm filled in at random at the start of
+     * the run, and which the first iteration, still running, evaluates
+     * @param position A position in the population @return true if it does
+     */
+    [[nodiscard]] bool isRandomStartParent_(std::size_t position) const;
+
 private:
     /***************************************************************************/
     // Virtual or overridden private functions
+
+    /** @brief As many as the population holds @return They, and the key of its size */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
+        return {.n = this->configuredPopulationSize(), .setting = "population.size"};
+    }
+    /**
+     * @brief The first child that is made from the parents: the one behind the parents, in the first
+     * iteration the one behind the individuals given, which are evaluated as they are
+     * @return Its position (the size of the population if there is none)
+     */
+    [[nodiscard]] std::size_t firstMadeChild_() const;
 
     /** @brief Emits a name for this class / object */
     std::string name_() const override;
@@ -458,17 +472,12 @@ private:
      */
     std::string getAlgorithmName_() const override = 0;
 
-    /** @brief Retrieve the number of processible items in the current iteration. */
-    std::size_t getNProcessableItems_() const override;
-
     /**
      * @brief The nominal size of the population: the setting population_size
      * @return The nominal size
      */
     [[nodiscard]] std::size_t configuredPopulationSize_() const override;
 
-    /** @brief Gives individuals an opportunity to update their internal structures */
-    void actOnStalls_() override;
     /** @brief The setting stall_counter_threshold @return It */
     [[nodiscard]] std::uint32_t stallActionThreshold_() const override {
         return settings().stall_counter_threshold;

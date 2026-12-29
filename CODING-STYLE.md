@@ -62,7 +62,7 @@ test is missing.
 
 clang-tidy reports nothing for the tree either, and two guards keep it so. The convention test `TidyClean` (size
 XL, run before a merge by `scripts/verify.sh`) runs clang-tidy 23 over every source under `libs/`, every finding
-an error; `scripts/gate.sh` runs the same check before each commit on the sources a branch changed and those
+an error; `scripts/gate.sh` runs the same check on the sources a branch changed and those
 that include a changed file. Both need `CLANG_TIDY` in `genevaConfig.gcfg` (the cache entry `GEM_CLANG_TIDY`) to
 name a clang-tidy 23 with `run-clang-tidy` beside it, and a clang build, whose compile commands clang-tidy reads.
 
@@ -297,15 +297,15 @@ plain settings, spec and C-ABI structs, are `snake_case` without the trailing un
 which follows §4.4.
 
 ```cpp
-// From GOptimizer (excerpt): a camelBack method, a snake_case parameter, a snake_case_ member.
-class GOptimizer {
+// From GDataLog (excerpt): a camelBack method, a snake_case parameter, a snake_case_ member.
+class GDataLog {
 public:
-    void setCopyBestIndividualsOnly(bool copy_best_individuals_only);
-    [[nodiscard]] bool copyBestIndividualsOnly() const;
+    void setShowCanvasLabel(bool show_canvas_label);
+    [[nodiscard]] bool showCanvasLabel() const;
     // ...
 
 private:
-    bool copy_best_individuals_only_ = true;
+    bool show_canvas_label_ = true;
     // ...
 };
 ```
@@ -409,9 +409,9 @@ not a linter rule.
 
 A property is read by its name, without a `get`, and written by `set` and the same name:
 `nRandomNumberThreads()`, `checkpointFile()`, `numberOfResults()`, `settings()`, and so `iteration()`,
-`nAlgorithms()`, `validityLevel()`; `setCopyBestIndividualsOnly()`. A bool property with a setter is read by the
-setter's word (`setDrawLines()` / `drawLines()`, `setCopyBestIndividualsOnly()` /
-`copyBestIndividualsOnly()`); a bool without a setter reads as a statement, as a rule `isX()` or `hasX()`:
+`nAlgorithms()`, `invalidity()`; `setShowCanvasLabel()`. A bool property with a setter is read by the
+setter's word (`setDrawLines()` / `drawLines()`, `setShowCanvasLabel()` /
+`showCanvasLabel()`); a bool without a setter reads as a statement, as a rule `isX()` or `hasX()`:
 `isValid()`, `hasMonitors()`, `isParent()`. `get` is kept for a
 call that computes or copies something costly, so that the prefix tells the reader the call is more than a
 read: `getBestGlobalIndividual()` returns a copy of the best individual of the run.
@@ -428,7 +428,7 @@ configuration file as the key:
 
 ```cpp
 // Not this:  sortingMode::MUPLUSNU_SINGLEEVAL, duplicationScheme::RANDOMDUPLICATIONSCHEME
-// but this:  SortingMode::MU_PLUS_NU_SINGLE,   DuplicationScheme::RANDOM
+// but this:  SortingMode::MU_PLUS_NU_SINGLE,   ParentChoice::RANDOM
 ```
 
 An enumerator that a configuration file names is a configuration value: the file spells it exactly as

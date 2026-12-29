@@ -40,9 +40,11 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <limits>
 #include <map>
 #include <numbers>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -62,6 +64,7 @@ using Gem::Weft::GJsonIArchive;
 using Gem::Weft::GJsonOArchive;
 using Gem::Weft::Testing::allocationControl;
 using Gem::Weft::Testing::GDecimalCommaLocale;
+using Gem::Weft::Testing::setAllocationCounting;
 using Gem::Weft::Tests::roundTrip;
 
 namespace {
@@ -372,6 +375,97 @@ TEST_CASE("GJsonArchive: two unnamed members of one object are refused", "[weft]
     CHECK(roundTrip<GBinaryOArchive, GBinaryIArchive>(pair) == pair);
 }
 
+TEST_CASE("GJsonArchive: a text of any bytes is read back byte for byte", "[weft][archive][json]") {
+    // A document that is no UTF-8 is no JSON and no parser reads it: a checkpoint that holds a file
+    // name in Latin-1 would be lost
+    const auto same = [](const auto &value) {
+        CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(value) == value);
+    };
+    std::string all;
+    for(int b = 0; b < 256; ++b) {
+        all += static_cast<char>(b);
+        same(std::string(1, static_cast<char>(b)));
+        for(int c = 0; c < 256; ++c) {
+            // As text and in the middle of a text: every start of a character with every next byte
+            const std::string pair{static_cast<char>(b), static_cast<char>(c)};
+            if(roundTrip<GJsonOArchive, GJsonIArchive>(pair) != pair) {
+                FAIL_CHECK("the bytes " << b << " " << c << " did not come back");
+            }
+        }
+    }
+    same(all);
+    for(const std::string text :
+        {"M\xfcller.dat",
+         "cut \xe2\x82",              // in the middle of a character
+         "\xe2\x82\xac and \xfc",     // a character of three bytes, and a byte of none
+         "\xed\xa0\x80",              // a surrogate, which UTF-8 excludes
+         "\xc0\xaf \xf4\x90\x80\x80", // an overlong form, and a code beyond the last
+         "C:\\x41\\\xfc\\",           // backslashes beside such a byte
+         "\xff\\"}) {
+        same(text);
+    }
+    same(std::string("a\0\xfc\0", 4));
+
+    same(std::filesystem::path("/data/M\xfcller"));
+    same(std::vector<std::string>{"\xfc", "u", ""});
+    same(std::map<std::string, std::string>{{"\xfc", "\xe4"}, {"u", "a"}, {"\\xfc", "a"}});
+}
+
+TEST_CASE("GJsonArchive: a text that is no UTF-8 is marked and readable", "[weft][archive][json]") {
+    const auto json = [](const std::string &text) {
+        GJsonOArchive oa;
+        oa & text;
+        return oa.str();
+    };
+    CHECK(
+        json("M\xfcller \xc3\xbc C:\\") == R"({"not_utf8":"M\\xfcller )"
+                                           "\xc3\xbc"
+                                           R"( C:\\\\"})"
+    );
+    // UTF-8 is a string as ever, also with a NUL
+    CHECK(json("M\xc3\xbcller") == "\"M\xc3\xbcller\"");
+    CHECK(json(std::string("a\0b", 3)) == R"("a\u0000b")");
+    // Texts that look like the marked form are strings
+    for(const std::string text : {R"(M\xfcller)", R"({"not_utf8":"M\\xfcller"})", "not_utf8"}) {
+        CHECK(json(text).starts_with('"'));
+        CHECK(roundTrip<GJsonOArchive, GJsonIArchive>(text) == text);
+    }
+    // What is no text in this form is refused
+    for(const std::string_view malformed :
+        {R"({"not_utf8":"\\"})",
+         R"({"not_utf8":"\\x"})",
+         R"({"not_utf8":"\\xf"})",
+         R"({"not_utf8":"\\xfg"})",
+         R"({"not_utf8":"\\n"})",
+         R"({"not_utf8":1})",
+         R"({"not_utf8":"a","b":"c"})",
+         R"({"b":"c"})",
+         R"({})"}) {
+        CAPTURE(malformed);
+        GJsonIArchive ia(malformed);
+        std::string text;
+        CHECK_THROWS_AS(ia & text, Gem::Weft::GWeftException);
+    }
+}
+
+TEST_CASE("GJsonArchive: a second value outside any object is refused", "[weft][archive][json]") {
+    // A JSON document is one value: a second one would replace the first, and both reads would
+    // return it
+    const double a = 1.5;
+    const std::vector<Point> b(1);
+    GJsonOArchive oa;
+    oa &Gem::Weft::makeNvp("a", a);
+    CHECK_THROWS_AS(oa & Gem::Weft::makeNvp("b", a), Gem::Weft::GWeftException);
+    CHECK_THROWS_AS(oa & Gem::Weft::makeNvp("b", b), Gem::Weft::GWeftException);
+    CHECK(oa.str() == R"("1.5")");
+
+    GJsonIArchive ia(std::string_view{R"("1.5")"});
+    double read = 0.;
+    ia & read;
+    CHECK(read == a);
+    CHECK_THROWS_AS(ia & read, Gem::Weft::GWeftException);
+}
+
 TEST_CASE(
     "GJsonArchive: an inline base member with the name of a derived member is refused",
     "[weft][archive][json]"
@@ -519,9 +613,9 @@ std::size_t allocationsToRead(std::size_t n) {
     std::vector<fp_type> values;
 
     const std::size_t before = allocationControl().counted;
-    allocationControl().counting = true;
+    setAllocationCounting(true);
     ia & values;
-    allocationControl().counting = false;
+    setAllocationCounting(false);
     const std::size_t made = allocationControl().counted - before;
 
     REQUIRE(values == written);
@@ -590,9 +684,9 @@ std::size_t allocationsToWrite(const values_type &values) {
     GJsonOArchive oa;
 
     const std::size_t before = allocationControl().counted;
-    allocationControl().counting = true;
+    setAllocationCounting(true);
     oa & values;
-    allocationControl().counting = false;
+    setAllocationCounting(false);
     return allocationControl().counted - before;
 }
 
@@ -722,4 +816,36 @@ TEST_CASE(
     const std::size_t short_keys =
         growth([](std::size_t n) { return std::vector<ShortKeyInner>(n, ShortKeyInner{.v = 1}); });
     CHECK(long_keys <= short_keys + 16);
+}
+
+/******************************************************************************/
+/**
+ * The JSON codec builds a vector of numbers as one array (its own put_array()); the text is the one
+ * the element by element default of the dispatch base writes, and it reads back.
+ */
+TEST_CASE(
+    "GJsonArchive: a vector of numbers is the same text as its elements one by one",
+    "[weft][archive][json]"
+) {
+    const std::vector<double> doubles{0.1, -2.5, 9.10938e-31, -0.0};
+    const std::vector<std::int32_t> ints{-7, 0, 1 << 30};
+    const std::vector<std::uint8_t> bytes{0, 255};
+
+    GJsonOArchive whole;
+    whole.put_array(std::span<const double>(doubles));
+    GJsonOArchive one_by_one;
+    one_by_one.Gem::Weft::GOArchiveT<GJsonOArchive>::put_array(std::span<const double>(doubles));
+    CHECK(whole.str() == one_by_one.str());
+
+    GJsonOArchive whole_ints;
+    whole_ints.put_array(std::span<const std::int32_t>(ints));
+    GJsonOArchive one_by_one_ints;
+    one_by_one_ints.Gem::Weft::GOArchiveT<GJsonOArchive>::put_array(
+        std::span<const std::int32_t>(ints)
+    );
+    CHECK(whole_ints.str() == one_by_one_ints.str());
+
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, std::vector<double>>(doubles) == doubles);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, std::vector<std::int32_t>>(ints) == ints);
+    CHECK(roundTrip<GJsonOArchive, GJsonIArchive, std::vector<std::uint8_t>>(bytes) == bytes);
 }

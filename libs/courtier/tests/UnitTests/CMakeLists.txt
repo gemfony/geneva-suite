@@ -88,8 +88,12 @@ gem_courtier_test(GProcessableIdentityTests S  GProcessableIdentityTests.cpp)
 gem_courtier_test(GCommandContainerSerializationTests S  GCommandContainerSerializationTests.cpp)
 gem_courtier_test(GProcessingStatusTests    S  GProcessingStatusTests.cpp)
 gem_courtier_test(GCourtierPolicyTests      S  GCourtierPolicyTests.cpp)
-gem_courtier_test(GCourtierConsumerConfigTests S  GCourtierConsumerConfigTests.cpp)
-gem_courtier_test(GCourtierTimeoutTests     M  GCourtierTimeoutTests.cpp GSimNetTestSupport.hpp)
+gem_courtier_test(GCourtierRepairTests      S  GCourtierRepairTests.cpp GSimNetTestSupport.hpp)
+gem_courtier_test(GCourtierConsumerConfigTests S  GCourtierConsumerConfigTests.cpp
+	GLateCapacityTestSupport.hpp GLateReturnTestSupport.hpp)
+gem_courtier_test(GCourtierTimeoutTests     L  SPEC "~[stoprequest]" GCourtierTimeoutTests.cpp GSimNetTestSupport.hpp)
+# The case that ends in a stop request of its process
+gem_courtier_test_entry(GCourtierNoClientLeftTests GCourtierTimeoutTests S "[stoprequest]")
 gem_courtier_test(GCourtierConcurrencyTests S  GCourtierConcurrencyTests.cpp GSimNetTestSupport.hpp)
 gem_courtier_test(GCourtierClientTests      M  GCourtierClientTests.cpp)
 gem_courtier_test(GCourtierWebsocketTests   M  GCourtierWebsocketTests.cpp GTcpRelay.hpp)
@@ -275,7 +279,7 @@ ENDIF()
 
 # The batch consumer's own logic, exercised against stand-in backends: it needs no device and no
 # program, and is built in every build.
-gem_courtier_test(GCourtierBatchConsumerTests S SPEC "~[configfiles]" GCourtierBatchConsumerTests.cpp)
+gem_courtier_test(GCourtierBatchConsumerTests S SPEC "~[configfiles]" GCourtierBatchConsumerTests.cpp GSimNetTestSupport.hpp)
 # The configuration files the batch consumer's provider writes (./config): in a directory of its own
 gem_courtier_test_entry(GCourtierBatchConfigFileTests GCourtierBatchConsumerTests S "[configfiles]")
 FILE(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/batch-config-files)
@@ -297,9 +301,9 @@ IF(GEM_CUDA_BACKEND_ENABLED)
 	ENDIF()
 ENDIF()
 
-# The fatal reconciliation paths end the process with the fatal report (the message and the exit
-# code 1, no core dump), so they are exercised as subprocesses: the "ok" control must succeed (exit
-# 0); each fatal scenario must end with 1 and say why it ended (../CheckJobEnds.cmake), so that an
+# A consumer that cannot route a batch ends the process with the fatal report (the message and the
+# exit code 1, no core dump), so it is exercised as a subprocess: the "ok" control must succeed (exit
+# 0); the fatal scenario must end with 1 and say why it ended (../CheckJobEnds.cmake), so that an
 # unrelated failure -- an unknown scenario, a malformed command line, another exception -- is red,
 # and so is a regression that prints the message but returns ("returned without terminating").
 ADD_EXECUTABLE(GCourtierFatalExerciser GCourtierFatalExerciser.cpp)
@@ -311,18 +315,9 @@ ADD_TEST(NAME GCourtierFatal_ok COMMAND GCourtierFatalExerciser --scenario=ok)
 SET_TESTS_PROPERTIES(GCourtierFatal_ok PROPERTIES LABELS "courtier")
 GEM_TEST_SIZE(GCourtierFatal_ok S)
 
-SET(_fatal_unfixable "a work item could not be evaluated (failed or missing) and the submission policy forbids substitution")
-SET(_fatal_none "no work item could be evaluated at all")
-SET(_fatal_message_fatal-unfixable "FATAL: processBatch(): ${_fatal_unfixable}")
-SET(_fatal_message_fatal-none-fatal "FATAL: processBatch(): ${_fatal_none}")
-SET(_fatal_message_fatal-none-clone "FATAL: processBatch(): ${_fatal_none}")
-# An item that may not be substituted ends the run under the tolerant policy as well
-SET(_fatal_message_fatal-not-substitutable
-	"FATAL: processBatch(): a work item that may not be substituted could not be evaluated")
 SET(_fatal_message_fatal-oversized-batch
 	"FATAL: GNetworkedConsumerT::dispatch_(): a batch of 16777217 items exceeds the maximum")
-FOREACH(scenario fatal-unfixable fatal-none-fatal fatal-none-clone fatal-not-substitutable
-		fatal-oversized-batch)
+FOREACH(scenario fatal-oversized-batch)
 	ADD_TEST(NAME GCourtierFatal_${scenario}
 			COMMAND ${CMAKE_COMMAND}
 				"-DCOMMAND=$<TARGET_FILE:GCourtierFatalExerciser>;--scenario=${scenario}"
@@ -334,6 +329,116 @@ FOREACH(scenario fatal-unfixable fatal-none-fatal fatal-none-clone fatal-not-sub
 	SET_TESTS_PROPERTIES(GCourtierFatal_${scenario} PROPERTIES LABELS "courtier")
 	GEM_TEST_SIZE(GCourtierFatal_${scenario} S)
 ENDFOREACH()
+
+# The end grace of a networked client: once the run is over, a client waits a second for its
+# running evaluation, then asks its external programs to stop -- the program ends and run() returns
+# -- and ends its process if a function in it still runs, after the grace and the time an external
+# program is given to end: with exit code 0 after the announced end of the run, 1 after its server
+# was lost.
+ADD_EXECUTABLE(GCourtierClientEndGraceExerciser GCourtierClientEndGraceExerciser.cpp)
+TARGET_LINK_LIBRARIES(GCourtierClientEndGraceExerciser ${LIBRARIES_TO_LINK})
+INSTALL(TARGETS GCourtierClientEndGraceExerciser
+		DESTINATION ${INSTALL_PREFIX_DATA}/tests/courtier/UnitTests)
+ADD_TEST(NAME GCourtierClientEndGrace_program
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=program"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=their external programs are asked to stop;was ended by a stop request;the client returned"
+			-DLIMIT=50
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientEndGrace_program PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientEndGrace_program S)
+ADD_TEST(NAME GCourtierClientEndGrace_halt-then-lost
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=halt-then-lost"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=the run is taken for over;their external programs are asked to stop;was ended by a stop request;the client returned"
+			-DLIMIT=50
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientEndGrace_halt-then-lost PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientEndGrace_halt-then-lost M)
+# The program backend's evaluation program and a stop request: ended by default, run to its end
+# when end_on_stop_request is off
+FOREACH(_stop IN ITEMS stop-default stop-off)
+	ADD_TEST(NAME GCourtierProgramStop_${_stop}
+			COMMAND ${CMAKE_COMMAND}
+				"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=${_stop}"
+				-DEXPECT_EXIT=zero "-DEXPECT=the evaluation took" -DLIMIT=30
+				-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+	SET_TESTS_PROPERTIES(GCourtierProgramStop_${_stop} PROPERTIES LABELS "courtier")
+	GEM_TEST_SIZE(GCourtierProgramStop_${_stop} S)
+ENDFOREACH()
+# A stop request on a client is its own halt: an evaluation whose program it ended returns no error,
+# the client ends, and another client evaluates the item
+ADD_TEST(NAME GCourtierClientStop
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=client-stop"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=the stopped client returned;the stopped client ended;no error reached the server"
+			-DLIMIT=60
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientStop PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientStop M)
+ADD_TEST(NAME GCourtierClientEndGrace_function
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=their external programs are asked to stop;whose results are not needed any more still run"
+			"-DREFUSE=the client returned"
+			-DLIMIT=60
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientEndGrace_function PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientEndGrace_function M)
+# A client that leaves its process after the end of the run first writes its last lines and removes
+# the run directories of its evaluations
+ADD_TEST(NAME GCourtierClientEndGrace_function-child
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function-child"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=the evaluation's run directory;the child left no run directory"
+			-DLIMIT=60
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientEndGrace_function-child PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientEndGrace_function-child M)
+# A client that leaves its process after the end of the run ends the external programs of its
+# evaluations first, also one that a stop request does not end: none outlives it
+ADD_TEST(NAME GCourtierClientEndGrace_program-off-child
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=program-off-child"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=whose results are not needed any more still run;the external program ended with the client"
+			-DLIMIT=90
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientEndGrace_program-off-child PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientEndGrace_program-off-child M)
+# So does one that ignores SIGTERM: it is killed when its grace is over
+ADD_TEST(NAME GCourtierClientEndGrace_program-stubborn-child
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=program-stubborn-child"
+			-DEXPECT_EXIT=zero
+			"-DEXPECT=whose results are not needed any more still run;the external program ended with the client"
+			-DLIMIT=90
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientEndGrace_program-stubborn-child PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientEndGrace_program-stubborn-child M)
+# A program that has ended is not waited for when the process leaves, and no further one starts
+ADD_TEST(NAME GCourtierProgramFinished
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=program-finished"
+			-DEXPECT_EXIT=zero "-DEXPECT=nothing was waited for;no further program started" -DLIMIT=30
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierProgramFinished PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierProgramFinished S)
+ADD_TEST(NAME GCourtierClientEndGrace_function-lost
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=$<TARGET_FILE:GCourtierClientEndGraceExerciser>;--scenario=function-lost"
+			-DEXPECT_EXIT=1
+			"-DEXPECT=the run is taken for over;the server was lost and;the client has ended. Processed"
+			"-DREFUSE=the client returned"
+			-DLIMIT=60
+			-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+SET_TESTS_PROPERTIES(GCourtierClientEndGrace_function-lost PROPERTIES LABELS "courtier")
+GEM_TEST_SIZE(GCourtierClientEndGrace_function-lost M)
 
 # The MPI consumer fixes its rank layout at launch, so it is exercised as a multi-process program
 # under mpirun (1 master + 2 workers, unless an entry says otherwise) rather than as an in-process
@@ -406,6 +511,17 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 	gem_courtier_mpi_scenario(GCourtierMpiStopEvaluatingTest 3 stop-evaluating)
 	gem_courtier_mpi_scenario(GCourtierMpiStopLateRankTest 3 stop-late-rank --late_ms=3000)
 	gem_courtier_mpi_scenario(GCourtierMpiStopClientLeftTest 3 stop-client-left --leave_after=20)
+	# A client whose evaluation never ends leaves its process after its end grace. It finalizes MPI
+	# first: the job ends with the exit code 0, instead of being ended by the launcher as failed.
+	GEM_ADD_MPI_TEST(NAME GCourtierMpiStopHangingTest TIMEOUT 60
+			COMMAND ${CMAKE_COMMAND}
+				"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};2;${MPIEXEC_PREFLAGS};$<TARGET_FILE:GCourtierMpiExerciser>;--scenario=stop-hanging;${MPIEXEC_POSTFLAGS}"
+				-DEXPECT_EXIT=zero
+				"-DEXPECT=OK: stop-hanging;whose results are not needed any more still run"
+				-DLIMIT=40
+				-P ${CMAKE_CURRENT_SOURCE_DIR}/../CheckJobEnds.cmake)
+	SET_TESTS_PROPERTIES(GCourtierMpiStopHangingTest PROPERTIES LABELS "courtier" PROCESSORS 2)
+	GEM_TEST_SIZE(GCourtierMpiStopHangingTest M)
 
 	# The binding of the MPI transport's calls to MPI (GMPICalls, courtier's MPI library) on two ranks:
 	# messages of three tags and lengths arrive in order, every send completes, a send is given up.

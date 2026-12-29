@@ -28,10 +28,13 @@
  ********************************************************************************/
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <cerrno>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -40,10 +43,13 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <numbers>
+#include <numeric>
 #include <optional>
 #include <random>
 #include <set>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -56,7 +62,11 @@
 #include "common/GExceptions.hpp"
 #include "common/GFileExchangeRun.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GScopeExitT.hpp"
+#include "common/testing/GCapturedLog.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "courtier/batch/GCUDABackendT.hpp"
 #include "geneva/individuals/GMetaOptimizerProgramIndividual.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
@@ -64,6 +74,7 @@
 // The class to be tested
 #include "GImageIndividual.hpp"
 #include "GImageMonitor.hpp" // the start population
+#include "GMonaLisaFlip.hpp"
 #include "GMonaLisaGPUMarshaller.hpp"
 #include "GMonaLisaProblem.hpp" // loadTarget()
 #include "geneva/testing/GBatchParityTests.hpp"
@@ -91,11 +102,11 @@ static std::vector<double> radiiOf(GImageIndividual::Config const &c) {
 
 /******************************************************************************/
 
-TEST_CASE("GImageIndividual: start_size sets every radius", "[examples][monalisa]") {
+TEST_CASE("GImageIndividual: start_radius sets every radius", "[examples][monalisa]") {
     for(bool const mutate_alpha : {false, true}) {
         GImageIndividual::Config c;
         c.n_triangles = 20;
-        c.start_size = 0.1;
+        c.start_radius = 0.1;
         c.mutate_alpha_channel = mutate_alpha;
         for(double const r : radiiOf(c)) {
             CHECK(std::abs(r - 0.1) < 1e-6);
@@ -103,16 +114,16 @@ TEST_CASE("GImageIndividual: start_size sets every radius", "[examples][monalisa
     }
 }
 
-TEST_CASE("GImageIndividual: a negative start_size draws the radii", "[examples][monalisa]") {
-    CHECK(GImageIndividual::Config{}.start_size == -1.);
+TEST_CASE("GImageIndividual: a negative start_radius draws the radii", "[examples][monalisa]") {
+    CHECK(GImageIndividual::Config{}.start_radius == -1.);
 
     GImageIndividual::Config c;
     c.n_triangles = 20;
-    c.start_size = -1.;
+    c.start_radius = -1.;
     auto const radii = radiiOf(c);
     for(double const r : radii) {
-        CHECK(r >= c.min_size);
-        CHECK(r < c.max_size);
+        CHECK(r >= c.min_radius);
+        CHECK(r < c.max_radius);
     }
     CHECK(std::set<double>(radii.begin(), radii.end()).size() > 1);
 }
@@ -148,8 +159,8 @@ TEST_CASE(
     std::vector<std::pair<std::string, boost::json::value>> const cases{
         {"n_triangles", 0},
         {"n_triangles", 501},
-        {"min_size", -0.1},
-        {"start_size", 0.5},
+        {"min_radius", -0.1},
+        {"start_radius", 0.5},
         {"min_opaqueness", -0.1},
         {"max_opaqueness", 1.5},
         {"bg_red", 2.}
@@ -163,13 +174,28 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "GImageIndividual: a key of an earlier version is refused with its name now",
+    "[examples][monalisa]"
+) {
+    auto const file = Gem::Common::Testing::scratchPath("former.json");
+    for(std::string const which : {"min", "max", "start"}) {
+        std::ofstream(file) << R"({ ")" << which << R"(_size": { "value": 0.1 } })";
+        CHECK_THROWS_WITH(
+            GImageIndividualFactory(file).get(),
+            Catch::Matchers::ContainsSubstring("is called \"" + which + "_radius\" now")
+        );
+        std::filesystem::remove(file);
+    }
+}
+
+TEST_CASE(
     "GImageIndividual: the documented boundary values of the configuration file are accepted",
     "[examples][monalisa]"
 ) {
     std::vector<std::pair<std::string, boost::json::value>> const cases{
         {"bg_red", -1.},
         {"bg_green", 1.},
-        {"max_size", 1.},
+        {"max_radius", 1.},
         {"max_opaqueness", 1.},
         {"n_triangles", 500}
     };
@@ -206,7 +232,7 @@ TEST_CASE(
     SECTION("load()") {
         GImageIndividualFactory f(five);
         CHECK(trianglesOf(f) == counts{5, 5});
-        f.load(std::make_shared<GImageIndividualFactory>(seven));
+        f.load(GImageIndividualFactory(seven));
         CHECK(trianglesOf(f) == counts{7, 7});
     }
     SECTION("the new file is checked") {
@@ -231,7 +257,7 @@ TEST_CASE("checkIndividual -- GImageIndividual", "[examples][monalisa]") {
     c.n_triangles = 20;
     Gem::Geneva::Testing::checkIndividual<GImageIndividual>(
         {.n_random_inits = 10, .make_individual = [&] {
-             auto ind = std::make_shared<GImageIndividual>();
+             auto ind = std::make_unique<GImageIndividual>();
              ind->setGenome(GImageIndividual::buildGenome(c));
              GImageIndividual::applyConfig(*ind, c);
              return ind;
@@ -837,7 +863,8 @@ const std::vector<MonaLisa::FitnessMeasure> BUILT_MEASURES{
     MonaLisa::FitnessMeasure::PIXEL,
     MonaLisa::FitnessMeasure::MULTI_RESOLUTION,
     MonaLisa::FitnessMeasure::SSIM,
-    MonaLisa::FitnessMeasure::MS_SSIM
+    MonaLisa::FitnessMeasure::MS_SSIM,
+    MonaLisa::FitnessMeasure::FLIP
 };
 
 /**
@@ -952,6 +979,11 @@ TEST_CASE("The GPU kernel scores an individual as the CPU does", "[examples][mon
         (316UZ * 288UZ + 158UZ * 144UZ + 79UZ * 72UZ + 39UZ * 36UZ) * 3 * 4
     );
     CHECK(MonaLisa::GMonaLisaGPUMarshaller::kernelScratchBytes(633, 577, SSIM) == 0);
+    // flip: the differences of a tile's region of 36 x 36 pixels and four sums of its 36 rows per
+    // column of the tile; the most triangles (500) fit
+    constexpr auto FLIP = MonaLisa::FitnessMeasure::FLIP;
+    CHECK(sharedFor(5003, FLIP) == 64 + 16 * 4 + 500 * 36 + (36 * 36 * 3 + 36 * 16 * 4) * 4);
+    CHECK(sharedFor(5003, FLIP) <= 47UZ * 1024); // the driver keeps 1 KB of the 48 for itself
 
     // A few units in the last place of the result
     for(auto const measure : BUILT_MEASURES) {
@@ -994,7 +1026,7 @@ TEST_CASE("The batch path scores an individual as evaluate() does", "[examples][
              .relative_tolerance = 5e-6,
              .make_individual =
                  [&] {
-                     auto ind = std::make_shared<GImageIndividual>();
+                     auto ind = std::make_unique<GImageIndividual>();
                      ind->setGenome(GImageIndividual::buildGenome(c));
                      GImageIndividual::applyConfig(*ind, c);
                      return ind;
@@ -1229,6 +1261,7 @@ TEST_CASE(
     );
     CHECK(read("SSIM") == FitnessMeasure::SSIM);
     CHECK(read("MS_SSIM") == FitnessMeasure::MS_SSIM);
+    CHECK(read("FLIP") == FitnessMeasure::FLIP);
     // ms_ssim needs a window at its coarsest scale, the image halved four times: 176 x 176 pixels
     CHECK_THROWS_WITH(
         MonaLisa::targetOf(
@@ -1251,11 +1284,10 @@ TEST_CASE(
     // ssim needs a whole window: a target of 10 x 11 pixels is refused, one of 11 x 11 loaded. The
     // targets are other files than the one loaded above: each load reads the file it names (guards
     // against a loader that keeps the first file of the process and refuses every other one)
-    auto const dir = std::filesystem::temp_directory_path() / "GImageIndividualTests-ssim";
-    std::filesystem::create_directories(dir);
+    auto const dir = Gem::Common::Testing::scratchDirectory("GImageIndividualTests-ssim");
     for(auto const &[w, h] : std::vector<std::pair<int, int>>{{10, 11}, {11, 11}}) {
         auto const png = (dir / (std::to_string(w) + "x" + std::to_string(h) + ".png")).string();
-        Gem::Common::writeRGBtoPNG(
+        MonaLisa::writeRGBtoPNG(
             png,
             std::vector<unsigned char>(static_cast<std::size_t>(w * h * 3), 128),
             w,
@@ -1287,6 +1319,9 @@ TEST_CASE(
         CHECK(t.ms_ssim.scales.back().size() == 39UZ * 36 * 3); // 633 x 577 halved four times
         CHECK(t.ms_ssim.windows.back().target.size() == 29UZ * 26 * 6);
     }
+    // Loading the target with flip filters it
+    MonaLisa::loadTarget(GIMAGE_TEST_TARGET, FitnessMeasure::FLIP);
+    CHECK(MonaLisa::target().flip.target.size() == 633UZ * 577 * MonaLisa::FLIP_TARGET_SCALARS);
     // Loading the target with multi_resolution builds the target's block means; pixel drops them
     MonaLisa::loadTarget(GIMAGE_TEST_TARGET, FitnessMeasure::MULTI_RESOLUTION);
     auto const &t = MonaLisa::target();
@@ -1298,6 +1333,7 @@ TEST_CASE(
     CHECK(t.pyramid.level1.empty());
     CHECK(t.ssim.target.empty());
     CHECK(t.ms_ssim.windows.front().target.empty());
+    CHECK(t.flip.target.empty());
 }
 
 TEST_CASE("A refused target leaves the loaded target as it was", "[examples][monalisa]") {
@@ -1306,10 +1342,9 @@ TEST_CASE("A refused target leaves the loaded target as it was", "[examples][mon
     // A process that has loaded a target and survives a refused load (it catches the exception)
     // scores against the target it had: a target that took the new image's size but kept the old
     // block means would be read past their end
-    auto const dir = std::filesystem::temp_directory_path() / "GImageIndividualTests-refused";
-    std::filesystem::create_directories(dir);
+    auto const dir = Gem::Common::Testing::scratchDirectory("GImageIndividualTests-refused");
     auto const png = (dir / "10x5.png").string();
-    Gem::Common::writeRGBtoPNG(png, std::vector<unsigned char>(10UZ * 5 * 3, 128), 10, 5);
+    MonaLisa::writeRGBtoPNG(png, std::vector<unsigned char>(10UZ * 5 * 3, 128), 10, 5);
     MonaLisa::loadTarget(GIMAGE_TEST_TARGET, FitnessMeasure::MULTI_RESOLUTION);
     // A snapshot, not a reference: the checks below compare the target after the refused load with it
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
@@ -1331,19 +1366,18 @@ TEST_CASE("A refused target leaves the loaded target as it was", "[examples][mon
 TEST_CASE("A PNG is read back whole and refused when it ends early", "[examples][monalisa]") {
     // A whole file is read back as written. Without its last 20 bytes (the end of the image data
     // and the end marker) libpng reports the missing rows by its longjmp, and the loader returns false
-    auto const dir = std::filesystem::temp_directory_path() / "GImageIndividualTests-truncated";
-    std::filesystem::create_directories(dir);
+    auto const dir = Gem::Common::Testing::scratchDirectory("GImageIndividualTests-truncated");
     auto const whole = (dir / "whole.png").string();
     std::vector<unsigned char> rgb(12UZ * 7 * 3);
     for(std::size_t i = 0; i < rgb.size(); ++i) {
         rgb[i] = static_cast<unsigned char>(i % 251);
     }
-    REQUIRE(Gem::Common::writeRGBtoPNG(whole, rgb, 12, 7));
+    MonaLisa::writeRGBtoPNG(whole, rgb, 12, 7);
 
     std::vector<unsigned char> back;
     int width = 0;
     int height = 0;
-    REQUIRE(Gem::Common::loadPngToRGB(whole, back, width, height));
+    REQUIRE(MonaLisa::loadPngToRGB(whole, back, width, height));
     CHECK(width == 12);
     CHECK(height == 7);
     CHECK(back == rgb);
@@ -1352,7 +1386,122 @@ TEST_CASE("A PNG is read back whole and refused when it ends early", "[examples]
     std::filesystem::copy_file(whole, truncated, std::filesystem::copy_options::overwrite_existing);
     std::filesystem::resize_file(truncated, std::filesystem::file_size(whole) - 20);
     std::vector<unsigned char> none;
-    CHECK_FALSE(Gem::Common::loadPngToRGB(truncated, none, width, height));
+    CHECK_FALSE(MonaLisa::loadPngToRGB(truncated, none, width, height));
+}
+
+TEST_CASE(
+    "An image that cannot be written is reported and the run goes on",
+    "[examples][monalisa]"
+) {
+    using Catch::Matchers::ContainsSubstring;
+    auto const dir = Gem::Common::Testing::scratchDirectory("monalisa-writer");
+    std::vector<unsigned char> const rgb(12UZ * 7 * 3, 128);
+    auto const missing = (dir / "no-such-directory" / "1.png").string();
+    CHECK_THROWS_WITH(
+        MonaLisa::writeRGBtoPNG(missing, rgb, 12, 7),
+        ContainsSubstring(missing) && ContainsSubstring("No such file or directory")
+    );
+    // A full disk shows only when the buffered bytes are written, at the end of so small a file
+    if(std::filesystem::exists("/dev/full")) {
+        CHECK_THROWS_WITH(
+            MonaLisa::writeRGBtoPNG("/dev/full", rgb, 12, 7),
+            ContainsSubstring("No space left on device")
+        );
+    }
+
+    auto const captured = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(captured);
+    {
+        // More tasks than run at once, every second of which fails; the last fail in the destructor
+        GAsyncImageWriter writer;
+        for(std::size_t i = 0; i < 3 * GAsyncImageWriter::MAX_RUNNING; ++i) {
+            auto const target =
+                i % 2 == 0 ? dir / (std::to_string(i) + ".png") : std::filesystem::path(missing);
+            CHECK_NOTHROW(writer.submit([rgb, target] {
+                MonaLisa::writeRGBtoPNG(target.string(), rgb, 12, 7);
+            }));
+        }
+        writer.waitAll();
+        CHECK_NOTHROW(writer.submit([rgb, missing] {
+            MonaLisa::writeRGBtoPNG(missing, rgb, 12, 7);
+        }));
+    }
+    GEM_LOGGER.resetLogTargets();
+    CHECK(captured->messagesWith({missing, "No such file or directory"}).size() == 7);
+    for(std::size_t i = 0; i < 3 * GAsyncImageWriter::MAX_RUNNING; i += 2) {
+        CHECK(std::filesystem::exists(dir / (std::to_string(i) + ".png")));
+    }
+    std::filesystem::remove_all(dir);
+}
+
+TEST_CASE("The cause of an unwritten image is the one libpng names", "[examples][monalisa]") {
+    using Catch::Matchers::ContainsSubstring;
+    // libpng refuses the size itself: no system call has failed, and what errno holds from an earlier
+    // one is not the cause
+    errno = EAGAIN;
+    CHECK_THROWS_WITH(
+        MonaLisa::writeRGBtoPNG("/dev/null", {}, 0, 0),
+        ContainsSubstring("Invalid IHDR data") &&
+            !ContainsSubstring("Resource temporarily unavailable")
+    );
+    // An image larger than the buffer of the file: the write fails inside libpng, for a cause of the
+    // system
+    if(std::filesystem::exists("/dev/full")) {
+        std::vector<unsigned char> noise(200UZ * 200 * 3);
+        for(std::size_t i = 0; i < noise.size(); ++i) { // scattered values, which do not compress
+            noise[i] = static_cast<unsigned char>((i * i * 2654435761U) >> 21U);
+        }
+        CHECK_THROWS_WITH(
+            MonaLisa::writeRGBtoPNG("/dev/full", noise, 200, 200),
+            ContainsSubstring("Write Error") && ContainsSubstring("No space left on device")
+        );
+    }
+}
+
+TEST_CASE("The image writer goes on while a log target throws", "[examples][monalisa]") {
+    // A log target of the program that cannot write, while the writer reports a lost image
+    class GThrowingTarget : public Gem::Common::GBaseLogTarget {
+    public:
+        void log(
+            std::string const & /* message */,
+            Gem::Common::LogType /* severity */,
+            std::string const & /* source */
+        ) const override {
+            ++n_calls_;
+            throw std::runtime_error("the log target failed");
+        }
+        [[nodiscard]] int calls() const {
+            return n_calls_.load();
+        }
+
+    private:
+        mutable std::atomic<int> n_calls_{0};
+    };
+    const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
+    const auto lost = [] { throw std::runtime_error("the image is lost"); };
+
+    // Collected by waitAll(), and by submit() once the task has ended
+    for(bool const by_submit : {false, true}) {
+        const auto target = std::make_shared<GThrowingTarget>();
+        GEM_LOGGER.resetLogTargets();
+        GEM_LOGGER.addLogTarget(target);
+        GAsyncImageWriter writer;
+        writer.submit(lost);
+        if(by_submit) {
+            CHECK(Gem::Common::Testing::eventually([&writer, &target] {
+                writer.submit([] {});
+                return target->calls() > 0;
+            }));
+        }
+        else {
+            CHECK_NOTHROW(writer.waitAll());
+        }
+        std::atomic<int> n_run{0};
+        CHECK_NOTHROW(writer.submit([&n_run] { ++n_run; }));
+        CHECK_NOTHROW(writer.waitAll());
+        CHECK(n_run.load() == 1);
+        CHECK(target->calls() == 1); // the lost image was reported once
+    }
 }
 
 TEST_CASE("multi_resolution gives what its definition says", "[examples][monalisa]") {
@@ -1975,6 +2124,377 @@ TEST_CASE("The GPU scores ms_ssim by its definition", "[examples][monalisa][gpu]
     CHECK(kernel.evaluate({{0.25f, 0.25f, 0.25f}}, grey, sharedFor(3, MS_SSIM)).front() == 0.f);
 }
 
+/******************************************************************************/
+// flip
+
+namespace {
+
+/** @brief An image in double, @p width x @p height, three channels */
+struct Picture {
+    int width;
+    int height;
+    std::vector<double> rgb;
+
+    /** @brief Channel @p c of the pixel (@p x, @p y), outside the image that of the nearest pixel */
+    [[nodiscard]] double at(int x, int y, int c) const {
+        const auto xi = static_cast<std::size_t>(std::clamp(x, 0, width - 1));
+        const auto yi = static_cast<std::size_t>(std::clamp(y, 0, height - 1));
+        return rgb[(yi * static_cast<std::size_t>(width) + xi) * 3 + static_cast<std::size_t>(c)];
+    }
+};
+
+/** @brief The CIELAB coordinates' function f, in its exact form */
+double labFunction(double t) {
+    constexpr double D = 6. / 29.;
+    return t > D * D * D ? std::cbrt(t) : t / (3. * D * D) + 4. / 29.;
+}
+
+/**
+ * The matrix from linear sRGB to XYZ with D65, luminance 1, to seven digits, and its inverse,
+ * written out here so that the reference shares no code with the measure
+ */
+constexpr std::array<double, 9> XYZ_OF_RGB{
+    0.41239080,
+    0.35758434,
+    0.18048079,
+    0.21263901,
+    0.71516868,
+    0.07219232,
+    0.01933082,
+    0.11919478,
+    0.95053215
+};
+constexpr std::array<double, 9> RGB_OF_XYZ{
+    3.24096994,
+    -1.53738318,
+    -0.49861076,
+    -0.96924364,
+    1.87596750,
+    0.04155506,
+    0.05563008,
+    -0.20397696,
+    1.05697151
+};
+constexpr std::array<double, 3> WHITE{0.95045593, 1.0, 1.08905775};
+
+/** @brief @p m times @p v */
+std::array<double, 3> product(std::array<double, 9> const &m, std::array<double, 3> const &v) {
+    std::array<double, 3> out{};
+    for(std::size_t k = 0; k < 9; ++k) {
+        out[k / 3] += m[k] * v[k % 3];
+    }
+    return out;
+}
+
+/** @brief The Yy cx cz image of the sRGB image @p img (section 4.1.1 of the FLIP paper) */
+Picture opponentPicture(Picture img) {
+    for(std::size_t i = 0; i < img.rgb.size(); i += 3) {
+        std::array<double, 3> linear{};
+        for(std::size_t c = 0; c < 3; ++c) {
+            const double s = img.rgb[i + c];
+            linear[c] = s <= 0.04045 ? s / 12.92 : std::pow((s + 0.055) / 1.055, 2.4);
+        }
+        const auto xyz = product(XYZ_OF_RGB, linear);
+        const double y = xyz[1];
+        img.rgb[i] = 116. * y - 16.;
+        img.rgb[i + 1] = 500. * (xyz[0] / WHITE[0] - y);
+        img.rgb[i + 2] = 200. * (y - xyz[2] / WHITE[2]);
+    }
+    return img;
+}
+
+/** @brief A filter of @p radius given by its weight at (x, y), applied to channel @p c around a pixel */
+template <typename weight_function_type>
+double filteredAt(
+    Picture const &img,
+    int px,
+    int py,
+    int c,
+    int radius,
+    weight_function_type const &weight
+) {
+    double positive = 0.;
+    double negative = 0.;
+    double positive_sum = 0.;
+    double negative_sum = 0.;
+    for(int y = -radius; y <= radius; ++y) {
+        for(int x = -radius; x <= radius; ++x) {
+            const double g = weight(x, y);
+            (g > 0. ? positive : negative) += std::abs(g);
+            (g > 0. ? positive_sum : negative_sum) += g * img.at(px + x, py + y, c);
+        }
+    }
+    return positive_sum / positive + (negative > 0. ? negative_sum / negative : 0.);
+}
+
+/** @brief The Hunt-adjusted L*a*b* colour of the linear RGB colour @p rgb, eq. (7) */
+std::array<double, 3> adjustedLab(std::array<double, 3> const &rgb) {
+    const auto xyz = product(XYZ_OF_RGB, rgb);
+    const double fx = labFunction(xyz[0] / WHITE[0]);
+    const double fy = labFunction(xyz[1]);
+    const double fz = labFunction(xyz[2] / WHITE[2]);
+    const double l = 116. * fy - 16.;
+    return {l, l / 100. * 500. * (fx - fy), l / 100. * 200. * (fy - fz)};
+}
+
+/** @brief The HyAB distance, eq. (8) */
+double hyab(std::array<double, 3> const &r, std::array<double, 3> const &t) {
+    return std::abs(r[0] - t[0]) + std::hypot(r[1] - t[1], r[2] - t[2]);
+}
+
+/** @brief A pixel of an image as FLIP compares it: its colour, edge and point feature */
+struct Seen {
+    std::array<double, 3> lab;
+    double edge;
+    double point;
+};
+
+/** @brief The pixel (@p x, @p y) of the Yy cx cz image @p img through the filters at 67 pixels per degree */
+Seen seenAt(Picture const &img, int x, int y) {
+    constexpr double PPD = 67.;
+    constexpr double PI2 = std::numbers::pi * std::numbers::pi;
+    const auto g = [](double a, double b, int i, int j) { // eq. (4) at the distance of (i, j)
+        return a * std::sqrt(std::numbers::pi / b) *
+               std::exp(-PI2 / b * (i * i + j * j) / (PPD * PPD));
+    };
+    const std::array<double, 3> f{
+        filteredAt(img, x, y, 0, 10, [&](int i, int j) { return g(1., 0.0047, i, j); }),
+        filteredAt(img, x, y, 1, 10, [&](int i, int j) { return g(1., 0.0053, i, j); }),
+        filteredAt(img, x, y, 2, 10, [&](int i, int j) {
+            return g(34.1, 0.04, i, j) + g(13.5, 0.025, i, j);
+        })
+    };
+    const double fy = (f[0] + 16.) / 116.;
+    auto rgb =
+        product(RGB_OF_XYZ, {(f[1] / 500. + fy) * WHITE[0], fy, (fy - f[2] / 200.) * WHITE[2]});
+    std::ranges::for_each(rgb, [](double &v) { v = std::clamp(v, 0., 1.); });
+    // The features: Yy brought to [0,1] by (Yy + 16) / 116; the constant 16 / 116 drops out
+    constexpr double S2 = 0.5 * 0.082 * PPD * (0.5 * 0.082 * PPD);
+    const auto gauss = [&](int i, int j) { return std::exp(-(i * i + j * j) / (2. * S2)); };
+    const auto first = [&](int along, int i, int j) { return along * gauss(i, j); };
+    const auto second = [&](int along, int i, int j) {
+        return (along * along / S2 - 1.) * gauss(i, j);
+    };
+    const auto feature = [&](auto const &weight) {
+        return std::hypot(
+                   filteredAt(img, x, y, 0, 9, [&](int i, int j) { return weight(i, i, j); }),
+                   filteredAt(img, x, y, 0, 9, [&](int i, int j) { return weight(j, i, j); })
+               ) /
+               116.;
+    };
+    return {.lab = adjustedLab(rgb), .edge = feature(first), .point = feature(second)};
+}
+
+/**
+ * @brief The mean FLIP value by the definition (Andersson et al. 2020, eq. (4)-(10), border pixels
+ * repeated), in double, of the image @p test against @p reference: both images filtered with the
+ * two-dimensional kernels, pixel by pixel, without tiles, separation or differences.
+ */
+double flipByDefinition(Picture const &reference, Picture const &test) {
+    const auto a = opponentPicture(reference);
+    const auto b = opponentPicture(test);
+    const double c_max = std::pow(hyab(adjustedLab({0., 1., 0.}), adjustedLab({0., 0., 1.})), 0.7);
+    double total = 0.;
+    for(int y = 0; y < a.height; ++y) {
+        for(int x = 0; x < a.width; ++x) {
+            const auto r = seenAt(a, x, y);
+            const auto t = seenAt(b, x, y);
+            const double e = std::pow(hyab(r.lab, t.lab), 0.7);
+            const double colour = e < 0.4 * c_max ? 0.95 / (0.4 * c_max) * e
+                                                  : 0.95 + 0.05 * (e - 0.4 * c_max) / (0.6 * c_max);
+            const double feature = std::sqrt(
+                std::max(std::abs(r.edge - t.edge), std::abs(r.point - t.point)) /
+                std::numbers::sqrt2
+            );
+            total += colour > 0. ? std::pow(colour, 1. - feature) : 0.;
+        }
+    }
+    return total / (a.width * a.height);
+}
+
+/** @brief A genome without triangles whose background is not a number */
+const std::vector<float> NAN_GENOME(3, std::numeric_limits<float>::quiet_NaN());
+
+/** @brief The CPU's FLIP value of the image @p test against @p reference (sRGB in float) */
+double flipOfImages(int w, int h, std::vector<float> const &reference, std::vector<float> test) {
+    std::vector<std::array<float, MonaLisa::FLIP_ROW_SUMS>> rows;
+    return MonaLisa::flipOf(
+        w,
+        h,
+        test,
+        reference.data(),
+        MonaLisa::flipStatisticsOf(w, h, reference.data()),
+        rows
+    );
+}
+
+/** @brief A @p w x @p h image of the one colour (@p r, @p g, @p b) */
+std::vector<float> uniform(int w, int h, float r, float g, float b) {
+    std::vector<float> img;
+    for(int i = 0; i < w * h; ++i) {
+        img.insert(img.end(), {r, g, b});
+    }
+    return img;
+}
+
+/**
+ * The relative deviation of flip in float from its definition: measured on the host and on an
+ * RTX 4090 up to 9.7e-7 for the nearly equal images and 1.8e-7 otherwise. A tile, a filter or the
+ * repeated border left out changes the score by far more.
+ */
+constexpr double DEFINITION_FLOAT_FLIP = 5e-6;
+
+/**
+ * @brief The CPU score and, with @p kernel, the GPU score of flip against flipByDefinition(): random
+ * genomes over the canvas pattern, and the nearly equal images of nearlyFlat() (guards against
+ * rounding errors that the roots of small differences blow up)
+ */
+void checkFlipAgainstDefinition(GKernel *kernel) {
+    constexpr auto FLIP = MonaLisa::FitnessMeasure::FLIP;
+    std::vector<std::pair<Canvas, std::vector<float>>> cases{nearlyFlat(0.9), nearlyFlat(0.1)};
+    for(auto const &[width, height] :
+        std::vector<std::pair<int, int>>{{37, 23}, {50, 40}, {5, 3}}) {
+        cases.emplace_back(
+            canvasOf(width, height),
+            unambiguous(randomGenomes(300, 1).front(), width, height)
+        );
+    }
+    // Dark images: the linear part of CIELAB's f, and the step across its limit
+    for(float const background : {0.05f, 0.9f}) {
+        Canvas dark{.width = 37, .height = 23, .rgb = std::vector<float>(37UZ * 23 * 3)};
+        for(std::size_t i = 0; i < dark.rgb.size(); ++i) {
+            dark.rgb[i] = 0.02f + 0.01f * static_cast<float>(i % 7);
+        }
+        cases.emplace_back(std::move(dark), std::vector<float>(3, background));
+    }
+    for(auto const &[canvas, g] : cases) {
+        const int w = canvas.width;
+        const int h = canvas.height;
+        auto const colours = referenceColours(g, w, h);
+        const double expected = flipByDefinition(
+            {.width = w, .height = h, .rgb = {canvas.rgb.begin(), canvas.rgb.end()}},
+            {.width = w, .height = h, .rgb = {colours.begin(), colours.end()}}
+        );
+        INFO(w << " x " << h << ", " << (g.size() - 3) / 10 << " triangles");
+        CHECK(relativeTo(cpuScore(g, canvas, FLIP), expected) <= DEFINITION_FLOAT_FLIP);
+        if(kernel != nullptr) {
+            const double gpu = kernel->evaluate({g}, canvas, sharedFor(g.size(), FLIP)).front();
+            CHECK(relativeTo(gpu, expected) <= DEFINITION_FLOAT_FLIP);
+        }
+    }
+}
+
+} // namespace
+
+TEST_CASE("The stages of flip give the values of its paper", "[examples][monalisa]") {
+    using Catch::Matchers::WithinAbs;
+    auto const c = MonaLisa::flipConstants<double>();
+    // Eq. (6): 3 sigma_max p with sigma_max = sqrt(0.04 / (2 pi^2)) is 9.05, so the radius is 10;
+    // section 4.2.1: 3 w p / 2 with w = 0.082 is 8.24, so 9
+    CHECK(
+        std::ceil(3. * std::sqrt(0.04 / 2.) / std::numbers::pi * MonaLisa::FLIP_PPD) ==
+        MonaLisa::FLIP_RADIUS
+    );
+    CHECK(std::ceil(1.5 * 0.082 * MonaLisa::FLIP_PPD) == MonaLisa::FLIP_FEATURE_RADIUS);
+    // The filters have unit sum, the derivatives +1 and -1; the first is odd, the second even
+    for(auto const &w : {c.luminance, c.red_green, c.blue_yellow1, c.blue_yellow2}) {
+        CHECK_THAT(std::accumulate(w.begin(), w.end(), 0.), WithinAbs(1., 1e-14));
+        CHECK(w.front() == w.back());
+    }
+    CHECK_THAT(c.share1 + c.share2, WithinAbs(1., 1e-14));
+    for(auto const &w : {c.edge, c.point}) {
+        CHECK_THAT(std::accumulate(w.begin(), w.end(), 0.), WithinAbs(0., 1e-14));
+        CHECK_THAT(
+            std::accumulate(
+                w.begin(),
+                w.end(),
+                0.,
+                [](double sum, double v) { return sum + std::abs(v); }
+            ),
+            WithinAbs(2., 1e-14)
+        );
+    }
+    CHECK_THAT(c.edge.front() + c.edge.back(), WithinAbs(0., 1e-14));
+    CHECK_THAT(c.point.front() - c.point.back(), WithinAbs(0., 1e-14));
+    // White is (1,1,1) relative to itself, and the way back inverts the way there
+    auto const white = MonaLisa::opponentOf(c.to_xyz, 1., 1., 1.);
+    CHECK_THAT(white[0], WithinAbs(1., 1e-14));
+    CHECK_THAT(white[1], WithinAbs(0., 1e-14));
+    CHECK_THAT(white[2], WithinAbs(0., 1e-14));
+    auto const o = MonaLisa::opponentOf(c.to_xyz, 0.2, 0.5, 0.7);
+    auto const back = MonaLisa::times(c.to_rgb, o[0], o[1], o[2]);
+    CHECK_THAT(back[0], WithinAbs(0.2, 1e-14));
+    CHECK_THAT(back[1], WithinAbs(0.5, 1e-14));
+    CHECK_THAT(back[2], WithinAbs(0.7, 1e-14));
+    // Section 4.1.3: the largest distance is 203, to the power 0.7 it is 41
+    CHECK(std::round(MonaLisa::flipLargestDistance()) == 203.);
+    CHECK(std::round(c.knee / 0.4) == 41.);
+    // The sRGB curve, and CIELAB's f with its change on both sides of the limit and across it
+    CHECK(MonaLisa::linearOf(0.) == 0.);
+    CHECK(MonaLisa::linearOf(1.) == 1.);
+    CHECK_THAT(MonaLisa::linearOf(0.5), WithinAbs(0.21404114, 1e-8));
+    for(auto const &[t, dt] : std::vector<std::pair<double, double>>{
+            {0.5, 0.2},
+            {0.5, -0.3},
+            {0.001, 0.002},
+            {0.001, 0.3},
+            {0.3, -0.299}
+        }) {
+        INFO("f from " << t << " by " << dt);
+        CHECK_THAT(
+            MonaLisa::cielabChange(t, MonaLisa::cielabFunction(t), dt),
+            WithinAbs(labFunction(t + dt) - labFunction(t), 1e-14)
+        );
+    }
+    CHECK_THAT(MonaLisa::magnitudeChange(3., 4., 3., 4.), WithinAbs(5., 1e-14));
+    CHECK_THAT(MonaLisa::magnitudeChange(3., 4., -3., -4.), WithinAbs(5., 1e-14));
+    CHECK(MonaLisa::magnitudeChange(0., 0., 0., 0.) == 0.);
+}
+
+TEST_CASE("flip gives what its definition says", "[examples][monalisa]") {
+    using Catch::Matchers::WithinAbs;
+    constexpr int W = 37;
+    constexpr int H = 23;
+    // Uniform images have no features. Black and white are 100 apart: 100^0.7 = 25.12 lies above the
+    // knee 0.4 c_max. Green and blue are the two colours farthest apart: 1
+    const double c_max = MonaLisa::flipConstants<double>().knee / 0.4;
+    const double black_white = 0.95 + 0.05 * (std::pow(100., 0.7) - 0.4 * c_max) / (0.6 * c_max);
+    auto const black = uniform(W, H, 0.f, 0.f, 0.f);
+    auto const white = uniform(W, H, 1.f, 1.f, 1.f);
+    CHECK_THAT(flipOfImages(W, H, black, white), WithinAbs(black_white, 1e-6));
+    CHECK_THAT(flipOfImages(W, H, white, black), WithinAbs(black_white, 1e-6));
+    CHECK_THAT(
+        flipOfImages(W, H, uniform(W, H, 0.f, 1.f, 0.f), uniform(W, H, 0.f, 0.f, 1.f)),
+        WithinAbs(1., 1e-6)
+    );
+    // The two images may change places
+    auto const x = tiledColours(randomGenomes(300, 1).front(), W, H);
+    auto const y = canvasOf(W, H).rgb;
+    const double forward = flipOfImages(W, H, x, y);
+    CHECK(relativeTo(flipOfImages(W, H, y, x), forward) <= DEFINITION_FLOAT_FLIP);
+    // An image against itself, down to a single pixel: exactly 0
+    for(auto const &[w, h] : std::vector<std::pair<int, int>>{{37, 23}, {16, 16}, {5, 3}, {1, 1}}) {
+        INFO(w << " x " << h);
+        auto const g = randomGenomes(300, 1).front();
+        Canvas const canvas{.width = w, .height = h, .rgb = tiledColours(g, w, h)};
+        CHECK(cpuScore(g, canvas, MonaLisa::FitnessMeasure::FLIP) == 0.);
+    }
+    checkFlipAgainstDefinition(nullptr);
+    // What is not a number is not a perfect image
+    CHECK(std::isnan(cpuScore(NAN_GENOME, canvasOf(W, H), MonaLisa::FitnessMeasure::FLIP)));
+}
+
+TEST_CASE("The GPU scores flip by its definition", "[examples][monalisa][gpu]") {
+    constexpr auto FLIP = MonaLisa::FitnessMeasure::FLIP;
+    GKernel kernel(FLIP);
+    checkFlipAgainstDefinition(&kernel);
+    // A uniform image against the background of its colour
+    Canvas const grey{.width = 37, .height = 23, .rgb = std::vector<float>(37UZ * 23 * 3, 0.25f)};
+    CHECK(kernel.evaluate({{0.25f, 0.25f, 0.25f}}, grey, sharedFor(3, FLIP)).front() == 0.f);
+    // What is not a number is not a perfect image
+    CHECK(std::isnan(kernel.evaluate({NAN_GENOME}, grey, sharedFor(3, FLIP)).front()));
+}
+
 TEST_CASE("A kernel compiled without a fitness measure is refused", "[examples][monalisa][gpu]") {
     using Catch::Matchers::ContainsSubstring;
     const GLaunchNeeds needs;
@@ -1984,11 +2504,13 @@ TEST_CASE("A kernel compiled without a fitness measure is refused", "[examples][
         backend.acquireKernel(spec, needs),
         ContainsSubstring("MONALISA_FITNESS_MEASURE is not defined")
     );
-    spec.definitions = {"MONALISA_FITNESS_MEASURE=4"};
+    spec.definitions = {"MONALISA_FITNESS_MEASURE=5"};
     Gem::Courtier::Batch::GCUDABackendT<float> other;
     CHECK_THROWS_WITH(
         other.acquireKernel(spec, needs),
-        ContainsSubstring("pixel (0), multi_resolution (1), ssim (2) and ms_ssim (3) only")
+        ContainsSubstring(
+            "pixel (0), multi_resolution (1), ssim (2), ms_ssim (3) and flip (4) only"
+        )
     );
 }
 
@@ -2028,8 +2550,15 @@ TEST_CASE(
     );
     // A file without an individual would start the run from a random population: refused
     CHECK_THROWS_WITH(MonaLisa::readStartPopulation(""), ContainsSubstring("no individual"));
-    CHECK_THROWS_WITH(
-        MonaLisa::readStartPopulation("0.5 0.25\r\n"),
-        ContainsSubstring("not a number in line 1")
+    // A file with Windows line ends holds the same individuals
+    CHECK(
+        MonaLisa::readStartPopulation("0.5 0.25\r\n0.75 1\r\n") == values{{0.5, 0.25}, {0.75, 1}}
     );
+    // Two numbers without a blank between them are none, instead of two others
+    for(std::string const line : {"0.5 0.2.5", "1-2", "0,5"}) {
+        CHECK_THROWS_WITH(
+            MonaLisa::readStartPopulation("0.5 0.25\n" + line + "\n"),
+            ContainsSubstring("not a number in line 2")
+        );
+    }
 }

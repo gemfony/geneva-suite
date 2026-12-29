@@ -46,6 +46,7 @@
 
 // Geneva headers go here
 #include "common/GCommonEnums.hpp" // for DEFAULT_BUFFER_SIZE
+#include "common/concurrency/GWaitLimit.hpp"
 
 namespace Gem::Common::Concurrency {
 
@@ -174,7 +175,7 @@ public:
      * @tparam rep_type The std::chrono::duration tick representation of the timeout
      * @tparam period_type The std::chrono::duration period of the timeout
      * @param item The item to add (forwarded into the queue)
-     * @param timeout Maximum time to wait for space
+     * @param timeout Maximum time to wait for space (see waitLimit())
      * @return true if the item was added, false on timeout or close
      */
     template <typename U, typename rep_type, typename period_type>
@@ -182,7 +183,7 @@ public:
     [[nodiscard]] bool
     push_wait(U &&item, std::chrono::duration<rep_type, period_type> const &timeout) {
         std::unique_lock lock(mutex_);
-        if(not not_full_.wait_for(lock, timeout, [this] -> bool {
+        if(not not_full_.wait_for(lock, waitLimit(timeout), [this] -> bool {
                return closed_ || not full_unlocked();
            })) {
             return false; // timed out with no space
@@ -225,14 +226,14 @@ public:
      *
      * @tparam rep_type The std::chrono::duration tick representation of the timeout
      * @tparam period_type The std::chrono::duration period of the timeout
-     * @param timeout Maximum time to wait for an item
+     * @param timeout Maximum time to wait for an item (see waitLimit())
      * @return The item, or std::nullopt on timeout / closed-and-empty
      */
     template <typename rep_type, typename period_type>
     [[nodiscard]] std::optional<T>
     pop_wait(std::chrono::duration<rep_type, period_type> const &timeout) {
         std::unique_lock lock(mutex_);
-        if(not not_empty_.wait_for(lock, timeout, [this] -> bool {
+        if(not not_empty_.wait_for(lock, waitLimit(timeout), [this] -> bool {
                return closed_ || not container_.empty();
            })) {
             return std::nullopt; // timed out with no item

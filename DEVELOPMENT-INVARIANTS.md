@@ -10,23 +10,25 @@ Every rule below is, at bottom, an instance of **Invariant 1**.
 
 ---
 
-## 1. The standard library first, then what is already there, then something new
+## 1. What the collection has first, then the standard library, then something new
 
-The collection does not re-invent the C++ standard library. Before writing a utility, container, algorithm
-scaffold, parser or helper, the order is:
+Nothing is built that exists already. Before writing a utility, container, algorithm scaffold, parser or
+helper, the order is:
 
-1. **The C++ standard library.** What it offers is used directly and is not wrapped or rebuilt in the
-   collection.
-2. **A third-party library the collection already depends on.** It is used where the standard library has
-   no equivalent; the collection does not rebuild what it offers.
-3. **An existing building block of the collection.** It is used, and improved or extended where it falls
-   short.
-4. **Something new**, only after consultation with the maintainer and only when none of the above fits.
+1. **What the collection already has.** It is used, and improved or extended where it falls short. Random
+   numbers, for example, come from `hap` and concurrency building blocks from `common` (Invariant 2), not
+   from the standard library: they offer what it cannot.
+2. **The C++ standard library.** It is the first place to look for what the collection does not have. What
+   it offers is used directly and is not wrapped or rebuilt.
+3. **A third-party library the collection already depends on**, where the standard library has no
+   equivalent.
+4. **Something new**, if none of these has it, after consultation with the maintainer and in as general a
+   form as possible.
 
-The order decides where something **newly needed** comes from. It does not by itself replace what the
-collection already has: where a building block of the collection overlaps with the standard library or a
-third-party dependency, that is a finding for the maintainer, who decides which one stays by what a
-replacement costs and gains (Invariant 23: each task in one way). Nothing is replaced automatically.
+The order decides where something **newly needed** comes from. It does not by itself settle what happens to
+an existing building block that overlaps with the standard library or a third-party dependency: that is a
+finding for the maintainer, who decides which one stays by what a replacement costs and gains
+(Invariant 23: each task in one way). Nothing is replaced automatically.
 
 **Third-party libraries.** A new third-party library can be suggested, but it is added only after the
 maintainer has approved it explicitly -- never on its own initiative. Good reasons to suggest one are that
@@ -37,10 +39,9 @@ standard library when the standard offers the same and the replacement costs les
 principle. Which third-party components the collection uses is stated in `INSTALL` and the build files, not
 here.
 
-Something new is placed at the most general place that makes it usable for the whole collection: a
-reusable building block in a library, never at the call site; in `common` when more than one library can
-use it (or at least in the most general library that may use it); in a single library only when it is
-specific to that library.
+**Where something new goes.** What other libraries can use goes into a more general library that all of them
+can reach, `common` for example. Only what is special to one library, and of use there only, is implemented
+in that library. It is a reusable building block in either case, never code at the call site.
 
 *Why:* reinvention fragments the code, duplicates bugs, and bypasses the hardening and tests that exist.
 
@@ -250,18 +251,28 @@ One version's entry in `CHANGES` has at most 50 lines, everything included. Deta
 into `docs/CHANGES-<version>.md`, and the entry points to it without repeating it. Entries of released
 versions are not rewritten.
 
-## 26. Every commit compiles cleanly; every compiler before a merge
+## 26. The check fits the change; everything is checked before a merge
 
-**Before** a commit, the working tree is built with one supported compiler in Debug mode and the per-commit
-tests run: zero errors, zero new warnings (Invariant 10), the tests green (Invariant 9). A commit with a
-known red is never made. **Before a merge**, the state to be merged is built and tested on every supported
-compiler; the commits of a series are not rebuilt one by one.
+**Before a commit** on a development branch, what the change can break is checked, with one supported
+compiler in Debug mode:
 
-- "Compiles" means the full affected build: the libraries plus everything a change instantiates.
-- A multi-commit sequence is ordered so that every commit builds on its own; two halves that cannot build
-  separately are one commit.
-- A known failure on a second compiler is fixed before the commit, never committed as if unknown.
-- Compile evidence comes from real exit codes on a genuinely rebuilt tree.
+- comments, texts and documentation: the format, and the tests that read texts;
+- a small change of code at one place: the library concerned and what uses it directly are built, and
+  their tests run;
+- anything larger -- an interface, concurrency, serialization, the build system, several libraries: the
+  full build and the tests of the gate.
+
+**Before a merge** into the base branch, the state to be merged is built and tested in full on every
+supported compiler: zero errors, zero new warnings (Invariant 10), the tests green (Invariant 9). The
+commits of a series are not rebuilt one by one.
+
+- A commit with a known failure, on any compiler, is never made.
+- Two halves of a change that cannot build separately are one commit.
+- In doubt about what a change can break, the larger check is run.
+- Evidence comes from real exit codes on a genuinely rebuilt tree.
+
+*Why:* a full run for every small commit costs more time than the errors it finds earlier; the merge finds
+them all.
 
 ## 27. The manual reads this tree
 

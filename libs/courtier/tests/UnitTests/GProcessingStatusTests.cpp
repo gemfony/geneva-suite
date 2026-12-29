@@ -45,12 +45,14 @@
 
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "common/GSerializableFunctionObjectT.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GProcessingContainerT.hpp"
+#include "courtier/GSubmissionPolicy.hpp"
 #include "courtier/mpi/GMPICascadeConfig.hpp"
 #include "courtier/transport/GPeerI.hpp"
 
@@ -105,6 +107,17 @@ private:
     }
 
     Mode mode_ = Mode::SUCCEED;
+};
+
+/** The status of an item set directly, for the questions about it, and its number of results */
+class GStatusCarrier : public GProcessingContainerT<GStatusCarrier, double> {
+public:
+    using GProcessable::applyProcessingOutcome;
+    using GTypedProcessableT<GStatusCarrier, double>::setNumberOfResults;
+
+private:
+    void process_([[maybe_unused]] const std::vector<double> &res_vec) final {
+    }
 };
 
 /******************************************************************************/
@@ -187,14 +200,14 @@ TEST_CASE(
     // Clean item: the registered post-processor is invoked
     bool hit_on_success = false;
     GStatusProbeContainer ok(GStatusProbeContainer::Mode::SUCCEED);
-    ok.registerPostProcessor(std::make_shared<GRecordingPostProcessor>(&hit_on_success));
+    ok.registerPostProcessor(std::make_unique<GRecordingPostProcessor>(&hit_on_success));
     CHECK_NOTHROW(ok.process());
     CHECK(hit_on_success);
 
     // Error-flagged item: post-processing is skipped (it refines an already-evaluated, clean item)
     bool hit_on_error = false;
     GStatusProbeContainer bad(GStatusProbeContainer::Mode::FLAG_ERROR);
-    bad.registerPostProcessor(std::make_shared<GRecordingPostProcessor>(&hit_on_error));
+    bad.registerPostProcessor(std::make_unique<GRecordingPostProcessor>(&hit_on_error));
     CHECK_THROWS_AS(bad.process(), GProcessingException);
     CHECK_FALSE(hit_on_error);
     CHECK(bad.processingStatus() == ProcessingStatus::ERROR_FLAGGED);
@@ -215,8 +228,122 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+// An item that is set due again (a retry of a failed evaluation) forgets what was observed of the
+// failed external program of its earlier attempt, as it forgets that attempt's error text. Guards
+// against a retry whose own report carries the exit code and signal of the attempt before it.
+TEST_CASE(
+    "GProcessable::set_processing_status(): a retry forgets the earlier program failure",
+    "[proc][status]"
+) {
+    GStatusProbeContainer c(GStatusProbeContainer::Mode::FLAG_ERROR);
+    CHECK_THROWS_AS(c.process(), GProcessingException);
+    GProcessingOutcome failed = c.processingOutcome();
+    failed.program_exit_code = 3;
+    failed.program_signal = 9;
+    failed.program_output_tail = "the end of its output";
+    c.applyProcessingOutcome(failed);
+    REQUIRE(c.processingOutcome().program_exit_code == 3);
+
+    c.set_processing_status(ProcessingStatus::DO_PROCESS);
+    const GProcessingOutcome retried = c.processingOutcome();
+    CHECK(retried.error_descriptions.empty());
+    CHECK_FALSE(retried.program_exit_code.has_value());
+    CHECK_FALSE(retried.program_signal.has_value());
+    CHECK(retried.program_output_tail.empty());
+}
+
+/******************************************************************************/
+TEST_CASE("Each question about the status is answered for every status", "[proc][status]") {
+    struct Answers {
+        bool processed = false;
+        bool unprocessed = false;
+        bool due = false;
+        bool errors = false;
+        bool flagged = false;
+        bool operator==(const Answers &) const = default;
+    };
+    for(const auto &[status, expected] : std::vector<std::pair<ProcessingStatus, Answers>>{
+            {ProcessingStatus::UNPROCESSED, {.unprocessed = true}},
+            {ProcessingStatus::DO_PROCESS, {.due = true}},
+            {ProcessingStatus::PROCESSED, {.processed = true}},
+            {ProcessingStatus::EXCEPTION_CAUGHT, {.errors = true}},
+            {ProcessingStatus::ERROR_FLAGGED, {.errors = true, .flagged = true}}
+        }) {
+        INFO("Status: " << Gem::Common::enumName(status));
+        GStatusCarrier item;
+        item.applyProcessingOutcome({.status = status});
+        CHECK(
+            Answers{
+                .processed = item.is_processed(),
+                .unprocessed = item.is_unprocessed(),
+                .due = item.is_due_for_processing(),
+                .errors = item.has_errors(),
+                .flagged = item.error_flagged_by_user()
+            } == expected
+        );
+    }
+}
+
+/******************************************************************************/
+TEST_CASE("The error text of a failed item is handed out once", "[proc][status]") {
+    using Catch::Matchers::ContainsSubstring;
+    GStatusProbeContainer item(GStatusProbeContainer::Mode::THROW);
+    CHECK_THROWS_AS(item.process(), GProcessingException);
+    const std::string stored = item.storedErrorDescriptions();
+    REQUIRE_THAT(stored, ContainsSubstring("thrown from process_()"));
+
+    // A status the item cannot take is refused, and the text is not lost with it
+    CHECK_THROWS_AS(
+        item.get_and_clear_exceptions(ProcessingStatus::PROCESSED),
+        Gem::Common::GException
+    );
+    CHECK(item.has_errors());
+    CHECK(item.storedErrorDescriptions() == stored);
+
+    CHECK(item.get_and_clear_exceptions() == stored);
+    CHECK(item.is_unprocessed());
+    CHECK(item.get_and_clear_exceptions().empty());
+
+    // To another status than the default: due again
+    item.mark_as_due_for_processing();
+    CHECK_THROWS_AS(item.process(), GProcessingException);
+    CHECK(item.get_and_clear_exceptions(ProcessingStatus::DO_PROCESS) == stored);
+    CHECK(item.is_due_for_processing());
+}
+
+/******************************************************************************/
+TEST_CASE("New results take the value given and kept ones their own", "[proc][results]") {
+    GStatusCarrier item;
+    item.setNumberOfResults(2, 1.);
+    item.setNumberOfResults(4, 7.);
+    CHECK(item.numberOfResults() == 4);
+    item.markAsProcessedWith({1., 2., 3., 4.});
+    CHECK(item.numberOfResults() == 4);
+    item.setNumberOfResults(5, 7.);
+    CHECK(item.storedResult(3) == 4.);
+    CHECK(item.storedResult(4) == 7.);
+    item.setNumberOfResults(1, 9.);
+    CHECK(item.numberOfResults() == 1);
+    CHECK(item.storedResult(0) == 1.);
+}
+
+/******************************************************************************/
 // The names of courtier's enums (gem_enum_names()): every name is pinned, as logs and messages quote
 // them, and each name leads back to its value.
+TEST_CASE("courtier's enums: each name is the spelling of its value", "[proc][status][names]") {
+    using Gem::Common::Testing::checkEnumNamesAreSpellings;
+    checkEnumNamesAreSpellings<RunState>();
+    checkEnumNamesAreSpellings<GFrameKind>();
+    checkEnumNamesAreSpellings<ConsumerType>();
+    checkEnumNamesAreSpellings<ProcessRole>();
+    checkEnumNamesAreSpellings<ProcessingStatus>();
+    checkEnumNamesAreSpellings<OverdueBasis>();
+    checkEnumNamesAreSpellings<OnCopiesUsedUp>();
+    checkEnumNamesAreSpellings<GMPICascadeLayout>();
+    checkEnumNamesAreSpellings<Consumers::GPeerEnd>();
+    checkEnumNamesAreSpellings<Consumers::GPeerClose>();
+}
+
 TEST_CASE("courtier's enums: every value has its name", "[proc][status][names]") {
     using Gem::Common::Testing::checkEnumNames;
     using Gem::Courtier::Consumers::GPeerClose;

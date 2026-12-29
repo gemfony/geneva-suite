@@ -57,6 +57,7 @@ namespace Gem::Tests {
 
 /******************************************************************************/
 /** @brief A work item with two results, set by its processing. */
+// NOLINTNEXTLINE(bugprone-exception-escape): an assignment, also from a temporary, may be refused
 class GTwoResultItem final : public GProcessingContainerT<GTwoResultItem, double> {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::GAccess;
@@ -197,55 +198,63 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
- * The marks of a failed evaluation (Detail::SubmissionMarks) belong to the object they were set on --
- * the slot of a batch -- like the lineage id: a copy is a new item and carries none, an assignment
- * (a load) and an absorbed return keep the target's own, and they are not serialized. A networked
- * consumer absorbs a deserialized return into the slot, so the submitter's mark must survive that.
+ * The submitter's demand that the content of an item may not change (setContentMayChange()) goes with
+ * every copy a consumer makes of the item, and with the item on the wire. It is not taken over from an
+ * absorbed return, and an item in processing keeps its own: loading another item into it is
+ * refused, and its copies are free.
  */
 TEST_CASE(
-    "GProcessable marks: none on a copy and kept on assign and absorb but not serialized",
-    "[proc][id][substitute]"
+    "GProcessable demand: on copies and on the wire but not on a copy made in processing",
+    "[proc][id][content]"
 ) {
-    GSimpleContainer a(42);
-    REQUIRE(a.isSubstitutable());
-    REQUIRE_FALSE(a.isSubstitute());
-    a.setSubstitutable(false);
-    REQUIRE_FALSE(a.isSubstitutable());
+    using Gem::Tests::GTwoResultItem;
+    GTwoResultItem a;
+    CHECK(contentMayChange(a));
+    setContentMayChange(a, false);
 
-    // COPY CONSTRUCTION -> a new item without marks.
-    GSimpleContainer const copy(a);
-    CHECK(copy.isSubstitutable());
+    GTwoResultItem const copy(a);
+    CHECK_FALSE(contentMayChange(copy));
+    GTwoResultItem assigned;
+    assigned = a;
+    CHECK_FALSE(contentMayChange(assigned));
 
-    // COPY ASSIGNMENT (load) -> the target keeps its own marks, in both directions.
-    GSimpleContainer b(43);
-    b = a;
-    CHECK(b.isSubstitutable());
-    GSimpleContainer c(44);
-    c.setSubstitutable(false);
-    c = copy;
-    CHECK_FALSE(c.isSubstitutable());
-
-    // An ABSORBED return (the networked consumer's check-in) keeps the slot's mark.
-    c.absorbResultsFrom(GSimpleContainer(45));
-    CHECK_FALSE(c.isSubstitutable());
-
-    // SERIALIZED ROUND-TRIP -> the marks do not travel.
-    std::string blob;
+    Gem::Weft::GBinaryOArchive oa;
+    oa &Gem::Weft::makeNvp("item", a);
+    GTwoResultItem restored;
     {
-        Gem::Weft::GBinaryOArchive oa;
-        oa &Gem::Weft::makeNvp("item", a);
-        blob = oa.str();
-    }
-    GSimpleContainer restored(0);
-    {
-        Gem::Weft::GBinaryIArchive ia(blob);
+        Gem::Weft::GBinaryIArchive ia(oa.str());
         ia &Gem::Weft::makeNvp("item", restored);
     }
-    CHECK(restored.isSubstitutable());
+    CHECK_FALSE(contentMayChange(restored));
 
-    // The submitter sets the mark again.
-    a.setSubstitutable(true);
-    CHECK(a.isSubstitutable());
+    // An absorbed return leaves the demand of the slot
+    a.absorbResultsFrom(GTwoResultItem());
+    CHECK_FALSE(contentMayChange(a));
+
+    // In processing: between its two halves
+    a.mark_as_due_for_processing();
+    a.beginProcessing();
+    GTwoResultItem const made_in_processing(a);
+    CHECK(contentMayChange(made_in_processing));
+    CHECK_THROWS_AS(a = restored, Gem::Common::GException);
+    Gem::Weft::GBinaryIArchive again(oa.str());
+    CHECK_THROWS_AS(again & Gem::Weft::makeNvp("item", a), Gem::Common::GException);
+    CHECK_THROWS_AS(a = GTwoResultItem(), Gem::Common::GException); // from a temporary, too
+
+    // A moved item stays begun, and under its demand
+    GTwoResultItem moved(std::move(a));
+    CHECK_THROWS_AS(moved = restored, Gem::Common::GException);
+    CHECK_NOTHROW(moved.completeProcessing({1., 2.}));
+    CHECK_NOTHROW(moved = restored);
+    CHECK_FALSE(contentChanged(moved));
+
+    // Reading an archive into a begun item ends its processing, as an assignment does: the values
+    // it was begun with are gone
+    GTwoResultItem reread;
+    reread.beginProcessing();
+    Gem::Weft::GBinaryIArchive once_more(oa.str());
+    once_more &Gem::Weft::makeNvp("item", reread);
+    CHECK_THROWS_AS(reread.completeProcessing({1., 2.}), Gem::Common::GException);
 }
 
 /******************************************************************************/
@@ -262,7 +271,7 @@ TEST_CASE(
     using Gem::Tests::GTwoResultItem;
 
     GTwoResultItem a;
-    a.registerPostProcessor(std::make_shared<GIdlePostProcessor>());
+    a.registerPostProcessor(std::make_unique<GIdlePostProcessor>());
     a.vetoPreProcessing(true);
     a.vetoPostProcessing(true);
     (void)a.process();
@@ -279,7 +288,7 @@ TEST_CASE(
         CHECK_FALSE(restored.mayBePostProcessed());
         REQUIRE(restored.postProcessor() != nullptr);
         CHECK(restored.postProcessor() != a.postProcessor()); // its own copy
-        CHECK(dynamic_cast<const GIdlePostProcessor *>(restored.postProcessor().get()) != nullptr);
+        CHECK(dynamic_cast<const GIdlePostProcessor *>(restored.postProcessor()) != nullptr);
     };
 
     SECTION("binary") {

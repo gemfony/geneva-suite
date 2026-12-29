@@ -54,8 +54,8 @@ public:
       , value_(value) {
     }
 
-    std::shared_ptr<int> provide() override {
-        return std::make_shared<int>(value_);
+    std::unique_ptr<int> provide() override {
+        return std::make_unique<int>(value_);
     }
     [[nodiscard]] std::string mnemonic() const override {
         return mnemonic_;

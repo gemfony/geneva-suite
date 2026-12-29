@@ -66,7 +66,11 @@ using namespace Gem::Courtier;
  */
 class GSerialDocConsumer final : public GBaseConsumerT<GSimpleContainer> {
 protected:
-    void dispatch_(std::span<item_ptr> items) override {
+    void dispatch_(
+        std::span<item_ptr> items,
+        const GSubmissionPolicy & /* policy */,
+        std::span<GSlotReport> /* reports */
+    ) override {
         using enum ProcessingStatus;
         for(auto &item : items) {
             if(item && item->processingStatus() == DO_PROCESS) {
@@ -86,15 +90,18 @@ int main() {
     }
 
     //! [courtier-consumer-surface#2]
-    // The single submission entry point. On return every slot of the span
-    // holds a successfully evaluated item -- here under the strictest
-    // policy, which terminates rather than hand back a batch with a hole
-    // in it.
+    // The single submission entry point. It returns how every slot
+    // ended -- evaluated, error reported, or outstanding -- and the
+    // submitter decides what to do with a slot that has no result.
     GSerialDocConsumer consumer;
-    consumer.processBatch(
+    const GBatchOutcome outcome = consumer.processBatch(
         std::span<GSerialDocConsumer::item_ptr>(batch.data(), batch.size()),
-        GSubmissionPolicy::full_success_or_fatal()
+        GSubmissionPolicy::allValues()
     );
+    if(outcome.anyUnresolved()) {
+        std::cerr << outcome.describe();
+        return 1;
+    }
     //! [courtier-consumer-surface#2]
 
     std::size_t processed = 0;
@@ -107,7 +114,7 @@ int main() {
     std::cout << "minimal_consumer: " << processed << " of " << batch.size()
               << " work items came back successfully evaluated\n";
 
-    // A full batch is what processBatch() guarantees, so anything else is a failure of the library,
-    // not of this program's expectations.
+    // Every slot was reported evaluated, so anything else is a failure of the library, not of
+    // this program's expectations.
     return processed == batch.size() ? 0 : 1;
 }

@@ -83,8 +83,7 @@ namespace {
  * @return The exit code
  */
 int optimize(GOptimizer &go) {
-    const auto individual = std::make_shared<GParaboloidGroupIndividual>();
-    go.push_back(individual);
+    go.push_back(std::make_unique<GParaboloidGroupIndividual>());
     go.addAlgorithm("ea");
 
     const Gem::Common::GStopwatch stopwatch;

@@ -131,6 +131,7 @@ gem_common_test(GSerializationHelperFunctionsTTests
 gem_common_test(GSingletonTTests               S  GSingletonTTests.cpp)
 gem_common_test(GStandardTestsTests            S  GStandardTestsTests.cpp)
 gem_common_test(GStopRequestTests             S  GStopRequestTests.cpp)
+gem_common_test(GWaitEndTests                S  GWaitEndTests.cpp)
 gem_common_test(GStopwatchTests                S  GStopwatchTests.cpp)
 gem_common_test(GThreadGroupTests              S  GThreadGroupTests.cpp)
 gem_common_test(GThreadPoolTests               S  GThreadPoolTests.cpp)

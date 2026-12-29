@@ -79,8 +79,8 @@ struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
     double initial_edge = 0.1;
     /// The stall count after which the simplices are restarted (0: never)
     std::uint32_t restart_threshold = 0;
-    /// How often a failed evaluation is evaluated again before the run ends
-    std::size_t max_failed_retries = 0;
+    /// How slow, missing and failed evaluations are treated (the all-values preset)
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -111,14 +111,10 @@ struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
                     "restart_threshold",
                     &S::restart_threshold,
                     "0: no restarts. The stall count after which the simplices are restarted\n"
-                    "(oriented, around the best vertex) to escape a degenerate collapse"
+                    "(oriented, around the best vertex) to escape a degenerate collapse.\n"
+                    "An iteration stalls when nothing it evaluates improves on the best known"
                 ),
-                setting(
-                    "max_failed_retries",
-                    &S::max_failed_retries,
-                    "0: the first failure ends the run. How often a failed evaluation is\n"
-                    "evaluated again before the run ends"
-                )
+                Gem::Common::settingBlock("submission", &S::submission)
             )
         );
     }
@@ -210,6 +206,14 @@ struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
  * simplex around its best vertex, with the edges oriented down the local descent direction, after the run
  * has stalled for that many iterations. It escapes a degenerate simplex collapse (where the vertices
  * become near-coplanar and progress stops); at a genuine optimum it simply re-converges.
+ *
+ * @par What counts for the best
+ * Everything a run evaluates, the trials in the iteration in which they are evaluated: the archives,
+ * the best fitness of an iteration, and with it bestGlobalFitness(), the stall counter and
+ * quality_threshold. A trial counts also when it never becomes a vertex (an inside contraction, say,
+ * that is better than the reflection the simplex takes), and an iteration counts as stalled when
+ * nothing it evaluated improved on the best known. The moves of the simplices do not depend on this;
+ * with a restart_threshold above 0 the restarts do, since they wait for stalled iterations.
  */
 class GNelderMead // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GNelderMead> {
@@ -237,7 +241,7 @@ private:
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
             Gem::Common::makeMember("settings_", self.settings_),
-            Gem::Common::makeMember("n_fp_parms_first_", self.n_fp_parms_first_),
+            Gem::Common::makeMember("n_fp_parms_", self.n_fp_parms_),
             Gem::Common::makeMember("trials_pending_", self.trials_pending_),
             Gem::Common::makeMember("vertex_births_", self.vertex_births_)
         );
@@ -277,15 +281,15 @@ protected:
 
 private:
     /**
-     * @brief Need-all algorithm: a missing or failed evaluation cannot be tolerated, so it submits
-     *  through courtier under full-success-or-fatal, a failed evaluation evaluated again up to
-     *  max_failed_retries times (a setting).
-     * @return The full-success-or-fatal submission policy
+     * @brief A slot without an evaluated individual ends this algorithm early
+     * @return true
      */
-    Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const override {
-        auto policy = Gem::Courtier::GSubmissionPolicy::full_success_or_fatal();
-        policy.max_failed_retries = settings_.max_failed_retries;
-        return policy;
+    [[nodiscard]] bool needsEveryValue_() const override {
+        return true;
+    }
+    /** @brief A value is that of the vertex or trial it submitted @return true */
+    [[nodiscard]] bool demandsUnchangedItems_() const override {
+        return true;
     }
 
 protected:
@@ -330,9 +334,24 @@ private:
     }
     /** @brief Determines the sizes of the population and does some error checks */
     void adjustPopulation_() override;
+    /** @brief One start individual for each @return Their number and the key that sets it */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
+        return {.n = settings_.n_simplices, .setting = "n_simplices"};
+    }
 
     /** @brief Builds the initial (non-degenerate) simplices around the seed vertices */
     void buildInitialSimplices();
+    /**
+     * @brief Places vertex v of simplex s one step beside a point, along coordinate k; a step that
+     * the bounds or the rounding take away is replaced by another one
+     */
+    void placeVertexBeside(
+        std::size_t s,
+        std::size_t v,
+        const std::vector<double> &from,
+        std::size_t k,
+        double step
+    );
     /**
      * @brief Rebuilds every simplex around its best vertex, oriented down the local descent
      *  direction. Used to escape a degenerate collapse once the run has stalled.
@@ -374,8 +393,7 @@ private:
     /***************************************************************************/
     // Data
 
-    std::size_t n_fp_parms_first_ =
-        0; ///< The amount of active floating point values per individual
+    std::size_t n_fp_parms_ = 0; ///< The amount of active floating point values per individual
 
     /**
      * Per simplex: whether its trial slots hold trial points proposed in the previous iteration

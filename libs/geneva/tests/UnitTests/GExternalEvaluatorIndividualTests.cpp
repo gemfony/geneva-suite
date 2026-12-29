@@ -43,8 +43,9 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <memory>
+#include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -54,9 +55,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GJsonIO.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "courtier/GProcessable.hpp"
+#include "courtier/GSlotOutcome.hpp"
+#include "courtier/consumers/GStdThreadConsumerT.hpp"
 #include "geneva/individuals/GExternalEvaluatorIndividual.hpp"
 #include "geneva/testing/GIndividualTests.hpp"
 
@@ -210,6 +214,107 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+// A program that writes nothing for its output silence limit is ended, and the evaluation fails
+// with that reason; one that keeps writing runs to its end, also past the limit.
+TEST_CASE(
+    "GExternalEvaluatorIndividual ends a silent program at its output silence limit",
+    "[geneva][individuals][external]"
+) {
+    GScratchDirectory const scratch("gem-external-silence");
+    SECTION("a silent program is ended") {
+        GEvaluatorScript s;
+        s.evaluate = "echo started\nexec sleep 30";
+        auto const config = writeConfig(
+            scratch.path(),
+            writeEvaluator(scratch.path(), s),
+            R"("output_silence_limit": { "value": 1 })"
+        );
+        Individuals::GExternalEvaluatorIndividualFactory factory(config);
+        auto ind = factory.get_as<Individuals::GExternalEvaluatorIndividual>();
+        CHECK(ind->outputSilenceLimit() == std::chrono::seconds(1));
+        auto const start = std::chrono::steady_clock::now();
+        std::string const error = processingError(*ind);
+        CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(10));
+        CHECK(ind->has_errors());
+        CHECK_THAT(error, ContainsSubstring("output silence limit"));
+    }
+    SECTION("a talking program runs past the limit to its end") {
+        // Three seconds of a line every 300 ms, then the result document
+        GEvaluatorScript s;
+        s.evaluate =
+            "i=0; while [ $i -lt 10 ]; do echo $i; sleep 0.3; i=$((i+1)); done\n"
+            "echo "
+            "'{\"dataType\":\"run_results\",\"run_id\":\"0\",\"n_individuals\":1,\"individuals\":[{"
+            "\"isValid\":true,\"n_results\":1,\"results\":[{\"rawResult\":1.5}]}]}' > \"$out\"";
+        auto const config = writeConfig(
+            scratch.path(),
+            writeEvaluator(scratch.path(), s),
+            R"("output_silence_limit": { "value": 1 })"
+        );
+        Individuals::GExternalEvaluatorIndividualFactory factory(config);
+        auto ind = factory.get_as<Individuals::GExternalEvaluatorIndividual>();
+        ind->process();
+        CHECK(ind->is_processed());
+        CHECK(ind->rawFitness(0) == 1.5);
+    }
+}
+
+/******************************************************************************/
+// A stop request ends a running evaluation program by default (a batch system's warning stops the
+// run in time); the key end_on_stop_request switches that off. The program backend's own run of the
+// setting is tested with a stop request in courtier (GCourtierProgramStop_*).
+TEST_CASE(
+    "GExternalEvaluatorIndividual ends its program at a stop request unless told not to",
+    "[geneva][individuals][external]"
+) {
+    GScratchDirectory const scratch("gem-external-stop");
+    auto const program = writeEvaluator(scratch.path(), GEvaluatorScript{});
+    Individuals::GExternalEvaluatorIndividualFactory by_default(
+        writeConfig(scratch.path(), program)
+    );
+    CHECK(by_default.get_as<Individuals::GExternalEvaluatorIndividual>()->endOnStopRequest());
+    Individuals::GExternalEvaluatorIndividualFactory switched_off(
+        writeConfig(scratch.path(), program, R"("end_on_stop_request": { "value": false })")
+    );
+    CHECK_FALSE(
+        switched_off.get_as<Individuals::GExternalEvaluatorIndividual>()->endOnStopRequest()
+    );
+}
+
+/******************************************************************************/
+// A program that fails passes what is known of its end -- the exit status or the signal, and the
+// last lines of its output -- to the outcome of its slot, beside the message.
+TEST_CASE(
+    "GExternalEvaluatorIndividual passes the exit status and the output of a failed program on",
+    "[geneva][individuals][external]"
+) {
+    GScratchDirectory const scratch("gem-external-observations");
+    GEvaluatorScript s;
+    s.evaluate = "echo 'the last words of the program'\nexit 3";
+    Individuals::GExternalEvaluatorIndividualFactory factory(
+        writeConfig(scratch.path(), writeEvaluator(scratch.path(), s))
+    );
+    std::vector<std::unique_ptr<Genome::GGenome>> batch;
+    batch.push_back(factory.get_as<Individuals::GExternalEvaluatorIndividual>());
+    Gem::Courtier::GStdThreadConsumerT<Genome::GGenome> consumer(
+        Gem::Courtier::GStdThreadConsumerConfig{.n_threads = 1}
+    );
+    const Gem::Courtier::GBatchOutcome outcome = consumer.processBatch(
+        std::span<std::unique_ptr<Genome::GGenome>>(batch.data(), batch.size()),
+        Gem::Courtier::GSubmissionPolicy::allValues()
+    );
+    REQUIRE(outcome.slots.size() == 1);
+    REQUIRE(outcome.slots[0].state == Gem::Courtier::SlotState::ERROR_REPORTED);
+    // One attempt: the policy retries nothing
+    REQUIRE(outcome.slots[0].attempts.size() == 1);
+    const Gem::Courtier::GAttempt &attempt = outcome.slots[0].attempts[0];
+    CHECK(attempt.exit_code == std::optional<int>(3));
+    CHECK_FALSE(attempt.signal.has_value());
+    CHECK_THAT(attempt.output_tail, ContainsSubstring("the last words of the program"));
+    CHECK_THAT(outcome.describe(), ContainsSubstring("exit status 3"));
+}
+
+/******************************************************************************/
 // A program with more than one result: the individual stores every result.
 TEST_CASE(
     "GExternalEvaluatorIndividual stores every result of the program",
@@ -358,8 +463,8 @@ TEST_CASE(
 
     // Still here: the failure was reported, in the error log of the working directory
     CHECK(Fs::exists(marker));
-    std::ifstream log(scratch.path() / "GEM-EXCEPTION.log");
-    std::string const text{std::istreambuf_iterator<char>(log), std::istreambuf_iterator<char>()};
+    std::string const text =
+        Gem::Common::loadTextDataFromFile(scratch.path() / "GEM-EXCEPTION.log");
     CHECK_THAT(text, ContainsSubstring("--finalize"));
 }
 
@@ -500,12 +605,7 @@ TEST_CASE(
         }
 
         // The parameter document is that of a batch of one: the run id and the candidate's values
-        std::ifstream params_in(runs.front() / "params.json");
-        std::string const params_text(
-            (std::istreambuf_iterator<char>(params_in)),
-            std::istreambuf_iterator<char>()
-        );
-        auto const params = Gem::Common::parseJsonString(params_text, "params.json").as_object();
+        auto const params = Gem::Common::parseJsonFile(runs.front() / "params.json").as_object();
         CHECK(params.at("run_id").as_string() == "run-7");
         CHECK(params.at("n_individuals").to_number<std::size_t>() == 1);
         auto const &vars = params.at("individuals").as_array().at(0).at("vars").as_array();

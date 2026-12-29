@@ -44,7 +44,7 @@
 #include "common/GHmsDuration.hpp"
 #include "common/GSettings.hpp"        // setting()
 #include "courtier/GCourtierEnums.hpp" // CONSUMER_PING_INTERVAL, CONSUMER_DEFAULT_PORT
-#include "courtier/consumers/GNetworkedConsumerConfig.hpp"
+#include "courtier/consumers/GPeerClientConfig.hpp"
 
 namespace Gem::Courtier {
 
@@ -63,7 +63,7 @@ namespace Gem::Courtier {
  * settings of an encrypted connection (TLS) would join here and reach the transport through
  * GWebsocketPeer::GOptions; there are none yet.
  */
-struct GWebsocketConsumerConfig : GNetworkedConsumerConfig {
+struct GWebsocketConsumerConfig : PeerClientConfig<1> {
     /// The mnemonic of the consumer family this struct configures, as chosen with --consumer
     static constexpr std::string_view MNEMONIC = "websocket";
     /// The configuration file of the family, relative to the working directory
@@ -90,7 +90,7 @@ struct GWebsocketConsumerConfig : GNetworkedConsumerConfig {
      * Server: the number of io threads, and of the threads the sessions run on (they encode and
      * decode the messages); 0: as many as the hardware threads assigned to the process
      */
-    std::size_t n_threads = CONSUMER_LISTENER_THREADS;
+    std::size_t n_server_threads = CONSUMER_SERVER_THREADS;
     /**
      * Both: the silence after which a ping is sent; the connection is closed after twice that
      * time without inbound data (0: off). The server names its value to its clients; on a client
@@ -99,23 +99,6 @@ struct GWebsocketConsumerConfig : GNetworkedConsumerConfig {
     Gem::Common::GHmsDuration ping_interval{CONSUMER_PING_INTERVAL};
     /// Both: whether ping, pong and close frames are announced in the log
     bool verbose_control_frames = false;
-    /**
-     * Client: n, how many work items it holds at once -- the one(s) being evaluated and those
-     * fetched ahead, so that the transfer of the next item overlaps the evaluation of the
-     * current one (1: it asks for the next item when it returns the current one). How many it
-     * evaluates at the same time is clientParallelEvaluations.
-     */
-    std::size_t client_prefetch_depth = 1;
-    /**
-     * Client: m, how many of the items it holds (clientPrefetchDepth) it evaluates at the same
-     * time; 1 by default, whatever the depth; from 1 to clientPrefetchDepth
-     */
-    std::size_t client_parallel_evaluations = 1;
-    /**
-     * Client: how long it tries to reach the server before its first contact with it (0: for as
-     * long as it runs)
-     */
-    Gem::Common::GHmsDuration client_first_contact_limit{CLIENT_FIRST_CONTACT_LIMIT};
     /**
      * Client: how long it tries to reach the server again after it has lost its connection (0:
      * for as long as it runs)
@@ -150,11 +133,12 @@ struct GWebsocketConsumerConfig : GNetworkedConsumerConfig {
                     "The serialization of the items"
                 ),
                 setting(
-                    "n_threads",
-                    &config_type::n_threads,
+                    "n_server_threads",
+                    &config_type::n_server_threads,
                     "The number of io threads of the server, and of the threads its sessions run "
                     "on (0: as many as the hardware threads assigned to the process)"
-                ),
+                )
+                    .formerly("n_threads"),
                 setting(
                     "ping_interval",
                     &config_type::ping_interval,
@@ -171,34 +155,13 @@ struct GWebsocketConsumerConfig : GNetworkedConsumerConfig {
                 )
                     .hidden(),
                 setting(
-                    "prefetch_depth",
-                    &config_type::client_prefetch_depth,
-                    "n: how many work items a client holds at once -- the one(s) being evaluated "
-                    "and those fetched ahead, so that the transfer of the next item overlaps the "
-                    "evaluation of the current one (how many it evaluates at once: "
-                    "--parallel_evaluations)"
-                ),
-                setting(
-                    "parallel_evaluations",
-                    &config_type::client_parallel_evaluations,
-                    "m: how many of the items a client holds (--prefetch_depth) it evaluates at "
-                    "the "
-                    "same time; from 1 to the prefetch depth"
-                ),
-                setting(
-                    "first_contact_limit",
-                    &config_type::client_first_contact_limit,
-                    "0: for as long as it runs. How long a client tries to reach its server before "
-                    "it gives up"
-                ),
-                setting(
                     "reconnect_limit",
                     &config_type::client_reconnect_limit,
                     "0: for as long as it runs. How long a client that has lost its connection "
                     "tries to reach its server again"
                 )
             ),
-            GNetworkedConsumerConfig::keys()
+            PeerClientConfig<1>::keys()
         );
     }
 };

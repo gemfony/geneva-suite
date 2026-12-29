@@ -111,6 +111,8 @@ public:
     };
     /** @brief Builds the flat genome structure: two constrained doubles in [par_min, par_max]. */
     static Genome::GGenomeData buildGenome(const Config &c);
+    /** @brief Draws the start values of an individual the factory has made, as the constructor does. */
+    static void applyConfig(GParaboloidIndividual2D &ind, const Config &c);
 
     //! [problem-declaration#3]
 protected:

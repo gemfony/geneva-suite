@@ -75,10 +75,10 @@ namespace Gem::Courtier {
  */
 template <typename processable_type, typename processing_result_type>
     requires (!std::is_void_v<processing_result_type>)
+// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions): no move assignment, on purpose
 class GTypedProcessableT : public GProcessable {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::GAccess;
-    friend processable_type; // asks processorsMayRun_() when its processing begins
 
     /**
      * @brief The single declaration of this class's members, from which serialize() and the copy
@@ -105,6 +105,9 @@ class GTypedProcessableT : public GProcessable {
      */
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
+        if constexpr(archive_type::is_loading) {
+            this->beforeContentChange_("Loading an archive into a work item");
+        }
         Gem::Common::archiveNamedBase<GProcessable>(ar, "GProcessable", *this);
         Gem::Common::serializeMembers(ar, this->localMembers_());
     }
@@ -129,13 +132,16 @@ public:
     /***************************************************************************/
     /**
      * @brief Copy assignment: assigns the lifecycle base and copies the member list, as the copy
-     * constructor does.
+     * constructor does. It is the first step of loading a whole item into another one, so it is
+     * where a load in processing is refused or recorded (beforeContentChange_()).
      *
      * @param cp Another GTypedProcessableT object whose data is copied into this one
      * @return A reference to this object
+     * @throws GException if the item is in processing and may not change; nothing is changed then
      */
     GTypedProcessableT &operator=(GTypedProcessableT const &cp) {
         if(this != &cp) {
+            this->beforeContentChange_("Loading another item into a work item");
             GProcessable::operator=(cp); // the non-generic lifecycle state
             Gem::Common::loadMembers(this->localMembers_(), cp.localMembers_());
         }
@@ -143,11 +149,12 @@ public:
     }
 
     /***************************************************************************/
-    // Move operations: a defaulted member-wise move is correct and noexcept here. The result store
+    // Move construction: a defaulted member-wise move is correct and noexcept here. The result store
     // and the pre-/post-processors have their ownership transferred rather than being deep-copied as
-    // the copy operations do -- the point of being movable on the work-transport path.
+    // the copy operations do. There is no move assignment: an assignment from a temporary is the copy
+    // assignment above, which may be refused. So an item type that defaults a move assignment of its
+    // own does not declare it noexcept.
     GTypedProcessableT(GTypedProcessableT &&) noexcept = default;
-    GTypedProcessableT &operator=(GTypedProcessableT &&) noexcept = default;
 
     ~GTypedProcessableT() override = default;
 
@@ -246,22 +253,39 @@ public:
     /**
      * @brief Allows to register a pre-processor object
      *
+     * The item owns the object, as with registerPostProcessor().
+     *
      * @param pre_processor_ptr The pre-processor function object to register (ignored if empty)
      */
     void registerPreProcessor(
-        const std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>
-            &pre_processor_ptr
+        std::unique_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>
+            pre_processor_ptr
     ) {
         if(pre_processor_ptr) {
-            pre_processor_ptr_ = pre_processor_ptr;
+            pre_processor_ptr_ = std::move(pre_processor_ptr);
         }
+    }
+
+    /**
+     * @brief Whether a pre-processor would run when @p item is processed: one is registered and not
+     * vetoed. A consumer keeps a copy of such an item for a retry (GBaseConsumerT::processBatch()).
+     * @param item The item @return true if so
+     */
+    [[nodiscard]] friend bool hasActivePreProcessor(const GTypedProcessableT &item) noexcept {
+        return item.mayBePreProcessed() && item.pre_processor_ptr_;
     }
 
     /***************************************************************************/
     /**
      * @brief Allows to check whether any user-defined post-processing after the processing step
-     * may occur. This matters, e.g., when a post-processor submits work of its own to the process
-     * consumer (e.g. a refinement of the item). This may alter the item's data.
+     * may occur. This may alter the item's data. It matters, e.g., when a post-processor submits
+     * work of its own (a refinement of the item).
+     *
+     * A post-processor runs where the item is evaluated. In the client of a networked consumer it may
+     * submit to the process consumer, which is then the client process's own. A consumer that evaluates
+     * in the submitter's process (threads, batch) refuses such a submission with a GException, and the
+     * item fails: the evaluation would wait for itself. There a post-processor needs another consumer,
+     * or evaluates its items itself.
      *
      * @return true if post-processing is currently allowed, false if it has been vetoed
      */
@@ -285,28 +309,33 @@ public:
     /**
      * @brief Allows to register a post-processor object
      *
+     * The item owns the object: items are processed in parallel, and each calls its own. Several
+     * items that need the same processor get a clone() of it each. A copy of an item has a processor
+     * of its own.
+     *
      * @param post_processor_ptr The post-processor function object to register (ignored if empty)
      */
     void registerPostProcessor(
-        const std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>
-            &post_processor_ptr
+        std::unique_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>
+            post_processor_ptr
     ) {
         if(post_processor_ptr) {
-            post_processor_ptr_ = post_processor_ptr;
+            post_processor_ptr_ = std::move(post_processor_ptr);
         }
     }
 
     /***************************************************************************/
     /**
-     * @brief Retrieves the registered post-processor (or an empty pointer). A submitter uses this to
+     * @brief The registered post-processor, to look at. A submitter uses this to
      * decide whether to veto post-processing on this work item, so the work item needs no
      * knowledge of the submitter.
      *
-     * @return The registered post-processor, or an empty pointer if none is registered
+     * @return The registered post-processor, owned by this item and valid until another one is
+     * registered, it is cleared or the item is destroyed or assigned to; nullptr if none is registered
      */
-    [[nodiscard]] std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>
-    postProcessor() const {
-        return post_processor_ptr_;
+    [[nodiscard]] const Gem::Common::GSerializableFunctionObjectT<processable_type> *
+    postProcessor() const noexcept {
+        return post_processor_ptr_.get();
     }
 
     /***************************************************************************/
@@ -389,7 +418,7 @@ protected:
 
     /***************************************************************************/
     /**
-     * @brief Replaces the whole result store WITHOUT touching the processing status (unlike
+     * @brief Replaces the whole result store without touching the processing status (unlike
      * markAsProcessedWith(), which sets PROCESSED). Used to carry results across a return
      * reconciliation, where the status is set separately from the returned lifecycle.
      *
@@ -453,19 +482,6 @@ protected:
 private:
     /***************************************************************************/
     /**
-     * @brief Whether a registered pre- or post-processor is permitted to run on this item. Only
-     * these may change the item's data in its processing; everything else in it computes results.
-     * The item type asks it when its processing begins, to know whether to look for a change.
-     *
-     * @return true if a processor is registered and not vetoed
-     */
-    [[nodiscard]] bool processorsMayRun_() const noexcept {
-        return (this->mayBePreProcessed() && pre_processor_ptr_) ||
-               (this->mayBePostProcessed() && post_processor_ptr_);
-    }
-
-    /***************************************************************************/
-    /**
      * @brief Bridges the GProcessable status machine to the result store: when a status reset
      * clears stored results, GProcessable calls this hook, which resets every stored result to a
      * default-constructed value.
@@ -494,9 +510,9 @@ private:
     bool pre_processing_disabled_ = false;  ///< Whether pre-processing was disabled entirely
     bool post_processing_disabled_ = false; ///< Whether post-processing was disabled entirely
 
-    std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>
+    std::unique_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>
         pre_processor_ptr_; ///< Actions to be performed before processing
-    std::shared_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>
+    std::unique_ptr<Gem::Common::GSerializableFunctionObjectT<processable_type>>
         post_processor_ptr_; ///< Actions to be performed after processing
 
     std::vector<processing_result_type> stored_results_cnt_ = std::vector<processing_result_type>(

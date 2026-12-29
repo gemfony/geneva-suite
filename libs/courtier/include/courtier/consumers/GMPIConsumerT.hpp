@@ -69,7 +69,7 @@ namespace Gem::Courtier {
  * so that a cascade on the submitter need not end the job for them (GMPICascade).
  *
  * Threads. One thread polls courtier's communicator for every rank (the listener's); the sessions
- * run on n_threads threads (2 by default; 0: one per hardware thread). A session may take as
+ * run on n_server_threads threads (2 by default; 0: one per hardware thread). A session may take as
  * long as it likes over a message without holding up the poll.
  *
  * The start of a run (startServer()): every client rank is greeted, and its client then asks for
@@ -84,7 +84,9 @@ namespace Gem::Courtier {
  * the work ends (a large item for a rank that has left without receiving it, say) is waited for up
  * to the drain grace more (MPI_PEER_DRAIN_GRACE, 2 s) and then given up, so stopServer() may take
  * that much longer than the stop grace. A client that leaves by its own limits during the run is
- * let go; what it held is handed out again.
+ * let go; what it held is handed out again. When the last client has left while work is open, nobody
+ * can evaluate it any more: the consumer logs an error and requests a stop, so that the run ends in
+ * order with what it has (GNetworkedConsumerT).
  *
  * Lost clients: a rank that dies ends the job -- mpirun aborts every rank when one
  * exits abnormally; MPI's errors being fatal on courtier's communicator only ends a rank whose own
@@ -93,9 +95,9 @@ namespace Gem::Courtier {
  * heard from for more than two intervals is lost, its session ends, and what it held is put back,
  * so the run finishes with the other clients. MPI_Finalize would then wait for the lost rank, so
  * the environment ends the job (MPI_Abort, exit code EXIT_FAILURE) where it would finalize MPI
- * (GMPIEnvironment). With an interval of 0 a client that hangs is not noticed. There is no time
- * limit by default: a client that hangs inside an evaluation while its process answers is not
- * noticed unless the user sets reclaim_lease (GNetworkedConsumerConfig).
+ * (GMPIEnvironment). With an interval of 0 a client that hangs is not noticed by its connection. A
+ * client that hangs inside an evaluation while its process answers is noticed by the submitter's
+ * time limit (GNetworkedConsumerT).
  *
  * Size: MPI carries a message of at most INT_MAX bytes (about 2 GiB). A work item whose message
  * would be longer fails where the submitter hands it out, and a result that would be longer comes
@@ -123,7 +125,7 @@ public:
      *
      * @param environment The process's MPI environment; the consumer keeps it for as long as it
      *        exists and notes in it that it was built. Must not be null.
-     * @param config Reads n_threads (the session threads; 0: one per hardware thread),
+     * @param config Reads n_server_threads (the session threads; 0: one per hardware thread),
      *        ping_interval (the keep-alive interval in seconds; 0: off), serialization_mode and the
      *        settings of every networked consumer (its base, applyNetworkedConfig()). The client
      *        members are ignored.
@@ -143,7 +145,7 @@ public:
                     .poll = {.keep_alive = config.ping_interval.value}
                 }
             ),
-            config.n_threads,
+            config.n_server_threads,
             config.serialization_mode
         ) {
         this->applyNetworkedConfig(config);

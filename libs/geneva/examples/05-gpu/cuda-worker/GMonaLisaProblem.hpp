@@ -46,6 +46,7 @@
 // Geneva headers
 #include "GImageHelperFunctions.hpp"
 #include "GImageScalar.hpp"
+#include "GMonaLisaFlip.hpp"
 #include "common/GCommonEnums.hpp"
 
 /**
@@ -74,11 +75,12 @@
  * deviations of the pixels (score()), `multi_resolution` also those of the 2x2 and 4x4 block means
  * (scoreMultiResolution(), Pyramid), `ssim` the structural dissimilarity of the windows around the
  * pixels instead (scoreSsim(), SsimStatistics), `ms_ssim` that at five scales (scoreMsSsim(),
- * MsSsimStatistics). The kernel is compiled for the measure of the run.
+ * MsSsimStatistics), `flip` the perceived difference of each pixel (scoreFlip(),
+ * GMonaLisaFlip.hpp). The kernel is compiled for the measure of the run.
  *
  * What remains different between the two sides is the rounding of single operations: nvcc
- * contracts a multiply and an add into one fused operation, and the device sine and cosine may
- * differ from the host's in the last bit. The parity test in GImageIndividualTests.cpp states the
+ * contracts a multiply and an add into one fused operation, and the device's sine, cosine, power and
+ * cube root (the last two in flip only) may differ from the host's in the last bits. The parity test in GImageIndividualTests.cpp states the
  * largest deviation measured.
  *
  * The example and its kernel use gimage_fp_t (float, GImageScalar.hpp). The functions stay
@@ -117,13 +119,15 @@ constexpr T TILE_MARGIN = static_cast<T>(1) + static_cast<T>(1) / static_cast<T>
  * index of Wang et al. (2004) in the 11 x 11 windows wholly inside the image, i.e. around each
  * pixel but those of the border of 5 pixels (`ssim`, see SsimStatistics), or the multi-scale
  * structural similarity of Wang, Simoncelli and Bovik (2003) at the image and four halvings of it
- * (`ms_ssim`, see MsSsimStatistics).
+ * (`ms_ssim`, see MsSsimStatistics), or the mean over the pixels of the difference an eye sees when
+ * the image and the target alternate, FLIP of Andersson et al. (2020) (`flip`, see GMonaLisaFlip.hpp).
  */
 enum class FitnessMeasure {
     PIXEL = 0,
     MULTI_RESOLUTION = 1,
     SSIM = 2,
-    MS_SSIM = 3
+    MS_SSIM = 3,
+    FLIP = 4
 };
 
 /** @brief The names of the fitness measures, as the configuration names them */
@@ -132,7 +136,8 @@ constexpr auto gem_enum_names(FitnessMeasure) {
         {{FitnessMeasure::PIXEL, "PIXEL"},
          {FitnessMeasure::MULTI_RESOLUTION, "MULTI_RESOLUTION"},
          {FitnessMeasure::SSIM, "SSIM"},
-         {FitnessMeasure::MS_SSIM, "MS_SSIM"}}
+         {FitnessMeasure::MS_SSIM, "MS_SSIM"},
+         {FitnessMeasure::FLIP, "FLIP"}}
     );
 }
 
@@ -487,6 +492,7 @@ struct Target {
     Pyramid<gimage_fp_t> pyramid;          ///< filled for multi_resolution only
     SsimStatistics<gimage_fp_t> ssim;      ///< filled for ssim only
     MsSsimStatistics<gimage_fp_t> ms_ssim; ///< filled for ms_ssim only
+    FlipStatistics<gimage_fp_t> flip;      ///< filled for flip only
 };
 
 /** @brief The process-wide target (set once before any evaluation). */
@@ -512,9 +518,10 @@ constexpr int minimumEdge(FitnessMeasure measure) {
 /**
  * @brief The target of the image @p rgb (@p width x @p height, three channels) for the fitness
  * measure @p measure, with what the measure needs of it (for multi_resolution the block means, for
- * ssim the SsimStatistics, for ms_ssim the MsSsimStatistics). Throws for an image the measure has
- * no window in: smaller than 11 x 11 pixels for ssim, than 176 x 176 for ms_ssim (its coarsest
- * scale, halved four times, holds no 11 x 11 window then); @p name names the image in the message.
+ * ssim the SsimStatistics, for ms_ssim the MsSsimStatistics, for flip the FlipStatistics). Throws
+ * for an image the measure has no window in: smaller than 11 x 11 pixels for ssim, than 176 x 176
+ * for ms_ssim (its coarsest scale, halved four times, holds no 11 x 11 window then); @p name names
+ * the image in the message.
  */
 inline Target targetOf(
     int width,
@@ -545,6 +552,9 @@ inline Target targetOf(
     if(measure == FitnessMeasure::MS_SSIM) {
         t.ms_ssim = msSsimStatisticsOf(width, height, t.rgb.data());
     }
+    if(measure == FitnessMeasure::FLIP) {
+        t.flip = flipStatisticsOf(width, height, t.rgb.data());
+    }
     return t;
 }
 
@@ -557,7 +567,7 @@ inline void loadTarget(const std::string &path, FitnessMeasure measure = Fitness
     std::vector<float> rgbf;
     int width = 0;
     int height = 0;
-    if(not Gem::Common::loadImageToFloat(path, rgbf, width, height)) {
+    if(not loadImageToFloat(path, rgbf, width, height)) {
         throw std::runtime_error("GMonaLisaProblem: could not load target image '" + path + "'");
     }
     // loadImageToFloat yields float, the target's scalar
@@ -692,8 +702,9 @@ struct RenderScratch {
     std::vector<Circle<T>> circles;
     std::vector<std::array<T, 6>> corners;
     std::vector<int> tile_list; ///< the triangles of the current tile, in genome order
-    std::vector<T> image;       ///< the rendered image, for ssim
-    std::vector<T> rows;        ///< its row moments (rowMomentsOf()), for ssim
+    std::vector<T> image;       ///< the rendered image, for ssim, ms_ssim and flip
+    std::vector<T> rows;        ///< its row moments (rowMomentsOf()), for ssim and ms_ssim
+    std::vector<std::array<T, FLIP_ROW_SUMS>> flip_rows; ///< its row sums (flipRowSums()), for flip
 };
 
 /**
@@ -1061,6 +1072,70 @@ T scoreMsSsim(
 }
 
 /**
+ * @brief The mean FLIP value (flipValue()) over the pixels of the image @p rendered against the
+ * target @p target_rgb (both @p w x @p h, sRGB in [0,1]) with the target's statistics @p stats: in
+ * [0,1], 0 for identical images. (The mean is the single number the errata of the paper recommend.)
+ * The difference of the linear colours is filtered; pixel k of a tile adds its value to part k, tile
+ * by tile, as in the kernel. @p rendered is overwritten; @p rows holds the row sums between calls.
+ */
+template <typename T>
+T flipOf(
+    int w,
+    int h,
+    std::vector<T> &rendered,
+    const T *target_rgb,
+    const FlipStatistics<T> &stats,
+    std::vector<std::array<T, FLIP_ROW_SUMS>> &rows
+) {
+    for(std::size_t i = 0; i < rendered.size(); i += 3) {
+        const auto o = opponentOf(
+            stats.constants.to_xyz,
+            linearOf(rendered[i]) - linearOf(target_rgb[i]),
+            linearOf(rendered[i + 1]) - linearOf(target_rgb[i + 1]),
+            linearOf(rendered[i + 2]) - linearOf(target_rgb[i + 2])
+        );
+        std::ranges::copy(o, rendered.begin() + static_cast<std::ptrdiff_t>(i));
+    }
+    flipRowSumsOf(w, h, rendered.data(), stats.constants, rows);
+    std::array<T, TILE_PARTS> parts{};
+    for(int y0 = 0; y0 < h; y0 += TILE) {
+        for(int x0 = 0; x0 < w; x0 += TILE) {
+            for(int k = 0; k < TILE_PARTS; ++k) {
+                const int x = x0 + k % TILE;
+                const int y = y0 + k / TILE;
+                if(x < w && y < h) {
+                    parts[k] += flipValue(
+                        flipColumnSums(rows, w, h, x, y, stats.constants),
+                        stats.target.data() +
+                            (static_cast<std::size_t>(y) * w + x) * FLIP_TARGET_SCALARS,
+                        stats.constants
+                    );
+                }
+            }
+        }
+    }
+    return static_cast<T>(joinParts(parts) / (static_cast<double>(w) * h));
+}
+
+/**
+ * @brief The measure flip: renders the flat genome @p params (dim = 10*NT+3) over a @p w x @p h
+ * canvas and returns flipOf() the rendered image and the target @p target_rgb.
+ */
+template <typename T>
+T scoreFlip(
+    const T *params,
+    int dim,
+    int w,
+    int h,
+    const T *target_rgb,
+    const FlipStatistics<T> &stats,
+    RenderScratch<T> &scratch
+) {
+    renderImage(params, dim, w, h, scratch);
+    return flipOf(w, h, scratch.image, target_rgb, stats, scratch.flip_rows);
+}
+
+/**
  * @brief Renders the flat genome @p params (dim = 10*NT+3) into an 8-bit RGB buffer (W*H*3 bytes,
  * row-major, 3 bytes per pixel) using the SAME rasterisation as score(). This is what the
  * image-output monitor saves to disk so the evolving candidate can be watched as a picture.
@@ -1083,6 +1158,9 @@ void renderToRGB(const T *params, int dim, int w, int h, std::vector<unsigned ch
 /** @brief The score of the genome @p params (dim scalars) against @p t with its fitness measure */
 inline gimage_fp_t
 scoreOf(const Target &t, const gimage_fp_t *params, int dim, RenderScratch<gimage_fp_t> &scratch) {
+    if(t.measure == FitnessMeasure::FLIP) {
+        return scoreFlip(params, dim, t.width, t.height, t.rgb.data(), t.flip, scratch);
+    }
     if(t.measure == FitnessMeasure::MS_SSIM) {
         return scoreMsSsim(params, dim, t.width, t.height, t.rgb.data(), t.ms_ssim, scratch);
     }

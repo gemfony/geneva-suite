@@ -39,6 +39,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <format>
 #include <optional>
 #include <ostream>
 #include <ranges>
@@ -114,28 +115,38 @@ std::string_view octMarker(Marker m) {
 }
 
 /**
- * @brief The markers of a pad (padMarkers()), drawn after its data and outside its legend, each a
- * one-point plot without a line, and a label beside its point; on a flat subplot without their
- * heights
+ * @brief A colour as an Octave value: its red, green and blue in [0, 1], "[r g b]", each the
+ * shortest text that reads back as its value, independent of the locale
+ */
+std::string octaveColour(Color c) {
+    const auto [r, g, b] = scriptColour(c).rgb;
+    return std::format("[{} {} {}]", r, g, b);
+}
+
+/**
+ * @brief The markers of a pad (padMarkers()), drawn after its data, each a one-point plot without a
+ * line, and a label beside its point; on a flat subplot without their heights. A marker the legend
+ * names is kept as `m_<place>_`, the legend's sample.
  */
 std::string octMarkers(const PlotPad &pad, bool three_d) {
     GClassicStream out;
-    for(const auto &m : padMarkers(pad)) {
-        const auto [r, g, b] = scriptColour(m.colour).rgb;
-        GClassicStream colour;
-        colour << "[" << r << " " << g << " " << b << "]";
+    for(const auto &[pos, m] : Gem::Common::enumerate(padMarkers(pad))) {
+        const std::string colour = octaveColour(m.colour);
         if(m.shape != Marker::NONE) {
+            if(isLegendLabel(m.legend_label)) {
+                out << "m_" << pos << "_ = ";
+            }
             out << (three_d ? "plot3(" : "plot(") << markerCoordinates(m, three_d, ", ")
                 << ", 'LineStyle', 'none', 'Marker', '" << octMarker(m.shape) << "', 'MarkerSize', "
-                << 6. * m.size << ", 'Color', " << colour.str() << ", 'MarkerFaceColor', "
-                << (isOpenMarker(m.shape) ? std::string{"'none'"} : colour.str()) << ");" << '\n';
+                << 6. * m.size << ", 'Color', " << colour << ", 'MarkerFaceColor', "
+                << (isOpenMarker(m.shape) ? std::string{"'none'"} : colour) << ");" << '\n';
         }
         if(not m.label.empty()) {
             // Octave has no offset for a text, so leading spaces keep it off the marker: two
             // per unit of the marker's size.
             const auto gap = static_cast<std::size_t>(2. * std::ceil(std::max(m.size, 1.)));
             out << "text(" << markerCoordinates(m, three_d, ", ") << ", '" << std::string(gap, ' ')
-                << octaveEscape(m.label) << "', 'Color', " << colour.str() << ");" << '\n';
+                << octaveEscape(m.label) << "', 'Color', " << colour << ");" << '\n';
         }
     }
     return out.str();
@@ -160,6 +171,8 @@ std::string_view octaveLegendLocation(LegendPosition position) {
         return "southeast";
     case LegendPosition::CENTER_RIGHT:
         return "east";
+    case LegendPosition::OUTSIDE_RIGHT:
+        return "northeastoutside";
     case LegendPosition::AUTO:
     case LegendPosition::FREEST: // FREEST is resolved before (PlotPad::legend_place)
         break;
@@ -187,7 +200,8 @@ std::string_view octaveLineStyle(LineStyle line_style) {
 
 /**
  * @brief Octave's line specification of a style: its line in its style ("-", "--", ...) with "o"
- * for markers, or "o" alone (also for a style of neither, which drawStyleOf() never gives)
+ * for markers, or "o" alone (also for a style of neither, whose markers octaveColourArguments()
+ * switches off)
  */
 std::string octaveFormat(const GDrawStyle &style) {
     if(style.line) {
@@ -197,19 +211,39 @@ std::string octaveFormat(const GDrawStyle &style) {
 }
 
 /**
- * @brief The start of a linspace() call for a histogram's bin edges along one axis: over the
- * fixed range when the histogram has one, else from the smallest to the largest of the samples
- * held in @p samples; the caller appends the number of edges and the closing parenthesis.
+ * @brief The arguments of a series' colours of its own: the line's colour (or, without a line, the
+ * markers') as the series' 'Color', and the markers' outline where it differs from the line's;
+ * empty for a series drawn in the colour Octave gives it. A series of neither line nor markers (a pad
+ * without a point to draw) gets no marker.
  */
-std::string
-octaveEdges(const std::optional<std::tuple<double, double>> &range, const std::string &samples) {
+std::string octaveColourArguments(const GDrawStyle &style) {
+    std::string args = style.line or style.markers ? "" : ", 'Marker', 'none'";
+    if(const auto colour = style.line ? style.line_colour : style.marker_colour;
+       colour.has_value()) {
+        args += ", 'Color', " + octaveColour(*colour);
+    }
+    if(ownMarkerColour(style.line and style.markers, style.line_colour, style.marker_colour)) {
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access) -- ownMarkerColour() checked it
+        args += ", 'MarkerEdgeColor', " + octaveColour(*style.marker_colour);
+    }
+    return args;
+}
+
+/**
+ * @brief The start of a linspace() call for a histogram's bin edges along one axis: over the
+ * fixed range when the histogram has one, else from the smallest to the largest of its samples, or
+ * around them if they are all equal (opened()); the caller appends the number of edges and the
+ * closing parenthesis.
+ */
+std::string octaveEdges(
+    const std::optional<std::tuple<double, double>> &range,
+    const std::vector<double> &samples
+) {
+    const auto [lo, hi] = range.has_value()
+                            ? PadRange::Span{std::get<0>(*range), std::get<1>(*range)}
+                            : opened(columnRange(samples));
     GClassicStream out;
-    if(range.has_value()) {
-        out << "linspace(" << std::get<0>(*range) << ", " << std::get<1>(*range) << ", ";
-    }
-    else {
-        out << "linspace(min(" << samples << "), max(" << samples << "), ";
-    }
+    out << "linspace(" << lo << ", " << hi << ", ";
     return out.str();
 }
 
@@ -219,14 +253,19 @@ octaveEdges(const std::optional<std::tuple<double, double>> &range, const std::s
  * row-vector literals; bin counts come from the plot spec. The calls end with `c_`, the colour
  * the series is drawn in, for its legend sample. The plotted objects carry no name: the legend
  * is built from samples of its own (with the gnuplot toolkit a named object would enter the
- * key a second time).
+ * key a second time). @p place is the series' place in a pad that holds several: 3-d points and
+ * 1-d histograms, which Octave draws in one colour, then have its colour.
  */
 // NOLINTNEXTLINE(readability-function-size) -- one switch over the plot kinds, each case the call that draws it
-std::string octPlotCall(const PadSeries &p, PlotKind k) {
+std::string octPlotCall(const PadSeries &p, PlotKind k, std::optional<std::size_t> place) {
     GClassicStream call;
     // Columns in the order of the spec's columns; a graph with errors stores (x, ex, y, ey).
     const auto &cols = p.columns;
     const GPlotSpec &spec = p.spec;
+    const auto place_colour = [](std::size_t at) {
+        const auto [r, g, b] = placeColour(at).script.rgb;
+        return std::format("[{} {} {}]", r, g, b);
+    };
     // How the series is drawn: the one description its legend sample comes from as well.
     const GDrawStyle style = scriptStyle(p);
     switch(k) {
@@ -239,27 +278,30 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
         }
         else {
             call << "h_ = plot(" << bracketedRow(cols[0]) << ", " << bracketedRow(cols[1]) << ", '"
-                 << octaveFormat(style) << "'" << lineWidthArgument(p) << ");" << '\n'
+                 << octaveFormat(style) << "'" << lineWidthArgument(p)
+                 << octaveColourArguments(style) << ");" << '\n'
                  << "c_ = get(h_, 'Color');" << '\n';
         }
     } break;
     case PlotKind::GRAPH_2D_ERR: {
-        // Y-error bars only: a single errorbar() carrying BOTH x- and y-error is not
-        // portable across base Octave and MATLAB, so the x-error column is omitted here.
+        // A single errorbar() carrying both x- and y-error is not portable across base Octave and
+        // MATLAB, so the x errors are lines of their own, one per point (a column of each matrix),
+        // without caps.
         call << "h_ = errorbar(" << bracketedRow(cols[0]) << ", " << bracketedRow(cols[2]) << ", "
              << bracketedRow(cols[3]) << ", '" << octaveFormat(style) << "'" << lineWidthArgument(p)
-             << ");" << '\n'
-             << "c_ = get(h_, 'Color');" << '\n';
+             << octaveColourArguments(style) << ");" << '\n'
+             << "c_ = get(h_, 'Color');" << '\n'
+             << "x_ = " << bracketedRow(cols[0]) << "; dx_ = " << bracketedRow(cols[1])
+             << "; y_ = " << bracketedRow(cols[2]) << ";" << '\n'
+             << "plot([x_ - dx_; x_ + dx_], [y_; y_], '-', 'Color', c_" << lineWidthArgument(p)
+             << ");" << '\n';
     } break;
     case PlotKind::GRAPH_3D: {
         if(const SurfaceProjection proj = projectionOf(p); proj != SurfaceProjection::NONE) {
             // A triangulated surface over the scattered (x, y) points, and the same colour map
             // as a flat triangulation at the floor or ceiling of the box (coloured by z); the z
             // range is pinned to the data so the map lies exactly at its minimum or maximum.
-            auto [z_lo, z_hi] = columnRange(cols[2]);
-            if(not(z_hi > z_lo)) {
-                z_hi = z_lo + 1.; // a flat surface still needs a z range to be drawn in
-            }
+            const auto [z_lo, z_hi] = surfaceRange(cols[2]);
             const double plane = (proj == SurfaceProjection::FLOOR) ? z_lo : z_hi;
             call << "x_ = " << bracketedRow(cols[0]) << ";" << '\n'
                  << "y_ = " << bracketedRow(cols[1]) << ";" << '\n'
@@ -296,10 +338,14 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
                         "'MarkerSize', 4);"
                      << '\n';
             }
-            // Points (red, as ROOT draws them), a line through them, or a line alone.
+            // Points (in their own colour or that of their place, as ROOT draws them), a line through
+            // them, or a line alone.
+            std::string colour = octaveColourArguments(style);
+            if(colour.empty() and not style.line) {
+                colour = ", 'Color', " + place_colour(place.value_or(1));
+            }
             call << "h_ = plot3(" << bracketedRow(cols[0]) << ", " << bracketedRow(cols[1]) << ", "
-                 << bracketedRow(cols[2]) << ", '" << octaveFormat(style) << "'"
-                 << (style.line ? "" : ", 'Color', 'r'")
+                 << bracketedRow(cols[2]) << ", '" << octaveFormat(style) << "'" << colour
                  << (style.markers ? ", 'MarkerSize', 3" : "") << lineWidthArgument(p) << ");"
                  << '\n'
                  << "c_ = get(h_, 'Color');"
@@ -310,9 +356,11 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
         }
     } break;
     case PlotKind::GRAPH_4D: {
-        // 3-d scatter coloured by the w-component, with a colourbar.
+        // 3-d scatter coloured by the w-component, with a colourbar. The w values are a column (the
+        // transpose '): of three values in a row Octave and MATLAB make one RGB colour.
         call << "scatter3(" << bracketedRow(cols[0]) << ", " << bracketedRow(cols[1]) << ", "
-             << bracketedRow(cols[2]) << ", 36, " << bracketedRow(cols[3]) << ", 'filled');" << '\n'
+             << bracketedRow(cols[2]) << ", 36, " << bracketedRow(cols[3]) << "', 'filled');"
+             << '\n'
              << "colorbar;" << '\n'
              << "cm_ = colormap(); c_ = cm_(round(end / 2), :);" << '\n';
     } break;
@@ -323,7 +371,7 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
         if(spec.range_x.has_value()) {
             // Binned over the fixed range: hist() takes the bin centres, and the samples outside
             // the range are left out (hist() would count them into the outermost bins).
-            call << "e_ = " << octaveEdges(spec.range_x, "")
+            call << "e_ = " << octaveEdges(spec.range_x, cols[0])
                  << spec.n_bins_x.value_or(DEFAULT_N_BINS) + 1 << ");" << '\n'
                  << "d_ = " << bracketedRow(cols[0]) << "; d_ = d_(d_ >= e_(1) & d_ <= e_(end));"
                  << '\n'
@@ -333,7 +381,11 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
             call << "hist(" << bracketedRow(cols[0]) << ", "
                  << spec.n_bins_x.value_or(DEFAULT_N_BINS) << ");" << '\n';
         }
-        call << "b_ = findobj(gca, 'Type', 'patch'); c_ = get(b_(1), 'FaceColor');"
+        call << "b_ = findobj(gca, 'Type', 'patch'); ";
+        if(place.has_value()) {
+            call << "set(b_(1), 'FaceColor', " << place_colour(*place) << "); ";
+        }
+        call << "c_ = get(b_(1), 'FaceColor');"
              << '\n'
              // bars coloured from the colour map name no colour of their own
              << "if ischar(c_), cm_ = colormap(); c_ = cm_(round(end / 2), :); end" << '\n';
@@ -346,8 +398,8 @@ std::string octPlotCall(const PadSeries &p, PlotKind k) {
              << '\n'
              << "nbx_ = " << spec.n_bins_x.value_or(DEFAULT_N_BINS)
              << "; nby_ = " << spec.n_bins_y.value_or(DEFAULT_N_BINS) << ";" << '\n'
-             << "ex_ = " << octaveEdges(spec.range_x, "hx_") << "nbx_ + 1); "
-             << "ey_ = " << octaveEdges(spec.range_y, "hy_") << "nby_ + 1);"
+             << "ex_ = " << octaveEdges(spec.range_x, cols[0]) << "nbx_ + 1); "
+             << "ey_ = " << octaveEdges(spec.range_y, cols[1]) << "nby_ + 1);"
              << '\n'
              // Samples outside a fixed range are left out, as ROOT leaves them out.
              << "in_ = hx_ >= ex_(1) & hx_ <= ex_(end) & hy_ >= ey_(1) & hy_ <= ey_(end); "
@@ -420,20 +472,27 @@ std::string emitOctave(const PlotDocument &document) {
 
         // The primary series, then its overlays in the same pad; the colour
         // each series is drawn in is kept for its legend sample.
-        result << "cs_ = {};" << '\n' << octPlotCall(p, k) << "cs_{end + 1} = c_;" << '\n';
-        for(const auto &sp : plot_pad.series | std::views::drop(1)) {
-            result << octPlotCall(sp, scriptKindOf(sp, OCTAVE_BACKEND)) << "cs_{end + 1} = c_;"
-                   << '\n';
+        result << "cs_ = {};" << '\n';
+        for(const auto &[pos, sp] : Gem::Common::enumerate(plot_pad.series)) {
+            const auto place = plot_pad.series.size() > 1
+                                 ? std::optional(static_cast<std::size_t>(pos))
+                                 : std::nullopt;
+            result << octPlotCall(sp, k, place) << "cs_{end + 1} = c_;" << '\n';
         }
         result << octMarkers(plot_pad, three_d);
         // The legend the description lists (scriptLegendEntries()). Its samples are line objects
         // of their own, drawn at no point (NaN) in the series' colour as the description says --
         // a line, markers, both, or a filled square for a fill or a colour map -- and handed to
         // legend() with the texts, so that no object that is not listed can enter and a series whose own object
-        // carries no name (a map, a histogram) is listed all the same.
+        // carries no name (a map, a histogram) is listed all the same. The sample of a marker is the
+        // marker as octMarkers() drew it.
         if(const auto entries = scriptLegendEntries(plot_pad); not entries.empty()) {
             result << "s_ = [];" << '\n';
             for(const auto &e : entries) {
+                if(e.marker.has_value()) {
+                    result << "s_(end + 1) = m_" << *e.marker << "_;" << '\n';
+                    continue;
+                }
                 const std::string colour = "cs_{" + std::to_string(e.series + 1) + "}";
                 if(e.sample == LegendSample::FILL or e.sample == LegendSample::COLOUR_MAP) {
                     // A filled square marker: with the gnuplot toolkit (the suite's and the manual's
@@ -453,8 +512,12 @@ std::string emitOctave(const PlotDocument &document) {
                            << "', 'Marker', '" << (marker ? "o" : "none") << "', 'Color', "
                            << colour
                            << (e.line_width > 0 ? ", 'LineWidth', " + std::to_string(e.line_width)
-                                                : std::string{})
-                           << ");" << '\n';
+                                                : std::string{});
+                    if(ownMarkerColour(line and marker, e.line_colour, e.marker_colour)) {
+                        // NOLINTNEXTLINE(bugprone-unchecked-optional-access) -- checked by ownMarkerColour()
+                        result << ", 'MarkerEdgeColor', " << octaveColour(*e.marker_colour);
+                    }
+                    result << ");" << '\n';
                 }
             }
             result << "legend(s_, {";

@@ -132,7 +132,7 @@ TEST_CASE(
     constexpr std::uint32_t ITER = 100;
     constexpr double BAR = 0.5;
     auto const run = [] {
-        auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+        auto const pop = std::make_unique<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().n_chains = 4;
         pop->settings().max_iterations = ITER;
         pop->settings().max_stall_iterations = 0;
@@ -164,7 +164,7 @@ TEST_CASE(
     constexpr std::uint32_t ITER = 100;
     constexpr double BAR = 10.;
     auto const run = [] {
-        auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+        auto const pop = std::make_unique<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().qv = 1.;
         pop->settings().qa = 1.;
         pop->settings().max_iterations = ITER;
@@ -192,7 +192,7 @@ TEST_CASE("Generalized Simulated Annealing optimizes a 5-dim flat sphere", "[gsa
     // 0.01. A red means that the annealing no longer refines near the optimum. Best of three runs
     // with early out, as the search is stochastic.
     auto const run = [] {
-        auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+        auto const pop = std::make_unique<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().n_chains = 8;
         pop->settings().max_iterations = 3000;
         pop->settings().max_stall_iterations = 0; // run the full budget
@@ -219,7 +219,7 @@ TEST_CASE("Generalized Simulated Annealing optimizes a 10-dim flat sphere", "[gs
     // margin and the best of three runs with early out counts. A red means that the chains no longer
     // reach the basin of the optimum.
     auto const run = [] {
-        auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+        auto const pop = std::make_unique<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().n_chains = 10;
         pop->settings().max_iterations = 4000;
         pop->settings().max_stall_iterations = 0; // run the full budget
@@ -249,7 +249,7 @@ TEST_CASE("Generalized Simulated Annealing: cooling timescale rescues a high-dim
     constexpr std::uint32_t ITER = 8000;
 
     auto const run = [](double timescale) {
-        auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+        auto const pop = std::make_unique<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().n_chains = 16;
         pop->settings().cooling_timescale = timescale;
         pop->settings().max_iterations = ITER;
@@ -285,11 +285,11 @@ TEST_CASE(
     // f ~ 5*(9 - 10*cos(6pi)) + 50 = 50 (a high local plateau); a good run should drop well into
     // the low-lying basins, escaping the lattice of local minima. One full run:
     auto const run = [] {
-        auto const pop = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+        auto const pop = std::make_unique<OA::GGeneralizedSimulatedAnnealing>();
         pop->settings().n_chains = 24;
         pop->settings().max_iterations = 12000;
         pop->settings().max_stall_iterations = 0; // run the full budget
-        pop->settings().reannealing_steps =
+        pop->settings().reannealing_threshold =
             400; // periodically re-open the cooling clock to escape local optima
         pop->settings().report_interval = 100000;
         pop->push_back(GRastriginGSAT<5>().clone());
@@ -320,13 +320,13 @@ TEST_CASE("Generalized Simulated Annealing parameter validation", "[oa][gsa-shor
     // to the strict schedule; the cooling schedule and its factor alpha as well. A red means that a
     // value which does not fit reaches a run, or that a fitting one is refused.
     using Catch::Matchers::ContainsSubstring;
-    auto gsa = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+    auto gsa = std::make_unique<OA::GGeneralizedSimulatedAnnealing>();
     CHECK_NOTHROW(gsa->checkSettings()); // the defaults
     gsa->settings().n_chains = 4;
     gsa->settings().qv = 2.0;
     gsa->settings().qa = -3.0;
     gsa->settings().t0 = 5.0;
-    gsa->settings().reannealing_steps = 50;
+    gsa->settings().reannealing_threshold = 50;
     gsa->settings().cooling_timescale = 250.;
     CHECK_NOTHROW(gsa->checkSettings());
     gsa->settings().qv = 1.0; // the limits of classical simulated annealing
@@ -371,14 +371,20 @@ public:
         this->optimize();
         // The end of a run takes the personalities away; an accepted proposal records its position in one
         for(std::size_t i = 0; i < this->size(); ++i) {
-            auto const personality = std::make_shared<OA::GPositionPersonalityTraits>();
+            auto personality = std::make_unique<OA::GPositionPersonalityTraits>();
             personality->setPopulationPosition(i);
-            this->population().at(i)->setPersonality(personality);
+            this->population().at(i)->setPersonality(std::move(personality));
         }
     }
 
-    /** @brief Moves slot pos to the internal value x and gives it the result energy */
-    void place(std::size_t pos, double x, double energy) {
+    /** @brief Moves slot pos to the internal value x and gives it the result energy, under mode */
+    void place(
+        std::size_t pos,
+        double x,
+        double energy,
+        Gem::Geneva::MaxMode mode = Gem::Geneva::MaxMode::MINIMIZE
+    ) {
+        this->population().at(pos)->settings().max_mode = mode;
         this->population().at(pos)->setInternalFpValues(
             std::vector<double>{x},
             Gem::Geneva::ActivityMode::ADAPTED
@@ -393,11 +399,14 @@ public:
 TEST_CASE("Generalized Simulated Annealing accepts a proposal that ties at infinity", "[oa]") {
     // A proposal as good as the current point is always accepted (Delta E <= 0). Guards against the
     // difference of two equal infinities, NaN, failing that test and the uphill draw as well.
-    for(double const energy :
-        {std::numeric_limits<double>::infinity(), -std::numeric_limits<double>::infinity()}) {
+    // The infinity of the worst side; that of the best side is an evaluation error.
+    using Gem::Geneva::MaxMode;
+    double const inf = std::numeric_limits<double>::infinity();
+    for(auto const &[mode, energy] :
+        {std::pair{MaxMode::MINIMIZE, inf}, std::pair{MaxMode::MAXIMIZE, -inf}}) {
         GSteppedGSA gsa;
-        gsa.place(OA::GSA_CURRENT, 0.25, energy);
-        gsa.place(OA::GSA_PROPOSAL, 0.5, energy);
+        gsa.place(OA::GSA_CURRENT, 0.25, energy, mode);
+        gsa.place(OA::GSA_PROPOSAL, 0.5, energy, mode);
         auto const proposal = populationOf(gsa)
                                   .at(OA::GSA_PROPOSAL)
                                   ->internalFpValues(Gem::Geneva::ActivityMode::ADAPTED);
@@ -504,11 +513,11 @@ TEST_CASE(
     "Generalized Simulated Annealing restarts the geometric schedule of a reannealed chain",
     "[oa][gsa-short]"
 ) {
-    // A chain that does not improve for reannealing_steps steps goes back to step 1, so the GEOMETRIC
-    // schedule restarts at T(1), as the Tsallis schedule does.
+    // A chain that does not improve for reannealing_threshold steps goes back to step 1, so the
+    // GEOMETRIC schedule restarts at T(1), as the Tsallis schedule does.
     GSteppedGSA gsa;
     gsa.settings().cooling = OA::CoolingSchedule::GEOMETRIC;
-    gsa.settings().reannealing_steps = 1;
+    gsa.settings().reannealing_threshold = 1;
     GSAAccess::prepare(gsa, 1., 1);
     gsa.place(OA::GSA_CURRENT, 0.25, 0.);
     gsa.place(OA::GSA_PROPOSAL, 0.5, 0.);

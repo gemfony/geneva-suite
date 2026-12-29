@@ -34,11 +34,11 @@
 /**
  * How each optimization algorithm searches, drawn by dietrich.
  *
- * Each of the ten registered algorithms is run on a two-dimensional test function chosen to show
- * what that algorithm is good at, and watched by a monitor. One figure per algorithm: the
- * landscape as a colour map seen from above, every individual the algorithm held after each of
- * its iterations as a marker on top of it, and the position of the best individual known so far
- * as a line -- the path the search took.
+ * Each of the nine registered search algorithms (the error estimation searches nothing) is run on a
+ * two-dimensional test function chosen to show what that algorithm is good at, and watched by a
+ * monitor. One figure per algorithm: the landscape as a colour map seen from above, every
+ * individual the algorithm held after each of its iterations as a marker on top of it, and the
+ * position of the best individual known so far as a line -- the path the search took.
  *
  * The programme writes ROOT macros, search-<mnemonic>.C; the manual's `make figures` target
  * renders them. It is registered as a test, because a documentation programme that no longer
@@ -212,7 +212,7 @@ struct Showcase {
     std::optional<std::array<double, 2>>
         start;                ///< a fixed starting point (local methods), else random
     std::uint32_t iterations; ///< how long the run lasts
-    std::function<std::shared_ptr<OA::GOptimizationAlgorithmBase>(
+    std::function<std::unique_ptr<OA::GOptimizationAlgorithmBase>(
         Individuals::GFunctionIndividual const &,
         Individuals::GFunctionIndividual::Config const &
     )>
@@ -254,14 +254,14 @@ std::vector<Showcase> showcases() {
          .iterations = ITERATIONS,
          .make =
              [](Ind const &proto, Cfg const &) {
-                 auto const oa = std::make_shared<OA::GEvolutionaryAlgorithm>();
+                 auto oa = std::make_unique<OA::GEvolutionaryAlgorithm>();
                  oa->settings().population_size = 30;
                  oa->settings().n_parents = 6;
                  oa->push_back(proto.clone());
                  oa->setAdaptionRules(
                      std::make_shared<const OA::GAdaptionRules>("GFunctionIndividual.json")
                  );
-                 return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
+                 return oa;
              }},
         {.mnemonic = "sepcma",
          .function_name = "Ellipsoid",
@@ -272,9 +272,9 @@ std::vector<Showcase> showcases() {
          .iterations = ITERATIONS,
          .make =
              [](Ind const &proto, Cfg const &) {
-                 auto const oa = std::make_shared<OA::GSepCmaEvolutionStrategy>();
+                 auto oa = std::make_unique<OA::GSepCmaEvolutionStrategy>();
                  oa->push_back(proto.clone());
-                 return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
+                 return oa;
              }},
         {.mnemonic = "gsa",
          .function_name = "Schwefel",
@@ -285,10 +285,10 @@ std::vector<Showcase> showcases() {
          .iterations = ITERATIONS,
          .make =
              [](Ind const &proto, Cfg const &) {
-                 auto const oa = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+                 auto oa = std::make_unique<OA::GGeneralizedSimulatedAnnealing>();
                  oa->settings().n_chains = 8;
                  oa->push_back(proto.clone());
-                 return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
+                 return oa;
              }},
         {.mnemonic = "swarm",
          .function_name = "Ackley",
@@ -299,11 +299,11 @@ std::vector<Showcase> showcases() {
          .iterations = ITERATIONS,
          .make =
              [](Ind const &proto, Cfg const &) {
-                 auto const oa = std::make_shared<OA::GSwarmAlgorithm>();
+                 auto oa = std::make_unique<OA::GSwarmAlgorithm>();
                  oa->settings().n_neighborhoods = 4;
                  oa->settings().n_neighborhood_members = 6; // 4 neighborhoods x 6 members
                  oa->push_back(proto.clone());
-                 return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
+                 return oa;
              }},
         {.mnemonic = "spso2011",
          .function_name = "Levy",
@@ -314,10 +314,10 @@ std::vector<Showcase> showcases() {
          .iterations = ITERATIONS,
          .make =
              [](Ind const &proto, Cfg const &) {
-                 auto const oa = std::make_shared<OA::GStandardPSO2011>();
+                 auto oa = std::make_unique<OA::GStandardPSO2011>();
                  oa->settings().swarm_size = 24;
                  oa->push_back(proto.clone());
-                 return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
+                 return oa;
              }},
         {.mnemonic = "acor",
          .function_name = "Michalewicz",
@@ -328,11 +328,11 @@ std::vector<Showcase> showcases() {
          .iterations = ITERATIONS,
          .make =
              [](Ind const &proto, Cfg const &) {
-                 auto const oa = std::make_shared<OA::GAntColonyOptimization>();
+                 auto oa = std::make_unique<OA::GAntColonyOptimization>();
                  oa->settings().archive_size = 20;
                  oa->settings().n_ants = 10;
                  oa->push_back(proto.clone());
-                 return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
+                 return oa;
              }},
         {.mnemonic = "cgd",
          .function_name = "Rosenbrock",
@@ -343,10 +343,10 @@ std::vector<Showcase> showcases() {
          .iterations = 400,
          .make =
              [](Ind const &proto, Cfg const &) {
-                 auto const oa = std::make_shared<OA::GConjugateGradientDescent>();
+                 auto oa = std::make_unique<OA::GConjugateGradientDescent>();
                  oa->settings().n_starting_points = 1;
                  oa->push_back(proto.clone());
-                 return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
+                 return oa;
              }},
         {.mnemonic = "nm",
          .function_name = "Zakharov",
@@ -357,9 +357,9 @@ std::vector<Showcase> showcases() {
          .iterations = ITERATIONS,
          .make =
              [](Ind const &proto, Cfg const &) {
-                 auto const oa = std::make_shared<OA::GNelderMead>();
+                 auto oa = std::make_unique<OA::GNelderMead>();
                  oa->push_back(proto.clone());
-                 return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
+                 return oa;
              }},
         {.mnemonic = "ps",
          .function_name = "Berlich noisy parabola",
@@ -369,14 +369,14 @@ std::vector<Showcase> showcases() {
          .start = std::nullopt,
          .iterations = ITERATIONS,
          .make = [](Ind const &proto, Cfg const &c) {
-             auto const oa = std::make_shared<OA::GParameterScan>();
+             auto oa = std::make_unique<OA::GParameterScan>();
              oa->settings().scan_mode = OA::ScanMode::GRID; // a regular grid: the scan as a map
              oa->settings().parameter_options = "d(0, " + std::to_string(c.min_var) + ", " +
                                                 std::to_string(c.max_var) + ", 21), d(1, " +
                                                 std::to_string(c.min_var) + ", " +
                                                 std::to_string(c.max_var) + ", 21)";
              oa->push_back(proto.clone());
-             return std::static_pointer_cast<OA::GOptimizationAlgorithmBase>(oa);
+             return oa;
          }},
     };
 }
@@ -451,6 +451,7 @@ bool runShowcase(Showcase const &s) {
     GPlotSpec path(PlotKind::GRAPH_3D);
     path.plot_mode = GraphPlotMode::CURVE; // a line through the points, in the box's frame
     path.name = "best position known so far";
+    path.line_colour = Color::BLACK; // its markers too: no colour of the map is as dark
     path.columns = {"x", "y", "z"};
     const auto path_id = log.overlaySeries(landscape_id, path);
     //! [dietrich-projection#2]

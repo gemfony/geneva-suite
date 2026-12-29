@@ -45,6 +45,7 @@
 #include <vector>
 
 // Geneva headers
+#include "common/GCommonHelperFunctions.hpp" // GProgramResult (a call that failed)
 #include "common/GHmsDuration.hpp"
 #include "common/GSettings.hpp"
 #include "courtier/GCourtierEnums.hpp" // PROGRAM_BACKEND_CONFIG_FILE, PROGRAM_BACKEND_NAME
@@ -65,6 +66,13 @@ struct GProgramBackendConfig {
     bool remove_exec_temporaries = true;                   ///< Whether run directories are removed
     /// The time after which a call is ended and its batch fails (0: none)
     Gem::Common::GHmsDuration evaluation_time_limit{};
+    /// The time without new output after which a call is ended and its batch fails (0: none)
+    Gem::Common::GHmsDuration output_silence_limit{};
+    /**
+     * Whether a stop request (Gem::Common::stopRequested()) ends a running call: a batch system's
+     * warning ends running evaluations (they fail), and a client at the end of a run stops it
+     */
+    bool end_on_stop_request = true;
 
     /**
      * @brief The keys of the configuration file
@@ -95,6 +103,24 @@ struct GProgramBackendConfig {
                 &GProgramBackendConfig::evaluation_time_limit,
                 "0: none. The time after which a call is ended and its whole batch counts as "
                 "failed, as hh:mm:ss, mm:ss or seconds (whole seconds; a fraction is rounded up)"
+            ),
+            setting(
+                "output_silence_limit",
+                &GProgramBackendConfig::output_silence_limit,
+                "0: none. The time without a new line of output (standard output or error) after "
+                "which a call is ended and its whole batch counts as failed (whole seconds; a "
+                "fraction is rounded up). The program must flush each line it writes: output to a "
+                "file is block-buffered"
+            ),
+            setting(
+                "end_on_stop_request",
+                &GProgramBackendConfig::end_on_stop_request,
+                "true (the default): a stop request ends a running evaluation program -- a batch "
+                "system's warning signal (SIGUSR1, SIGHUP) on this process ends running "
+                "evaluations, which count as failed, so that the run can stop and write its "
+                "checkpoint in time, and a client at the end of a run stops its program; false: "
+                "a running program is waited for -- on a client only until the end of the run, "
+                "when the client ends it"
             )
         );
     }
@@ -108,10 +134,13 @@ struct GProgramBackendConfig {
 struct ProgramBatchResults {
     std::vector<double> results;       ///< n_items * n_results values, row-major
     std::vector<std::string> failures; ///< n_items reasons; empty: the item was evaluated
+    /// How the call ended, if it failed as a whole (not set: it ended with exit status 0)
+    std::optional<Gem::Common::GProgramResult> failed_call;
+    std::string output_tail; ///< The last lines of the call's output, if it failed as a whole
 };
 
 /**
- * @brief Evaluates a batch with ONE call of the external program of @p config:
+ * @brief Evaluates a batch with one call of the external program of @p config:
  * `program [custom_options] --evaluate --input=FILE --output=FILE [--constants=FILE]`, in a run
  * directory of its own. This is the one writer of the parameter document and the one reader of the
  * result document of docs/external-program.md, with n_individuals the size of the batch: the
@@ -120,7 +149,8 @@ struct ProgramBatchResults {
  * Geneva's external evaluator individual) calls it with a batch of one. The problem constants, if
  * there are any, are one more file of raw bytes. A call that ends otherwise than with exit status
  * 0, reaches the time limit, or writes no or a malformed result document fails every item with the
- * reason; `isValid: false` fails its item alone.
+ * reason; `isValid: false` fails its item alone. A result may be NaN, Infinity or -Infinity, as
+ * Python writes them: it is handed on as the item's result, and what it means is up to the item.
  * @param config The program and its limits
  * @param parameters n_items * dim values, row-major
  * @param n_items The items of the batch
@@ -206,6 +236,11 @@ public:
         }
         for(std::size_t i = 0; i < batch.n_items; ++i) {
             batch.failures[i] = out.failures[i];
+        }
+        // How a call that failed as a whole ended reaches the items it failed
+        if(out.failed_call && batch.failed_call != nullptr) {
+            *batch.failed_call =
+                GFailedCall{.run = *out.failed_call, .output_tail = out.output_tail};
         }
     }
 

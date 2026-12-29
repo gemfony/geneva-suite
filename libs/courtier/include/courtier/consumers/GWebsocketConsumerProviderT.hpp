@@ -32,14 +32,8 @@
 // Global checks, defines and includes needed for all of Geneva
 #include "common/GGlobalDefines.hpp"
 
-// Standard header files go here
-#include <memory>
-#include <string>
-
 // Geneva header files go here
-#include "common/GCommonEnums.hpp"
-#include "courtier/GConsumerProviderT.hpp"
-#include "courtier/consumers/GWebsocketConsumerConfig.hpp"
+#include "courtier/consumers/GPeerConsumerProviderT.hpp"
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
 #include "courtier/transport/GWebsocketTransportT.hpp" // GWebsocketClientT
 
@@ -52,36 +46,8 @@ namespace Gem::Courtier {
  * @tparam processable_type The item type
  */
 template <ProcessableItem processable_type>
-class GWebsocketConsumerProviderT final
-  : public GConfiguredConsumerProviderT<processable_type, GWebsocketConsumerConfig> {
-    using base_type = GConfiguredConsumerProviderT<processable_type, GWebsocketConsumerConfig>;
-    using config_type = GWebsocketConsumerConfig;
-
-public:
-    /** @brief The consumer's class @return Its name */
-    // NOLINTNEXTLINE(modernize-use-string-view): an override of a virtual; another provider may build its name, which a view would leave dangling
-    [[nodiscard]] std::string name() const override {
-        return "GWebsocketConsumerT";
-    }
-    /** @brief A networked consumer @return true */
-    [[nodiscard]] bool needsClient() const override {
-        return true;
-    }
-
-    /** @brief Builds the server and starts it @param spec Mnemonic and configuration @return It */
-    base_type::consumer_ptr setup(const ConsumerSpec &spec) override {
-        auto consumer =
-            std::make_shared<GWebsocketConsumerT<processable_type>>(configOf<config_type>(spec));
-        consumer->startServer();
-        return consumer;
-    }
-    /** @brief Builds a client of the server @param spec Mnemonic and configuration @return It */
-    [[nodiscard]] base_type::client_ptr buildClient(const ConsumerSpec &spec) const override {
-        return std::make_shared<Consumers::GWebsocketClientT<processable_type>>(
-            configOf<config_type>(spec)
-        );
-    }
-};
+using GWebsocketConsumerProviderT =
+    GPeerConsumerProviderT<processable_type, GWebsocketConsumerT, Consumers::GWebsocketClientT>;
 
 /******************************************************************************/
 

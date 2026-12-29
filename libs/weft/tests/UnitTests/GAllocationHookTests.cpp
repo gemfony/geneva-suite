@@ -38,6 +38,7 @@
 using Gem::Weft::Testing::allocationControl;
 using Gem::Weft::Testing::GAllocationControl;
 using Gem::Weft::Testing::GAllocationObserver;
+using Gem::Weft::Testing::setAllocationControl;
 using Gem::Weft::Testing::setAllocationObserver;
 
 // The checks run after the allocations under test: Catch2 allocates in its assertions, which would
@@ -100,10 +101,10 @@ void checkPair(std::size_t alignment, allocate_type allocate, release_type relea
     {
         // NOLINTNEXTLINE(misc-const-correctness): the hook changes it through the observer
         GLastAllocation seen;
-        allocationControl() = GAllocationControl{.counting = true};
+        setAllocationControl(GAllocationControl{.counting = true});
         p = allocate();
         counted = allocationControl().counted;
-        allocationControl() = GAllocationControl{};
+        setAllocationControl(GAllocationControl{});
         allocated = seen.last_allocated;
         size = seen.last_size;
         release(p);
@@ -206,30 +207,30 @@ TEST_CASE(
     "[weft][testing]"
 ) {
     SECTION("A size range") {
-        allocationControl() = GAllocationControl{.counting = true, .min_size = 32, .max_size = 64};
+        setAllocationControl(GAllocationControl{.counting = true, .min_size = 32, .max_size = 64});
         for(const std::size_t size : {16UZ, 32UZ, 48UZ, 64UZ, 65UZ}) {
             ::operator delete(::operator new(size));
         }
         const std::size_t counted = allocationControl().counted;
-        allocationControl() = GAllocationControl{};
+        setAllocationControl(GAllocationControl{});
         CHECK(counted == 3);
     }
     SECTION("A throwing form throws std::bad_alloc, a nothrow form returns nullptr, once") {
-        allocationControl() = GAllocationControl{.counting = true, .failing = 2};
+        setAllocationControl(GAllocationControl{.counting = true, .failing = 2});
         const auto plain = [] { return ::operator new(SIZE); };
         const auto release_plain = [](void *p) { ::operator delete(p); };
         const bool first = throwsBadAlloc(plain, release_plain);
         const bool second = throwsBadAlloc(plain, release_plain);
         const bool third = throwsBadAlloc(plain, release_plain);
-        allocationControl() = GAllocationControl{.counting = true, .failing = 1};
+        setAllocationControl(GAllocationControl{.counting = true, .failing = 1});
         const bool wide = throwsBadAlloc(
             [] { return ::operator new[](SIZE, WIDE); },
             [](void *p) { ::operator delete[](p, WIDE); }
         );
-        allocationControl() = GAllocationControl{.counting = true, .failing = 1};
+        setAllocationControl(GAllocationControl{.counting = true, .failing = 1});
         void *failed = ::operator new(SIZE, std::nothrow);
         void *next = ::operator new[](SIZE, WIDE, std::nothrow);
-        allocationControl() = GAllocationControl{};
+        setAllocationControl(GAllocationControl{});
         ::operator delete[](next, WIDE, std::nothrow);
         CHECK_FALSE(first);
         CHECK(second);

@@ -121,19 +121,41 @@ IF ( GEM_MPI_CONSUMER_ENABLED )
 		$<TARGET_FILE:courtier_grid_minimum> --consumer mpi ${MPIEXEC_POSTFLAGS} )
 	SET_TESTS_PROPERTIES ( courtier_grid_minimum_mpi PROPERTIES PROCESSORS 3 )
 	LIST ( APPEND _GRID_MINIMUM_TESTS courtier_grid_minimum_mpi )
+	# An MPI job whose clients leave by a limit of their own long before the work is done: no rank can
+	# join it, so it must say why and end by itself -- with a failure here, as slices are missing
+	GEM_ADD_MPI_TEST ( NAME courtier_grid_minimum_mpi_clients_leave TIMEOUT 120
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};3;${MPIEXEC_PREFLAGS};$<TARGET_FILE:courtier_grid_minimum>;${MPIEXEC_POSTFLAGS};--consumer;mpi;--slices;4000;--points;20000000;--max_client_duration;1"
+			-DEXPECT_EXIT=nonzero
+			"-DEXPECT=The last client of this job has ended;not every slice could be evaluated"
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake )
+	SET_TESTS_PROPERTIES ( courtier_grid_minimum_mpi_clients_leave PROPERTIES PROCESSORS 3 )
+	LIST ( APPEND _GRID_MINIMUM_TESTS courtier_grid_minimum_mpi_clients_leave )
+	# More clients than the job has client ranks are refused at once, not after --client_wait_limit
+	# (600 s)
+	GEM_ADD_MPI_TEST ( NAME courtier_grid_minimum_mpi_too_few_ranks TIMEOUT 120
+		COMMAND ${CMAKE_COMMAND}
+			"-DCOMMAND=${MPIEXEC_EXECUTABLE};${MPIEXEC_NUMPROC_FLAG};3;${MPIEXEC_PREFLAGS};$<TARGET_FILE:courtier_grid_minimum>;${MPIEXEC_POSTFLAGS};--consumer;mpi;--wait_for_clients;5"
+			-DEXPECT_EXIT=nonzero
+			"-DEXPECT=--wait_for_clients asks for 5 clients;can have 2 at most"
+			-DLIMIT=60
+			-P ${PROJECT_SOURCE_DIR}/libs/courtier/tests/CheckJobEnds.cmake )
+	SET_TESTS_PROPERTIES ( courtier_grid_minimum_mpi_too_few_ranks PROPERTIES PROCESSORS 3 )
+	LIST ( APPEND _GRID_MINIMUM_TESTS courtier_grid_minimum_mpi_too_few_ranks )
 ENDIF ()
 FOREACH ( _test ${_GRID_MINIMUM_TESTS} )
 	SET_TESTS_PROPERTIES ( ${_test} PROPERTIES LABELS "courtier;docprogram" )
 	GEM_TEST_SIZE ( ${_test} S )
 ENDFOREACH ()
 
-# A client that gets SIGUSR1 during the run, the warning of a batch system, goes on serving: the
-# launcher installs the stop handlers in every process, and only the submitter acts on them. One
-# client, so that the run ends only if it does; enough work that the signal arrives during the run.
+# A client that gets SIGUSR1 during the run, the warning of a batch system, halts: it takes no new
+# work and ends, and the other client finishes the run, which ends as without the signal. Enough
+# work that the signal arrives during the run.
 SET ( _test courtier_grid_minimum_websocket_client_signal )
 ADD_TEST ( NAME ${_test}
 	COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/runServerAndClients.sh $<TARGET_FILE:courtier_grid_minimum>
-	websocket 1 - --slices 400 --points 2000000 )
+	websocket 2 - --slices 400 --points 2000000 )
 FILE ( MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${_test} )
 SET_TESTS_PROPERTIES ( ${_test} PROPERTIES ENVIRONMENT CLIENT_SIGNAL=USR1 TIMEOUT 300 PROCESSORS 2
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${_test} LABELS "courtier;docprogram" )

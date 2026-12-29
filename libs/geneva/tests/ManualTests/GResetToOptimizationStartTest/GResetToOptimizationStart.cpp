@@ -57,7 +57,7 @@ const std::size_t N_RESETS = 3; // The number of runs of each algorithm, each fo
 int main(int argc, char **argv) {
     return runOptimization(argc, argv, {.optimize = [&](GOptimizer &go) -> int {
                                auto const gfif_ptr =
-                                   std::make_shared<Individuals::GFunctionIndividualFactory>();
+                                   std::make_unique<Individuals::GFunctionIndividualFactory>();
 
                                if(go.nAlgorithms() == 0) {
                                    for(auto const &provider : oaFactoryStore()->values()) {

@@ -233,26 +233,26 @@ int main(int argc, char **argv) {
 
     //! [gsa-direct-setup#1]
     // Create an empty population
-    auto const pop_ptr = std::make_shared<OA::GGeneralizedSimulatedAnnealing>();
+    OA::GGeneralizedSimulatedAnnealing pop;
 
     // General settings
-    pop_ptr->settings().n_chains = options.n_chains;
-    pop_ptr->settings().max_iterations = options.max_iterations;
-    pop_ptr->settings().max_duration =
+    pop.settings().n_chains = options.n_chains;
+    pop.settings().max_iterations = options.max_iterations;
+    pop.settings().max_duration =
         Gem::Common::GHmsDuration{std::chrono::minutes(options.max_minutes)};
-    pop_ptr->settings().report_interval = options.report_iteration;
+    pop.settings().report_interval = options.report_iteration;
 
     // Classical simulated annealing: Gaussian jumps, Metropolis acceptance and geometric cooling;
     // the iteration limit ends the run, as the slowly cooling chains often go longer than a stall
     // limit without an improvement
-    pop_ptr->settings().qv = 1.;
-    pop_ptr->settings().qa = 1.;
-    pop_ptr->settings().cooling = OA::CoolingSchedule::GEOMETRIC;
-    pop_ptr->settings().max_stall_iterations = 0;
+    pop.settings().qv = 1.;
+    pop.settings().qa = 1.;
+    pop.settings().cooling = OA::CoolingSchedule::GEOMETRIC;
+    pop.settings().max_stall_iterations = 0;
 
     // The start point of the first chain; the other chains start at random points. The algorithm
     // samples its jumps itself, so it needs no adaption rules.
-    pop_ptr->push_back(gfi.get_as<Individuals::GFunctionIndividual>()->clone());
+    pop.push_back(gfi.get_as<Individuals::GFunctionIndividual>()->clone());
     //! [gsa-direct-setup#1]
 
     // Build and register the ONE process-wide consumer, depending on the parallelisation mode.
@@ -293,10 +293,10 @@ int main(int argc, char **argv) {
     //! [gsa-direct-setup#2]
     /****************************************************************************/
     // Perform the actual optimization
-    pop_ptr->optimize();
+    pop.optimize();
 
     // Retrieve the best individual found
-    auto const p = pop_ptr->getBestGlobalIndividual<Individuals::GFunctionIndividual>();
+    auto const p = pop.getBestGlobalIndividual<Individuals::GFunctionIndividual>();
     //! [gsa-direct-setup#2]
 
     // Here you can do something with the best individual ("p") found.

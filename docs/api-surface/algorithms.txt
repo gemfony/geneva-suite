@@ -1,6 +1,7 @@
 acor: Ant Colony Optimization (continuous)
 cgd: Conjugate Gradient Descent
 ea: Evolutionary Algorithm
+errors: Parameter Error Estimation
 gsa: Generalized Simulated Annealing
 nm: Nelder-Mead Simplex
 ps: Parameter Scan

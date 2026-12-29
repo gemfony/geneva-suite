@@ -85,7 +85,7 @@ enum class GenevaCommand : std::uint32_t {
  *
  * Courtier never reads this: it is the library payload of a RESULT frame, relayed as opaque content.
  *
- * `results` holds one {raw, transformed, set} entry per criterion; `validity_level` is the computed
+ * `results` holds one {raw, transformed, set} entry per criterion; `invalidity` is the computed
  * feasibility level (<= 1 means feasible).
  */
 //! [courtier-geneva-commands#2]
@@ -94,7 +94,7 @@ struct GEvaluationResults {
     friend struct Gem::Weft::GAccess;
 
     /**
-     * @brief (De)serialises the results and the validity level.
+     * @brief (De)serialises the results and the invalidity.
      * @tparam archive_type The GArchive codec type
      * @param ar The archive to read from / write to
      * @param version The (unused) serialization version number
@@ -102,12 +102,12 @@ struct GEvaluationResults {
     template <typename archive_type>
     void serialize(archive_type &ar, [[maybe_unused]] unsigned version) {
         Gem::Common::archiveNamed(ar, "results", results);
-        Gem::Common::archiveNamed(ar, "validity_level", validity_level);
+        Gem::Common::archiveNamed(ar, "invalidity", invalidity);
     }
     ///////////////////////////////////////////////////////////////////////
 
     std::vector<GIndividualProcessingResult> results; ///< per criterion
-    double validity_level = 0.;                       ///< feasibility
+    double invalidity = 0.; ///< How invalid the candidate is (<= 1: feasible)
 };
 //! [courtier-geneva-commands#2]
 
@@ -140,12 +140,12 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
      *
      * An evaluation reads the genome and does not change it; only a pre- or a post-processor may (a
      * post-processor that refines the individual by an optimization of its own replaces its
-     * parameters). An individual whose processing left its parameter values and its layout as they
-     * were -- the overwhelmingly common case -- answers with an `EVALUATION`: the two computed
-     * outputs, nothing else. One whose processing changed them goes back whole, as
-     * `EVALUATED_AND_MODIFIED`. Without a pre- or post-processor nothing is compared, so the common
-     * case costs no more than the results. The choice is a message type, not a flag inside a
-     * payload.
+     * parameters). An individual whose processing wrote neither a parameter value nor the layout --
+     * the overwhelmingly common case -- answers with an `EVALUATION`: the two computed outputs,
+     * nothing else. One whose processing wrote one goes back whole, as `EVALUATED_AND_MODIFIED`, also
+     * if the values written are those it had. The functions that write record it
+     * (GProcessable::beforeContentChange_()); nothing is compared. The choice is a message type, not a
+     * flag inside a payload.
      *
      * @param item The processed individual
      * @param tag Receives the GenevaCommand describing the return
@@ -157,7 +157,7 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
         std::uint32_t &tag,
         payload_type &payload
     ) {
-        if(item.changedInProcessing_()) {
+        if(contentChanged(item)) {
             tag = static_cast<std::uint32_t>(
                 Gem::Geneva::Genome::GenevaCommand::EVALUATED_AND_MODIFIED
             );
@@ -165,14 +165,14 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
         }
         tag = static_cast<std::uint32_t>(Gem::Geneva::Genome::GenevaCommand::EVALUATION);
         payload.results = item.storedResults();
-        payload.validity_level = item.validityLevel();
+        payload.invalidity = item.invalidity();
         return false;
     }
 
     /**
      * @brief Server side: writes a returned message onto the live population element it belongs to.
      *
-     * The element is reconciled IN PLACE -- its heap address is load-bearing (a concurrent per-individual
+     * The element is reconciled in place -- its heap address is load-bearing (a concurrent per-individual
      * prefetch may hold a snapshot of population addresses across the submission), so nothing is swapped
      * out. The OA-owned scratch is never re-copied: it is stripped on the wire and the element's own copy
      * is the live one.
@@ -195,7 +195,7 @@ struct GWireProtocolT<Gem::Geneva::Genome::GGenome> {
                 // The genome, the layout and the algorithm-owned scratch stay the element's own: the
                 // worker changed none of them, and the server has held them correctly all along.
                 slot.setStoredResults(payload->results);
-                slot.setValidityLevel(payload->validity_level);
+                slot.setInvalidity(payload->invalidity);
             }
             break;
 

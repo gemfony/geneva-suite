@@ -119,7 +119,7 @@ private:
         if(actual != wanted) {
             throw Gem::Common::GException(
                 Gem::Common::GErrorStreamer()
-                << "In GMPIConsumerProviderT::" << caller << "(): Error!" << '\n'
+                << "In GMPIConsumerProviderT::" << caller << "(): "
                 << "This process has the role " << Gem::Common::enumName(actual) << " in the MPI "
                 << "environment, but " << caller << "() is for the role "
                 << Gem::Common::enumName(wanted) << " only" << '\n'

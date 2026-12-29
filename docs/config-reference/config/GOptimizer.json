@@ -25,14 +25,6 @@
         "default": 0,
         "value": 0
     },
-    "copy_best_individuals_only": {
-        "comment": [
-            "Indicates whether only the best individuals should be copied when",
-            "switching from one optimization algorithm to the next"
-        ],
-        "default": true,
-        "value": true
-    },
     "individual": {
         "comment": [
             "Filesystem path to a runtime individual (optimization-problem) module (.so) to load at startup,",
@@ -64,9 +56,10 @@
     },
     "record_best_fitness": {
         "comment": [
-            "Whether the run records the best fitness of every iteration in the stream best_fitness",
-            "(records/best_fitness.csv, the monitor GFitnessMonitor), as the meta-optimizer's",
-            "process mode reads it"
+            "Whether the run records its best fitness in every reported iteration and in the last one,",
+            "in the stream run_best_fitness (records/run_best_fitness.csv, the monitor",
+            "GFitnessMonitor), as the meta-optimizer's process mode reads it. A program may register",
+            "a GFitnessMonitor of its own beside it"
         ],
         "default": false,
         "value": false

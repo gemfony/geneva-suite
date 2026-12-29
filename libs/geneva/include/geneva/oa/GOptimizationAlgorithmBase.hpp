@@ -34,6 +34,7 @@
 #include "geneva/GNamespaceAliases.hpp"
 
 // Standard header files go here
+#include <array>
 #include <chrono>
 #include <concepts>
 #include <cstdint>
@@ -63,8 +64,8 @@
 #include "common/GSettings.hpp"
 #include "common/GStopwatch.hpp" // GTimeLimit, the run's time limit
 #include "common/concurrency/GThreadPool.hpp"
-#include "courtier/GCourtierEnums.hpp"    // SUBMISSION_UUID_TYPE (late-return lineage de-dup)
-#include "courtier/GSubmissionStatus.hpp" // SubmissionStatus (workOn's return type)
+#include "courtier/GCourtierEnums.hpp" // SUBMISSION_UUID_TYPE (late-return lineage de-dup)
+#include "courtier/GSlotOutcome.hpp"   // GBatchOutcome (workOn's return type)
 // --- Submission goes through the one process-wide consumer (GConsumerRegistry): the algorithm is
 //     transport-agnostic, it just reads that consumer and calls processBatch(), see workOn ---
 #include "courtier/GBaseConsumerT.hpp"
@@ -87,7 +88,8 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 inline constexpr std::size_t DEFAULT_POPULATION_SIZE = 100;
 
 // Re-export the shared numeric enum stream operators (see GCommonEnums.hpp) into
-// this namespace, so that argument-dependent lookup finds them for the algorithm-specific enums (e.g. the CGD GradientMethod).
+// this namespace, so that argument-dependent lookup finds them for the algorithm-specific enums
+// (e.g. the CGD DirectionRule).
 using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
@@ -99,6 +101,24 @@ using Gem::Common::operator>>;
 
 // Forward declaration
 class GAdaptionConfig;
+
+/******************************************************************************/
+/**
+ * @brief What happens when an algorithm cannot go on with a submission: one that needs every value
+ * has a slot without a result after its retries and copies, or nothing of a submission could be
+ * evaluated at all
+ */
+enum class OnUnresolved : Gem::Common::ENUMBASETYPE {
+    END_ALGORITHM = 0, ///< The algorithm ends early and hands its best on (to the next of a chain)
+    END_RUN = 1        ///< The run ends: optimize() throws with what was observed
+};
+
+/** @brief The names of the actions, as a configuration file holds them */
+constexpr auto gem_enum_names(OnUnresolved) {
+    return std::to_array<std::pair<OnUnresolved, std::string_view>>(
+        {{OnUnresolved::END_ALGORITHM, "END_ALGORITHM"}, {OnUnresolved::END_RUN, "END_RUN"}}
+    );
+}
 
 /******************************************************************************/
 /**
@@ -129,8 +149,9 @@ struct GOptimizationAlgorithmSettings {
     std::uint32_t max_stall_iterations = 20;
     /**
      * The maximum number of evaluations of the run (0: no limit). It ends before an iteration that
-     * would exceed it, never within one. min_iterations and min_duration come first: until both are
-     * reached the run goes on, beyond this limit if need be
+     * would exceed it, never within one; a repeated evaluation of an item (max_failed_retries) is
+     * not counted. min_iterations and min_duration come first: until both are reached the run goes
+     * on, beyond this limit if need be
      */
     std::uint64_t max_evaluations = 0;
     /// A file which, when modified after the start of the run, ends it (not set: none)
@@ -142,12 +163,18 @@ struct GOptimizationAlgorithmSettings {
      * (0: no limit; the global archive then keeps every distinct individual offered to it)
      */
     std::size_t n_record_best_individuals = DEFAULT_N_RECORD_BEST_INDIVIDUALS;
-    /// The number of iterations after which a checkpoint is written (-1: at every improvement, 0: never)
+    /**
+     * The number of iterations after which a checkpoint is written (-1: at every improvement, 0:
+     * never). With checkpoints on, an algorithm that needs every value or whose position advances
+     * past the items it hands out (a scan) copies itself before every iteration, so that a halt
+     * can drop the iteration and the final checkpoint holds the state before it: memory and time
+     * of one copy of the algorithm, its population included, per iteration
+     */
     std::int32_t checkpoint_interval = 0;
     /// The directory of the checkpoint files, created when the first one is written
     std::filesystem::path checkpoint_directory = "./checkpoints/";
-    std::string checkpoint_base_name =
-        "geneva.cp";                  ///< The significant part of a checkpoint's file name
+    /// The end of a checkpoint's file name, behind the algorithm, the iteration and the fitness
+    std::string checkpoint_base_name = "geneva.cp";
     bool checkpoint_overwrite = true; ///< Whether a new checkpoint file replaces the last one
     /// The format of the checkpoint files
     Gem::Common::SerializationMode checkpoint_format = Gem::Common::SerializationMode::JSON;
@@ -169,6 +196,8 @@ struct GOptimizationAlgorithmSettings {
     Gem::Common::GHmsDuration min_duration{};
     /// Whether the reason for the end of a run is emitted
     bool emit_termination_reason = true;
+    /// What happens when the algorithm cannot go on with a submission (OnUnresolved)
+    OnUnresolved on_unresolved = OnUnresolved::END_ALGORITHM;
 
     /**
      * @brief The description of the settings (the keys of the configuration file)
@@ -212,6 +241,7 @@ struct GOptimizationAlgorithmSettings {
                 &S::max_evaluations,
                 "0: none. The maximum number of evaluations of the run. It ends\n"
                 "after the last iteration that keeps within it; an iteration is never cut.\n"
+                "A repeated evaluation of an item (max_failed_retries) is not counted.\n"
                 "min_iterations and min_duration come first: until both are reached the\n"
                 "run goes on, beyond this limit if need be"
             ),
@@ -233,7 +263,9 @@ struct GOptimizationAlgorithmSettings {
                 "0: no limit. How many \"best\" individuals are recorded in each iteration.\n"
                 "Without a limit the global archive keeps every distinct individual\n"
                 "offered to it, in the Pareto modes of the evolutionary algorithm the\n"
-                "non-dominated individuals of the whole run."
+                "non-dominated individuals of the whole run. With a limit it keeps the\n"
+                "best ones, in the Pareto modes the best of each criterion (with fewer\n"
+                "places than criteria those of the first) and an even spread between them."
             ),
             settingGroup(
                 "checkpoint",
@@ -241,7 +273,10 @@ struct GOptimizationAlgorithmSettings {
                     "interval",
                     &S::checkpoint_interval,
                     "-1: at every improvement, 0: never. The number of iterations after which\n"
-                    "a checkpoint is written"
+                    "a checkpoint is written. With checkpoints on, an algorithm that needs every\n"
+                    "value (gradient descent, Nelder-Mead) and the parameter scan copy themselves\n"
+                    "before every iteration, their population included, so that a halt drops the\n"
+                    "iteration and the final checkpoint holds the state before it"
                 ),
                 setting(
                     "directory",
@@ -252,7 +287,8 @@ struct GOptimizationAlgorithmSettings {
                 setting(
                     "base_name",
                     &S::checkpoint_base_name,
-                    "The significant part of a checkpoint's file name"
+                    "The end of a checkpoint's file name, behind the algorithm, the iteration and "
+                    "the fitness: checkpoint-<algorithm>-<iteration>-<fitness>-<base_name>"
                 ),
                 setting(
                     "overwrite",
@@ -291,6 +327,15 @@ struct GOptimizationAlgorithmSettings {
                 "emit_termination_reason",
                 &S::emit_termination_reason,
                 "Whether the reason for the termination is emitted (true / false)"
+            ),
+            setting(
+                "on_unresolved",
+                &S::on_unresolved,
+                "What happens when the algorithm cannot go on with a submission (an evaluation\n"
+                "it needs is missing after its retries and copies, or nothing of a submission\n"
+                "could be evaluated). Options\n"
+                "END_ALGORITHM: the algorithm ends early and hands its best on\n"
+                "END_RUN: the run ends with an error that says what was observed"
             )
         );
     }
@@ -312,6 +357,16 @@ protected:
      * runs the most derived struct's check(). A derived struct's check() calls this one first.
      */
     void check() const;
+};
+
+/******************************************************************************/
+/**
+ * @brief How many start individuals a new run of an algorithm uses, and the setting that says so
+ * (GOptimizationAlgorithmBase::startIndividualsUsed())
+ */
+struct GStartIndividualsUsed {
+    std::size_t n = 0;   ///< The number; of more, the first ones are used
+    std::string setting; ///< The key of the setting that changes it (empty: none does)
 };
 
 /******************************************************************************/
@@ -342,6 +397,12 @@ enum class SlotFill : Gem::Common::ENUMBASETYPE {
  * algorithm builds its own structure (parents, simplices, starting points, neighbourhoods) from a
  * set ordered by fitness and assumes no other algorithm's layout; one that needs fewer individuals
  * than it is given keeps the first ones.
+ *
+ * Threads: an algorithm is not thread-safe. While optimize() runs, only the thread that called it
+ * uses the algorithm, although the individuals are evaluated in other threads. Results are read after
+ * optimize() has returned, or during the run by a monitor, which is called in that thread. One
+ * algorithm object is not used in two runs at the same time. The getters of the bests are no exception,
+ * although they return copies (Interface::GOptimizerIT says why).
  */
 class GOptimizationAlgorithmBase // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::GReflectiveInterfaceBaseT<
@@ -385,14 +446,17 @@ private:
         return std::make_tuple(
             Gem::Common::makeCloneableContainerMember("population_", self.population_),
             Gem::Common::makeMember("iteration_", self.iteration_),
-            Gem::Common::makeMember("offset_", self.offset_),
+            Gem::Common::makeMember("start_iteration_", self.start_iteration_),
             Gem::Common::makeMember("chain_offset_", self.chain_offset_),
             Gem::Common::makeMember("n_evaluations_", self.n_evaluations_),
             Gem::Common::makeMember(
                 "best_global_individuals_pq_",
                 self.best_global_individuals_pq_
             ),
-            Gem::Common::makeMember("default_population_size_", self.default_population_size_),
+            Gem::Common::makeMember(
+                "configured_population_size_",
+                self.configured_population_size_
+            ),
             Gem::Common::makeMember(
                 "best_known_primary_fitness_",
                 self.best_known_primary_fitness_
@@ -424,7 +488,9 @@ private:
      * best-so-far records, the stall counter, the worst known valid evaluations, and the search
      * state and search parameters of the derived algorithms. What the job that resumes it is to do
      * with that state comes from that job's own configuration: these halt criteria, checkpoint
-     * settings, threads, report interval and termination messages. Kept from the checkpoint
+     * settings, threads, report interval, termination messages and the submission policy (how
+     * slow, missing and failed evaluations are treated depends on where the job runs). Kept from
+     * the checkpoint
      * instead, a resumed run could not be given a higher iteration limit, nor write its checkpoints
      * elsewhere. The pluggable optimization monitors belong to the job as well: those registered
      * before the load stay, those of the checkpoint are dropped -- else GOptimizer, which registers
@@ -455,6 +521,8 @@ private:
             settings.n_adaption_threads,
             settings.report_interval,
             settings.emit_termination_reason,
+            settings.on_unresolved,
+            self.submissionPolicy_(),
             self.pluggable_monitors_cnt_
         );
     }
@@ -483,12 +551,21 @@ public:
     static constexpr std::string_view class_name = "GOptimizationAlgorithmBase";
 
     // The private split-serialization member load(archive_type&, unsigned) below
-    // name-hides the public load(const&) / load(shared_ptr<>) inherited from
-    // Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>. Re-expose them so callers (and
+    // name-hides the public load(const T &) inherited from
+    // Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>. Re-expose it so callers (and
     // the standard unit tests) can load one GOptimizationAlgorithmBase from another.
     using Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>::load;
 
-    /** @brief optimize() of the interface: a run that starts counting at iteration 0 */
+    /**
+     * @brief optimize() of the interface: a new run, which starts counting at iteration 0, or, after
+     * loadCheckpoint(), the rest of the run the checkpoint holds, which goes on counting after its
+     * iteration, as GOptimizer resumes it. A second call on the
+     * same object is a new run from the individuals the first one left. Its iterations, evaluations,
+     * time, stall counter and bestGlobalFitness() start anew, but the archive of the best individuals
+     * carries over: getBestGlobalIndividual() may then be better than bestGlobalFitness(), which is the
+     * best value of the new run alone. resetToOptimizationStart() removes the individuals and the
+     * archive, so that a run with newly added individuals starts afresh.
+     */
     using Interface::GOptimizerIT<GOptimizationAlgorithmBase>::optimize;
     /**
      * @brief Runs the optimization, counting the iterations from an offset: a GOptimizer chain
@@ -561,7 +638,8 @@ public:
      * written by another version or commit of Geneva is read all the same; if it cannot be read,
      * the message begins with both ("written by Geneva <version> (<commit>), this is ...").
      * The run resumed from it asks its halt criteria before its first iteration: under the limits
-     * a run ended by, its final checkpoint leads to no further iteration.
+     * a run ended by, its final checkpoint leads to no further iteration. optimize() goes on after
+     * the checkpoint's iteration.
      */
     void loadCheckpoint(std::filesystem::path const &cp_file);
 
@@ -578,10 +656,11 @@ public:
      * read each group's adaptor settings without snapshotting the structure-only genome layout. The base
      * (non-adapting algorithms) returns null.
      *
-     * @return The OA-owned adaption configuration in effect for this run, or null if there is none
+     * @return The adaption configuration in effect for this run, or nullptr if there is none. The
+     *         algorithm owns it and may replace it when the next run starts
      */
-    [[nodiscard]] virtual std::shared_ptr<const GAdaptionConfig> adaptionConfig() const {
-        return {};
+    [[nodiscard]] virtual const GAdaptionConfig *adaptionConfig() const {
+        return nullptr;
     }
 
     /***************************************************************************/
@@ -641,6 +720,36 @@ public:
      */
     [[nodiscard]] bool halted() const;
 
+    /**
+     * @brief Why the last run of this algorithm ended early -- a submission, in an iteration or in
+     * the work after the last one, that it could not go on with (see the setting on_unresolved) --
+     * in the words of the outcome. A halt criterion that ends the wait for evaluations is a halt,
+     * not an early end.
+     * @return The reason; not set if the run did not end early
+     */
+    [[nodiscard]] std::optional<std::string> earlyEnd() const {
+        return early_end_;
+    }
+
+    /**
+     * @brief Whether the last run of this algorithm evaluated at least one individual itself; one
+     * that arrived evaluated does not count
+     * @return true if it did
+     */
+    [[nodiscard]] bool evaluatedAnything() const noexcept {
+        return evaluated_anything_;
+    }
+
+    /**
+     * @brief Whether a halt criterion (a stop request, the termination file, max_duration) ended
+     * the wait for a submission of the last run while individuals were without a result, and what
+     * is known about it: the iteration, and the errors that evaluations had reported before
+     * @return The text, or nothing if no submission was broken off that way
+     */
+    [[nodiscard]] std::optional<std::string> haltedWithinIteration() const {
+        return halted_within_;
+    }
+
     /** @brief Resets the class to the state before the optimize call. */
     void resetToOptimizationStart();
 
@@ -652,7 +761,9 @@ public:
     [[nodiscard]] bool progress() const;
 
     /**
-     * @brief Allows to register a pluggable optimization monitor.
+     * @brief Allows to register a pluggable optimization monitor. The object is shared: the algorithm
+     * calls this one, in the thread of optimize(), and a program reads what it recorded after
+     * optimize() has returned. One monitor object is not used in two runs at the same time.
      */
     void registerMonitor(const std::shared_ptr<GMonitorBase> &pluggable_om);
     /** @brief Allows to reset the local pluggable optimization monitors */
@@ -668,6 +779,18 @@ public:
      * current size is size().
      */
     [[nodiscard]] std::size_t configuredPopulationSize() const;
+
+    /**
+     * @brief How many of the individuals it is given a new run starts from. An algorithm with a
+     * population evaluates as many as it holds, unchanged, in its first iteration (one that arrives
+     * evaluated keeps its result); an algorithm that searches from points takes one for each; the parameter
+     * scan takes from one what it does not scan. The others are not used. GOptimizer warns about
+     * them; who gives individuals to an algorithm itself asks here.
+     * @return Their number under the current settings, and the setting that changes it
+     */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed() const {
+        return this->startIndividualsUsed_();
+    }
 
     /**
      * @brief Retrieves the number of evaluations this run has requested so far.
@@ -690,7 +813,8 @@ public:
     [[nodiscard]] std::uint32_t stallCounter() const;
 
     /**
-     * @brief Retrieve the best value found in the entire optimization run so far.
+     * @brief Retrieve the best value found in the entire optimization run so far: of the complete
+     * iterations, and after a run that ended within an iteration also of what that one evaluated.
      */
     [[nodiscard]] Fitness bestGlobalFitness() const;
     /**
@@ -781,6 +905,23 @@ protected:
     std::size_t requireFloatingPointGenome_(const std::string &algorithm_name) const;
 
     /**
+     * @brief The individuals a new run was given: they stand first in the population until the first
+     * iteration changes it, and are set before adjustPopulation_()
+     * @return Their number, 0 for a run resumed from a checkpoint
+     */
+    [[nodiscard]] std::size_t nGiven_() const noexcept {
+        return n_given_;
+    }
+    /**
+     * @brief Leaves out the given individuals that repeat the parameter values of one before them: they go
+     * behind the others and count as not given, so that the algorithm fills their slots as it fills free
+     * ones. A content creator may make the same individual every time; its evaluations would tell
+     * nothing new. For an algorithm that keeps every individual given; to be called in adjustPopulation_()
+     * @param n_kept The first ones stay in any case
+     */
+    void leaveOutRepeatedGiven_(std::size_t n_kept);
+
+    /**
      * @brief Brings the population to @p n_slots individuals: cuts slots from the end, or appends
      * clones of the first individual, due for evaluation, and with SlotFill::RANDOM randomly
      * initialised. The slots that stay are not touched.
@@ -831,85 +972,272 @@ protected:
     /**
      * @brief Submits the contiguous sub-range [start, end) of @p work_items for evaluation through
      *  courtier. The consumer evaluates the individuals of the range that are due for processing --
-     *  every change of an individual marks it due -- and reconciles the span in place; an unchanged
-     *  individual keeps its result and is not counted as an evaluation.
+     *  every change of an individual marks it due -- by the algorithm's submission policy; an
+     *  unchanged individual keeps its result and is not counted as an evaluation. The slots without
+     *  a result are repaired during the submission (repairSlots_()), and the submission is settled
+     *  as settleOutcome_() says: the algorithm goes on, or it ends early or halts.
+     * @return The outcome of every slot of the range
      */
-    Gem::Courtier::SubmissionStatus workOn(
+    Gem::Courtier::GBatchOutcome workOn(
         std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
         std::size_t start,
         std::size_t end
     );
 
     /**
+     * @brief Evaluates points as copies of the individual at a position of the population: each copy
+     *  takes the active floating-point values of one point (in the normalized internal coordinate,
+     *  internalFpValues()), and the copies are submitted together through workOn(), so they are
+     *  evaluated wherever the process's consumer evaluates. The population is not changed. A copy
+     *  without a result is settled as workOn() settles it (an algorithm that needs every value ends
+     *  early).
+     * @return One min-only transformed fitness per point, in the order of the points
+     */
+    std::vector<double>
+    evaluateProbes_(std::size_t position, std::vector<std::vector<double>> const &points);
+    /**
+     * @brief As evaluateProbes_(), but hands out the evaluated copies, for an algorithm that reads
+     *  more of them than the min-only transformed fitness
+     * @return The evaluated copies, in the order of the points
+     */
+    std::vector<std::unique_ptr<Genome::GGenome>>
+    evaluateCopies_(std::size_t position, std::vector<std::vector<double>> const &points);
+
+    /**
      * @brief Submits the population's [start, end) range for evaluation. The population element IS the
      * work item (carrying its own OA scratch), so the population vector is the submission vector:
-     * workOn() submits a span over the live sub-range and reconciles it in place -- no move-out /
-     * move-back, the scratch rides along on each individual untouched.
+     * workOn() submits a span over the live sub-range and evaluates it in place, the scratch of each
+     * individual with it.
+     * @return The outcome of every slot of the range
      */
-    Gem::Courtier::SubmissionStatus workOnPopulation(std::size_t start, std::size_t end);
+    Gem::Courtier::GBatchOutcome workOnPopulation(std::size_t start, std::size_t end);
 
     /**
-     * @brief Erases the individuals an evaluation outside courtier left unusable (still due for
-     * processing, or error-flagged), so the population continues with evaluated individuals only. A
-     * submission through workOn() needs none of this: the consumer reconciles the batch by the
-     * algorithm's submission policy (getSubmissionPolicy_()) and returns only evaluated items, a
-     * substitute marked as such. An algorithm that evaluates on its own (the meta-EA runs its
-     * individuals on a pool of its own) reports what it got in @p status.
+     * @brief The outcome of a range [start, end) of the population that is about to be evaluated in
+     * this process: a slot for each of its individuals, evaluated if it is due, else "not due" (a
+     * local evaluation never stays outstanding; the caller enters the errors)
      */
-    void discardUnusableItems_(const Gem::Courtier::SubmissionStatus &status);
+    [[nodiscard]] Gem::Courtier::GBatchOutcome
+    localOutcome_(std::size_t start, std::size_t end) const;
 
     /**
-     * @brief Drains the consumer's late-return buffer and returns only the late returns that are SAFE
-     * TO INTEGRATE -- this is the single, algorithm-agnostic gate every optimization algorithm reaps
-     * late returns through. Two universal correctness filters are applied here (NOT per algorithm), so
-     * no algorithm can integrate a meaningless or duplicated late return:
-     *  - VALIDITY: only clean successes survive (is_processed() and not has_errors()); an errored,
-     *    exception-flagged or still-unprocessed return is dropped (its results are meaningless and
-     *    selection would otherwise treat them as a real solution).
-     *  - LINEAGE de-duplication: a return whose stable per-individual submission UUID is already
-     *    represented in the live population (a re-dispatched individual whose fresh copy already
-     *    returned) or duplicated within this drained batch (a reclaimed lease re-dispatched one
-     *    individual to two clients, both returning late) is dropped, so a lineage is never counted twice.
-     * On top of those two universal filters, an OPTIONAL per-algorithm age window is applied here via
-     * the virtual lateReturnMaxAge() (default: no window). The remaining reaping policy (personality
-     * re-stamping, neighborhood handling) stays in the calling algorithm.
+     * @brief Repairs the slots of a submission that have no result, for an algorithm that knows
+     * better than the default what belongs into them. Called during the submission with everything
+     * it submitted (Gem::Courtier::GBaseConsumerT::repair_fn_type). For each slot that is unresolved in
+     * @p outcome it may leave the slot, fill it with an evaluated individual (fillSlot_()), or
+     * change the individual, which marks it due, so that it is evaluated in a further round if
+     * @p more_rounds is true. A slot that is still without a result after the last call ends the
+     * algorithm early, so leaving one is how an algorithm gives up (leavesGaps_() excepted).
+     *
+     * The default fills each such slot with a copy of an individual that was evaluated in the same
+     * submission, the evaluated ones taken in turn; when a halt criterion ended the submission
+     * before anything of it was evaluated, with copies of the evaluated rest of the population. It
+     * leaves the slots of an algorithm that needs every value or takes gaps out itself
+     * (needsEveryValue_(), leavesGaps_()). An override may repair some slots and call the
+     * default for the rest: it passes over an individual that is processed or due.
+     * @param items The individuals submitted @param outcome The outcome of the submission so far
+     * @param more_rounds Whether an individual marked due will be evaluated
      */
-    [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>> getOldWorkItems() const;
+    virtual void repairSlots_(
+        std::span<std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome,
+        bool more_rounds
+    );
 
     /**
-     * @brief Whether this algorithm reuses late returns -- results that arrived after their submission
-     *  batch had already been reconciled in place. Default: FALSE, in which case the networked consumer's
-     *  late-return buffer is left DISABLED (nothing is retained on this algorithm's behalf, see
-     *  consumerForSubmission_). Population-based algorithms whose selection can absorb an extra candidate
-     *  (the EA via GParentChildAlgorithm, and the swarm algorithm) override this to true. Algorithms whose population
-     *  is bound to the current iteration -- gradient descent's finite-difference stencil -- or walked as
-     *  an ordered grid (parameter scan) leave it false, so they neither buffer nor reap.
-     * @return true if the algorithm reaps and integrates late returns; false to disable late-return buffering
+     * @brief The individuals a repair may copy: those evaluated in the submission so far; when a halt
+     * criterion ended it before anything was evaluated, the evaluated rest of the population
+     * @return Observers of them, valid until the population changes
      */
-    [[nodiscard]] virtual bool reapsLateReturns() const {
+    [[nodiscard]] std::vector<const Genome::GGenome *> evaluatedSources_(
+        std::span<const std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome
+    ) const;
+
+    /**
+     * @brief Fills a slot with a copy of an evaluated individual, its scratch included
+     * (repairSlots_())
+     */
+    static void fillSlot_(std::unique_ptr<Genome::GGenome> &slot, const Genome::GGenome &source);
+
+    /**
+     * @brief As fillSlot_(), but the slot keeps its own scratch and belongs to the running iteration:
+     * for an algorithm whose particle stands for itself and goes to an evaluated point it knew before
+     * (its velocity and its place in the swarm stay), or whose slots are filled anew from a point that
+     * carries more scratch than they need
+     */
+    void fillSlotKeepingScratch_(
+        std::unique_ptr<Genome::GGenome> &slot,
+        const Genome::GGenome &source
+    ) const;
+
+    /**
+     * @brief Draws the individuals of the unresolved slots anew, inside their initialization ranges,
+     * which marks them due (repairSlots_(), while more rounds follow): for start points, whose
+     * place no other point can take. The log says how many. With @p only, those slots alone for whose
+     * number it returns true. An algorithm that redraws by another rule calls randomInit() itself.
+     */
+    void redrawSlots_(
+        std::span<std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome,
+        const std::function<bool(std::size_t)> &only = {}
+    ) const;
+
+    /**
+     * @brief Whether a halt criterion ended the wait for a submission (a stop request, the
+     * termination file, max_duration): the run then halts after the iteration, and a slot without a
+     * result is no sign of trouble with its evaluation
+     */
+    [[nodiscard]] static bool haltEnds_(const Gem::Courtier::GBatchOutcome &outcome);
+
+    /**
+     * @brief Repairs and settles a submission that was evaluated outside courtier (the meta-EA runs its
+     * individuals on a pool of its own), as workOn() does for its own submissions: repairSlots_() is
+     * called, without a further round unless @p evaluate_due evaluates one, then the submission is settled. When a halt criterion
+     * ended the submission, the run halts: an algorithm that needs every value or takes gaps out
+     * itself drops the iteration and halts with the state before it, any other halts after the
+     * iteration; both write their final checkpoint. Otherwise the algorithm ends early (never the
+     * process) if nothing that was due in the submission was evaluated, or if a slot is still
+     * without a result and the algorithm does not take gaps out itself. Ending early: with a
+     * message built from the outcome; its evaluated individuals stay in the population
+     * (keepEvaluatedIndividuals_()) and join the archive of the bests, which is what it hands on.
+     * @param work_items The work items the outcome belongs to
+     * @param start The position of the first slot of the outcome in @p work_items
+     * @param outcome The outcome of the submission; the filled slots are noted in it
+     * @param evaluate_due Evaluates the individuals of the range that a repair marked due, as the
+     * submission was, and writes how it went into @p outcome; called at most max_repair_rounds times
+     * and within the limit on evaluations, which it leaves to this function to count. Empty: there is no
+     * further round
+     */
+    void settleOutcome_(
+        std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
+        std::size_t start,
+        Gem::Courtier::GBatchOutcome &outcome,
+        const std::function<void()> &evaluate_due = {}
+    );
+
+    /**
+     * @brief The population an algorithm that ends early is left with: its evaluated individuals
+     * and the best found so far; unevaluated individuals, due again, if there is neither
+     */
+    void keepEvaluatedIndividuals_();
+
+    /** @brief The late returns of @p items that are safe to integrate (getOldWorkItems()) */
+    [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>>
+    integrableLateReturns_(std::vector<std::unique_ptr<Genome::GGenome>> items) const;
+
+    /**
+     * @brief The halt of an iteration whose wait a halt criterion ended: back to the state before
+     * it, if there is one, else with what was evaluated (never an early end)
+     */
+    bool haltMidIteration_(
+        std::unique_ptr<GOptimizationAlgorithmBase> &before_iteration,
+        std::vector<std::unique_ptr<Genome::GGenome>> &broken_off
+    );
+
+    /** @brief Ends the run instead of the algorithm if on_unresolved says END_RUN */
+    void endRunIfAsked_(const std::string &reason) const;
+
+    /**
+     * @brief Ends the algorithm early from within its iteration, for a reason found in what its
+     * submissions returned, as a submission that cannot be evaluated in full does
+     * (settleOutcome_()): the run loop hands the best on, and on_unresolved decides whether the
+     * run goes on (a chain with its next algorithm) or ends. Never returns.
+     */
+    [[noreturn]] static void endEarly_(std::string reason);
+
+    /**
+     * @brief Whether this run ended early, since a submission could not be evaluated in full
+     * (settleOutcome_()); a derived class's finalize() skips work that needs the full population
+     * @return true if it ended early
+     */
+    [[nodiscard]] bool endedEarly() const noexcept {
+        return early_end_.has_value();
+    }
+
+    /**
+     * @brief Whether this algorithm needs every value of a submission to go on (a gradient descent,
+     * the simplex of Nelder-Mead): a slot without an evaluated individual then ends it early
+     * (settleOutcome_()), and a halt within an iteration goes back to the state before it.
+     * Default: false -- a population-based algorithm repairs such slots (repairSlots_()), a
+     * parameter scan goes on with gaps (leavesGaps_()).
+     * @return true if the algorithm needs every value
+     */
+    [[nodiscard]] virtual bool needsEveryValue_() const {
         return false;
     }
 
     /**
-     * @brief The maximum age (in optimization iterations since submission) of a late return this
-     *  algorithm will integrate, applied by getOldWorkItems() ON TOP of the consumer-side TTL. Default:
-     *  std::numeric_limits<std::uint32_t>::max(), i.e. NO age window -- integrate any clean, de-duplicated
-     *  late return the consumer still holds. GParentChildAlgorithm (the EA) overrides this to 1: a child evaluated in
-     *  iteration N typically returns during N+1, so a one-generation window admits exactly those late
-     *  returns and drops staler ones. Only consulted for reaping algorithms (reapsLateReturns() == true).
-     * @return The maximum admissible late-return age in iterations (max() disables the age window)
+     * @brief Whether this algorithm takes the value of an item for that of the point it submitted (a
+     * gradient descent, a simplex, a scan), so that no pre- or post-processor may change the
+     * individuals it submits (GSubmissionPolicy::content_may_change of its submissions, whatever the
+     * settings say). A post-processor that is allowed for this algorithm by name
+     * (GPostProcessorBaseT::allowPostProcessingFor()) is refused before a run starts, that of a whole
+     * chain included (refuseNamedPostProcessor_()); one allowed
+     * for all algorithms does not run under it. An evaluation whose pre-processor tries to change the
+     * individual fails. Default: false.
+     * @return true if its items may not change
      */
-    [[nodiscard]] virtual std::uint32_t lateReturnMaxAge() const {
-        return std::numeric_limits<std::uint32_t>::max();
+    [[nodiscard]] virtual bool demandsUnchangedItems_() const {
+        return false;
     }
+
+private:
+    /**
+     * @brief Refuses an individual whose post-processor is allowed by name for this algorithm, if the
+     * individuals of this algorithm may not change (demandsUnchangedItems_()). The algorithm asks at
+     * the start of its run, and GOptimizer for every algorithm of its chain before the first starts.
+     * @param ind An individual the algorithm is to work with
+     * @throws GException naming the post-processor and the algorithm
+     */
+    void refuseNamedPostProcessor_(const Genome::GGenome &ind) const;
+
+protected:
+    /**
+     * @brief Whether this algorithm leaves a slot without an evaluated individual as a gap instead
+     * of having it repaired (repairSlots_()): a parameter scan, whose
+     * results must hold each point once and as it was evaluated. Such an algorithm takes the gaps
+     * out of its population itself, and goes on after a submission of which nothing was evaluated:
+     * whether it then has a result at all is for it to say (endEarly_()). Default: false.
+     * @return true if it leaves gaps
+     */
+    [[nodiscard]] virtual bool leavesGaps_() const {
+        return false;
+    }
+
+    /**
+     * @brief Takes the late returns the consumer kept for this run (results that came back after
+     * their batch had closed) and returns only those that are SAFE TO INTEGRATE -- the single,
+     * algorithm-agnostic gate every optimization algorithm reaps late returns through. Only this
+     * run's own late returns are taken: the consumer keeps them per submitter, so a run never gets
+     * another run's individuals. Two universal correctness filters are applied here:
+     *  - VALIDITY: only clean successes survive (is_processed() and not has_errors()); an errored,
+     *    exception-flagged or still-unprocessed return is dropped (its results are meaningless and
+     *    selection would otherwise treat them as a real solution).
+     *  - LINEAGE de-duplication: a return whose stable per-individual submission UUID is already
+     *    represented in the live population or duplicated within this batch (two hand-outs of one
+     *    individual, both returning late) is dropped, so a lineage is never counted twice.
+     * How many late returns are kept is the consumer's (late_return_capacity_factor). The remaining
+     * reaping policy (personality re-stamping, neighborhood handling) stays
+     * in the calling algorithm.
+     */
+    [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>> getOldWorkItems() const;
+
+    /**
+     * @brief As getOldWorkItems(), but waits first, up to one time limit of this run's submission
+     * policy (and its wait end), for late returns: for an algorithm that is about to end with
+     * results still out (a scan's last batch)
+     */
+    [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>>
+    awaitOldWorkItems_(std::size_t n) const;
 
     /**
      * @brief Returns a fresh personality-traits object for this algorithm. Protected, non-virtual
      *  wrapper around the private getPersonalityTraits_() factory so intermediate base classes (e.g.
      *  GParentChildAlgorithm) can mint the correct concrete personality for slots they build themselves.
-     * @return A shared pointer to a freshly created personality-traits object for this algorithm
+     * @return A freshly created personality-traits object for this algorithm
      */
-    [[nodiscard]] std::shared_ptr<GPersonalityTraits> makePersonalityTraits() const {
+    [[nodiscard]] std::unique_ptr<GPersonalityTraits> makePersonalityTraits() const {
         return getPersonalityTraits_();
     }
 
@@ -921,19 +1249,25 @@ protected:
 
     /** @brief Allows to set the personality type of the individuals */
     void setIndividualPersonalities();
-    /** @brief Resets the individual's personality types */
-    void resetIndividualPersonalities();
 
     /**
      * @brief Sets the configured size of the population (of an algorithm whose size follows from the genome).
      */
-    void setConfiguredPopulationSize(std::size_t def_pop_size);
+    void setConfiguredPopulationSize(std::size_t configured_population_size);
 
     // NB: protected, as a derived function may fall back to this function, cmp EA in non-pareto mode
     /**
      * @brief Adds the individuals of this iteration to the global-best priority queue.
      */
     virtual void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals);
+    /**
+     * @brief Offers the last population to the global-best priority queue at the end of a run,
+     * also of one that ended early or was halted within an iteration; its size may then be any.
+     * Called only when at least one of its individuals is evaluated. By default
+     * updateGlobalBestsPQ_(); an algorithm that offers only a part of its population after an
+     * iteration offers all of it here.
+     */
+    virtual void offerLastPopulation_(Genome::GGenomeFixedSizePriorityQueue &best_individuals);
     /**
      * @brief Adds the individuals of this iteration to the iteration-best priority queue.
      */
@@ -992,11 +1326,6 @@ private:
     );
 
     /**
-     * @brief Retrieve the number of processable items in the current iteration.
-     */
-    [[nodiscard]] std::size_t getNProcessableItems() const;
-
-    /**
      * @brief If individuals have been stored in this population, they are added to the priority queue.
      */
     void addCleanStoredBests(Genome::GGenomeFixedSizePriorityQueue &best_individuals);
@@ -1014,12 +1343,58 @@ private:
      * the job from resumed_from_checkpoint_ and kept for the whole job (inFirstIteration())
      */
     bool continues_run_ = false;
+    /**
+     * transient: this run's identity as a submitter to courtier, minted when a run starts; the
+     * consumer keeps return times and late returns per submitter
+     */
+    Gem::Courtier::SUBMISSION_UUID_TYPE submitter_{0, 0};
+    /// transient: why this run ended early (endedEarly(), earlyEnd()); not set: it did not
+    std::optional<std::string> early_end_;
+    /**
+     * transient: the evaluations the limit max_evaluations leaves the running iteration beside those
+     * it announced; the repair of failed slots draws on them (without a limit: the largest number)
+     */
+    std::uint64_t spare_evaluations_ = std::numeric_limits<std::uint64_t>::max();
+    std::size_t n_given_ = 0; ///< transient: the individuals a new run was given (nGiven_())
+    /// transient: whether this run evaluated an individual itself (evaluatedAnything())
+    bool evaluated_anything_ = false;
+    /// transient: what a halt broke off in this run (haltedWithinIteration()); not set: nothing
+    std::optional<std::string> halted_within_;
+
+    /**
+     * @brief Offers the evaluated individuals of the last population, and of an iteration a halt
+     * dropped, to the archive of the bests at the end of a run; after a run that ended within an
+     * iteration the best known fitness follows the archive
+     */
+    void offerLastEvaluated_(std::vector<std::unique_ptr<Genome::GGenome>> &broken_off);
+
+    /** @brief Notes whether a submission evaluated anything and whether a halt broke it off */
+    void noteOutcome_(const Gem::Courtier::GBatchOutcome &outcome);
+
+    /** @brief Warns if the algorithm uses the first of several criteria alone (usesEveryCriterion_()) */
+    void warnOfIgnoredCriteria_() const;
+
+    /** @brief The evaluations the limit leaves an iteration beside those it announced */
+    [[nodiscard]] std::uint64_t spareEvaluations_(std::uint64_t announced) const;
+
+    /** @brief The repair of a submission through the consumer, within the limit on evaluations */
+    void repairWithinLimit_(
+        std::span<std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome,
+        bool more_rounds
+    );
+
+    /**
+     * @brief Settles a submission whose slots were repaired (settleOutcome_()): ends the algorithm
+     * early or the iteration at a halt, or says how many slots were filled
+     */
+    void concludeSubmission_(const Gem::Courtier::GBatchOutcome &outcome);
 
     /***************************************************************************/
     // Overloaded or virtual base functions
 
     /**
-     * @brief The run of optimize(): optimize(0)
+     * @brief The run of optimize(): from iteration 0, or after that of a loaded checkpoint
      * @return This algorithm, once the run has completed
      */
     GOptimizationAlgorithmBase &optimize_() final;
@@ -1061,26 +1436,24 @@ private:
     std::vector<std::unique_ptr<Genome::GGenome>> getBestIterationIndividuals_() const final;
 
     /**
-     * @brief Retrieve the number of processable items in the current iteration.
+     * @brief The submission policy of this algorithm: how slow, missing and failed evaluations of
+     *  its submissions are treated. A setting of every algorithm -- the block "submission" of its
+     *  settings struct, preset by the algorithm (Gem::Courtier::GSubmissionPolicy::allValues() for
+     *  one that waits for every value, population() for one that may go on without some and takes
+     *  their late results into a later iteration). It belongs to the job: a run resumed from a
+     *  checkpoint keeps the job's (jobSettings_()). GOptimizationAlgorithmT supplies it from
+     *  settings().submission.
+     * @return The policy, to read and to change
      */
-    virtual std::size_t getNProcessableItems_() const;
+    [[nodiscard]] virtual Gem::Courtier::GSubmissionPolicy &submissionPolicy_() = 0;
+    /** @brief The submission policy of this algorithm, to read @return The policy */
+    [[nodiscard]] virtual const Gem::Courtier::GSubmissionPolicy &submissionPolicy_() const = 0;
 
     /**
-     * @brief The submission policy this algorithm uses when routed through courtier.
-     *  Default: clone-on-partial-return (population-based, tolerant -- EA/Swarm). The "need-all"
-     *  algorithms (GD/CGD/Nelder-Mead/ParameterScan), which cannot proceed with a missing or failed
-     *  evaluation, override this to full-success-or-fatal.
-     * @return The submission policy used for courtier submissions (clone-on-partial-return by default)
+     * @brief Creates the personality traits of one individual. Each individual owns its traits.
+     * @return A freshly created personality-traits object for this algorithm
      */
-    virtual Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const {
-        return Gem::Courtier::GSubmissionPolicy::clone_on_partial_return();
-    }
-
-    /**
-     * @brief Retrieve a personality trait object belonging to this algorithm.
-     * @return A shared pointer to a freshly created personality-traits object for this algorithm
-     */
-    virtual std::shared_ptr<GPersonalityTraits> getPersonalityTraits_() const = 0;
+    virtual std::unique_ptr<GPersonalityTraits> getPersonalityTraits_() const = 0;
 
     /** @brief The algorithm's mnemonic; generated by GOptimizationAlgorithmT from oa_mnemonic. */
     [[nodiscard]] virtual std::string getAlgorithmMnemonic_() const = 0;
@@ -1099,7 +1472,25 @@ private:
      * @return The nominal size of the population
      */
     [[nodiscard]] virtual std::size_t configuredPopulationSize_() const {
-        return default_population_size_;
+        return configured_population_size_;
+    }
+
+    /**
+     * @brief The start individuals a new run uses (startIndividualsUsed()); by default one, which an
+     * algorithm that takes more overrides
+     * @return Their number and the setting that changes it
+     */
+    [[nodiscard]] virtual GStartIndividualsUsed startIndividualsUsed_() const {
+        return {.n = 1};
+    }
+
+    /**
+     * @brief Whether the search of this algorithm uses every fitness criterion of its individuals. If not, a
+     * run with individuals of several criteria begins with a warning that only the first one counts
+     * @return false by default; an algorithm with a multi-objective selection overrides it
+     */
+    [[nodiscard]] virtual bool usesEveryCriterion_() const {
+        return false;
     }
 
     /** @brief The check() of the most derived settings struct (checkSettings()) */
@@ -1155,6 +1546,12 @@ private:
     void updateStallCounter(const Fitness &best_eval);
 
     /**
+     * @brief Says why the run ends, if the settings ask for it, when a halt criterion has triggered.
+     */
+    template <typename... reason_type>
+    bool reached_(bool condition, const reason_type &...reason) const;
+
+    /**
      * @brief This function returns true once the quality has passed a given threshold.
      */
     [[nodiscard]] bool qualityHalt() const;
@@ -1170,11 +1567,6 @@ private:
      * evaluations.
      */
     [[nodiscard]] bool evaluationHalt() const;
-
-    /**
-     * @brief Triggers termination of the optimization run when a user-defined file is modified.
-     */
-    [[nodiscard]] bool touchHalt() const;
 
     /**
      * @brief Custom setting of halt criteria.
@@ -1234,8 +1626,8 @@ private:
     std::vector<std::unique_ptr<Genome::GGenome>>
         population_;              ///< The individuals of the run (population())
     std::uint32_t iteration_ = 0; ///< The current iteration
-    std::uint32_t offset_ =
-        DEFAULT_OFFSET; ///< An iteration offset which can be used, if the optimization starts from a checkpoint file
+    /// The iteration this run starts with: above 0 where it goes on from a checkpoint (startIteration())
+    std::uint32_t start_iteration_ = DEFAULT_OFFSET;
     std::uint32_t chain_offset_ = 0;  ///< The iterations of a chain before it (chainOffset())
     std::uint64_t n_evaluations_ = 0; ///< The evaluations this run has requested so far
 
@@ -1258,7 +1650,7 @@ private:
      * The nominal size of the population of an algorithm whose size follows from the genome, set
      * by its run (see configuredPopulationSize_())
      */
-    std::size_t default_population_size_ = DEFAULT_POPULATION_SIZE;
+    std::size_t configured_population_size_ = DEFAULT_POPULATION_SIZE;
     Fitness best_known_primary_fitness_;   ///< The best primary fitness found so far
     Fitness best_current_primary_fitness_; ///< The best primary fitness of the current iteration
 
@@ -1272,8 +1664,8 @@ private:
      */
     Gem::Common::GTimeLimit run_time_limit_;
     /**
-     * transient: the start time of this run for the touchHalt feature, on the clock of the
-     * file system, against which the termination file's modification time is compared
+     * transient: the start time of this run on the clock of the file system, against which the
+     * termination file's modification time is compared (halt(), waitEnd_())
      */
     mutable std::filesystem::file_time_type file_start_time_;
     std::atomic<bool> halted_{true}; ///< Set to true when halt() has returned "true"
@@ -1291,15 +1683,17 @@ private:
      * consumer (GConsumerRegistry); the default one is built from Geneva's module if the process was
      * never given one.
      */
-    Gem::Courtier::SubmissionStatus workOnViaConsumer_(
-        std::vector<std::unique_ptr<Genome::GGenome>> &work_items,
-        std::size_t start,
-        std::size_t end
-    );
+    /**
+     * @brief What ends the wait for a submission besides its policy: the halt criteria that end a
+     * run at once (the termination file; a stop request always) and the end of max_duration once
+     * the run may halt by it
+     * @return The wait end, for the policy of a submission
+     */
+    [[nodiscard]] Gem::Common::WaitEnd waitEnd_() const;
 
     /**
      * @brief Returns the one process-wide consumer (the default one, from Geneva's module, if the
-     * process was never given one) with this algorithm's late-return budget applied.
+     * process was never given one).
      */
     std::shared_ptr<Gem::Courtier::GBaseConsumerT<Genome::GGenome>> consumerForSubmission_();
 
@@ -1317,9 +1711,9 @@ private:
     void acceptHandOver_();
 
     /**
-     * @brief Hands the population over at the end of a run (see optimize()): clears every
-     * individual's algorithm scratch and its submission role, and brings the population into
-     * hand-over order (orderForHandOver()).
+     * @brief Leaves the population in the form of the hand-over at the end of a run (see
+     * optimize()): every individual as prepareForHandOver() leaves it, all in hand-over order
+     * (orderForHandOver()).
      */
     void handOver_();
 };

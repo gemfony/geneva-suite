@@ -1,4 +1,51 @@
 //------------------------------------------------------------------------------------------------------
+* Version 2.0.0-beta2 "Isla de los Faisanes" - December 29, 2026
+
+- Failing clients and time limits are the algorithm's submission policy, a block "submission" of
+  every algorithm's settings (a setting of the job): measured return times per run, one copy of an
+  overdue item to another client, a population that goes on with 90 % of its results past its time
+  limit and takes the others as late returns, a scan that goes on with a gap; an item may be given
+  up (GIVE_UP) or overdue after a stated time (overdue_after); on_unresolved ends the algorithm or
+  the run. The numbers were measured with up to 400 websocket clients. No limit is below two
+  keep-alive intervals (30 s with the default ping). A waiting batch ends at a stop request, the
+  termination file and max_duration, and the run halts with its final checkpoint. The consumer
+  keys reclaim_lease, give_up_window and late_return_max_age are gone. A client ends
+  client_end_grace after the end of the run (exit code 0, also under MPI); an external program can
+  be ended by an output_silence_limit. Details: docs/CHANGES-2.0.md, section 5.
+- A client may return a changed individual: GExternalPostOptimizer improves each evaluated
+  individual by a run of an external Geneva program in its own process and consumer (e.g. the
+  client's GPU), which starts from it (--start_individual) and hands its best back
+  (--best_individual). Example 03-controlling-runs/external-post-optimization; GCUDAWorker
+  --external_post_optimization.
+- The parameter-error estimate (HESSE, covariance, MINOS) is an algorithm of its own, "errors",
+  run at the end of a chain on the best individual of the algorithm before it (-a ea,cgd,errors);
+  its result is in the user's units, also in ./records/errors.json, and says when a better point
+  than that individual was found; on request it checks the quadratic model at the ends of the
+  axes of the error ellipse and computes profile contours of pairs of parameters (ellipse_check,
+  contour_pairs). Conjugate gradient descent's keys error_estimation and
+  error_definition are refused, naming it. Example 03-controlling-runs/parameter-errors. Reference
+  tests compare it with fits of known answers (GErrorReferenceTests, label "reference"). Details:
+  docs/CHANGES-2.0.md, section 7.
+- Conjugate gradient descent takes the same path whatever the scale of the function value, needs far
+  fewer evaluations, treats bounds properly and builds its direction with L-BFGS by default.
+- The EA converges with a step width of its own for each of many parameters: it learns them from the
+  steps taken (derandomized self-adaption); its sigma starts at 0.1 of the range (was 0.025). sepcma
+  no longer ends with an exception in very long runs. Details: docs/CHANGES-2.0.md, sections 2, 7.
+- GCUDAWorker (the Mona Lisa) can take the perceptual image difference FLIP as its fitness.
+- Names that said something wrong about their value have a new one: 20 configuration keys and
+  options, a few public names and the environment variable GEM_CONFIG_BASENAME, now
+  GEM_CONFIG_BASE_DIR. A file with an old key is refused with the new name. The table is in
+  docs/CHANGES-2.0.md, section 7.
+- SPSO 2011 draws its first velocities and its trial points as its specification says, and converges
+  in high dimension. Details: docs/CHANGES-2.0.md, section 7.
+- A stop request is a std::stop_source (Gem::Common::stopToken()); SIGHUP and SIGUSR1 reach it
+  through one waiting thread, and the waits of consumers, clients and external programs end on it
+  at once instead of at their next look.
+- Faster inner loops: a thread-pool batch costs one task per worker, normal deviates come from hap,
+  the Pareto ranking reads each fitness once, a client decodes a layout once, and a weft codec may
+  read and write whole arrays (put_array/get_array). Details: docs/CHANGES-2.0.md, section 7.
+
+//------------------------------------------------------------------------------------------------------
 * Version 2.0.0-beta1 "Puente de Santiago" - December 15, 2026
 
 Version 2.0.0-beta1 is not an incremental release: it is a ground-up REDESIGN of Geneva and the

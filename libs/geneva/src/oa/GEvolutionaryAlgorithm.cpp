@@ -55,6 +55,7 @@
 #include "geneva/oa/GParentChildAlgorithm.hpp"
 #include "geneva/oa/GParentChildPersonalityTraits.hpp"
 #include "geneva/oa/GParetoTools.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -134,12 +135,14 @@ static void checkPopulationFits(GEvolutionaryAlgorithmSettings const &s, std::si
 /******************************************************************************/
 /**
  * @brief Refuses settings that do not fit: those of GParentChildAlgorithm, a population size the sorting
- * scheme cannot select from, a start temperature of METROPOLIS_SINGLE that is not positive and a
- * cooling factor outside ]0, 1[
+ * scheme cannot select from, a constant of the automatic rates or a start temperature of
+ * METROPOLIS_SINGLE that is not positive and a cooling factor outside ]0, 1[
  */
 void GEvolutionaryAlgorithmSettings::check() const {
     GParentChildSettings::check();
+    submission.check();
     checkPopulationFits(*this, population_size);
+    checkThat(learning_rate_c > 0., "learning_rate_c is ", learning_rate_c, "; it must be > 0");
     checkThat(
         metropolis_temperature > 0.,
         "metropolis_temperature is ",
@@ -161,40 +164,55 @@ void GType::extractCurrentParetoIndividuals(
 ) {
     pareto_inds.clear();
     // An individual is on the (first) Pareto front iff no other individual strictly dominates it. Computed
-    // directly here via the shared paretoDominates(), so the best-archive does not depend on any
+    // directly here with the shared dominance test, so the best-archive does not depend on any
     // selection-time tagging.
-    const std::size_t sz = this->size();
-    for(std::size_t i = 0; i < sz; ++i) {
-        bool dominated = false;
-        for(std::size_t j = 0; j < sz; ++j) {
-            if(i != j && paretoDominates((*population().at(j)), (*population().at(i)))) {
-                dominated = true;
-                break;
-            }
-        }
-        if(not dominated) {
-            pareto_inds.push_back(population().at(i)->clone<Genome::GGenome>());
-        }
+    std::vector<const Genome::GGenome *> members;
+    members.reserve(this->size());
+    for(const auto &ind : population()) {
+        members.push_back(ind.get());
+    }
+    for(std::size_t const i : Detail::firstParetoFront(members)) {
+        pareto_inds.push_back(population().at(i)->clone<Genome::GGenome>());
     }
 }
 
 /******************************************************************************/
 
-Gem::Courtier::SubmissionStatus
-GType::evaluatePopulationRange_(std::size_t start, std::size_t end) {
+Gem::Courtier::GBatchOutcome GType::evaluatePopulationRange_(std::size_t start, std::size_t end) {
     if(inline_evaluation_) {
-        // As a consumer does, only the individuals that are due are evaluated. process() throws
-        // when an evaluation fails, so every item it returns from is evaluated.
         end = std::min(end, this->size());
-        for(std::size_t i = start; i < end; ++i) {
-            if(population().at(i)->is_due_for_processing()) {
-                this->countEvaluations_(1);
-                population().at(i)->process();
-            }
-        }
-        return Gem::Courtier::SubmissionStatus{.is_complete = true, .has_errors = false};
+        Gem::Courtier::GBatchOutcome outcome = this->localOutcome_(start, end);
+        this->countEvaluations_(outcome.count(Gem::Courtier::SlotState::EVALUATED));
+        this->evaluateInline_(start, outcome);
+        this->settleOutcome_(population(), start, outcome, [&] {
+            this->evaluateInline_(start, outcome);
+        });
+        return outcome;
     }
     return this->workOnPopulation(start, end);
+}
+
+/******************************************************************************/
+
+void GType::evaluateInline_(std::size_t start, Gem::Courtier::GBatchOutcome &outcome) {
+    for(std::size_t k = 0; k < outcome.slots.size(); ++k) {
+        auto &item = population().at(start + k);
+        if(not item->is_due_for_processing()) {
+            continue; // as a consumer does, only the individuals that are due are evaluated
+        }
+        auto &slot = outcome.slots[k];
+        try {
+            item->process();
+            slot.state = Gem::Courtier::SlotState::EVALUATED;
+        }
+        catch(const std::exception &error) {
+            if(not this->isRandomStartParent_(start + k)) {
+                throw;
+            }
+            slot.state = Gem::Courtier::SlotState::ERROR_REPORTED;
+            slot.attempts.push_back(Gem::Courtier::GAttempt{.message = error.what()});
+        }
+    }
 }
 
 /******************************************************************************/
@@ -296,7 +314,7 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
     case SortingMode::METROPOLIS_SINGLE:
         best_individuals.addClone(
             population().begin(),
-            population().begin() + this->nParents(),
+            population().begin() + this->nReported_(),
             DO_NOT_REPLACE
         );
         break;
@@ -314,6 +332,24 @@ void GType::updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_ind
 }
 
 /******************************************************************************/
+/**
+ * @brief Offers the last population to the global archive: in the Pareto modes its front, as after
+ * every iteration, so that nothing dominated enters; in the single-criterion modes the children as
+ * well as the parents.
+ *
+ * @param best_individuals The global archive
+ */
+void GType::offerLastPopulation_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) {
+    if(settings_.sorting_mode == SortingMode::MU_PLUS_NU_PARETO ||
+       settings_.sorting_mode == SortingMode::MU_COMMA_NU_PARETO) {
+        this->updateGlobalBestsPQ_(best_individuals);
+    }
+    else {
+        GOptimizationAlgorithmBase::updateGlobalBestsPQ_(best_individuals);
+    }
+}
+
+/******************************************************************************/
 
 void GType::updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) {
     // The archive describes this iteration only: its content is replaced, in every mode
@@ -327,7 +363,7 @@ void GType::updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_
     case SortingMode::MU_COMMA_NU_SINGLE:
     case SortingMode::METROPOLIS_SINGLE: {
         best_individuals
-            .addClone(population().begin(), population().begin() + this->nParents(), REPLACE);
+            .addClone(population().begin(), population().begin() + this->nReported_(), REPLACE);
     } break;
 
     case SortingMode::MU_PLUS_NU_PARETO:
@@ -354,9 +390,7 @@ void GType::populationSanityChecks_() const {
 void GType::evaluatePopulation_() {
     const auto [first, last] = getEvaluationRange_();
 
-    // The population may be larger than its size: the first iteration of a later algorithm of a
-    // GOptimizer chain holds every individual the one before handed over, and selectBest_() reduces
-    // it.
+    // The population may be larger than its size: late returns join it, and selectBest_() reduces it
     checkThat(
         this->size() >= this->configuredPopulationSize(),
         "population size ",
@@ -365,17 +399,8 @@ void GType::evaluatePopulation_() {
         this->configuredPopulationSize()
     );
 
-    // The parents (evaluated in the first iteration only) may not be replaced by a substitute when
-    // their evaluation fails: a failed parent is evaluated again within the policy's budgets, or the
-    // run ends. A child may be.
-    for(std::size_t i = first; i < last; ++i) {
-        population().at(i)->setSubstitutable(i >= this->nParents());
-    }
-
-    const auto status = this->evaluatePopulationRange_(first, last);
-
-    // Only an evaluation outside courtier (the meta-EA's) can leave unusable individuals behind
-    this->discardUnusableItems_(status);
+    // The slots without a result are repaired during the evaluation (repairSlots_())
+    static_cast<void>(this->evaluatePopulationRange_(first, last));
 
     fixAfterJobSubmission();
 }
@@ -398,7 +423,7 @@ void GType::selectBest_() {
             this->sortMuPlusNuMode();
         }
         else {
-            this->sortMunu1pretainMode();
+            this->sortMuCommaNuKeepBestMode();
         }
     } break;
 
@@ -445,12 +470,18 @@ void GType::selectBest_() {
 // Step-control machinery
 /******************************************************************************/
 
+/** @brief Whether a Pareto mode is chosen @return It */
+bool GType::usesEveryCriterion_() const {
+    return settings_.sorting_mode == SortingMode::MU_PLUS_NU_PARETO ||
+           settings_.sorting_mode == SortingMode::MU_COMMA_NU_PARETO;
+}
+
+/******************************************************************************/
+
 void GType::init() {
     GParentChildAlgorithm::init();
 
-    const bool pareto = settings_.sorting_mode == SortingMode::MU_PLUS_NU_PARETO ||
-                        settings_.sorting_mode == SortingMode::MU_COMMA_NU_PARETO;
-    if(pareto and not population().at(0)->hasMultipleFitnessCriteria()) {
+    if(this->usesEveryCriterion_() and not population().at(0)->hasMultipleFitnessCriteria()) {
         GEM_LOGGER
             << "A PARETO sorting mode was selected, but the individuals expose only a single"
             << '\n'
@@ -461,8 +492,43 @@ void GType::init() {
             << GEM_WARNING;
     }
 
+    if(this->globalStepWidth_() and settings_.stall_counter_threshold != 0) {
+        GEM_LOGGER
+            << "stall_counter_threshold is " << settings_.stall_counter_threshold
+            << ", but it has no effect on the common step width of step_control "
+            << Gem::Common::enumName(settings_.step_control)
+            << ", which reacts to a stall itself. The stall action resets the adaption state "
+               "of the int32 and bool groups only."
+            << '\n'
+            << GEM_WARNING;
+    }
+
     // Mirror the chosen knobs onto the OA-owned config so the kernels read them.
     installStepController();
+}
+
+/******************************************************************************/
+/** @brief Whether one global step width steers all floating-point groups @return It */
+bool GType::globalStepWidth_() const {
+    return settings_.step_control == StepControl::ONE_FIFTH or
+           settings_.step_control == StepControl::CSA;
+}
+
+/******************************************************************************/
+/**
+ * @brief The stall action. Under ONE_FIFTH and CSA the floating-point groups keep the one step width all
+ * individuals share: the controller is the reaction to a stall. The int32 and bool groups adapt
+ * themselves under every step control and are reset as under the others.
+ */
+void GType::actOnStalls_() {
+    if(not this->globalStepWidth_()) {
+        GParentChildAlgorithm::actOnStalls_();
+        return;
+    }
+    for(auto const &parent :
+        population() | std::views::take(this->nParents()) | std::views::drop(1)) {
+        seedDiscreteAdaptionState(parent->scratch(), this->adaption_config_.value());
+    }
 }
 
 /******************************************************************************/
@@ -475,11 +541,14 @@ void GType::initRunState_() {
     GParentChildAlgorithm::initRunState_();
     metropolis_t_ = settings_.metropolis_temperature;
 
-    if(settings_.step_control == StepControl::ONE_FIFTH or
-       settings_.step_control == StepControl::CSA) {
+    if(this->globalStepWidth_()) {
         p_sigma_ = 0.;
-        global_sigma_ =
-            readRepresentativeSigma(population().at(0)->scratch(), *this->adaption_config_, 1.);
+        global_sigma_ = readRepresentativeSigma(
+            population().at(0)->scratch(),
+            this->adaption_config_.value(),
+            1.
+        );
+        this->clampGlobalSigma_();
     }
 }
 
@@ -495,8 +564,9 @@ void GType::initRunState_() {
  */
 void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
     const StepControl sc = settings_.step_control;
-    if(sc == StepControl::ONE_FIFTH or sc == StepControl::CSA) {
+    if(this->globalStepWidth_()) {
         // One global step width replaces the per-group self-adaption of the floating-point groups
+        lowerAutomaticMinSigma(cfg);
         const AdaptionRateCounts counts = resolveAutomaticRates(cfg);
         const std::string mode = Gem::Common::enumName(sc);
         checkThat(
@@ -549,8 +619,8 @@ void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
  * run -- is pushed into every slot.
  */
 void GType::installStepController() {
-    const auto &cfg = this->adaption_config_;
-    controller_dim_ = adaptedDimension(*cfg);
+    auto &cfg = this->adaption_config_.value(); // changed below: this run's own copy
+    controller_dim_ = adaptedDimension(cfg);
 
     switch(settings_.step_control) {
     case StepControl::SELF_ADAPT:
@@ -561,11 +631,11 @@ void GType::installStepController() {
     case StepControl::ONE_FIFTH:
     case StepControl::CSA: {
         // The global controller owns sigma: stop the per-group log-normal self-adaption.
-        suppressPerGroupSigmaSelfAdaption(*cfg);
-        last_p_success_ = 0.;
+        suppressPerGroupSigmaSelfAdaption(cfg);
+        last_p_success_.reset();
         // Push the global sigma into every slot so the first adaption uses it uniformly.
         for(auto const &slot : population()) {
-            writeGlobalSigma(slot->scratch(), *cfg, global_sigma_);
+            writeGlobalSigma(slot->scratch(), cfg, global_sigma_);
         }
     } break;
     }
@@ -578,21 +648,25 @@ void GType::installStepController() {
  * state and is recombined / log-normally self-adapted by the kernels).
  *
  * - ONE_FIFTH: estimate the success rate as the fraction of children at least as good as their own parent
- *   and apply the Rechenberg rule (sigma *= exp((p_success - 1/5) / d) with a damping d ~ 1/3). Since the
- *   number of trials per generation is large, this is a stable, well-behaved global step controller.
- * - CSA: a scalar evolution-path proxy accumulates the SIGN of the generation's improvement; sigma is
- *   then driven up when the path is consistently positive (improving) and down otherwise. This is the
- *   O(1) scalar analogue of the vector CSA evolution path, sufficient for an isotropic global sigma.
+ *   and apply the 1/5 success rule (sigma *= exp((p_success - 1/5) / (1 + d)) with a damping
+ *   d = 0.2). Since the number of trials per generation is large, this is a stable, well-behaved
+ *   global step controller.
+ * - CSA: a scalar evolution-path proxy accumulates the normalized deviation of the success rate
+ *   from 1/5, (p_success - 1/5) / (1 - 1/5); sigma is then driven up when the path is consistently
+ *   positive and down otherwise (sigma *= exp(0.3 * p_sigma)). This is the O(1) scalar analogue of
+ *   the vector CSA evolution path, sufficient for an isotropic global sigma.
+ *
+ * An iteration without a child to measure (all made by cross-over, failed or late) says nothing about the
+ * step width: sigma and the path stay as they are.
  *
  * The updated global sigma is clamped to a sane range and pushed into every slot's scratch so the next
  * generation's adaption (and the children cloned from these parents) uses it.
  */
 void GType::measureOffspringSuccess_() {
-    if(settings_.step_control != StepControl::ONE_FIFTH &&
-       settings_.step_control != StepControl::CSA) {
+    if(not this->globalStepWidth_()) {
         return;
     }
-    last_p_success_ = 0.;
+    last_p_success_.reset();
     // The first generation has no meaningful parent-child lineage yet (comma mode even sorts as plus in
     // iteration 0); skip -- driveGlobalSigmaController() will hold sigma until we have a real measurement.
     if(this->inFirstIteration() || this->empty()) {
@@ -615,7 +689,9 @@ void GType::measureOffspringSuccess_() {
         const auto &traits =
             population().at(ci)->template personalityTraits<GParentChildPersonalityTraits>();
         if(not traits.parentIdSet()) {
-            continue; // no recorded lineage (e.g. a cross-over child) -- leave it out of the estimate
+            // No parent of its own: a cross-over child, a copy in the slot of a failed evaluation
+            // (repairSlots_()), a late return -- leave it out of the estimate
+            continue;
         }
         const std::size_t parent_id = traits.parentId();
         if(parent_id >= np) {
@@ -632,22 +708,31 @@ void GType::measureOffspringSuccess_() {
 }
 
 /******************************************************************************/
+/**
+ * @brief Clamps the global sigma to the authored per-group sigma band, so that the controller can never
+ * explode or collapse. In the normalized coordinate model sigma is a fraction of the parameter range, so
+ * the max_sigma of the configuration is the meaningful ceiling; the floor is globalMinSigma().
+ */
+void GType::clampGlobalSigma_() {
+    const double upper = readRepresentativeMaxSigma(this->adaption_config_.value(), 0.5);
+    const double lower = std::min(globalMinSigma(this->adaption_config_.value()), upper);
+    global_sigma_ = std::clamp(global_sigma_, lower, upper);
+}
+
+/******************************************************************************/
 
 void GType::driveGlobalSigmaController() {
-    if(settings_.step_control != StepControl::ONE_FIFTH &&
-       settings_.step_control != StepControl::CSA) {
+    if(not this->globalStepWidth_()) {
         return;
     }
-    const auto &cfg = this->adaption_config_;
+    const auto &cfg = this->adaption_config_.value();
 
     // The success rate was measured before selection reordered the population (measureOffspringSuccess_):
-    // the fraction of children at least as good as their own parent -- the Rechenberg signal.
-    const double p_success = last_p_success_;
-
-    // Skip the first generation of a run (warm-up): measureOffspringSuccess_ leaves last_p_success_ at
-    // 0 there, which would otherwise spuriously shrink sigma before any real signal exists. A run
-    // resumed from a checkpoint has a parent-child lineage in its first generation and measures it.
-    if(this->afterFirstIteration()) {
+    // the fraction of children at least as good as their own parent -- the Rechenberg signal. There is
+    // none without a child to measure, and in the first generation of a run (warm-up); a run resumed from
+    // a checkpoint has a parent-child lineage in its first generation and measures it.
+    if(last_p_success_) {
+        const double p_success = *last_p_success_;
         if(settings_.step_control == StepControl::ONE_FIFTH) {
             // Rechenberg 1/5 success rule: grow sigma while more than 1/5 of the offspring are at least
             // as good as their parent, shrink it otherwise. A responsive damping lets sigma track the success rate.
@@ -670,16 +755,12 @@ void GType::driveGlobalSigmaController() {
         }
     }
 
-    // Clamp to the authored per-group sigma band so the controller can never explode or collapse. In the
-    // normalized coordinate model sigma is a FRACTION of the parameter range, so the config's max_sigma is
-    // the meaningful ceiling.
-    const double max_sigma = readRepresentativeMaxSigma(*cfg, 0.5);
-    global_sigma_ = std::clamp(global_sigma_, 1e-12, max_sigma);
+    this->clampGlobalSigma_();
 
     // Push the new global sigma into every slot (parents now at the front; children get it on the next
     // recombine via the whole-slot copy, but writing all slots keeps the state coherent for telemetry).
     for(auto const &slot : population()) {
-        writeGlobalSigma(slot->scratch(), *cfg, global_sigma_);
+        writeGlobalSigma(slot->scratch(), cfg, global_sigma_);
     }
 }
 
@@ -702,11 +783,10 @@ void GType::recombine() {
     if(not settings_.recombine_sigma) {
         return;
     }
-    if(settings_.step_control != StepControl::SELF_ADAPT &&
-       settings_.step_control != StepControl::SELF_ADAPT_SCALED) {
-        return; // the global-sigma modes share one sigma already
+    if(this->globalStepWidth_()) {
+        return; // all individuals share one sigma already
     }
-    const auto &cfg = this->adaption_config_;
+    const auto &cfg = this->adaption_config_.value();
 
     const std::size_t np = this->nParents();
     if(np < 2) {
@@ -715,7 +795,7 @@ void GType::recombine() {
 
     // Children are at [np, size()).
     std::span<const std::unique_ptr<Genome::GGenome>> const population(this->population());
-    recombineSigmaPerGroup(population.first(np), population.subspan(np), *cfg);
+    recombineSigmaPerGroup(population.first(np), population.subspan(np), cfg);
 }
 
 /******************************************************************************/
@@ -751,7 +831,7 @@ void GType::sortMuCommaNuMode() {
 
 /******************************************************************************/
 
-void GType::sortMunu1pretainMode() {
+void GType::sortMuCommaNuKeepBestMode() {
     // The children best first; tied children keep their order
     std::ranges::stable_sort(
         population().begin() + settings_.n_parents,
@@ -845,6 +925,35 @@ void GType::sortMuCommaNuParetoMode() {
 
 /******************************************************************************/
 /**
+ * One iteration, and the best fitness it evaluated or kept: that of the individuals the archives take.
+ *
+ * @return The best fitness of the iteration
+ */
+Fitness GType::cycleLogic_() {
+    Fitness const best_parent = GParentChildAlgorithm::cycleLogic_();
+    return this->nReported_() > this->nParents() ? bestFitness(population()) : best_parent;
+}
+
+/******************************************************************************/
+/**
+ * How many individuals, from the first on, stand for an iteration: the best fitness it reports is theirs.
+ * In the Pareto modes it is the whole population, whose front the archives take; the best by the first
+ * criterion is on that front. With a single criterion the best that an iteration evaluated or kept is
+ * always a parent after the selection, with one exception: the first iteration of a run evaluates the start
+ * parents too, and under METROPOLIS_SINGLE a worse child may replace them. In a later iteration a replaced
+ * parent is neither evaluated nor kept, and it is in the global archive already.
+ *
+ * @return The number of parents, or the size of the population
+ */
+std::size_t GType::nReported_() const {
+    bool const whole =
+        this->usesEveryCriterion_() ||
+        (settings_.sorting_mode == SortingMode::METROPOLIS_SINGLE && this->inFirstIteration());
+    return whole ? this->size() : this->nParents();
+}
+
+/******************************************************************************/
+/**
  * The Metropolis replacement: the i-th best child replaces the i-th parent if it is at least as good,
  * otherwise with the probability exp(-(f_child - f_parent) / T) on the min-only fitness; the new
  * parents are sorted best first and the temperature falls by metropolis_cooling, floored at the
@@ -867,7 +976,8 @@ void GType::sortMetropolisMode() {
         // infinities would be NaN
         if(f_child <= f_parent or this->uniform_real_distribution_(this->gr_) <
                                       std::exp(-(f_child - f_parent) / metropolis_t_)) {
-            population().at(i)->load(population().at(settings_.n_parents + i));
+            // They change places: a replaced start parent still has to reach the archive
+            std::swap(population().at(i), population().at(settings_.n_parents + i));
         }
     }
 

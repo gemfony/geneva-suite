@@ -51,7 +51,7 @@ namespace Gem::Courtier::Consumers {
  * connects again (see GPeerClientT); one that hears no server within twice its keep-alive (no
  * server took its join, say because none had started yet) ends too, and the client tries again:
  * a client started long before its server waits without a limit by default
- * (clientFirstContactLimit 0). Each round it joins, waits two keep-alive intervals for an answer,
+ * (client_first_contact_limit 0). Each round it joins, waits two keep-alive intervals for an answer,
  * and then pauses before it joins again; the pause doubles with every round from 0.25 s up to 30 s
  * (CLIENT_RECONNECT_PAUSE_MIN, CLIENT_RECONNECT_PAUSE_MAX; drawn from its upper half) and starts small
  * again only after a contact. A server that starts meanwhile is found at the end of the client's
@@ -75,10 +75,11 @@ public:
     /**
      * @brief Initialization from the configuration of the MQTT family.
      *
-     * @param config Reads ip, port and topic (the broker and the topic prefix of its server),
-     *        serializationMode, pingInterval (the MQTT keep-alive of its connections, in seconds;
-     *        0: off), clientPrefetchDepth, clientParallelEvaluations, clientFirstContactLimit and
-     *        clientReconnectLimit (see GMqttConsumerConfig). nThreads is ignored.
+     * @param config Reads ip, port and topic_prefix (the broker and the prefix of the topics of its
+     *        server), serializationMode, pingInterval (the MQTT keep-alive of its connections, in
+     *        seconds; 0: off), client_prefetch_depth, client_parallel_evaluations,
+     *        client_first_contact_limit and client_reconnect_limit (see GMqttConsumerConfig).
+     *        n_server_threads is ignored.
      */
     explicit GMqttClientT(const config_type &config)
       : GPeerClientT<processable_type>(
@@ -86,7 +87,7 @@ public:
                 .name = "GMqttClientT<> client",
                 .host = config.ip,
                 .port = config.port,
-                .topic = config.topic,
+                .topic_prefix = config.topic_prefix,
                 .keep_alive = std::chrono::ceil<std::chrono::seconds>(config.ping_interval.value)
             }),
             GPeerClientOptions{
@@ -95,7 +96,8 @@ public:
                 .prefetch_depth = config.client_prefetch_depth,
                 .parallel_evaluations = config.client_parallel_evaluations,
                 .first_contact_limit = config.client_first_contact_limit.value,
-                .reconnect_limit = config.client_reconnect_limit.value
+                .reconnect_limit = config.client_reconnect_limit.value,
+                .end_grace = config.client_end_grace.value
             }
         ) { /* nothing */
     }

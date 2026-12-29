@@ -70,15 +70,15 @@ SET_TESTS_PROPERTIES(${EXECUTABLENAME} PROPERTIES LABELS "geneva;example" TIMEOU
 GEM_TEST_SIZE(${EXECUTABLENAME} S)
 
 # The key record_best_fitness of GOptimizer.json: off (the default) the run writes no
-# records/best_fitness.csv; on it records the best fitness of every
-# iteration there. Each run takes place in a fresh directory of its own below the build directory.
+# records/run_best_fitness.csv; on it records the best fitness of every reported iteration and of
+# the last one there. Each run takes place in a fresh directory of its own below the build directory.
 SET ( BEST_FITNESS_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/best-fitness )
 FILE ( MAKE_DIRECTORY ${BEST_FITNESS_WORKDIR} )
 FOREACH ( _record IN ITEMS false true )
 	IF ( _record )
-		SET ( _check "grep -q '^Evolutionary Algorithm,2,2,0,' records/best_fitness.csv" )
+		SET ( _check "grep -q '^Evolutionary Algorithm,2,2,0,' records/run_best_fitness.csv" )
 	ELSE ()
-		SET ( _check "test ! -e records/best_fitness.csv" )
+		SET ( _check "test ! -e records/run_best_fitness.csv" )
 	ENDIF ()
 	ADD_TEST ( NAME ${EXECUTABLENAME}RecordBestFitness-${_record}
 		COMMAND sh -c "d=$(mktemp -d \"$PWD/run-XXXXXX\") && cd \"$d\" && mkdir config && printf '{ \"record_best_fitness\": { \"value\": ${_record} } }\\n' > config/GOptimizer.json && printf '{ \"max_iterations\": { \"value\": 3 } }\\n' > config/GEvolutionaryAlgorithm.json && \"$1\" > run.log 2>&1 && ${_check} && cd .. && rm -r \"$d\""
@@ -156,6 +156,10 @@ FOREACH ( _entry IN LISTS CHECKPOINT_RESUME_ALGORITHMS )
 		LABELS "geneva;example" TIMEOUT 120 )
 	GEM_TEST_SIZE ( ${EXECUTABLENAME}CheckpointResume-${_mnemonic} S )
 ENDFOREACH ()
+# The error estimation (errors) is one iteration that searches nothing: a run resumed from its final
+# checkpoint has no iteration left, so this test has nothing to compare for it. That its checkpoint holds
+# the estimate is checked by GenevaStandardTests ("The error estimation ... checkpoint").
+LIST ( APPEND _resumed_mnemonics errors )
 ADD_TEST ( NAME ${EXECUTABLENAME}CheckpointResumeCoversAll
 	COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:${EXECUTABLENAME}>
 		"-DLISTED=${_resumed_mnemonics}" "-DTESTS=checkpoint-resume tests"

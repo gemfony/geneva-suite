@@ -38,6 +38,32 @@
 #include <cstddef>
 #include <optional>
 #include <utility>
+#include <version>
+
+/******************************************************************************/
+/**
+ * Defined where the standard library's std::counting_semaphore can lose a wake-up, so that a
+ * thread blocked in GPreallocatedMPMCQueueT may sleep for good beside a free permit: libstdc++
+ * before GCC 16 (GCC PR libstdc++/104928, see the class comment of GPreallocatedMPMCQueueT).
+ * libc++ is not affected. The tests of the collection read it to leave out the tests of that
+ * backend that block in several threads.
+ */
+#if defined(_GLIBCXX_RELEASE) && _GLIBCXX_RELEASE < 16
+#define GEM_PREALLOCATED_QUEUE_LOSES_WAKEUPS 1
+/**
+ * The warning that QueueBackend::PREALLOCATED and GPreallocatedMPMCQueueT give where
+ * GEM_PREALLOCATED_QUEUE_LOSES_WAKEUPS is defined
+ */
+#define GEM_PREALLOCATED_QUEUE_WARNING                                                             \
+    [[deprecated(                                                                                  \
+        "the preallocated queue backend is experimental, and with the libstdc++ of GCC "           \
+        "15 a thread blocked in it can hang: its std::counting_semaphore loses wake-ups "          \
+        "(GCC PR libstdc++/104928, fixed in GCC 16); use QueueBackend::DEQUE, or GCC "             \
+        "16"                                                                                       \
+    )]]
+#else
+#define GEM_PREALLOCATED_QUEUE_WARNING
+#endif
 
 namespace Gem::Common::Concurrency {
 
@@ -51,10 +77,13 @@ namespace Gem::Common::Concurrency {
  *                  (Cap == 0). This is the default, so existing behaviour is preserved.
  *  - Preallocated: a fixed-size, preallocated ring buffer (GPreallocatedMPMCQueueT). No per-item
  *                  allocation and contiguous, cache-friendly storage; bounded only (Cap > 0).
+ *                  EXPERIMENTAL, and not to be used with the libstdc++ of GCC 15: there a thread
+ *                  blocked in it can hang (GCC PR libstdc++/104928; the class comment of
+ *                  GPreallocatedMPMCQueueT says more). Selecting it there gives a compiler warning.
  */
 enum class QueueBackend {
     DEQUE,
-    PREALLOCATED
+    PREALLOCATED GEM_PREALLOCATED_QUEUE_WARNING
 };
 
 /******************************************************************************/

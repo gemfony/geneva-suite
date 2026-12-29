@@ -47,7 +47,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GFatalReport.hpp"
 #include "common/GLogger.hpp"
-#include "common/GModuleLoader.hpp" // directoryOf()
+#include "common/GModuleLoader.hpp" // directoryOf(), moduleFile()
 #include "geneva/GOptimizer.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "hap/GRandomFactory.hpp"
@@ -77,8 +77,7 @@ std::filesystem::path individualModule(const std::string &named) {
         return given;
     }
     const std::filesystem::path shipped =
-        (Gem::Common::directoryOf(&THIS_LIBRARY) / std::format("lib{}.so", named))
-            .lexically_normal();
+        Gem::Common::moduleFile(Gem::Common::directoryOf(&THIS_LIBRARY), named).lexically_normal();
     Gem::Common::checkThat(
         std::filesystem::exists(shipped),
         "'",
@@ -244,13 +243,6 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
         std::uint16_t{0},
         [this](std::uint16_t n) { n_random_number_threads_ = n; }
     ) << "The number of threads simultaneously producing random numbers";
-    gpb.registerFileParameter<bool>(
-        "copy_best_individuals_only",
-        true,
-        [this](bool copy) { copy_best_individuals_only_ = copy; }
-    ) << "Indicates whether only the best individuals should be copied when"
-      << '\n'
-      << "switching from one optimization algorithm to the next";
     gpb.registerFileParameter<std::optional<std::string>>(
         "individual",
         std::nullopt,
@@ -285,10 +277,13 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
         "record_best_fitness",
         false,
         [this](bool record) { record_best_fitness_ = record; }
-    ) << "Whether the run records the best fitness of every iteration in the stream best_fitness"
+    ) << "Whether the run records its best fitness in every reported iteration and in the last one,"
       << '\n'
-      << "(records/best_fitness.csv, the monitor GFitnessMonitor), as the meta-optimizer's" << '\n'
-      << "process mode reads it";
+      << "in the stream " << RUN_BEST_FITNESS_STREAM << " (records/" << RUN_BEST_FITNESS_STREAM
+      << ".csv, the monitor" << '\n'
+      << "GFitnessMonitor), as the meta-optimizer's process mode reads it. A program may register"
+      << '\n'
+      << "a GFitnessMonitor of its own beside it";
     gpb.registerFileParameter<bool>(
         "gpu_random_numbers",
         false,
@@ -391,8 +386,27 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
         "A file (including its path) holding a checkpoint for the first optimization algorithm. "
         "The run continues from the state it holds, with the settings of this job: halt criteria, "
         "checkpoint settings, threads and report interval come from this job's configuration, and "
-        "only the optimization monitors registered by this job observe the run. Overrides the "
-        "checkpoint config-file setting"
+        "only the optimization monitors registered by this job observe the run. Its individuals "
+        "must "
+        "be of the class and layout (parameters, groups, bounds) of the program's individuals. "
+        "Overrides the checkpoint config-file setting"
+    );
+    gpb.registerCLParameter(
+        "start_individual",
+        start_individual_,
+        "A file holding one individual, as --best_individual writes it: the run starts from it, "
+        "evaluated anew (a fitness it carries is not taken). It must be of the class and layout "
+        "of the program's individuals. It comes first among the start individuals, and the first "
+        "algorithm fills its population from them; a content creator does not add to it. Not "
+        "together with --checkpoint"
+    );
+    gpb.registerCLParameter(
+        "best_individual",
+        best_individual_,
+        "A file the best individual of the run is written to at its end (replaced as a whole). A "
+        "file of that name is removed when the run starts, so a run without a result leaves "
+        "none. --start_individual reads it and may name the same file, to improve it run by run: "
+        "the file then stays until the best of the run replaces it"
     );
     // The configuration file has been read: its value is the default of the option
     gpb.registerCLParameter<bool>(
@@ -452,8 +466,12 @@ const std::optional<std::filesystem::path> &GOptimizationDescription::checkpoint
     return checkpoint_;
 }
 
-bool GOptimizationDescription::copyBestIndividualsOnly() const {
-    return copy_best_individuals_only_;
+const std::optional<std::filesystem::path> &GOptimizationDescription::startIndividualFile() const {
+    return start_individual_;
+}
+
+const std::optional<std::filesystem::path> &GOptimizationDescription::bestIndividualFile() const {
+    return best_individual_;
 }
 
 bool GOptimizationDescription::recordBestFitness() const {

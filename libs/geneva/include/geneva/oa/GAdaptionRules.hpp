@@ -69,7 +69,7 @@ using GAdaptorSettings = std::variant<GaussSettings, BiGaussSettings, FlipSettin
  * @code
  *   {
  *     "defaults": {
- *       "double": { "sigma": { "value": 0.025 }, "sigma_sigma": { "value": "auto" } },
+ *       "double": { "sigma": { "value": 0.1 }, "sigma_sigma": { "value": "auto" } },
  *       "int32":  { "adaptor": { "value": "flip" }, "adaption_probability": { "value": 0.1 } },
  *       "bool":   { "adaption_probability": { "value": 0.05 } }
  *     },

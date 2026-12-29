@@ -45,10 +45,18 @@ namespace Gem::Geneva::Genome {
 
 /******************************************************************************/
 /**
- * @brief The validity level of a candidate: check_()'s raw level, mapped to 0 when it is valid
+ * @brief The invalidity of a candidate: check_()'s raw level, mapped to 0 when it is valid
+ *
+ * A raw level of NaN (a square root of a negative number, 0 / 0) says that the candidate is invalid but
+ * not how far it is from valid. It becomes the largest level, which can be compared: under the policy
+ * SIGMOID the level becomes the fitness, and a chain whose state has the fitness NaN would accept no
+ * other state, since every comparison with NaN is false.
  */
 double GConstraint::check(const GGenome *cp) const {
     double const result = check_(cp);
+    if(std::isnan(result)) {
+        return std::numeric_limits<double>::max();
+    }
     if(allow_negative_) {
         return result <= 1. ? 0. : result;
     }
@@ -64,18 +72,18 @@ double GConstraint::check(const GGenome *cp) const {
 /**
  * @brief Checks whether the constraint holds for a candidate
  */
-bool GConstraint::isValid(const GGenome *cp, double &validity_level) const {
-    // check() gives 0 for a valid candidate, a value above 1 or NaN for an invalid one
-    validity_level = this->check(cp);
-    return validity_level <= 1.;
+bool GConstraint::isValid(const GGenome *cp, double &invalidity) const {
+    // check() gives 0 for a valid candidate, a value above 1 for an invalid one
+    invalidity = this->check(cp);
+    return invalidity <= 1.;
 }
 
 /******************************************************************************/
 /**
- * @brief Combines the validity levels of several constraints by a policy
+ * @brief Combines the invalidities of several constraints by a policy
  */
 double combineConstraints(
-    std::span<const std::shared_ptr<GConstraint>> constraints,
+    std::span<const std::unique_ptr<GConstraint>> constraints,
     ConstraintCombinerPolicy policy,
     const GGenome *cp
 ) {
@@ -138,7 +146,7 @@ void GConstraintCombiner::addConstraint(const GConstraint &constraint) {
 
 /******************************************************************************/
 /**
- * @brief The combined validity level of the group (combineConstraints())
+ * @brief The combined invalidity of the group (combineConstraints())
  */
 double GConstraintCombiner::check_(const GGenome *cp) const {
     return combineConstraints(constraints_, combiner_policy_, cp);

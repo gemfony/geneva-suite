@@ -38,8 +38,6 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <cstdint>
-#include <filesystem>
-#include <fstream>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -47,7 +45,6 @@
 
 #include "common/GExceptions.hpp"
 #include "common/GSerializationHelperFunctionsT.hpp"
-#include "common/testing/GTestSupport.hpp"
 #include "courtier/GWireSerializationContext.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
@@ -56,6 +53,8 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
+
+#include "GAdaptionFiles.hpp"
 
 using namespace Gem::Geneva;
 using namespace Gem::Geneva::Genome;
@@ -431,15 +430,6 @@ TEST_CASE("Containers: evaluate() reads a container by its path", "[flat][contai
 
 /******************************************************************************/
 namespace {
-/** @brief Writes an adaption file of a test into a scratch directory @return Its path */
-std::filesystem::path containerAdaptionFile(const std::string &name, const std::string &text) {
-    const std::filesystem::path dir =
-        Gem::Common::Testing::processScratchPath("geneva-container-adaption-files");
-    std::filesystem::create_directories(dir);
-    std::ofstream(dir / name) << text << '\n';
-    return dir / name;
-}
-
 /**
  * @brief A genome with a container in a container and a label across them: "net" holds a double
  * group and "net/out", which holds a double group labelled "bias" (and, if asked for, a bool group);
@@ -469,7 +459,7 @@ TEST_CASE(
     "[flat][containers][adaptionfile]"
 ) {
     const GTwoLayers ind = nestedNet(false);
-    const OA::GAdaptionRules rules(containerAdaptionFile("containers.json", R"({
+    const OA::GAdaptionRules rules(Gem::Tests::adaptionFile("containers.json", R"({
       "defaults": { "double": { "sigma": { "value": 0.3 } } },
       "containers": {
         "net": { "sigma": { "value": 0.2 }, "min_sigma": { "value": 0.01 } },
@@ -505,7 +495,7 @@ TEST_CASE(
     "Containers: a container entry that names another adaptor starts from its defaults",
     "[flat][containers][adaptionfile]"
 ) {
-    const OA::GAdaptionRules rules(containerAdaptionFile("switch.json", R"({
+    const OA::GAdaptionRules rules(Gem::Tests::adaptionFile("switch.json", R"({
       "defaults": { "double": { "sigma": { "value": 0.3 } } },
       "containers": { "net/out": { "adaptor": { "value": "bigauss" }, "delta": { "value": 0.2 } } }
     })"));
@@ -522,10 +512,12 @@ TEST_CASE(
 ) {
     using Catch::Matchers::ContainsSubstring;
     const GTwoLayers ind = nestedNet(true);
-    const OA::GAdaptionRules typo(containerAdaptionFile(
-        "typo.json",
-        R"({ "containers": { "net/ot": { "sigma": { "value": 0.1 } } } })"
-    ));
+    const OA::GAdaptionRules typo(
+        Gem::Tests::adaptionFile(
+            "typo.json",
+            R"({ "containers": { "net/ot": { "sigma": { "value": 0.1 } } } })"
+        )
+    );
     CHECK_THROWS_WITH(
         typo.resolve(ind),
         ContainsSubstring(
@@ -535,10 +527,12 @@ TEST_CASE(
     );
 
     // A key that the adaptor of one value type in the container does not take
-    const OA::GAdaptionRules mixed(containerAdaptionFile(
-        "mixed.json",
-        R"({ "containers": { "net/out": { "sigma": { "value": 0.1 } } } })"
-    ));
+    const OA::GAdaptionRules mixed(
+        Gem::Tests::adaptionFile(
+            "mixed.json",
+            R"({ "containers": { "net/out": { "sigma": { "value": 0.1 } } } })"
+        )
+    );
     CHECK_THROWS_WITH(
         mixed.resolve(ind),
         ContainsSubstring("containers/net/out (for its bool groups)")
@@ -761,10 +755,12 @@ TEST_CASE("Containers: a path is refused when the genome has no containers", "[f
     );
     OA::GAdaptionConfig cfg(flat);
     CHECK_THROWS(cfg.forContainer("hidden"));
-    const OA::GAdaptionRules rules(containerAdaptionFile(
-        "flat.json",
-        R"({ "containers": { "hidden": { "sigma": { "value": 0.1 } } } })"
-    ));
+    const OA::GAdaptionRules rules(
+        Gem::Tests::adaptionFile(
+            "flat.json",
+            R"({ "containers": { "hidden": { "sigma": { "value": 0.1 } } } })"
+        )
+    );
     CHECK_THROWS_WITH(rules.resolve(flat), ContainsSubstring("(its containers: none)"));
 }
 
@@ -773,7 +769,7 @@ TEST_CASE(
     "Containers: a label that switches the adaptor back drops the container's entry",
     "[flat][containers][adaptionfile]"
 ) {
-    const OA::GAdaptionRules rules(containerAdaptionFile("switch-back.json", R"({
+    const OA::GAdaptionRules rules(Gem::Tests::adaptionFile("switch-back.json", R"({
       "defaults": { "double": { "sigma": { "value": 0.3 }, "min_sigma": { "value": 0.01 } } },
       "containers": { "net/out": { "adaptor": { "value": "bigauss" }, "delta": { "value": 0.2 } } },
       "labels": { "bias": { "adaptor": { "value": "gauss" }, "sigma": { "value": 0.05 } } }

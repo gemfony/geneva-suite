@@ -28,6 +28,8 @@
  ********************************************************************************/
 
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
+
+#include "hap/GRandomDistributionsT.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (GArchive polymorphic-pointer dispatch)
 
 #include <algorithm>
@@ -86,6 +88,7 @@ void GGeneralizedSimulatedAnnealingSettings::check() const {
         Gem::Common::enumNameList<CoolingSchedule>()
     );
     checkThat(alpha > 0. && alpha < 1., "alpha is ", alpha, "; it must lie in ]0, 1[");
+    submission.checkWaitsForAll("generalized simulated annealing");
 }
 
 /******************************************************************************/
@@ -139,11 +142,12 @@ void GGeneralizedSimulatedAnnealing::resetToOptimizationStart_() {
  * [current | proposal]) and does error checks. Runs at setup, BEFORE setIndividualPersonalities() and
  * init(), so every slot (including the freshly cloned ones) receives a personality.
  *
- * Chain 0's current slot is seeded from the registered start individual; the remaining chains' current
+ * The current slots of the first chains take the individuals the run was given; the other chains' current
  * slots are randomized within the parameter ranges (in initRunState_()). Each proposal slot starts as a
  * clone of its chain's current slot.
  */
 void GGeneralizedSimulatedAnnealing::adjustPopulation_() {
+    this->leaveOutRepeatedGiven_(1);
     this->resizePopulation_(settings_.n_chains * GSA_SLOTS_PER_CHAIN, SlotFill::CLONE);
 }
 
@@ -185,17 +189,23 @@ void GGeneralizedSimulatedAnnealing::init() {
 
 /******************************************************************************/
 /**
- * Builds the run state of a new run: seeds the chains (chain 0's current slot keeps the registered start
- * individual; the other chains' current slots are randomized uniformly inside the box; each proposal slot
- * is initialized from its current slot) and initializes the per-chain cooling clocks.
+ * Builds the run state of a new run: seeds the chains (the current slots of the first chains take the
+ * individuals the run was given; the other chains' current slots are randomized uniformly inside
+ * the box; each proposal slot is initialized from its current slot) and initializes the per-chain
+ * cooling clocks.
  */
 void GGeneralizedSimulatedAnnealing::initRunState_() {
     GOptimizationAlgorithmT<GGeneralizedSimulatedAnnealing>::initRunState_();
 
-    // Seed the chains. Chain 0's current slot keeps the registered start individual unchanged; the other
-    // chains' current slots are randomized uniformly inside the box. Each proposal slot is initialized
-    // from its chain's current slot.
-    for(std::size_t c = 1; c < settings_.n_chains; ++c) {
+    // Seed the chains. The individuals given, which stand first, become the current points of the first
+    // chains, unchanged (from the last one on, so that none is moved twice); the other chains'
+    // current slots are randomized uniformly inside the box. Each proposal slot is initialized from its
+    // chain's current slot.
+    std::size_t const n_kept = std::min(this->nGiven_(), settings_.n_chains);
+    for(std::size_t c = n_kept; c-- > 0;) {
+        std::swap(population().at(c), population().at(currentPos(c)));
+    }
+    for(std::size_t c = n_kept; c < settings_.n_chains; ++c) {
         population().at(currentPos(c))->randomInit(ActivityMode::ADAPTED);
     }
     for(std::size_t c = 0; c < settings_.n_chains; ++c) {
@@ -259,11 +269,11 @@ double GGeneralizedSimulatedAnnealing::visitingTemperature(std::uint32_t t) cons
  * ranges when t0 is given; tau(t) decays exactly with the visiting temperature. The unit-Gaussian vector g
  * supplies a well-behaved core; the shared random scalar divisor |z|^{-(qv-1)/2} injects the heavy tail
  * (heavier as qv -> 3, absent at qv = 1, where the jump is Gaussian). The whole jump scales with tau,
- * so it shrinks as the temperature cools. Reuses the algorithm's inherited RNG (gr_) and std::normal_distribution, exactly as
+ * so it shrinks as the temperature cools. Reuses the algorithm's inherited RNG (gr_) and hap's normal distribution, exactly as
  * the sibling strategies draw their randomness.
  */
 std::vector<double> GGeneralizedSimulatedAnnealing::drawVisitingJump(double tqv) {
-    std::normal_distribution<double> gauss(0., 1.);
+    Gem::Hap::GNormalDistributionT<double> gauss(0., 1.);
 
     // The scale is the visiting temperature: tau(1) == T_qv(1), and tau decays polynomially with the
     // power-law cooling.
@@ -348,7 +358,7 @@ void GGeneralizedSimulatedAnnealing::proposeMoves() {
  * chain: a downhill proposal is always accepted; an uphill proposal is accepted with probability
  * P_qa(delta_e, T_qa(t)). On acceptance the proposal is loaded into the current slot (carrying its
  * already known fitness with it). The chain's cooling clock then advances; a chain that has not improved
- * its own best energy for settings_.reannealing_steps steps has its clock reset toward T_qv(1).
+ * its own best energy for settings_.reannealing_threshold steps has its clock reset toward T_qv(1).
  */
 void GGeneralizedSimulatedAnnealing::applyAcceptance() {
     for(std::size_t c = 0; c < settings_.n_chains; ++c) {
@@ -397,11 +407,27 @@ void GGeneralizedSimulatedAnnealing::applyAcceptance() {
         ++chain_step_[c];
 
         // Reannealing: restart the cooling clock if the chain has stalled.
-        if(settings_.reannealing_steps > 0 && chain_stall_[c] >= settings_.reannealing_steps) {
+        if(settings_.reannealing_threshold > 0 &&
+           chain_stall_[c] >= settings_.reannealing_threshold) {
             chain_step_[c] = 1;
             chain_stall_[c] = 0;
         }
     }
+}
+
+/******************************************************************************/
+/**
+ * The evaluations the next iteration requests: the proposal of every chain. The first iteration evaluates
+ * the current points as well, of which one that arrived evaluated keeps its result.
+ *
+ * @return The number of evaluations of the next iteration
+ */
+std::optional<std::uint64_t> GGeneralizedSimulatedAnnealing::nextIterationEvaluations_() const {
+    auto const current_points =
+        std::views::iota(0UZ, settings_.n_chains) | std::views::transform([this](std::size_t c) {
+            return population().at(currentPos(c)).get();
+        });
+    return settings_.n_chains + (this->afterFirstIteration() ? 0 : countDue(current_points));
 }
 
 /******************************************************************************/
@@ -412,8 +438,43 @@ void GGeneralizedSimulatedAnnealing::applyAcceptance() {
  */
 void GGeneralizedSimulatedAnnealing::evaluatePopulation_() {
     // Only the proposals changed, so only they are evaluated; a current point keeps its result. A
-    // failed evaluation comes back refilled with a marked substitute.
+    // failed proposal comes back as its chain's current point (repairSlots_()); when every proposal
+    // fails, the algorithm ends early.
     this->workOnPopulation(0, this->size());
+}
+
+/******************************************************************************/
+/**
+ * Repairs the slots without a result from their own chain (see the header).
+ *
+ * @param items The whole population, as evaluatePopulation_() submits it
+ * @param outcome The outcome of the submission so far
+ * @param more_rounds Whether an individual marked due will be evaluated
+ */
+void GGeneralizedSimulatedAnnealing::repairSlots_(
+    std::span<std::unique_ptr<Genome::GGenome>> items,
+    const Gem::Courtier::GBatchOutcome &outcome,
+    bool more_rounds
+) {
+    std::size_t n_drawn = 0;
+    for(std::size_t c = 0; c < settings_.n_chains; ++c) {
+        auto &current = items[currentPos(c)];
+        if(outcome.slots[currentPos(c)].unresolved()) {
+            n_drawn += more_rounds && current->randomInit(ActivityMode::ADAPTED) ? 1 : 0;
+        }
+        else if(outcome.slots[proposalPos(c)].unresolved()) {
+            fillSlot_(items[proposalPos(c)], *current);
+        }
+    }
+    if(n_drawn > 0) {
+        GEM_LOGGER << "The start points of " << n_drawn << " of " << settings_.n_chains
+                   << " chains of the algorithm " << this->algorithmMnemonic()
+                   << " have no result; they are drawn anew" << '\n'
+                   << GEM_WARNING;
+    }
+    if(not more_rounds) {
+        GOptimizationAlgorithmBase::repairSlots_(items, outcome, more_rounds);
+    }
 }
 
 /******************************************************************************/

@@ -127,7 +127,7 @@ public:
 
 protected:
     [[nodiscard]] std::vector<double> evaluate() const override {
-        auto const inner = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const inner = std::make_unique<OA::GEvolutionaryAlgorithm>();
         inner->settings().population_size = 4;
         inner->settings().n_parents = 2;
         inner->settings().max_iterations = 2;
@@ -208,7 +208,7 @@ TEST_CASE(
     threads.reserve(K);
     for(int t = 0; t < K; ++t) {
         threads.emplace_back([t, &results] {
-            auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+            auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
             ea->settings().population_size = 12;
             ea->settings().n_parents = 4;
             ea->settings().max_iterations = 40;
@@ -258,7 +258,7 @@ TEST_CASE(
     Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().clear();
     StcConsumer::instances_constructed().store(0);
 
-    auto const meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
+    auto const meta = std::make_unique<OA::GMetaEvolutionaryAlgorithm>();
     meta->settings().population_size = 4;
     meta->settings().n_parents = 2;
     meta->settings().max_iterations = 1;

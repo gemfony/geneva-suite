@@ -69,6 +69,7 @@
 #include <vector>
 
 // Geneva headers
+#include "common/GFatalReport.hpp"
 #include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
 #include "courtier/batch/GBatchConsumerT.hpp"
@@ -154,7 +155,7 @@ int runParityCheck(int n) {
 
     // Draw n random individuals for the CPU reference and, for each, an independent clone for the GPU so the
     // two paths score IDENTICAL genomes (each process() stores its result on its own item).
-    std::vector<std::shared_ptr<Individuals::GFunctionIndividual>> cpu_inds;
+    std::vector<std::unique_ptr<Individuals::GFunctionIndividual>> cpu_inds;
     std::vector<std::unique_ptr<GGenome>> gpu_batch;
     cpu_inds.reserve(static_cast<std::size_t>(n));
     gpu_batch.reserve(static_cast<std::size_t>(n));
@@ -177,14 +178,18 @@ int runParityCheck(int n) {
 
     // GPU: build the marshaller + consumer directly (the same GBatchConsumerT the "batch" mnemonic
     // builds, with the backend of config/GBatchConsumer.json) and evaluate the whole batch in one bulk
-    // launch. full_success_or_fatal: every item must be evaluated.
+    // launch. Every item must be evaluated.
     auto const consumer = std::make_shared<Batch::GBatchConsumerT<GGenome, double>>(
-        std::make_shared<FunctionGPU::GFunctionGPUMarshaller>()
+        std::make_unique<FunctionGPU::GFunctionGPUMarshaller>()
     );
-    consumer->processBatch(
+    const Gem::Courtier::GBatchOutcome outcome = consumer->processBatch(
         std::span<std::unique_ptr<GGenome>>(gpu_batch.data(), gpu_batch.size()),
-        Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
+        Gem::Courtier::GSubmissionPolicy::allValues()
     );
+    if(outcome.anyUnresolved()) {
+        std::cerr << "The GPU batch could not be evaluated in full:\n" << outcome.describe();
+        return EXIT_FAILURE;
+    }
 
     std::vector<double> fitness_gpu(static_cast<std::size_t>(n));
     for(int i = 0; i < n; ++i) {
@@ -223,6 +228,8 @@ int runParityCheck(int n) {
 
 /******************************************************************************/
 int main(int argc, char **argv) {
+    Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
+
     // ---- example-specific settings, read from a Geneva config file ----------------------------
     int parity_check_n = 0;
 

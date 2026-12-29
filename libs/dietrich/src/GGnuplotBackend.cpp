@@ -92,32 +92,34 @@ std::string_view gnuplotDashType(LineStyle line_style) {
  * datablock -- is prepended by the caller). gnuplot cannot read inline `'-'` data inside a
  * `set multiplot` block, so each dataset is emitted as a `$Dn` datablock and referenced here.
  * @p title is the dataset's key clause: `title "..."` for a series the pad's legend lists,
- * `notitle` for any other (see keyClause()).
+ * `notitle` for any other (see keyClause()). It comes last, after the style and its options:
+ * gnuplot refuses an option of the style that follows the title once the style has an option
+ * before it ("with points pointtype 7 title ... linewidth 2").
  */
 std::string datasetSpec(const PadSeries &p, PlotKind k, const std::string &title) {
     GClassicStream spec;
     // How the series is drawn (PadSeries::style); gnuplot's key draws its sample from it.
     const GDrawStyle &style = p.style;
     const std::string lines_points = [&style] -> std::string {
-        if(not style.line) {
-            return "points pointtype 7";
+        if(not style.line) { // points, or for a style of neither points of no size
+            return style.markers ? "points pointtype 7" : "points pointsize 0";
         }
         return style.markers ? "linespoints" : "lines";
     }();
     switch(k) {
     case PlotKind::GRAPH_2D:
-        spec << "with " << (style.fill ? "filledcurves y1=0" : lines_points) << " " << title;
+        spec << "with " << (style.fill ? "filledcurves y1=0" : lines_points);
         break;
     case PlotKind::GRAPH_2D_ERR:
-        spec << "with " << (style.line ? "xyerrorlines" : "xyerrorbars") << " " << title;
+        spec << "with " << (style.line ? "xyerrorlines" : "xyerrorbars");
         break;
     case PlotKind::GRAPH_3D:
         // A colour map of the graph's own drawing arguments is drawn as its points: gnuplot's
         // pm3d needs gridded data (a projection gives it).
-        spec << "with " << (style.colour_map ? "points pointtype 7" : lines_points) << " " << title;
+        spec << "with " << (style.colour_map ? "points pointtype 7" : lines_points);
         break;
     case PlotKind::GRAPH_4D:
-        spec << "using 1:2:3:4 with points palette pointtype 7 " << title;
+        spec << "using 1:2:3:4 with points palette pointtype 7";
         break;
     default: // unreachable: validateScriptPads rejected the histogram kinds up front
         break;
@@ -129,6 +131,13 @@ std::string datasetSpec(const PadSeries &p, PlotKind k, const std::string &title
     if(const auto dashes = gnuplotDashType(style.line_style); not dashes.empty()) {
         spec << " dashtype \"" << dashes << "\"";
     }
+    // A colour of the series' own; gnuplot draws a dataset's line and points in one colour, so a
+    // line through markers takes the line's.
+    if(const auto colour = style.line ? style.line_colour : style.marker_colour;
+       colour.has_value()) {
+        spec << " linecolor rgb \"" << scriptColour(*colour).hex << "\"";
+    }
+    spec << " " << title;
     return spec.str();
 }
 
@@ -139,11 +148,17 @@ std::string datasetSpec(const PadSeries &p, PlotKind k, const std::string &title
  */
 std::string keyClause(const std::vector<GLegendEntry> &entries, std::size_t series) {
     for(const auto &e : entries) {
-        if(e.series == series) {
+        if(not e.marker.has_value() and e.series == series) {
             return "title \"" + backslashEscape(e.label) + "\"";
         }
     }
     return "notitle";
+}
+
+/** @brief The key clause of a marker: its legend label (PlotMarker::legend_label), or `notitle` */
+std::string markerKeyClause(const PlotMarker &m) {
+    return isLegendLabel(m.legend_label) ? "title \"" + backslashEscape(m.legend_label) + "\""
+                                         : "notitle";
 }
 
 /** @brief gnuplot's name of a legend corner ("bottom right", ...); AUTO has none */
@@ -159,6 +174,8 @@ std::string_view gnuplotKeyPosition(LegendPosition position) {
         return "bottom right";
     case LegendPosition::CENTER_RIGHT:
         return "right center";
+    case LegendPosition::OUTSIDE_RIGHT:
+        return "outside right top";
     case LegendPosition::AUTO:
     case LegendPosition::FREEST: // FREEST is resolved before (PlotPad::legend_place)
         break;
@@ -373,10 +390,7 @@ void emitMultiplot(
             }
         }
         if(proj != SurfaceProjection::NONE) {
-            auto [z_lo, z_hi] = columnRange(p.columns[2]);
-            if(not(z_hi > z_lo)) {
-                z_hi = z_lo + 1.;
-            }
+            const auto [z_lo, z_hi] = surfaceRange(p.columns[2]);
             z_floor = z_lo;
             const char *where = (proj == SurfaceProjection::FLOOR) ? "b" : "t";
             result << indent << "set pm3d at " << where << (drawsSurface(p) ? "s" : "") << '\n'
@@ -424,8 +438,8 @@ void emitMultiplot(
             if(m.shape != Marker::NONE) {
                 result << ", $M" << pad_idx << " every ::" << pos << "::" << pos
                        << " with points pointtype " << gnuplotPointType(m.shape) << " pointsize "
-                       << m.size << " linecolor rgb \"" << scriptColour(m.colour).hex
-                       << "\" notitle";
+                       << m.size << " linecolor rgb \"" << scriptColour(m.colour).hex << "\" "
+                       << markerKeyClause(m);
             }
         }
         result << '\n' << '\n';

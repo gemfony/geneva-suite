@@ -60,7 +60,7 @@ int main(int argc, char **argv) {
             Gem::Courtier::GWebsocketConsumerConfig{
                 .ip = "127.0.0.1",
                 .serialization_mode = Gem::Common::SerializationMode::BINARY,
-                .n_threads = 2,
+                .n_server_threads = 2,
                 // No keep-alive: the test cuts at the next byte its client sends, which must be
                 // the result, not a pong
                 .ping_interval = {std::chrono::seconds(0)}
@@ -72,15 +72,8 @@ int main(int argc, char **argv) {
     std::vector<std::unique_ptr<Gem::Courtier::GFaultyContainer>> items;
     items.push_back(std::make_unique<Gem::Courtier::GFaultyContainer>(stored));
     const std::jthread batch([&consumer, &items] {
-        auto policy = Gem::Courtier::GSubmissionPolicy::clone_on_partial_return();
-        policy.fatal_on_none_returned = false;
-        auto clone_template = std::make_unique<Gem::Courtier::GFaultyContainer>(0);
-        clone_template->markAsProcessedWith({true});
-        consumer->processBatch(
-            std::span(items.data(), items.size()),
-            policy,
-            std::move(clone_template)
-        );
+        const auto policy = Gem::Courtier::waitForAll();
+        consumer->processBatch(std::span(items.data(), items.size()), policy);
     });
 
     std::string line;

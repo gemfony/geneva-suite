@@ -93,7 +93,7 @@ struct ProgramOptions {
     std::uint32_t max_iterations = 200;
     std::uint32_t report_iteration = 1;
     long max_minutes = 10;
-    OA::DuplicationScheme r_scheme = OA::DuplicationScheme::BY_FITNESS;
+    OA::ParentChoice parent_choice = OA::ParentChoice::BY_RANK;
     OA::SortingMode smode = OA::SortingMode::MU_COMMA_NU_SINGLE;
 
     /** @brief The options, on the command line and in its help text @return The description */
@@ -153,9 +153,9 @@ struct ProgramOptions {
                 "The maximum number of minutes the optimization of the population should run"
             ),
             setting(
-                "r_scheme",
-                &ProgramOptions::r_scheme,
-                "The recombination scheme of the evolutionary algorithm"
+                "parent_choice",
+                &ProgramOptions::parent_choice,
+                "How the evolutionary algorithm chooses the parent of a copied child"
             ),
             setting(
                 "smode",
@@ -252,7 +252,7 @@ int main(int argc, char **argv) {
     Individuals::GFunctionIndividualFactory gfi;
 
     // Create the first set of parent individuals. Initialization of parameters is done randomly.
-    std::vector<std::shared_ptr<Individuals::GFunctionIndividual>> parent_individuals;
+    std::vector<std::unique_ptr<Individuals::GFunctionIndividual>> parent_individuals;
     parent_individuals.reserve(options.n_parents);
     for(std::size_t p = 0; p < options.n_parents; p++) {
         parent_individuals.push_back(gfi.get_as<Individuals::GFunctionIndividual>());
@@ -263,21 +263,21 @@ int main(int argc, char **argv) {
     // clang-format off
     //! [algo-ea:direct-setup]
     // Create an empty population
-    auto const pop_ptr = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    OA::GEvolutionaryAlgorithm pop;
 
     // General settings
-    pop_ptr->settings().population_size = options.population_size;
-    pop_ptr->settings().n_parents = options.n_parents;
-    pop_ptr->settings().max_iterations = options.max_iterations;
-    pop_ptr->settings().max_duration =
+    pop.settings().population_size = options.population_size;
+    pop.settings().n_parents = options.n_parents;
+    pop.settings().max_iterations = options.max_iterations;
+    pop.settings().max_duration =
         Gem::Common::GHmsDuration{std::chrono::minutes(options.max_minutes)};
-    pop_ptr->settings().report_interval = options.report_iteration;
-    pop_ptr->settings().recombination_method = options.r_scheme;
-    pop_ptr->settings().sorting_mode = options.smode;
+    pop.settings().report_interval = options.report_iteration;
+    pop.settings().parent_choice = options.parent_choice;
+    pop.settings().sorting_mode = options.smode;
 
     // Add individuals to the population.
     for(const auto &ind : parent_individuals) {
-        pop_ptr->push_back(ind->clone());
+        pop.push_back(ind->clone());
     }
 
     // The genome carries only structure; how the EA changes it is assembled here, in code: a Gauss
@@ -286,14 +286,14 @@ int main(int argc, char **argv) {
     auto adaption_config = OA::makeAdaptionConfig(*parent_individuals.front());
     for(std::size_t g = 0; g < adaption_config.doubleGroups().size(); ++g) {
         adaption_config.groupDouble(g).gauss(
-            {.sigma = 0.025,
+            {.sigma = 0.1,
              .min_sigma = 0.001,
              .max_sigma = 1.,
-             .adapt_adaption_probability = 0.1,
+             .adaption_probability_rate = 0.1,
              .min_adaption_probability = 0.05}
         );
     }
-    pop_ptr->setAdaptionConfig(adaption_config);
+    pop.setAdaptionConfig(adaption_config);
     //! [algo-ea:direct-setup]
     // clang-format on
 
@@ -334,10 +334,10 @@ int main(int argc, char **argv) {
 
     /****************************************************************************/
     // Perform the actual optimization
-    pop_ptr->optimize();
+    pop.optimize();
 
     // Retrieve the best individual found
-    auto const p = pop_ptr->getBestGlobalIndividual<Individuals::GFunctionIndividual>();
+    auto const p = pop.getBestGlobalIndividual<Individuals::GFunctionIndividual>();
 
     // Here you can do something with the best individual ("p") found.
     // We simply print its content here, by means of an operator<< implemented

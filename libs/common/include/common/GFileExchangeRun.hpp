@@ -84,6 +84,15 @@ private:
 
 /******************************************************************************/
 /**
+ * @brief Removes every run directory of this process that exists now and is not kept: for a
+ * process that is about to leave without its destructors while an evaluation still runs in it (a
+ * user such as courtier's client after the end of the run), so that no run directory stays behind.
+ * The GRunDirectory objects remove nothing more when they end. Never throws.
+ */
+void removeRunDirectoriesNow() noexcept;
+
+/******************************************************************************/
+/**
  * @brief In an argument of a GFileExchangeSpec, this text stands for the absolute path of the run
  * directory
  */
@@ -104,15 +113,19 @@ struct GFileExchangeSpec {
     std::filesystem::path program;
     /** @brief The arguments; RUN_DIRECTORY in them is replaced by the run directory's path */
     std::vector<std::string> arguments;
-    /** @brief Files written into the run directory before the start: relative path, content */
+    /**
+     * @brief Files written into the run directory before the start: relative path, content. A path
+     * that leaves the run directory ("../a.json") is refused
+     */
     std::vector<std::pair<std::filesystem::path, std::string>> inputs;
     /**
-     * @brief Optional: every entry of this directory is linked into the run directory, except an
-     * entry whose name is the first part of an input's or of the result's path (such a directory is
-     * created in the run directory, so the run writes nothing into this one)
+     * @brief Optional: every entry of this directory is linked into the run directory, except
+     * PROGRAM_OUTPUT_FILE and an entry whose name is the first part of an input's or of the result's
+     * path (such a directory is created in the run directory), so the exchange writes nothing into
+     * this one. What the program itself writes to a file of another name that is linked goes there.
      */
     std::filesystem::path link_from;
-    /** @brief The result file, relative to the run directory; read after a clean end */
+    /** @brief The result file, relative to the run directory and in it; read after a clean end */
     std::filesystem::path result;
     /** @brief Whether the program's working directory is the run directory (else the caller's) */
     bool run_inside = false;

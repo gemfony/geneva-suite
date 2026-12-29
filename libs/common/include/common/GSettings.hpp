@@ -52,6 +52,7 @@
 #include "common/GHmsDuration.hpp"
 #include "common/GParserBuilder.hpp"
 #include "weft/GArchive.hpp" // Gem::Weft::makeNvp (serializeSettings())
+#include "weft/GTemplateInstance.hpp"
 
 /******************************************************************************/
 /**
@@ -98,8 +99,9 @@
  * std::array of one, or a std::optional of one: a value that may be "not set", JSON null in the
  * file (an empty string is refused there), the option left out on the command line, where the
  * help shows no default. Members of scalar kinds may share a group key in the file
- * (settingGroup()); nested groups and nested structs are not supported: the parser has no such
- * entry, and nothing needs one.
+ * (settingGroup()). A member that is a settings struct itself, of plain setting() entries, stands
+ * under a key of its own as such a group (settingBlock()); deeper nesting is not supported: the
+ * parser has no such entry, and nothing needs one.
  *
  * Where the keys are known only at run time, a GSettingsListT holds the description as data; the
  * same functions take it in place of keys().
@@ -117,20 +119,6 @@ namespace Gem::Common {
 
 namespace Detail {
 
-/** @brief Whether T is a std::vector (a JSON array; an option that may be given several times) */
-template <typename T>
-inline constexpr bool is_vector_v = false;
-/** @brief Whether T is a std::vector: it is */
-template <typename T>
-inline constexpr bool is_vector_v<std::vector<T>> = true;
-
-/** @brief Whether T is a std::array (a JSON array of a fixed length) */
-template <typename T>
-inline constexpr bool is_array_v = false;
-/** @brief Whether T is a std::array: it is */
-template <typename T, std::size_t N>
-inline constexpr bool is_array_v<std::array<T, N>> = true;
-
 /**
  * @brief The way of the functions of this header to the work of an entry (setting(),
  * settingGroup(), an entry of a GSettingsListT): registering its file parameter and its option,
@@ -142,6 +130,11 @@ struct GSettingAccess {
     template <typename entry_type, typename... args_type>
     static void registerFile(const entry_type &entry, args_type &&...args) {
         entry.registerFile(std::forward<args_type>(args)...);
+    }
+    /** @brief Registers the entry's former key @param entry The entry @param args gpb, prefix */
+    template <typename entry_type, typename... args_type>
+    static void registerFormer(const entry_type &entry, args_type &&...args) {
+        entry.registerFormer(std::forward<args_type>(args)...);
     }
     /** @brief Registers the entry's option @param entry The entry @param args gpb, settings, prefix */
     template <typename entry_type, typename... args_type>
@@ -225,6 +218,18 @@ public:
         return entry;
     }
     /**
+     * @brief The same entry, whose key an earlier version wrote as @p former: a file that still
+     * holds the former key is refused with the new name, and an update of the file moves the value to
+     * the new key (GParserBuilder::registerFormerKey())
+     * @param former The key as an earlier version wrote it
+     * @return The entry
+     */
+    [[nodiscard]] GSettingT formerly(std::string former) const {
+        GSettingT entry = *this;
+        entry.former_ = std::move(former);
+        return entry;
+    }
+    /**
      * @brief The same entry, written to a file only when all of it is written (a secondary
      * parameter, VAR_IS_SECONDARY) @return The entry
      */
@@ -275,7 +280,8 @@ private:
     registerFile(GParserBuilder &gpb, target_type &settings, const target_type &defaults) const {
         auto &member = settings.*member_;
         const auto &def_val = defaults.*member_;
-        if constexpr(Detail::is_vector_v<value_type>) {
+        registerFormer(gpb, "");
+        if constexpr(Gem::Weft::InstanceOf<value_type, std::vector>) {
             gpb.registerFileParameter<typename value_type::value_type>(
                 key_,
                 member,
@@ -284,13 +290,24 @@ private:
                 comment_
             );
         }
-        else if constexpr(Detail::is_array_v<value_type>) {
+        else if constexpr(Gem::Weft::is_std_array_v<value_type>) {
             gpb.registerFileParameter<
                 typename value_type::value_type,
                 std::tuple_size_v<value_type>>(key_, member, def_val, essential_, comment_);
         }
         else {
             gpb.registerFileParameter<value_type>(key_, member, def_val, essential_, comment_);
+        }
+    }
+
+    /**
+     * @brief Records the key of an earlier version, if the entry has one (formerly())
+     * @param gpb The parser
+     * @param prefix Put before both keys: empty, or the key of the entry's group and a slash
+     */
+    void registerFormer(GParserBuilder &gpb, const std::string &prefix) const {
+        if(former_) {
+            gpb.registerFormerKey(prefix + *former_, prefix + key_);
         }
     }
 
@@ -311,10 +328,10 @@ private:
                 option.setHidden();
             }
         };
-        if constexpr(Detail::is_optional_v<value_type>) {
+        if constexpr(Gem::Weft::InstanceOf<value_type, std::optional>) {
             hide(gpb.registerCLParameter(name, member, comment_, implicit_.value_or(std::nullopt)));
         }
-        else if constexpr(Detail::is_vector_v<value_type>) {
+        else if constexpr(Gem::Weft::InstanceOf<value_type, std::vector>) {
             hide(gpb.registerCLRepeatableParameter(
                 name,
                 member,
@@ -322,7 +339,7 @@ private:
                 cl_default_.value_or(member)
             ));
         }
-        else if constexpr(Detail::is_array_v<value_type>) {
+        else if constexpr(Gem::Weft::is_std_array_v<value_type>) {
             // Given as a repeated option (--key 1 --key 2 ...), exactly as many values as the array has
             using element_type = value_type::value_type;
             const value_type def_val = cl_default_.value_or(member);
@@ -406,6 +423,7 @@ private:
     std::optional<value_type> implicit_;   ///< The value of the option given without one, if any
     bool hidden_ = false;                  ///< Whether --help leaves the option out
     bool essential_ = true;                ///< Whether the file entry is essential
+    std::optional<std::string> former_;    ///< The key of an earlier version, if it had another
 };
 
 /******************************************************************************/
@@ -474,6 +492,7 @@ private:
         each([&](const auto &entry) {
             names.push_back(entry.key());
             comments.push_back(entry.comment());
+            Detail::GSettingAccess::registerFormer(entry, gpb, label_ + "/");
         });
         gpb.registerFileGroup<typename entry_type::member_type...>(
             label_,
@@ -546,6 +565,153 @@ private:
 template <typename... entry_type>
 [[nodiscard]] GSettingGroupT<entry_type...> settingGroup(std::string label, entry_type... entries) {
     return GSettingGroupT<entry_type...>(std::move(label), std::move(entries)...);
+}
+
+/******************************************************************************/
+/**
+ * @brief A member of a settings struct that is a settings struct itself (it has a keys() of plain
+ * setting() entries): the configuration file holds its entries under one key
+ * (`"label": { "first": {...}, ... }`), as a group (settingGroup()); on the command line each is an
+ * option named label_key; a key of setSettingValue() is "label/key". The member is (de)serialized
+ * as a whole, under the label, through its own serialize(). Made by settingBlock().
+ *
+ * @tparam struct_type The settings struct (a derived struct may use its base's entries)
+ * @tparam block_type The type of the member, a settings struct with keys()
+ */
+template <typename struct_type, typename block_type>
+class GSettingBlockT {
+public:
+    /** @brief The settings struct */
+    using owner_type = struct_type;
+    /** @brief The type of the member */
+    using member_type = block_type;
+
+    /**
+     * @brief Binds a key to a member that is a settings struct
+     * @param label The key of the block in the file
+     * @param member The member
+     */
+    GSettingBlockT(std::string label, block_type struct_type::*member)
+      : label_(std::move(label))
+      , member_(member) { /* nothing */
+    }
+
+    /** @brief The key of the block @return It */
+    [[nodiscard]] const std::string &key() const {
+        return label_;
+    }
+    /** @brief The member that is the block @return The pointer to the member */
+    [[nodiscard]] block_type struct_type::*block() const {
+        return member_;
+    }
+
+private:
+    friend struct Detail::GSettingAccess;
+
+    /** @brief Calls @p f with every entry of the block @param f The function, called as f(entry) */
+    template <typename function_type>
+    void each(const function_type &f) const {
+        std::apply([&f](const auto &...entry) { (f(entry), ...); }, block_type::keys());
+    }
+
+    /**
+     * @brief Registers the block's members as one group of the file
+     * @param gpb The parser @param settings The struct @param defaults The struct whose members
+     * are the defaults
+     */
+    template <typename target_type>
+    void
+    registerFile(GParserBuilder &gpb, target_type &settings, const target_type &defaults) const {
+        each([&](const auto &entry) {
+            Detail::GSettingAccess::registerFormer(entry, gpb, label_ + "/");
+        });
+        std::apply(
+            [&](const auto &...entry) {
+                const std::vector<std::string> names{entry.key()...};
+                const std::vector<std::string> comments{entry.comment()...};
+                block_type &block = settings.*member_;
+                const block_type &default_block = defaults.*member_;
+                gpb.registerFileGroup<
+                    typename std::remove_cvref_t<decltype(entry)>::member_type...>(
+                    label_,
+                    names,
+                    std::make_tuple(default_block.*entry.member()...),
+                    [&block, members = std::make_tuple(entry.member()...)](
+                        std::remove_cvref_t<decltype(entry)>::member_type... values
+                    ) {
+                        std::apply(
+                            [&](auto... member) { ((block.*member = std::move(values)), ...); },
+                            members
+                        );
+                    },
+                    Gem::Common::VAR_IS_ESSENTIAL,
+                    comments
+                );
+            },
+            block_type::keys()
+        );
+    }
+    /**
+     * @brief Registers the block's members as command-line options named label_key
+     * @param gpb The parser @param settings The struct @param prefix Put before the names
+     */
+    template <typename target_type>
+    void registerCL(GParserBuilder &gpb, target_type &settings, const std::string &prefix) const {
+        each([&](const auto &entry) {
+            Detail::GSettingAccess::registerCL(
+                entry,
+                gpb,
+                settings.*member_,
+                prefix + label_ + "_"
+            );
+        });
+    }
+    /**
+     * @brief Merges the block's members (see GSettingT::merge()) @param gpb The parser after its
+     * parse @param parsed The parsed struct @param target The target @param prefix Put before the
+     * names
+     */
+    template <typename target_type>
+    void merge(
+        const GParserBuilder &gpb,
+        const target_type &parsed,
+        target_type &target,
+        const std::string &prefix
+    ) const {
+        each([&](const auto &entry) {
+            Detail::GSettingAccess::merge(
+                entry,
+                gpb,
+                parsed.*member_,
+                target.*member_,
+                prefix + label_ + "_"
+            );
+        });
+    }
+    /**
+     * @brief Serializes the block as a whole, under its label
+     * @param ar The archive @param settings The struct
+     */
+    template <typename archive_type, typename target_type>
+    void serialize(archive_type &ar, target_type &settings) const {
+        ar &Gem::Weft::makeNvp(label_.c_str(), settings.*member_);
+    }
+
+    std::string label_;               ///< The key of the block
+    block_type struct_type::*member_; ///< The member
+};
+
+/******************************************************************************/
+/**
+ * @brief An entry for a member that is a settings struct itself (see GSettingBlockT)
+ * @param label The key of the block
+ * @param member The member
+ * @return The entry
+ */
+template <typename struct_type, typename block_type>
+[[nodiscard]] GSettingBlockT<struct_type, block_type>
+settingBlock(std::string label, block_type struct_type::*member) {
+    return GSettingBlockT<struct_type, block_type>(std::move(label), member);
 }
 
 /******************************************************************************/
@@ -755,6 +921,11 @@ void forEachKeyedMember(settings_type &settings, const function_type &f) {
         if constexpr(requires { entry.member(); }) {
             f(entry.key(), settings.*entry.member());
         }
+        else if constexpr(requires { entry.block(); }) {
+            GSettingAccess::each(entry, [&settings, &f, &entry](const auto &inner) {
+                f(entry.key() + "/" + inner.key(), (settings.*entry.block()).*inner.member());
+            });
+        }
         else {
             GSettingAccess::each(entry, [&settings, &f, &entry](const auto &inner) {
                 f(entry.key() + "/" + inner.key(), settings.*inner.member());
@@ -920,11 +1091,22 @@ void mergeGivenSettings(
 template <DescribedSettings settings_type>
 [[nodiscard]] settings_type commandLineDefaults() {
     settings_type defaults{};
-    Detail::forEachSetting(settings_type::keys(), [&defaults](const auto &entry) {
-        if constexpr(requires { entry.commandLineDefault(); }) {
-            if(const auto &value = entry.commandLineDefault()) {
-                defaults.*entry.member() = *value;
-            }
+    const auto apply = [](auto &target, const auto &entry) {
+        if(const auto &value = entry.commandLineDefault()) {
+            target.*entry.member() = *value;
+        }
+    };
+    Detail::forEachSetting(settings_type::keys(), [&defaults, &apply](const auto &entry) {
+        if constexpr(requires { entry.member(); }) {
+            apply(defaults, entry);
+        }
+        else if constexpr(requires { entry.block(); }) {
+            Detail::GSettingAccess::each(entry, [&](const auto &inner) {
+                apply(defaults.*entry.block(), inner);
+            });
+        }
+        else {
+            Detail::GSettingAccess::each(entry, [&](const auto &inner) { apply(defaults, inner); });
         }
     });
     return defaults;
@@ -1055,7 +1237,8 @@ void setSettingValue(settings_type &settings, std::string_view key, double value
                 checkThat(
                     std::trunc(value) == value and
                         value >= static_cast<double>(std::numeric_limits<member_type>::lowest()) and
-                        value <= static_cast<double>(std::numeric_limits<member_type>::max()),
+                        // One above the largest value: that one itself rounds up as a double in 64 bits
+                        value < std::ldexp(1., std::numeric_limits<member_type>::digits),
                     "The setting ",
                     k,
                     " takes a whole number of its range, not ",

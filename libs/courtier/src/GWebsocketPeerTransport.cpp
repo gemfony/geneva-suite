@@ -60,7 +60,6 @@ using boost::system::error_code;
  * way, if any. Short and independent of the stop grace, so that a stop takes one grace (the
  * shell's wait for its clients), not two.
  */
-constexpr std::chrono::milliseconds LISTENER_STOP_BOUND{1000};
 
 } /* anonymous namespace */
 
@@ -92,9 +91,9 @@ GWebsocketListener::GWebsocketListener(
   , options_(std::move(options))
   , n_threads_(n_threads == 0 ? Gem::Common::getNHardwareThreads() : n_threads)
   , stop_grace_(stop_grace)
-  , accept_strand_(io_context_.get_executor())
-  , acceptor_(io_context_)
-  , retry_timer_(io_context_) { /* nothing */
+  , accept_strand_(io_.context().get_executor())
+  , acceptor_(io_.context())
+  , retry_timer_(io_.context()) { /* nothing */
 }
 
 /******************************************************************************/
@@ -163,21 +162,13 @@ void GWebsocketListener::start(boost::asio::any_io_executor executor, on_peer_ty
     handler_executor_ = std::move(executor);
     on_peer_ = std::move(on_peer);
 
-    work_guard_.emplace(io_context_.get_executor());
     try {
-        for(std::size_t t = 0; t < n_threads_; ++t) {
-            threads_.create_thread([this] { io_context_.run(); });
-        }
+        io_.start(n_threads_);
     }
     catch(...) {
-        // One of the threads could not be made: the threads that run are
-        // stopped and joined, and the listener is as if it had not been started
-        // (GListenerI::start()).
+        // One of the threads could not be made: the threads that run have been joined, and the
+        // listener is as if it had not been started (GListenerI::start()).
         const std::string why = Gem::Common::describeException(std::current_exception());
-        work_guard_.reset();
-        io_context_.stop();
-        threads_.join_all();
-        io_context_.restart();
         error_code ignored;
         std::ignore = acceptor_.close(ignored);
         on_peer_ = nullptr;
@@ -187,7 +178,6 @@ void GWebsocketListener::start(boost::asio::any_io_executor executor, on_peer_ty
             << "In " << name_ << ": could not start the I/O threads: " << why << '\n'
         );
     }
-    running_.store(true);
 
     boost::asio::post(accept_strand_, [this] { this->accept_(); });
 }
@@ -201,7 +191,7 @@ void GWebsocketListener::start(boost::asio::any_io_executor executor, on_peer_ty
  */
 void GWebsocketListener::accept_() {
     acceptor_.async_accept(
-        boost::asio::make_strand(io_context_),
+        boost::asio::make_strand(io_.context()),
         boost::asio::bind_executor(
             accept_strand_,
             [this](error_code ec, GWebsocketPeer::socket_type socket) {
@@ -292,7 +282,7 @@ void GWebsocketListener::closeAcceptor_() {
  * I/O thread (the close waited for runs there).
  */
 void GWebsocketListener::stop() {
-    if(not running_.load() || stopped_.exchange(true)) {
+    if(not io_.running() || stopped_.exchange(true)) {
         return;
     }
     // The latch is shared with the handler: this call may give up waiting before it has run.
@@ -312,12 +302,12 @@ void GWebsocketListener::stop() {
 /**
  * Ends the transport's own work (GPeerI.hpp, rule 7): the I/O threads are stopped and joined and the
  * I/O context is shut down -- its pending operations, and with them the connections that are still
- * open, are destroyed without onClosed. Afterwards nothing here refers to the shell's executor.
+ * open, are destroyed without on_closed. Afterwards nothing here refers to the shell's executor.
  */
 void GWebsocketListener::endWork() {
     stopped_.store(true);
     this->joinIo_();
-    io_context_.shutdown();
+    io_.context().shutdown();
     on_peer_ = nullptr;
     handler_executor_ = boost::asio::any_io_executor{};
 }
@@ -325,13 +315,9 @@ void GWebsocketListener::endWork() {
 /******************************************************************************/
 /** Stops the I/O context and joins its threads. */
 void GWebsocketListener::joinIo_() {
-    if(not running_.exchange(false)) {
-        return;
+    if(io_.join()) {
+        this->closeAcceptor_(); // no I/O thread runs any more
     }
-    work_guard_.reset();
-    io_context_.stop();
-    threads_.join_all();
-    this->closeAcceptor_(); // no I/O thread runs any more
 }
 
 /******************************************************************************/

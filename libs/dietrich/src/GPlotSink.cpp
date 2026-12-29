@@ -31,6 +31,7 @@
 
 // Standard header files go here
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <set>
 #include <string>
@@ -55,7 +56,8 @@ namespace {
 
 /******************************************************************************/
 /**
- * @brief The number of distinct values of one column of a series' rows
+ * @brief The number of distinct finite values of one column of a series' rows; NaN and infinity are
+ * not drawn, and NaN has no place in the order of a set
  * @param rows The rows
  * @param column The column
  * @return The number, at least 1
@@ -63,7 +65,7 @@ namespace {
 std::size_t distinctValues(std::vector<std::vector<double>> const &rows, std::size_t column) {
     std::set<double> values;
     for(auto const &row : rows) {
-        if(column < row.size()) {
+        if(column < row.size() and std::isfinite(row[column])) {
             values.insert(row[column]);
         }
     }

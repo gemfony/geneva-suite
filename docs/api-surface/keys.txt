@@ -14,9 +14,18 @@ GAntColonyOptimization.json: min_iterations integer
 GAntColonyOptimization.json: n_adaption_threads integer
 GAntColonyOptimization.json: n_ants integer
 GAntColonyOptimization.json: n_record_best_individuals integer
+GAntColonyOptimization.json: on_unresolved enum END_ALGORITHM|END_RUN
 GAntColonyOptimization.json: q number
 GAntColonyOptimization.json: quality_threshold null
 GAntColonyOptimization.json: report_interval integer
+GAntColonyOptimization.json: submission.keep_late_returns bool
+GAntColonyOptimization.json: submission.max_copies integer
+GAntColonyOptimization.json: submission.max_failed_retries integer
+GAntColonyOptimization.json: submission.min_evaluated_share number
+GAntColonyOptimization.json: submission.on_copies_used_up enum WAIT|GIVE_UP
+GAntColonyOptimization.json: submission.overdue_after null
+GAntColonyOptimization.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
+GAntColonyOptimization.json: submission.overdue_factor number
 GAntColonyOptimization.json: termination_file null
 GAntColonyOptimization.json: xi number
 GBatchConsumer.json: backend string
@@ -30,15 +39,13 @@ GConjugateGradientDescent.json: checkpoint.directory string
 GConjugateGradientDescent.json: checkpoint.format enum BINARY|JSON
 GConjugateGradientDescent.json: checkpoint.interval integer
 GConjugateGradientDescent.json: checkpoint.overwrite bool
+GConjugateGradientDescent.json: direction_rule enum CONJUGATE_PR_PLUS|STEEPEST_DESCENT|CONJUGATE_FR|CONJUGATE_HS|CONJUGATE_DY|LBFGS
 GConjugateGradientDescent.json: emit_termination_reason bool
-GConjugateGradientDescent.json: error_definition number
-GConjugateGradientDescent.json: error_estimation enum NONE|DIAGONAL|FULL|MINOS
 GConjugateGradientDescent.json: finite_step number
-GConjugateGradientDescent.json: gradient_method enum CONJUGATE_PR_PLUS|STEEPEST_DESCENT|CONJUGATE_FR|CONJUGATE_HS|CONJUGATE_DY|LBFGS
+GConjugateGradientDescent.json: first_step number
 GConjugateGradientDescent.json: lbfgs_memory integer
 GConjugateGradientDescent.json: max_duration string
 GConjugateGradientDescent.json: max_evaluations integer
-GConjugateGradientDescent.json: max_failed_retries integer
 GConjugateGradientDescent.json: max_iterations integer
 GConjugateGradientDescent.json: max_stall_iterations integer
 GConjugateGradientDescent.json: min_duration string
@@ -46,10 +53,54 @@ GConjugateGradientDescent.json: min_iterations integer
 GConjugateGradientDescent.json: n_adaption_threads integer
 GConjugateGradientDescent.json: n_record_best_individuals integer
 GConjugateGradientDescent.json: n_starting_points integer
+GConjugateGradientDescent.json: on_unresolved enum END_ALGORITHM|END_RUN
 GConjugateGradientDescent.json: quality_threshold null
 GConjugateGradientDescent.json: report_interval integer
-GConjugateGradientDescent.json: step_size number
+GConjugateGradientDescent.json: submission.keep_late_returns bool
+GConjugateGradientDescent.json: submission.max_copies integer
+GConjugateGradientDescent.json: submission.max_failed_retries integer
+GConjugateGradientDescent.json: submission.min_evaluated_share number
+GConjugateGradientDescent.json: submission.on_copies_used_up enum WAIT|GIVE_UP
+GConjugateGradientDescent.json: submission.overdue_after null
+GConjugateGradientDescent.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
+GConjugateGradientDescent.json: submission.overdue_factor number
 GConjugateGradientDescent.json: termination_file null
+GErrorEstimation.json: checkpoint.base_name string
+GErrorEstimation.json: checkpoint.directory string
+GErrorEstimation.json: checkpoint.format enum BINARY|JSON
+GErrorEstimation.json: checkpoint.interval integer
+GErrorEstimation.json: checkpoint.overwrite bool
+GErrorEstimation.json: contour_levels array of number
+GErrorEstimation.json: contour_pairs array
+GErrorEstimation.json: contour_points integer
+GErrorEstimation.json: ellipse_check bool
+GErrorEstimation.json: ellipse_tolerance number
+GErrorEstimation.json: emit_termination_reason bool
+GErrorEstimation.json: error_definition number
+GErrorEstimation.json: first_step number
+GErrorEstimation.json: max_duration string
+GErrorEstimation.json: max_evaluations integer
+GErrorEstimation.json: max_full_dimension integer
+GErrorEstimation.json: max_iterations integer
+GErrorEstimation.json: max_stall_iterations integer
+GErrorEstimation.json: min_duration string
+GErrorEstimation.json: min_iterations integer
+GErrorEstimation.json: mode enum DIAGONAL|FULL|MINOS
+GErrorEstimation.json: n_adaption_threads integer
+GErrorEstimation.json: n_record_best_individuals integer
+GErrorEstimation.json: on_unresolved enum END_ALGORITHM|END_RUN
+GErrorEstimation.json: quality_threshold null
+GErrorEstimation.json: report_interval integer
+GErrorEstimation.json: result_file string
+GErrorEstimation.json: submission.keep_late_returns bool
+GErrorEstimation.json: submission.max_copies integer
+GErrorEstimation.json: submission.max_failed_retries integer
+GErrorEstimation.json: submission.min_evaluated_share number
+GErrorEstimation.json: submission.on_copies_used_up enum WAIT|GIVE_UP
+GErrorEstimation.json: submission.overdue_after null
+GErrorEstimation.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
+GErrorEstimation.json: submission.overdue_factor number
+GErrorEstimation.json: termination_file null
 GEvolutionaryAlgorithm.json: amalgamation_probability number
 GEvolutionaryAlgorithm.json: checkpoint.base_name string
 GEvolutionaryAlgorithm.json: checkpoint.directory string
@@ -68,17 +119,26 @@ GEvolutionaryAlgorithm.json: min_duration string
 GEvolutionaryAlgorithm.json: min_iterations integer
 GEvolutionaryAlgorithm.json: n_adaption_threads integer
 GEvolutionaryAlgorithm.json: n_record_best_individuals integer
+GEvolutionaryAlgorithm.json: on_unresolved enum END_ALGORITHM|END_RUN
+GEvolutionaryAlgorithm.json: parent_choice enum RANDOM|BY_RANK
 GEvolutionaryAlgorithm.json: population.n_parents integer
 GEvolutionaryAlgorithm.json: population.size integer
 GEvolutionaryAlgorithm.json: population_growth.growth_rate integer
 GEvolutionaryAlgorithm.json: population_growth.max_population_size integer
 GEvolutionaryAlgorithm.json: quality_threshold null
-GEvolutionaryAlgorithm.json: recombination_method enum RANDOM|BY_FITNESS
 GEvolutionaryAlgorithm.json: recombine_sigma bool
 GEvolutionaryAlgorithm.json: report_interval integer
 GEvolutionaryAlgorithm.json: sorting_mode enum MU_PLUS_NU_SINGLE|MU_COMMA_NU_SINGLE|MU_COMMA_NU_KEEP_BEST_SINGLE|MU_PLUS_NU_PARETO|MU_COMMA_NU_PARETO|METROPOLIS_SINGLE
 GEvolutionaryAlgorithm.json: stall_counter_threshold integer
 GEvolutionaryAlgorithm.json: step_control enum SELF_ADAPT|SELF_ADAPT_SCALED|ONE_FIFTH|CSA
+GEvolutionaryAlgorithm.json: submission.keep_late_returns bool
+GEvolutionaryAlgorithm.json: submission.max_copies integer
+GEvolutionaryAlgorithm.json: submission.max_failed_retries integer
+GEvolutionaryAlgorithm.json: submission.min_evaluated_share number
+GEvolutionaryAlgorithm.json: submission.on_copies_used_up enum WAIT|GIVE_UP
+GEvolutionaryAlgorithm.json: submission.overdue_after null
+GEvolutionaryAlgorithm.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
+GEvolutionaryAlgorithm.json: submission.overdue_factor number
 GEvolutionaryAlgorithm.json: termination_file null
 GFunctionIndividual.json: barrier number
 GFunctionIndividual.json: constraint_combiner_policy enum MULTIPLY_INVALID|ADD_INVALID
@@ -89,7 +149,7 @@ GFunctionIndividual.json: max_var number
 GFunctionIndividual.json: min_var number
 GFunctionIndividual.json: par_dim integer
 GFunctionIndividual.json: parameter_type enum UNBOUNDED_SHARED|BOUNDED_SHARED|UNBOUNDED_PER_PARAMETER|BOUNDED_PER_PARAMETER
-GFunctionIndividual.json: steepness number
+GFunctionIndividual.json: sigmoid_scale number
 GGeneralizedSimulatedAnnealing.json: alpha number
 GGeneralizedSimulatedAnnealing.json: checkpoint.base_name string
 GGeneralizedSimulatedAnnealing.json: checkpoint.directory string
@@ -108,35 +168,40 @@ GGeneralizedSimulatedAnnealing.json: min_iterations integer
 GGeneralizedSimulatedAnnealing.json: n_adaption_threads integer
 GGeneralizedSimulatedAnnealing.json: n_chains integer
 GGeneralizedSimulatedAnnealing.json: n_record_best_individuals integer
+GGeneralizedSimulatedAnnealing.json: on_unresolved enum END_ALGORITHM|END_RUN
 GGeneralizedSimulatedAnnealing.json: qa number
 GGeneralizedSimulatedAnnealing.json: quality_threshold null
 GGeneralizedSimulatedAnnealing.json: qv number
-GGeneralizedSimulatedAnnealing.json: reannealing_steps integer
+GGeneralizedSimulatedAnnealing.json: reannealing_threshold integer
 GGeneralizedSimulatedAnnealing.json: report_interval integer
+GGeneralizedSimulatedAnnealing.json: submission.keep_late_returns bool
+GGeneralizedSimulatedAnnealing.json: submission.max_copies integer
+GGeneralizedSimulatedAnnealing.json: submission.max_failed_retries integer
+GGeneralizedSimulatedAnnealing.json: submission.min_evaluated_share number
+GGeneralizedSimulatedAnnealing.json: submission.on_copies_used_up enum WAIT|GIVE_UP
+GGeneralizedSimulatedAnnealing.json: submission.overdue_after null
+GGeneralizedSimulatedAnnealing.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
+GGeneralizedSimulatedAnnealing.json: submission.overdue_factor number
 GGeneralizedSimulatedAnnealing.json: t0 number
 GGeneralizedSimulatedAnnealing.json: termination_file null
+GMPIConsumer.json: client_end_grace string
 GMPIConsumer.json: first_contact_limit string
-GMPIConsumer.json: give_up_window string
 GMPIConsumer.json: late_return_capacity_factor number
-GMPIConsumer.json: late_return_max_age integer
-GMPIConsumer.json: n_threads integer
+GMPIConsumer.json: n_server_threads integer
 GMPIConsumer.json: parallel_evaluations integer
 GMPIConsumer.json: ping_interval string
 GMPIConsumer.json: prefetch_depth integer
-GMPIConsumer.json: reclaim_lease string
 GMPIConsumer.json: serialization_mode enum BINARY|JSON
+GMqttConsumer.json: client_end_grace string
 GMqttConsumer.json: first_contact_limit string
-GMqttConsumer.json: give_up_window string
 GMqttConsumer.json: late_return_capacity_factor number
-GMqttConsumer.json: late_return_max_age integer
 GMqttConsumer.json: mqtt_ip string
 GMqttConsumer.json: mqtt_port integer
-GMqttConsumer.json: mqtt_topic string
-GMqttConsumer.json: n_threads integer
+GMqttConsumer.json: mqtt_topic_prefix string
+GMqttConsumer.json: n_server_threads integer
 GMqttConsumer.json: parallel_evaluations integer
 GMqttConsumer.json: ping_interval string
 GMqttConsumer.json: prefetch_depth integer
-GMqttConsumer.json: reclaim_lease string
 GMqttConsumer.json: reconnect_limit string
 GMqttConsumer.json: serialization_mode enum BINARY|JSON
 GNelderMead.json: alpha number
@@ -150,7 +215,6 @@ GNelderMead.json: gamma number
 GNelderMead.json: initial_edge number
 GNelderMead.json: max_duration string
 GNelderMead.json: max_evaluations integer
-GNelderMead.json: max_failed_retries integer
 GNelderMead.json: max_iterations integer
 GNelderMead.json: max_stall_iterations integer
 GNelderMead.json: min_duration string
@@ -158,15 +222,23 @@ GNelderMead.json: min_iterations integer
 GNelderMead.json: n_adaption_threads integer
 GNelderMead.json: n_record_best_individuals integer
 GNelderMead.json: n_simplices integer
+GNelderMead.json: on_unresolved enum END_ALGORITHM|END_RUN
 GNelderMead.json: quality_threshold null
 GNelderMead.json: report_interval integer
 GNelderMead.json: restart_threshold integer
 GNelderMead.json: rho number
 GNelderMead.json: sigma number
+GNelderMead.json: submission.keep_late_returns bool
+GNelderMead.json: submission.max_copies integer
+GNelderMead.json: submission.max_failed_retries integer
+GNelderMead.json: submission.min_evaluated_share number
+GNelderMead.json: submission.on_copies_used_up enum WAIT|GIVE_UP
+GNelderMead.json: submission.overdue_after null
+GNelderMead.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
+GNelderMead.json: submission.overdue_factor number
 GNelderMead.json: termination_file null
 GOptimizer.json: checkpoint null
 GOptimizer.json: consumer string
-GOptimizer.json: copy_best_individuals_only bool
 GOptimizer.json: gpu_random_numbers bool
 GOptimizer.json: individual null
 GOptimizer.json: modules array
@@ -181,13 +253,13 @@ GParameterScan.json: checkpoint.overwrite bool
 GParameterScan.json: emit_termination_reason bool
 GParameterScan.json: max_duration string
 GParameterScan.json: max_evaluations integer
-GParameterScan.json: max_failed_retries integer
 GParameterScan.json: max_iterations integer
 GParameterScan.json: max_stall_iterations integer
 GParameterScan.json: min_duration string
 GParameterScan.json: min_iterations integer
 GParameterScan.json: n_adaption_threads integer
 GParameterScan.json: n_record_best_individuals integer
+GParameterScan.json: on_unresolved enum END_ALGORITHM|END_RUN
 GParameterScan.json: parameter_options string
 GParameterScan.json: population.size integer
 GParameterScan.json: quality_threshold null
@@ -196,9 +268,19 @@ GParameterScan.json: scan_flip_probability number
 GParameterScan.json: scan_mode enum RANDOM|GRID|AROUND_START
 GParameterScan.json: scan_sigma number
 GParameterScan.json: scan_sigma_absolute bool
+GParameterScan.json: submission.keep_late_returns bool
+GParameterScan.json: submission.max_copies integer
+GParameterScan.json: submission.max_failed_retries integer
+GParameterScan.json: submission.min_evaluated_share number
+GParameterScan.json: submission.on_copies_used_up enum WAIT|GIVE_UP
+GParameterScan.json: submission.overdue_after null
+GParameterScan.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
+GParameterScan.json: submission.overdue_factor number
 GParameterScan.json: termination_file null
 GProgramBackend.json: custom_options null
+GProgramBackend.json: end_on_stop_request bool
 GProgramBackend.json: evaluation_time_limit string
+GProgramBackend.json: output_silence_limit string
 GProgramBackend.json: program_name string
 GProgramBackend.json: remove_exec_temporaries bool
 GSepCmaEvolutionStrategy.json: checkpoint.base_name string
@@ -218,9 +300,17 @@ GSepCmaEvolutionStrategy.json: min_iterations integer
 GSepCmaEvolutionStrategy.json: mu integer
 GSepCmaEvolutionStrategy.json: n_adaption_threads integer
 GSepCmaEvolutionStrategy.json: n_record_best_individuals integer
-GSepCmaEvolutionStrategy.json: pareto_mode bool
+GSepCmaEvolutionStrategy.json: on_unresolved enum END_ALGORITHM|END_RUN
 GSepCmaEvolutionStrategy.json: quality_threshold null
 GSepCmaEvolutionStrategy.json: report_interval integer
+GSepCmaEvolutionStrategy.json: submission.keep_late_returns bool
+GSepCmaEvolutionStrategy.json: submission.max_copies integer
+GSepCmaEvolutionStrategy.json: submission.max_failed_retries integer
+GSepCmaEvolutionStrategy.json: submission.min_evaluated_share number
+GSepCmaEvolutionStrategy.json: submission.on_copies_used_up enum WAIT|GIVE_UP
+GSepCmaEvolutionStrategy.json: submission.overdue_after null
+GSepCmaEvolutionStrategy.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
+GSepCmaEvolutionStrategy.json: submission.overdue_factor number
 GSepCmaEvolutionStrategy.json: termination_file null
 GSepCmaEvolutionStrategy.json: use_diagonal_cma bool
 GStandardPSO2011.json: checkpoint.base_name string
@@ -236,10 +326,19 @@ GStandardPSO2011.json: max_stall_iterations integer
 GStandardPSO2011.json: min_duration string
 GStandardPSO2011.json: min_iterations integer
 GStandardPSO2011.json: n_adaption_threads integer
-GStandardPSO2011.json: n_informants integer
+GStandardPSO2011.json: n_informed integer
 GStandardPSO2011.json: n_record_best_individuals integer
+GStandardPSO2011.json: on_unresolved enum END_ALGORITHM|END_RUN
 GStandardPSO2011.json: quality_threshold null
 GStandardPSO2011.json: report_interval integer
+GStandardPSO2011.json: submission.keep_late_returns bool
+GStandardPSO2011.json: submission.max_copies integer
+GStandardPSO2011.json: submission.max_failed_retries integer
+GStandardPSO2011.json: submission.min_evaluated_share number
+GStandardPSO2011.json: submission.on_copies_used_up enum WAIT|GIVE_UP
+GStandardPSO2011.json: submission.overdue_after null
+GStandardPSO2011.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
+GStandardPSO2011.json: submission.overdue_factor number
 GStandardPSO2011.json: swarm_size integer
 GStandardPSO2011.json: termination_file null
 GStdThreadConsumer.json: n_threads integer
@@ -263,22 +362,29 @@ GSwarmAlgorithm.json: n_adaption_threads integer
 GSwarmAlgorithm.json: n_record_best_individuals integer
 GSwarmAlgorithm.json: neighborhoods.count integer
 GSwarmAlgorithm.json: neighborhoods.members integer
+GSwarmAlgorithm.json: on_unresolved enum END_ALGORITHM|END_RUN
 GSwarmAlgorithm.json: quality_threshold null
 GSwarmAlgorithm.json: random_fill_up bool
 GSwarmAlgorithm.json: report_interval integer
 GSwarmAlgorithm.json: repulsion_threshold integer
+GSwarmAlgorithm.json: submission.keep_late_returns bool
+GSwarmAlgorithm.json: submission.max_copies integer
+GSwarmAlgorithm.json: submission.max_failed_retries integer
+GSwarmAlgorithm.json: submission.min_evaluated_share number
+GSwarmAlgorithm.json: submission.on_copies_used_up enum WAIT|GIVE_UP
+GSwarmAlgorithm.json: submission.overdue_after null
+GSwarmAlgorithm.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
+GSwarmAlgorithm.json: submission.overdue_factor number
 GSwarmAlgorithm.json: termination_file null
 GSwarmAlgorithm.json: update_rule enum LINEAR|CLASSIC
-GSwarmAlgorithm.json: velocity_range_percentage number
+GSwarmAlgorithm.json: velocity_range_fraction number
+GWebsocketConsumer.json: client_end_grace string
 GWebsocketConsumer.json: first_contact_limit string
-GWebsocketConsumer.json: give_up_window string
 GWebsocketConsumer.json: late_return_capacity_factor number
-GWebsocketConsumer.json: late_return_max_age integer
-GWebsocketConsumer.json: n_threads integer
+GWebsocketConsumer.json: n_server_threads integer
 GWebsocketConsumer.json: parallel_evaluations integer
 GWebsocketConsumer.json: ping_interval string
 GWebsocketConsumer.json: prefetch_depth integer
-GWebsocketConsumer.json: reclaim_lease string
 GWebsocketConsumer.json: reconnect_limit string
 GWebsocketConsumer.json: serialization_mode enum BINARY|JSON
 GWebsocketConsumer.json: websocket_ip string

@@ -50,17 +50,17 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
+#include "GLateCapacityTestSupport.hpp"
 #include "GMqttTestSupport.hpp"
 #include "GTcpRelay.hpp"
 #include "common/testing/GTestSupport.hpp"
-#include "courtier/GSubmissionPolicy.hpp"
+#include "courtier/GSubmissionPolicy.hpp" // the policy of waitForAll()
 #include "courtier/consumers/GMqttConsumerT.hpp"
 
 using Gem::Courtier::FaultMode;
 using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::GMqttConsumerConfig;
 using Gem::Courtier::GMqttConsumerT;
-using Gem::Courtier::GSubmissionPolicy;
 using Gem::Courtier::Consumers::GMqttClientT;
 using Gem::Courtier::Tests::GOwnBroker;
 using Gem::Courtier::Tests::GTcpRelay;
@@ -84,8 +84,8 @@ GMqttConsumerConfig testConfig() {
     return GMqttConsumerConfig{
         .ip = options.host,
         .port = options.port,
-        .topic = options.topic,
-        .n_threads = 2,
+        .topic_prefix = options.topic_prefix,
+        .n_server_threads = 2,
         .ping_interval = {std::chrono::seconds(1)}
     };
 }
@@ -149,22 +149,18 @@ itemsOf(std::size_t n, FaultMode mode = FaultMode::NONE, unsigned int sleep_ms =
 /**
  * One batch, handed to a server on a thread of its own, whose wait is bounded: a batch that is not
  * done within PATIENCE (a case that fails) has its server stopped when this goes, which ends it,
- * so that the case fails with its own message instead of waiting for ctest's limit. Its policy
- * cannot end the process: an item that has not come back by then is neither resubmitted nor
- * fatal, its slot is refilled from an unprocessed template (and the case's check of the items
- * fails). In a case that passes no item goes missing, so the policy decides nothing.
+ * so that the case fails with its own message instead of waiting for ctest's limit. An item that
+ * has not come back by then is reported outstanding (and the case's check of the items fails). In
+ * a case that passes no item goes missing, so the policy decides nothing.
  */
 class GBoundedBatch {
 public:
     GBoundedBatch(GMqttConsumerT<GFaultyContainer> &consumer, std::vector<item_ptr> &items)
       : consumer_(consumer)
       , done_(std::async(std::launch::async, [&consumer, &items] {
-          Gem::Courtier::GSubmissionPolicy policy = GSubmissionPolicy::clone_on_partial_return();
-          policy.fatal_on_none_returned = false;
           consumer.processBatch(
               std::span<item_ptr>(items.data(), items.size()),
-              policy,
-              std::make_unique<GFaultyContainer>(items.size())
+              Gem::Courtier::waitForAll()
           );
       })) { /* nothing */
     }
@@ -318,4 +314,14 @@ TEST_CASE("MQTT consumer: a run goes on when its broker restarts", "[courtier][m
     REQUIRE(batch.done());
     CHECK(allProcessed(items));
     CHECK(consumer->requeuedCount() >= 1); // what the lost sessions held went back
+}
+
+/******************************************************************************/
+// As for the websocket consumer in GCourtierConsumerConfigTests: the number of late returns kept
+// is the one the configuration of the family asks for.
+TEST_CASE("the MQTT consumer keeps as many late returns as configured", "[courtier][mqtt]") {
+    Gem::Courtier::GMqttConsumerConfig config;
+    config.late_return_capacity_factor = 0.5;
+    Gem::Courtier::GMqttConsumerT<Gem::Courtier::GFaultyContainer> consumer(config);
+    CHECK(Gem::Courtier::Tests::keptLateReturns(consumer, 4) == 2);
 }

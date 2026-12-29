@@ -82,6 +82,7 @@ using Gem::Courtier::Consumers::GMPIListener;
 using Gem::Courtier::Consumers::GMPIPeerOptions;
 using Gem::Courtier::Consumers::GPeerClose;
 using Gem::Courtier::Consumers::GPeerI;
+using Gem::Courtier::Tests::flushed;
 using Gem::Courtier::Tests::GExecutorHold;
 using Gem::Courtier::Tests::GIoThreads;
 using Gem::Courtier::Tests::GMPIFakeWorld;
@@ -104,17 +105,6 @@ GMPIPeerOptions optionsWith() {
     GMPIPeerOptions options{.name = "test"};
     options.poll.drain_grace = 300ms;
     return options;
-}
-
-/**
- * @brief Waits, at most PATIENCE, until every handler posted to @p executor before this call has
- * run (an executor with one thread, or a strand, runs them in the order they were posted)
- * @param executor The executor @return Whether they ran in time
- */
-bool flushed(const boost::asio::any_io_executor &executor) {
-    const auto done = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
-    boost::asio::post(executor, [done] { done->count_down(); });
-    return done->wait_for(PATIENCE);
 }
 
 /******************************************************************************/
@@ -291,7 +281,7 @@ TEST_CASE(
     REQUIRE(eventually([&] {
         return world->counts(1).probes > 20 && world->counts(3).probes > 20;
     }));
-    REQUIRE(flushed(one.executor()));
+    REQUIRE(flushed(one.executor(), PATIENCE));
     CHECK(one.role().events().empty());
 
     master.start();
@@ -317,7 +307,7 @@ TEST_CASE(
 
 /******************************************************************************/
 /**
- * A client whose role closes before the greeting has arrived ends at once, without onOpen, with
+ * A client whose role closes before the greeting has arrived ends at once, without on_open, with
  * CLOSED_HERE (whether a master is there or not); a master that starts later sees that rank's end
  * closed.
  */
@@ -506,7 +496,7 @@ TEST_CASE("MPI transport: a rank whose session cannot be made is told", "[courti
 /**
  * The listener's stop() returns when every rank's peer has reached the shell (on_peer has
  * returned for each), so that a stop right after the start tells every rank; endWork() lets the
- * peers that have not ended go without onClosed.
+ * peers that have not ended go without on_closed.
  */
 // NOLINTNEXTLINE(readability-function-cognitive-complexity,readability-function-size) -- linear; Catch2 macros count
 TEST_CASE("MPI transport: the listener's stop and end", "[courtier][mpi]") {
@@ -607,7 +597,9 @@ TEST_CASE("MPI transport: the connector", "[courtier][mpi]") {
         });
         connector->cancel();
         held->count_down();
-        REQUIRE(flushed(pool.executor())); // the report would have been posted before this
+        REQUIRE(
+            flushed(pool.executor(), PATIENCE)
+        ); // the report would have been posted before this
         CHECK_FALSE(called.load());
     }
 
@@ -739,7 +731,7 @@ TEST_CASE("MPI transport: a listener that never starts announces the end", "[cou
 /******************************************************************************/
 /**
  * A result longer than the client's MPI end can carry is returned as failed (the item comes back
- * flagged and the policy refills its slot), and the client keeps its connection: handed to the end,
+ * flagged), and the client keeps its connection: handed to the end,
  * it would end the connection. Rank 1's end carries at most 2000 bytes, an item of 1000 numbers
  * about 8000; rank 2 serves normally.
  */
@@ -778,10 +770,7 @@ TEST_CASE(
     for(int i = 0; i < 20; ++i) {
         items.push_back(std::make_unique<item_type>(1000));
     }
-    shell.processBatch(
-        std::span(items.data(), items.size()),
-        Gem::Courtier::GSubmissionPolicy::clone_on_partial_return()
-    );
+    shell.processBatch(std::span(items.data(), items.size()), Gem::Courtier::waitForAll());
     shell.stopServer();
     run_limited.join();
     run_unlimited.join();
@@ -946,6 +935,24 @@ TEST_CASE("MPI transport: the end of a rank that falls silent ends as SILENT", "
 }
 
 /******************************************************************************/
+/**
+ * An MPI job keeps its ranks: the listener, and the server through it, knows how many clients there
+ * can be before the first has connected.
+ */
+TEST_CASE("MPI transport: the listener knows how many clients there can be", "[courtier][mpi]") {
+    const auto world = std::make_shared<GMPIFakeWorld>(3);
+    const GMPIListener listener(world->calls(0), optionsWith());
+    CHECK(listener.maxClients() == std::optional<std::size_t>(2));
+    const Gem::Courtier::GPeerConsumerT<Gem::Courtier::GFaultyContainer> shell(
+        "three-rank shell",
+        std::make_unique<GMPIListener>(world->calls(0), optionsWith()),
+        1,
+        Gem::Common::SerializationMode::BINARY
+    );
+    CHECK(shell.maxClients() == std::optional<std::size_t>(2));
+}
+
+/******************************************************************************/
 /** The listener names the poll's keep-alive interval to its clients (0: none). */
 TEST_CASE("MPI transport: the listener names the keep-alive interval", "[courtier][mpi]") {
     const auto world = std::make_shared<GMPIFakeWorld>(2);
@@ -984,12 +991,12 @@ TEST_CASE("MPI transport: what comes before the greeting is dropped and named", 
                )
                        .empty();
     }));
-    REQUIRE(flushed(one.executor()));
+    REQUIRE(flushed(one.executor(), PATIENCE));
     CHECK(one.role().events().empty());
 
     master.start();
     REQUIRE(eventually([&] { return not one.role().events().empty(); }));
-    REQUIRE(flushed(one.executor()));
+    REQUIRE(flushed(one.executor(), PATIENCE));
     CHECK(one.role().events() == std::vector<std::string>{"open"});
 }
 
@@ -1022,4 +1029,97 @@ TEST_CASE(
         what = e.what();
     }
     CHECK(what.contains("The listener has been started before"));
+}
+
+/******************************************************************************/
+/**
+ * What reaches an end before it can handle it waits, and is handled in the order it came: messages
+ * before the start of the submitter's end, and on a client's end the greeting, the messages behind
+ * it and the close. Nothing of it may be lost, or the role waits for ever.
+ */
+TEST_CASE("MPI transport: what arrives before the start waits for it", "[courtier][mpi]") {
+    using Gem::Courtier::Consumers::GMPIPeer;
+    using Gem::Courtier::Consumers::GMPIPollCore;
+    boost::asio::io_context ctx;
+    const auto make_end = [&ctx](GMPIPeer::GOpening opening) {
+        return std::make_shared<GMPIPeer>(
+            std::weak_ptr<GMPIPollCore>{},
+            ctx.get_executor(),
+            1,
+            opening,
+            optionsWith()
+        );
+    };
+    const auto role = makeRole();
+    SECTION("the submitter's end") {
+        const auto end = make_end(GMPIPeer::GOpening::AT_START);
+        for(const char *const text : {"one", "two", "three"}) {
+            end->received(Gem::Courtier::TAG_PEER_MESSAGE, text);
+        }
+        CHECK(role->events().empty());
+        role->start(end);
+        ctx.run();
+        CHECK(
+            role->events() == std::vector<std::string>{"open", "msg:one", "msg:two", "msg:three"}
+        );
+        end->abort();
+    }
+    SECTION("a client's end, up to the close") {
+        const auto end = make_end(GMPIPeer::GOpening::AT_GREETING);
+        end->received(Gem::Courtier::TAG_PEER_OPEN, "");
+        end->received(Gem::Courtier::TAG_PEER_MESSAGE, "one");
+        end->received(Gem::Courtier::TAG_PEER_CLOSE, "");
+        end->received(Gem::Courtier::TAG_PEER_MESSAGE, "after the close");
+        role->start(end);
+        ctx.run();
+        CHECK(
+            role->events() ==
+            std::vector<std::string>{"open", "msg:one", "closed:CLOSED_THERE:NORMAL"}
+        );
+        CHECK(end->ended());
+    }
+}
+
+/******************************************************************************/
+/**
+ * The two ways an end ends without a close of its role. abort(): the role is told, once, and
+ * nothing after it. discard(), when the poll lets go of the end: the role is let go without a word.
+ */
+TEST_CASE("MPI transport: an end that is aborted or let go is over", "[courtier][mpi]") {
+    using Gem::Courtier::Consumers::GMPIPeer;
+    using Gem::Courtier::Consumers::GMPIPollCore;
+    boost::asio::io_context ctx;
+    const auto end = std::make_shared<GMPIPeer>(
+        std::weak_ptr<GMPIPollCore>{},
+        ctx.get_executor(),
+        1,
+        GMPIPeer::GOpening::AT_START,
+        optionsWith()
+    );
+    const auto role = makeRole();
+    role->start(end);
+    ctx.run();
+    ctx.restart();
+    REQUIRE(role->events() == std::vector<std::string>{"open"});
+    REQUIRE(role.use_count() > 1); // the end holds its role
+
+    std::vector<std::string> expected{"open"};
+    SECTION("abort()") {
+        end->abort();
+        expected.emplace_back("closed:CLOSED_HERE:NORMAL");
+    }
+    SECTION("abort() twice, and a close after it") {
+        end->abort();
+        end->abort();
+        end->close(GPeerClose::ERROR);
+        expected.emplace_back("closed:CLOSED_HERE:NORMAL");
+    }
+    SECTION("discard()") {
+        end->discard();
+    }
+    end->received(Gem::Courtier::TAG_PEER_MESSAGE, "too late");
+    ctx.run();
+    CHECK(role->events() == expected);
+    CHECK(end->ended());
+    CHECK(role.use_count() == 1); // the role is let go
 }

@@ -253,11 +253,11 @@ GDelayIndividual::tupleToTime(const std::tuple<unsigned int, unsigned int> &time
  *
  * @param c The Config supplying crash, random-sleep and n_variables settings for the new individual
  * @param sleep_time The fixed sleep time assigned to the new individual, as a duration in seconds
- * @return A shared pointer to the newly created and configured GDelayIndividual
+ * @return The newly created and configured GDelayIndividual
  */
-std::shared_ptr<GDelayIndividual>
+std::unique_ptr<GDelayIndividual>
 GDelayIndividual::create(const Config &c, const std::chrono::duration<double> &sleep_time) {
-    auto p = std::make_shared<GDelayIndividual>();
+    auto p = std::make_unique<GDelayIndividual>();
 
     p->setFixedSleepTime(sleep_time);
     p->setMayCrash(c.may_crash, c.throw_probability);

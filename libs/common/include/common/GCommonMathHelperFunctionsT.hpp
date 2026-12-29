@@ -44,6 +44,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -388,13 +389,35 @@ auto getMinMax(const std::vector<x_type> &ext_dat) {
     return std::tuple<x_type, x_type>{smallest, largest};
 }
 
+namespace Detail {
+
+/******************************************************************************/
+/**
+ * @brief The least and the greatest value of one component in a vector of tuples.
+ * @tparam INDEX The position of the component in the tuple
+ * @param ext_dat The vector holding the data; not empty
+ * @return A std::tuple {min, max}
+ */
+template <std::size_t INDEX, typename tuple_type>
+auto columnMinMax(const std::vector<tuple_type> &ext_dat) {
+    auto smallest = std::get<INDEX>(ext_dat.front());
+    auto largest = smallest;
+    for(const auto &entry : ext_dat) {
+        smallest = std::min(smallest, std::get<INDEX>(entry));
+        largest = std::max(largest, std::get<INDEX>(entry));
+    }
+    return std::tuple{smallest, largest};
+}
+
+} /* namespace Detail */
+
 /******************************************************************************/
 /**
  * @brief Find the per-component minimum and maximum in a vector of tuples of undefined types.
  *
  * One variadic implementation serves every tuple arity. Each component type must be comparable
- * with the usual operators; every pair is seeded from the first entry and updated with a plain
- * `<`/`>` comparison, so a NaN after the first entry changes nothing. The one entry of a vector of
+ * with `<`; every pair starts with the first entry and is updated with a plain
+ * `<` comparison, so a NaN after the first entry changes nothing. The one entry of a vector of
  * size 1 holds both the minima and the maxima.
  *
  * @tparam tuple_element_type The tuple's component types (any arity >= 1)
@@ -406,38 +429,17 @@ template <typename... tuple_element_type>
 auto getMinMax(const std::vector<std::tuple<tuple_element_type...>> &ext_dat) {
     checkThat(not ext_dat.empty(), "Got an empty vector: it has no minimum and maximum");
 
-    // Seed every {min, max} pair from the first entry: {min_0, max_0, min_1, max_1, ...}
-    auto result = [&]<std::size_t... INDICES>(std::index_sequence<INDICES...>) {
-        return std::tuple_cat([&] {
-            const auto &v = std::get<INDICES>(ext_dat.at(0));
-            return std::tuple<tuple_element_type, tuple_element_type>{v, v};
-        }()...);
+    return [&]<std::size_t... INDICES>(std::index_sequence<INDICES...>) {
+        return std::tuple_cat(Detail::columnMinMax<INDICES>(ext_dat)...);
     }(std::index_sequence_for<tuple_element_type...>{});
-
-    for(std::size_t i = 1; i < ext_dat.size(); i++) {
-        [&]<std::size_t... INDICES>(std::index_sequence<INDICES...>) {
-            (
-                [&] {
-                    const auto &v = std::get<INDICES>(ext_dat.at(i));
-                    auto &mn = std::get<2 * INDICES>(result);
-                    auto &mx = std::get<2 * INDICES + 1>(result);
-                    if(v < mn) {
-                        mn = v;
-                    }
-                    if(v > mx) {
-                        mx = v;
-                    }
-                }(),
-                ...);
-        }(std::index_sequence_for<tuple_element_type...>{});
-    }
-
-    return result;
 }
 
 /******************************************************************************/
 /**
  * @brief Calculates the mean value from a std::vector of (floating point) values.
+ *
+ * Floats are added up in double: a float sum stops growing once a value is below its last digit. The sum
+ * of values near the largest double, such as worst-case fitnesses, is infinite.
  *
  * @tparam T The element type; must support addition and division by a scalar
  * @param par_vec The vector of values for which the mean should be calculated (must be non-empty)
@@ -447,11 +449,12 @@ template <typename T>
 T mean(const std::vector<T> &par_vec) {
     checkThat(not par_vec.empty(), "par_vec has size 0");
 
-    T mean = T(0);
+    using sum_type = std::conditional_t<std::is_same_v<T, float>, double, T>;
+    auto sum = sum_type(0);
     for(const auto &v : par_vec) {
-        mean += v;
+        sum += v;
     }
-    return mean / static_cast<T>(par_vec.size());
+    return static_cast<T>(sum / static_cast<sum_type>(par_vec.size()));
 }
 
 /******************************************************************************/
@@ -469,7 +472,8 @@ template <typename T>
 auto standardDeviation(const std::vector<T> &par_vec) {
     // mean() throws if par_vec is empty
     T mean_value = mean(par_vec);
-    T sigma = T(0);
+    using sum_type = std::conditional_t<std::is_same_v<T, float>, double, T>; // see mean()
+    auto sum = sum_type(0);
 
     // It is easy if the size is 1
     if(par_vec.size() == 1) {
@@ -477,11 +481,10 @@ auto standardDeviation(const std::vector<T> &par_vec) {
     }
 
     for(const auto &v : par_vec) {
-        const auto d = v - mean_value;
-        sigma += d * d;
+        const auto d = static_cast<sum_type>(v) - static_cast<sum_type>(mean_value);
+        sum += d * d;
     }
-    sigma /= T(par_vec.size() - 1);
-    sigma = std::sqrt(sigma);
+    const auto sigma = static_cast<T>(std::sqrt(sum / static_cast<sum_type>(par_vec.size() - 1)));
 
     return std::tuple<T, T>{mean_value, sigma};
 }
@@ -677,27 +680,25 @@ auto getRegressionParameters(const std::vector<std::tuple<fp_type, fp_type>> &da
         "; a line needs at least two different x values"
     );
 
-    auto a = fp_type(0);
-    auto b = fp_type(0);
     auto const n = fp_type(data_points.size());
+    auto const [sum_x, sum_y] = sumTupleVec(data_points);
+    const fp_type mean_x = sum_x / n;
+    const fp_type mean_y = sum_y / n;
 
-    std::tuple<fp_type, fp_type> sum_xy = sumTupleVec(data_points);
-    fp_type sum_x = std::get<0>(sum_xy);
-    fp_type sum_y = std::get<1>(sum_xy);
+    // The fit is made around the means: for x values far from 0 against their spread (a time stamp) the
+    // sums over the points themselves are so large that their differences are lost in rounding
+    std::vector<std::tuple<fp_type, fp_type>> centred;
+    centred.reserve(data_points.size());
+    for(const auto &[x, y] : data_points) {
+        centred.emplace_back(x - mean_x, y - mean_y);
+    }
+    const fp_type spread_x = std::get<0>(squareSumTupleVec(centred));
+    const fp_type b = productSumTupleVec(centred) / spread_x;
+    const fp_type a = mean_y - (b * mean_x);
 
-    std::tuple<fp_type, fp_type> sq_sum_xy = squareSumTupleVec(data_points);
-    fp_type sq_sum_x = std::get<0>(sq_sum_xy);
-
-    fp_type prod_sum_xy = productSumTupleVec(data_points);
-
-    const fp_type denom = (n * sq_sum_x) - (sum_x * sum_x);
-    a = (sum_y * sq_sum_x - sum_x * prod_sum_xy) / denom;
-    b = (n * prod_sum_xy - sum_x * sum_y) / denom;
-
-    fp_type dev = squareDeviation(data_points, a, b);
-
-    fp_type sigma_a = std::sqrt(dev / (n - fp_type(2.))) * std::sqrt(sq_sum_x / denom);
-    fp_type sigma_b = std::sqrt(dev / (n - fp_type(2.))) * std::sqrt(n / denom);
+    const fp_type sigma = std::sqrt(squareDeviation(centred, fp_type(0.), b) / (n - fp_type(2.)));
+    const fp_type sigma_a = sigma * std::sqrt((fp_type(1.) / n) + (mean_x * mean_x / spread_x));
+    const fp_type sigma_b = sigma / std::sqrt(spread_x);
 
     return std::tuple<fp_type, fp_type, fp_type, fp_type>{a, sigma_a, b, sigma_b};
 }
@@ -806,28 +807,73 @@ bool isClose(fp_type val, fp_type target = 0, fp_type margin = static_cast<fp_ty
  * See http://en.wikipedia.org/wiki/File:Gjl-t%28x%29.svg .
  *
  * NOT the logistic sigmoid (1/(1+e^-x)). This is a softsign:
- *   f(var) = barrier * var / (steepness + |var|)
+ *   f(var) = barrier * var / (scale + |var|)
  * which maps ℝ → (-barrier, +barrier) antisymmetrically and approaches its
  * asymptotes polynomially (not exponentially). An infinite input maps to its
  * limit, ±barrier. Uses long double internally for precision near the barrier.
- * Precondition: steepness > 0 (checked).
+ * Precondition: scale > 0 (checked).
  *
  * @tparam fp_type The floating point type of the argument and result
  * @param var       Input value
  * @param barrier   Asymptotic limit; output stays strictly within (-barrier, +barrier)
- * @param steepness Controls convergence speed; larger → slower approach to barrier (must be > 0)
+ * @param scale     The input at which half of the barrier is reached; the larger, the flatter the
+ *                  curve (must be > 0)
  * @return The softsign value, strictly inside (-barrier, +barrier) for a finite input
  */
 template <std::floating_point fp_type>
-fp_type rationalSigmoid(fp_type var, fp_type barrier, fp_type steepness) {
-    checkThat(steepness > fp_type(0), "steepness must be > 0, got ", steepness);
+fp_type rationalSigmoid(fp_type var, fp_type barrier, fp_type scale) {
+    checkThat(scale > fp_type(0), "scale must be > 0, got ", scale);
     if(std::isinf(var)) {
         return std::copysign(barrier, var); // the formula would divide infinity by infinity
     }
     const auto lvar = static_cast<long double>(var);
     const auto lbarrier = static_cast<long double>(barrier);
-    const auto lsteepness = static_cast<long double>(steepness);
-    return static_cast<fp_type>(lbarrier * lvar / (lsteepness + std::abs(lvar)));
+    const auto lscale = static_cast<long double>(scale);
+    return static_cast<fp_type>(lbarrier * lvar / (lscale + std::abs(lvar)));
+}
+
+/******************************************************************************/
+/**
+ * @brief The @p i -th of @p n evenly spaced values from @p lower to @p upper, both ends included, for a
+ * grid that is too large to hold; evenlySpaced() has the formula and all values at once.
+ *
+ * @tparam num_type The type of the values; an integral type or a floating-point type, not bool
+ * @param n The number of values; at least 2
+ * @param lower The first value
+ * @param upper The last value
+ * @param i The position of the value, below @p n
+ * @return The value
+ * @throws GException if n < 2 or if i is not below n
+ */
+template <Arithmetic num_type>
+    requires (not std::same_as<num_type, bool>)
+num_type evenlySpacedAt(std::size_t n, num_type lower, num_type upper, std::size_t i) {
+    checkThat(
+        n >= 2,
+        "evenly spaced values from a lower to an upper end need at least two values; asked for ",
+        n
+    );
+    checkThat(i < n, "there is no value ", i, " among ", n, " evenly spaced ones");
+    if constexpr(std::floating_point<num_type>) {
+        return std::lerp(lower, upper, static_cast<num_type>(i) / static_cast<num_type>(n - 1));
+    }
+    else {
+        if(i == 0 or i == n - 1) {
+            return i == 0 ? lower : upper; // exact, where double cannot hold the end
+        }
+        // The width in double: upper - lower can leave the range of num_type
+        const double width = static_cast<double>(upper) - static_cast<double>(lower);
+        const double value = static_cast<double>(lower) +
+                             (width * static_cast<double>(i) / static_cast<double>(n - 1));
+        // An end rounded to double can lie outside the interval, and outside of num_type
+        if(value <= static_cast<double>(std::min(lower, upper))) {
+            return std::min(lower, upper);
+        }
+        if(value >= static_cast<double>(std::max(lower, upper))) {
+            return std::max(lower, upper);
+        }
+        return static_cast<num_type>(std::round(value));
+    }
 }
 
 /******************************************************************************/
@@ -837,9 +883,10 @@ fp_type rationalSigmoid(fp_type var, fp_type barrier, fp_type steepness) {
  *
  * The i-th value is lower + (upper - lower) * i / (n - 1), computed in num_type for a floating-point
  * type by std::lerp (the first value is exactly @p lower, the last exactly @p upper, and the
- * sequence is monotonic). For an integral type it is computed in double
- * and rounded to the nearest integer, so that neighbouring values of a short interval with many
- * steps can be equal.
+ * sequence is monotonic). For an integral type the two ends are exact as well, and the values
+ * between them are computed in double and rounded to the nearest integer, so that neighbouring
+ * values of a short interval with many steps can be equal. They lie within the interval; beyond 2^53
+ * they are as exact as a double.
  *
  * @tparam num_type The type of the values; an integral type or a floating-point type, not bool
  * @param n The number of values; at least 2
@@ -860,18 +907,7 @@ std::vector<num_type> evenlySpaced(std::size_t n, num_type lower, num_type upper
     std::vector<num_type> result;
     result.reserve(n);
     for(std::size_t i = 0; i < n; ++i) {
-        if constexpr(std::floating_point<num_type>) {
-            result.push_back(
-                std::lerp(lower, upper, static_cast<num_type>(i) / static_cast<num_type>(n - 1))
-            );
-        }
-        else {
-            // The width in double: upper - lower can leave the range of num_type
-            const double width = static_cast<double>(upper) - static_cast<double>(lower);
-            const double value = static_cast<double>(lower) +
-                                 (width * static_cast<double>(i) / static_cast<double>(n - 1));
-            result.push_back(static_cast<num_type>(std::llround(value)));
-        }
+        result.push_back(evenlySpacedAt(n, lower, upper, i));
     }
     return result;
 }

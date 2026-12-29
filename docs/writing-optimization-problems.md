@@ -62,10 +62,32 @@ example neural-network reads each layer of its network so). The writers carry th
 belongs to the genome, not to the code that evaluates it. `parameterValues<T, N>()` checks its N on
 every call and throws a `GException` that names N and the number of values the genome has.
 
+Where the objective has no value -- the root of a negative number, a division by zero, a simulation that
+did not converge -- `evaluate()` returns the worst case, `return {this->worstCase()};`, which the search
+simply avoids (with several criteria once for each). An infinity on the worst side, `+infinity` when
+minimizing, does the same. Two kinds of results count as a failed evaluation, as an exception does: NaN,
+which is no value to compare, and the best value possible, when minimizing `-infinity` and the lowest
+double, when maximizing `+infinity` and the largest double. No other candidate could ever replace such a
+result, and it is mostly a mistake: the logarithm of 0, or an error code with the wrong sign. After a
+failed evaluation the algorithm goes on without the candidate where it can and ends early where it cannot.
+
 `evaluate()` is `const`: it reads the individual and cannot change its parameters, so a result is
 always stored with the parameters that produced it. Changing an individual during its processing is
-the job of the pre- and post-processor. A member that `evaluate()` must write although it is no part
+the job of the pre- and post-processor. Conjugate gradient descent, Nelder-Mead, the error estimation
+and the parameter scan take each value for that of the point they submitted, so under them a
+processor that tries to change the individual gets an exception and the evaluation fails; it may
+change a `clone()`. The genome's own writing functions see to that. An individual with data members of
+its own that a processor may change calls `beforeContentChange_("what changes")` before it changes
+them; a change through a `const_cast`, or through a span or reference fetched before the processing and
+kept, is not seen. A member that `evaluate()` must write although it is no part
 of the individual -- a cache, a counter, an open file handle -- is declared `mutable`.
+
+An individual that holds something by `std::shared_ptr` -- training data, a table, a file handle --
+shares it with its clones, and the clones are evaluated at the same time in other threads. Such an object
+is only read in `evaluate()`, or it guards itself. An evaluation that runs an algorithm of its own (a
+meta-optimization) creates that algorithm in `evaluate()`, in each call: as a member it would run in
+several threads at once. For the same reason `settings()` and `addConstraint()` of an individual are
+called before a run only: the rules they change are shared with the clones as well.
 
 ## 2. Build the genome STRUCTURE with `GGenomeBuilder`
 
@@ -145,9 +167,20 @@ deal with the internal coordinate directly; the model only changes how you think
   range, and assigning an out-of-range external value (including exactly `upper`) **throws**. An
   unbounded parameter (`Genome::Unbounded{.init_range = {lo, hi}}`) has no wall — it may roam ℝ; its
   init range is only where a random start is drawn and the mutation scale (e.g. a neural-net weight
-  seeded in `[-10,10]` may reach 200). `.initRange(lo, hi)` narrows the init range of a bounded
-  parameter to a part of its range (a start near a known region, inside a wide wall); on an unbounded
-  parameter it is refused, because the init range already says it.
+  seeded in `[-10,10]` may reach 200). It starts below half the largest number of its type: from a start
+  or an init range beyond that a step could leave the type, and `build()` refuses it. The init range is
+  also not so narrow that the start in units of its width passes that number (a start of 1e10 with the
+  width 1e-300); `build()` refuses this too, and a wider init range helps. `.initRange(lo,
+  hi)` narrows the init range of a bounded parameter to a part of its range (a start near a known
+  region, inside a wide wall); on an unbounded parameter it is refused, because the init range already
+  says it.
+- **Small values in a wide range are held coarsely.** The genome holds the position in the range, so the
+  steps of a parameter have the size of the range's rounding, not of the value's: about 3e-8 of the range
+  for a float, 6e-17 for a double. A float in `[0, 1e6)` moves in steps of about 0.03 near 0, and a start of
+  0.01 is read as 0. For a quantity that spans many decades -- a rate, a concentration -- make its logarithm
+  the parameter (`Genome::Bounds{-6., 6.}` and `std::pow(10., x)` in `evaluate()`), which also lets the
+  search treat every decade alike. A start value that reads back with a relative change above 0.1 % is
+  warned about, once per genome structure.
 - **Mutation magnitudes are fractions of the parameter's range.** The Gauss σ (and σ-bounds), the
   GD/CGD finite step and the PSO velocity fraction are dimensionless fractions of the range: `σ = 0.1`
   means "10% of this parameter's range" for *every* parameter and *every* problem, so re-ranging a
@@ -172,7 +205,7 @@ the start of its run (`OA::GAdaptionRules`):
 ```json
 {
   "defaults": {
-    "double": { "sigma": { "value": 0.025 }, "sigma_sigma": { "value": "auto" } },
+    "double": { "sigma": { "value": 0.1 }, "sigma_sigma": { "value": "auto" } },
     "int32":  { "adaptor": { "value": "flip" }, "adaption_probability": { "value": 0.1 } },
     "bool":   { "adaption_probability": { "value": 0.05 } }
   },
@@ -215,8 +248,11 @@ cfg.forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4}); // configure
 The self-adaption rate of a step width (`sigma_sigma`, and `sigma_sigma1`, `sigma_sigma2`,
 `sigma_delta` of `biGauss()`) is given as a number, which every algorithm that self-adapts per group
 uses as written, or left to the algorithm with `OA::AUTOMATIC` (`"auto"` in a file): the EA's default
-step control `SELF_ADAPT_SCALED` then chooses the dimension-scaled rate, every other case 0.2, and the
-start of a run states the value chosen.
+step control `SELF_ADAPT_SCALED` then chooses a rate scaled with the number of parameters, every other
+case 0.2, and the start of a run states the value chosen. Parameters that differ in sensitivity get step
+widths of their own with `.separateGroups()`, or a group for each kind; with automatic rates the EA then
+learns each width from the steps taken. Give such groups a small `min_sigma` (say 1e-9; for floats 1e-7):
+the automatic one, 0.001 of the range, is too wide for a parameter far more sensitive than the others.
 
 `makeAdaptionConfig(genome)` returns a `GAdaptionConfig` sized to the genome's groups; an algorithm
 and `GStandaloneAdaptor` take a copy of it. The config is validated against the genome (`checkConsistency`) when it is adopted, and it must give
@@ -277,7 +313,7 @@ program without it calls it in the first line of `main()`.
 An adapting algorithm (the EA, or a loaded one deriving from `GParentChildAlgorithm`) that has **no**
 adaption configuration from any of the ways above derives one from the genome, `OA::defaultAdaptionConfig(genome)`: a
 Gauss adaptor on every floating-point group, an integer Gauss adaptor on every int32 group and a flip
-adaptor on every bool group, with the library defaults (sigma 0.025 of the range, the flip probability 0.05, the other
+adaptor on every bool group, with the library defaults (sigma 0.1 of the range, the flip probability 0.05, the other
 values those of `GaussSettings` and `FlipSettings`) and automatic self-adaption rates
 (section 3); a group built with `.fixed()` stays fixed.
 It logs at the start of its run that it does so. The same function with numbers of one's own (a
@@ -286,7 +322,7 @@ It logs at the start of its run that it does so. The same function with numbers 
 <!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-defaults] -->
 ```cpp
 auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-ea->setAdaptionConfig(OA::defaultAdaptionConfig(proto, {.sigma = 0.1}));
+ea->setAdaptionConfig(OA::defaultAdaptionConfig(proto, {.sigma = 0.3}));
 go.addAlgorithm(ea);
 ```
 
@@ -321,7 +357,9 @@ of `GIndividualFactoryT.hpp` and the `GFunctionIndividual` / `GLineFitIndividual
   each key once (`Gem::Common::setting(key, &Config::member, comment)`, common/GSettings.hpp) and
   whose optional `check()` refuses values that do not fit,
 - `static GGenomeData buildGenome(const Config&)` — builds the structure-only genome,
-- optionally `static void applyConfig(derived_type&, const Config&)`.
+- optionally `static void applyConfig(derived_type&, const Config&)`, called for every individual the
+  factory makes. Without a start value in the genome all of them start in the middle of the range; a call
+  of `randomInit(ActivityMode::ADAPTED)` here spreads them over it.
 
 How the parameters change is no part of the individual: it ships an adaption file beside it, which
 the user names with the algorithm (section 3).
@@ -331,6 +369,8 @@ runtime access: name the resource (data file, URL, database, helper program) in 
 in `buildGenome`/`applyConfig`. Data need not be resident — a large-data individual keeps a file
 handle or memory-map as a member and streams in `evaluate()`; `GLineFitIndividual` reads its
 `(x,y)` points from a config-named file, `GExternalEvaluatorIndividual` launches an external evaluator.
+`--update_configs` makes an individual, too, so both hooks run then; one that writes files or starts
+something asks `Gem::Common::GParserBuilder::updateInPlace()` first.
 
 ### The module "glue" translation unit
 

@@ -33,15 +33,18 @@
 
 // Standard headers
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
 #include <memory>
+#include <mutex> // std::once_flag
 #include <optional>
 #include <ranges>
 #include <span>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -54,9 +57,13 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
-#include "common/record/GRecorder.hpp" // the end-of-run report (recordEndOfRun())
-#include "courtier/GCourtierEnums.hpp" // ProcessingStatus
-#include "courtier/GProcessable.hpp"   // the non-generic work-item lifecycle base
+#include "common/GScopeExitT.hpp"
+#include "common/concurrency/GBackoff.hpp" // the intervals of the lines about a running batch
+#include "common/record/GRecorder.hpp"     // the end-of-run report (recordEndOfRun())
+#include "courtier/GCourtierEnums.hpp"     // ProcessingStatus
+#include "courtier/GProcessable.hpp"       // the non-generic work-item lifecycle base
+#include "courtier/GReturnTimes.hpp"       // GReturnTimeFigures
+#include "courtier/GSlotOutcome.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 
 namespace Gem::Courtier {
@@ -64,15 +71,15 @@ namespace Gem::Courtier {
 /******************************************************************************/
 /**
  * Base class for courtier consumers. A consumer is handed a *batch* -- a std::span over the
- * submitter's work items to process -- together with a GSubmissionPolicy, and is SOLELY responsible
- * for turning that span into a fully, successfully processed batch (or for terminating the
- * program when the policy cannot be honoured). There is no "guaranteed full return" assumption
- * anywhere: an evaluation can always fail or never return, so the consumer always reconciles.
+ * submitter's work items to process -- together with a GSubmissionPolicy, evaluates it by that
+ * policy and returns the outcome of every slot (GBatchOutcome). There is no "guaranteed full
+ * return" assumption anywhere: an evaluation can always fail or never return. The consumer
+ * executes; the submitter decides what to do with a slot that holds no evaluated item.
  *
  * Concrete consumers implement only dispatch_(): "evaluate these items, blocking until each has
  * returned (PROCESSED) or failed (EXCEPTION_CAUGHT/ERROR_FLAGGED) or -- for networked consumers --
- * timed out (left DO_PROCESS == MISSING)". The shared reconciliation loop in processBatch() then
- * applies the policy (resubmit MISSING, retry transient FAILED, clone, or terminate).
+ * the batch closed by the policy (left DO_PROCESS: outstanding)". The shared round loop in
+ * processBatch() retries failed items by the policy and builds the outcome.
  *
  * @tparam processable_type The concrete work-item type evaluated by this consumer
  */
@@ -91,23 +98,34 @@ public:
 
     /***************************************************************************/
     /**
-     * @brief Enables and sizes the consumer's late-return buffer for the population of the
-     * algorithm that reaps it: results that come back AFTER their batch was already reconciled are
-     * retained (instead of dropped) for the submitter to reap. @p population_size == 0 disables it.
-     * Default: a no-op -- local (thread-pool) consumers never produce late returns. A networked
-     * consumer sizes the buffer from its own settings (late_return_capacity_factor times the
-     * population, kept for late_return_max_age dispatch rounds).
+     * @brief Hands back (transfers ownership of) the late returns the consumer kept for
+     * @p submitter -- results that came back after their batch had closed, kept when the
+     * submitter's policy says so (GSubmissionPolicy::keep_late_returns) -- and forgets them.
+     * Nobody takes another submitter's late returns, and none carries the demand of the submission it
+     * belonged to (setContentMayChange()). Default: none; local consumers never close a
+     * batch early. Networked consumers override this (GNetworkedConsumerT).
+     * @param submitter The submitter (GSubmissionPolicy::submitter)
+     * @return Its late returns (ownership transferred); empty if the consumer keeps none
      */
-    virtual void enableLateReturns(std::size_t /*population_size*/) {
+    virtual std::vector<item_ptr>
+    getLateReturns([[maybe_unused]] const SUBMISSION_UUID_TYPE &submitter) {
+        return {};
     }
 
+    /***************************************************************************/
     /**
-     * @brief Hands back (transfers ownership of) the work items the consumer buffered as late returns,
-     * emptying the buffer. Default: none. Networked consumers override this to drain their buffer.
-     * @return The buffered late-return items (ownership transferred); empty if the consumer buffers none
+     * @brief As getLateReturns(), but waits first, up to one time limit of @p policy, until @p n
+     * late returns of its submitter are kept: a submitter that ends after a batch it closed early
+     * (a user such as Geneva's parameter scan, at its last batch) takes what comes in that time.
+     * The wait ends at once without a limit, and at the policy's wait end. Default: no wait; a
+     * local consumer keeps no late returns. A networked consumer waits (GNetworkedConsumerT).
+     * @param policy The submitter's policy (its submitter, limit and wait end)
+     * @param n How many late returns the submitter waits for
+     * @return Its late returns (ownership transferred)
      */
-    virtual std::vector<item_ptr> getLateReturns() {
-        return {};
+    virtual std::vector<item_ptr>
+    awaitLateReturns(const GSubmissionPolicy &policy, [[maybe_unused]] std::size_t n) {
+        return this->getLateReturns(policy.submitter);
     }
 
     /***************************************************************************/
@@ -121,6 +139,39 @@ public:
      */
     [[nodiscard]] virtual std::optional<std::size_t> connectedClients() const {
         return 0;
+    }
+
+    /**
+     * @brief How many clients can ever be connected to this consumer, where that is fixed from the
+     * start (an MPI job keeps the ranks it was started with). The default: no such number, further
+     * clients may come. From any thread.
+     * @return The number, or std::nullopt if there is none
+     */
+    [[nodiscard]] virtual std::optional<std::size_t> maxClients() const {
+        return std::nullopt;
+    }
+
+    /***************************************************************************/
+    /**
+     * @brief The figures of a submitter's recent return times, as the consumer measures them (from
+     * the hand-out of an item to its result), for the submitter's log and monitors. The default
+     * measures none: a local consumer has no limit to derive from them. A networked consumer
+     * answers (GNetworkedConsumerT). From any thread.
+     * @param submitter The submitter (GSubmissionPolicy::submitter)
+     * @return The figures, or nothing
+     */
+    [[nodiscard]] virtual std::optional<GReturnTimeFigures>
+    returnTimes([[maybe_unused]] const SUBMISSION_UUID_TYPE &submitter) const {
+        return std::nullopt;
+    }
+
+    /**
+     * @brief Forgets what the consumer keeps for @p submitter (its return times, its late returns),
+     * when the submitter's run has ended. The default keeps nothing. From any thread.
+     * @param submitter The submitter (GSubmissionPolicy::submitter)
+     */
+    virtual void
+    forgetSubmitter([[maybe_unused]] const SUBMISSION_UUID_TYPE &submitter) noexcept { /* nothing */
     }
 
     /***************************************************************************/
@@ -149,7 +200,7 @@ public:
      * Gem::Dietrich::GPlotSpec spec(Gem::Dietrich::PlotKind::GRAPH_2D);
      * spec.columns = {"requeued", "dropped_returns"};
      * layout.declareSeries(spec);
-     * recorder().addSink("courtier", std::make_shared<Gem::Dietrich::GPlotSink>(layout));
+     * recorder().addSink("courtier", std::make_unique<Gem::Dietrich::GPlotSink>(layout));
      * @endcode
      * @param consumer The name of the consumer (its mnemonic)
      */
@@ -175,45 +226,137 @@ public:
 
     /***************************************************************************/
     /**
-     * Evaluates and reconciles a batch in place. Only the items that are due for processing
-     * (GProcessable::is_due_for_processing()) are evaluated; an item that is already processed is
-     * left as it is -- not evaluated again, not sent anywhere -- so a submitter may hand over a whole
-     * range of which only some items changed. On return, every non-null slot of the span holds a
-     * successfully evaluated item (possibly a clone, for tolerant policies, marked as a substitute:
-     * GProcessable::isSubstitute()). Terminates the program if the policy cannot be honoured, or if
-     * an item its submitter forbids to substitute (GProcessable::setSubstitutable()) stays
-     * unresolved.
+     * @brief How a submitter repairs the slots of its batch that have no result (processBatch()):
+     * called with the whole batch, its outcome so far and whether an item that is marked due will
+     * still be evaluated. For each slot that is unresolved in the outcome (GSlotOutcome::
+     * unresolved()) it may
+     *  - leave the slot as it is: it stays without a result and is offered again after the next
+     *    round, if there is one;
+     *  - put an evaluated item in, by loading into the item or replacing the pointer: the slot is
+     *    filled (GSlotOutcome::filled);
+     *  - change or replace the item and mark it due: it is evaluated in the next round.
+     * It may not empty a slot, nor take the result from a slot that has one. An outstanding item is
+     * not to be marked due unchanged, since its result may still come late and the same content
+     * would count twice; a further copy of it is the policy's max_copies.
      *
-     * @param items The batch of (uniquely owned) work items to evaluate and reconcile, in place
-     * @param policy The submission policy governing resubmit/retry/clone/terminate decisions
-     * @param clone_template An optional representative item used as the clone source when refilling
-     *        unresolved slots (if null, the first successfully evaluated sibling is used instead)
-     * @throws Gem::Common::GException if an item is neither due nor processed (taken out of
-     *         processing, or left failed by an earlier submission); no slot is changed then
+     * The callable has the range to itself while it runs (the contract of dispatch_()).
      */
-    // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one coherent reconciliation state machine (dispatch round, per-slot pending/resolved/unresolved classification against the submission policy, then clone/fatal reconciliation) sharing the same per-slot state vectors throughout; splitting would scatter the tightly-coupled loop state
-    void processBatch(
+    using repair_fn_type = std::function<
+        void(std::span<item_ptr> items, const GBatchOutcome &outcome, bool more_rounds)>;
+
+    /**
+     * @brief One call of a repair callable with what belongs to it: the check that it kept to its
+     * contract and the note of the filled slots. An item left due although nothing is
+     * evaluated any more is taken out of processing, its slot stays without a result. Used by
+     * processBatch(); a submitter that evaluates a batch without a consumer calls it for its own
+     * outcome.
+     * @param items The batch @param outcome Its outcome so far; the filled slots are noted in it
+     * @param repair The callable
+     * @param more_rounds Whether an item marked due will be evaluated
+     * @throws Gem::Common::GException if the callable emptied a slot or took a result away
+     */
+    static void repairSlots(
+        std::span<item_ptr> items,
+        GBatchOutcome &outcome,
+        const repair_fn_type &repair,
+        bool more_rounds
+    ) {
+        std::vector<bool> held_item(items.size());
+        std::ranges::transform(items, held_item.begin(), [](const item_ptr &item) {
+            return item != nullptr;
+        });
+        repair(items, outcome, more_rounds);
+        for(std::size_t k = 0; k < items.size(); ++k) {
+            if(not held_item[k]) {
+                continue; // the slot was empty before
+            }
+            const item_ptr &item = items[k];
+            GSlotOutcome &slot = outcome.slots[k];
+            Gem::Common::checkThat(
+                item != nullptr,
+                "The repair of a batch emptied slot ",
+                k,
+                "; a slot keeps an item"
+            );
+            if(not slot.unresolved()) {
+                Gem::Common::checkThat(
+                    item->is_processed(),
+                    "The repair of a batch took the result from slot ",
+                    k,
+                    " (",
+                    item->processingStatusAsStr(),
+                    "); it may change only slots without a result"
+                );
+                continue;
+            }
+            if(item->is_due_for_processing() && not more_rounds) {
+                item->mark_as_ignorable();
+            }
+            slot.filled = item->is_processed();
+        }
+    }
+
+    /***************************************************************************/
+    /**
+     * Evaluates a batch in place, by @p policy, and says how every slot ended. Only the items
+     * that are due for processing (GProcessable::is_due_for_processing()) are evaluated; an item
+     * that is already processed is left as it is -- not evaluated again, not sent anywhere -- so a
+     * submitter may hand over a whole range of which only some items changed.
+     *
+     * An item whose evaluation reports an error is evaluated again, in a further round, up to
+     * policy.max_failed_retries times; then its slot is "error reported", with what each attempt
+     * reported. Every attempt evaluates the item as it was submitted: where a pre-processor would run
+     * again on what it has changed already, a copy of the item is kept while there are retries, and
+     * the item takes its content back from it (keepOrRestore_()). A slot that the consumer leaves
+     * outstanding (a networked consumer closes a batch by the policy, see GNetworkedConsumerT) is
+     * "outstanding". When the producer's wait end (policy.wait_end: a stop request, a deadline, a
+     * termination file) is reached, the call returns after the round that saw it: nothing is
+     * retried, the slots not evaluated yet are outstanding, and the outcome says so
+     * (GBatchOutcome::wait_ended).
+     *
+     * For the time of the call every item carries whether its content may change while it is
+     * processed (policy.content_may_change, setContentMayChange()); no item keeps a demand
+     * afterwards. A slot that holds no evaluated item when the call returns keeps its item,
+     * left with the error it reported or, if outstanding, out of processing (UNPROCESSED); the
+     * submitter decides what happens to it. The consumer never ends the program.
+     *
+     * With @p repair the submitter decides during the call: once no slot is left to retry and some
+     * have no result, the callable is called (repair_fn_type), and the items it marked due are
+     * evaluated in a further round, each with retries of its own. That repeats at most
+     * policy.max_repair_rounds times, and not after the wait end was reached. A call that says that
+     * nothing more is evaluated is the last one, so that it can fill what is left; so is a call
+     * after which no item is due. The callable runs in the submitter's thread; an exception it throws
+     * leaves this function.
+     *
+     * If the policy lets a batch close early (min_evaluated_share below 1), a few items must not
+     * hold it: in every round after the first, of retries or of repairs, an overdue item is given
+     * up, and a round for which the consumer has no limit is not begun (laterRoundPolicy_()). An
+     * item that no client has taken yet is not overdue, as in the first round.
+     *
+     * @param items The batch of (uniquely owned) work items to evaluate, in place
+     * @param policy How slow, missing and failed evaluations are treated
+     * @param repair Repairs the slots without a result (not given: they stay as they are)
+     * @return The outcome of every slot, in the order of @p items
+     * @throws Gem::Common::GException if an item is neither due nor processed (taken out of
+     *         processing, or left failed by an earlier submission), or if the policy does not fit;
+     *         no slot is changed then; or if @p repair broke its contract (repairSlots())
+     */
+    // NOLINTNEXTLINE(readability-function-size,readability-function-cognitive-complexity) -- one coherent round loop (dispatch, per-slot classification against the policy, the retries) sharing the per-slot state throughout
+    GBatchOutcome processBatch(
         std::span<item_ptr> items,
         const GSubmissionPolicy &policy,
-        item_ptr clone_template = nullptr
+        const repair_fn_type &repair = {}
     ) {
         using Gem::Courtier::ProcessingStatus;
 
-        const std::size_t n = items.size();
-        if(n == 0) {
-            return;
-        }
+        policy.check();
 
-        enum class Slot {
-            PENDING,
-            RESOLVED,
-            UNRESOLVED
-        };
-        std::vector<Slot> state(n, Slot::PENDING);
-        std::vector<std::size_t> resubmits(n, 0);
-        std::vector<std::size_t> failed_retries(n, 0);
-        bool any_success = false;
-        std::string first_failure; // the error message of the first failed item, for a fatal end
+        GBatchOutcome outcome;
+        const std::size_t n = items.size();
+        outcome.slots.resize(n);
+        if(n == 0) {
+            return outcome;
+        }
 
         // Only a slot that is due is processed. A processed one keeps its result untouched, and any
         // other status is the submitter's mistake, refused before a slot is changed.
@@ -228,68 +371,75 @@ public:
                 );
             }
         }
-        // A substitute of an earlier submission is one no longer. Setting DO_PROCESS again forgets a
-        // processing begun in an earlier submission that did not end.
-        for(auto &&[item, item_state] : std::views::zip(items, state)) {
+        // The demand on the content belongs to this submission: it goes with it, however it ends
+        const Gem::Common::GScopeExitT demand_ends([items] {
+            for(const item_ptr &item : items) {
+                if(item) {
+                    setContentMayChange(*item, true);
+                }
+            }
+        });
+        // Setting DO_PROCESS again forgets a processing begun in an earlier submission that did not
+        // end.
+        std::vector<bool> pending(n, false);
+        for(auto &&[pos, item] : Gem::Common::enumerate(items)) {
+            if(not item || item->is_processed()) {
+                outcome.slots[static_cast<std::size_t>(pos)].state = SlotState::NOT_DUE;
+            }
             if(not item) {
-                item_state = Slot::RESOLVED;
                 continue;
             }
-            item->setSubstitute_(false);
             if(item->is_due_for_processing()) {
                 item->set_processing_status(ProcessingStatus::DO_PROCESS);
+                pending[static_cast<std::size_t>(pos)] = true;
             }
-            else {
-                item_state = Slot::RESOLVED;
-            }
+            setContentMayChange(*item, policy.content_may_change);
         }
-        if(std::ranges::none_of(state, [](Slot s) { return s == Slot::PENDING; })) {
-            return; // nothing is due: no round, and no floor for a batch that needed nothing
+        if(std::ranges::none_of(pending, std::identity{})) {
+            return outcome; // nothing is due: no round
         }
 
-        // Reconciliation loop. Terminates because every MISSING/FAILED slot eventually exhausts
-        // its budget and becomes "unresolved" (so it stops being pending).
-        while(true) {
-            // Any slot still pending and flagged for processing? (A pending slot is always DO_PROCESS;
-            // resolved/unresolved slots are not.) There is no temporary working vector: the consumer
-            // evaluates the batch span IN PLACE, processing exactly the slots whose status is DO_PROCESS
-            // and writing each (possibly replaced) result straight back into its own slot.
-            const bool any_pending =
-                std::ranges::any_of(std::views::zip(state, items), [](auto &&slot_and_item) {
-                    auto &&[s, item] = slot_and_item;
-                    return s == Slot::PENDING && item &&
-                           item->processingStatus() == ProcessingStatus::DO_PROCESS;
-                });
-            if(not any_pending) {
-                break; // every slot is resolved or unresolved
+        std::vector<GSlotReport> reports(n);
+        std::vector<item_ptr> submitted(n); // per slot: the item as submitted, if a retry needs it
+        RepairRounds repairs{.policy = policy, .earlier_attempts = std::vector<std::size_t>(n, 0)};
+        while(std::ranges::any_of(pending, std::identity{})) {
+            // Consumer-specific evaluation of this round, directly over the batch span: only the
+            // DO_PROCESS slots are evaluated, each result written into its own slot
+            std::ranges::fill(reports, GSlotReport{});
+            if(policy.max_failed_retries > 0) {
+                for(std::size_t k = 0; k < n; ++k) {
+                    if(pending[k]) {
+                        const bool first_attempt =
+                            outcome.slots[k].attempts.size() == repairs.earlier_attempts[k];
+                        keepOrRestore_(items[k], submitted[k], first_attempt);
+                    }
+                }
             }
-
-            // Consumer-specific evaluation of this round, directly over the batch span. A networked
-            // consumer evaluates a copy on a remote client and writes the returned object back into the
-            // originating slot; a local consumer mutates each item in place. Either way every DO_PROCESS
-            // slot carries its (possibly replaced) result on return, and non-DO_PROCESS slots are skipped.
-            this->dispatch_(items);
+            this->dispatch_(items, repairs.policy, reports);
+            const bool wait_over = policy.wait_end.reached();
+            const std::optional<GSubmissionPolicy> later = policy.min_evaluated_share < 1.
+                                                             ? this->laterRoundPolicy_(policy)
+                                                             : std::optional(policy);
+            const bool last_round = wait_over || not later;
 
             // The error messages of this round, each with the number of items that failed with it:
             // one mistake in an evaluation fails every item the same way
             std::vector<std::pair<std::string, std::size_t>> failures;
-            for(auto &&[item, item_state, item_resubmits, item_failed_retries] :
-                std::views::zip(items, state, resubmits, failed_retries)) {
-                if(item_state != Slot::PENDING) {
+            for(std::size_t k = 0; k < n; ++k) {
+                if(not pending[k]) {
                     continue;
                 }
-                const auto st = item->processingStatus();
+                GSlotOutcome &slot = outcome.slots[k];
+                const auto st = items[k]->processingStatus();
                 if(st == ProcessingStatus::PROCESSED) {
-                    item_state = Slot::RESOLVED;
-                    any_success = true;
+                    slot.state = SlotState::EVALUATED;
+                    pending[k] = false;
                 }
                 else if(
                     st == ProcessingStatus::EXCEPTION_CAUGHT ||
                     st == ProcessingStatus::ERROR_FLAGGED
                 ) {
-                    // FAILED: retry only to ride out *transient* crashes; a deterministic crash
-                    // will keep failing, so the budget terminates in "unresolved".
-                    const std::string message = item->storedErrorDescriptions();
+                    std::string message = items[k]->storedErrorDescriptions();
                     if(const auto f = std::ranges::find(
                            failures,
                            message,
@@ -301,28 +451,35 @@ public:
                     else {
                         failures.emplace_back(message, 1);
                     }
-                    if(item_failed_retries < policy.max_failed_retries) {
-                        ++item_failed_retries;
-                        item->set_processing_status(ProcessingStatus::DO_PROCESS);
+                    GProcessingOutcome observed = items[k]->processingOutcome();
+                    slot.attempts.push_back(
+                        GAttempt{
+                            .message = std::move(message),
+                            .exit_code = observed.program_exit_code,
+                            .signal = observed.program_signal,
+                            .output_tail = std::move(observed.program_output_tail),
+                            .duration = reports[k].duration
+                        }
+                    );
+                    // A retry rides out a transient fault; a deterministic one keeps failing
+                    if(slot.attempts.size() - repairs.earlier_attempts[k] <=
+                           policy.max_failed_retries &&
+                       not last_round) {
+                        items[k]->set_processing_status(ProcessingStatus::DO_PROCESS);
                     }
                     else {
-                        item_state = Slot::UNRESOLVED; // status already non-DO_PROCESS
+                        slot.state = SlotState::ERROR_REPORTED;
+                        pending[k] = false;
                     }
                 }
                 else {
-                    // MISSING (still DO_PROCESS -- a networked timeout). Resubmit within budget;
-                    // a MISSING item that persists despite resubmissions is treated as a hidden
-                    // FAILED (a poison item) and becomes unresolved rather than looping forever.
-                    if(item_resubmits < policy.max_resubmissions) {
-                        ++item_resubmits; // stays DO_PROCESS -> re-dispatched next round
-                    }
-                    else {
-                        item_state = Slot::UNRESOLVED;
-                        // Clear the DO_PROCESS flag (DO_PROCESS -> UNPROCESSED is the only valid
-                        // transition here) so the next round's in-place dispatch no longer selects this
-                        // permanently-unresolved slot. The slot is reconciled below by clone/fatal.
-                        item->set_processing_status(ProcessingStatus::UNPROCESSED);
-                    }
+                    // Still DO_PROCESS: the consumer closed the batch without it, or gave it up.
+                    // Taking it out of processing keeps a further round from selecting it again.
+                    slot.state = reports[k].given_up ? SlotState::GIVEN_UP : SlotState::OUTSTANDING;
+                    slot.outstanding_for = reports[k].outstanding_for;
+                    slot.copies = reports[k].copies;
+                    items[k]->set_processing_status(ProcessingStatus::UNPROCESSED);
+                    pending[k] = false;
                 }
             }
 
@@ -331,58 +488,81 @@ public:
                 GEM_LOGGER << count << " work item(s) of a batch failed with:" << '\n'
                            << message << GEM_ERROR;
             }
-            if(first_failure.empty() && not failures.empty()) {
-                first_failure = failures.front().first;
+            outcome.wait_ended = wait_over && outcome.anyUnresolved();
+            if(repair && outcome.anyUnresolved() &&
+               std::ranges::none_of(pending, std::identity{})) {
+                beginRepairRound_(items, outcome, repair, last_round, repairs, pending);
             }
+            repairs.policy = later.value_or(policy);
         }
-
-        // The final line names the first error of the batch
-        const std::string first_error =
-            first_failure.empty() ? std::string() : "\nThe first error was:\n" + first_failure;
-
-        // Floor: if nothing at all could be evaluated, no policy can rescue the batch.
-        if(policy.fatal_on_none_returned && not any_success) {
-            this->fatal_(
-                "processBatch(): no work item could be evaluated at all "
-                "(every evaluation failed or went missing)." +
-                first_error
-            );
-        }
-
-        // Reconcile the unresolved slots per the policy. An item its submitter forbids to substitute
-        // follows the strict rule: its budgets are spent, so the program ends.
-        for(auto &&[item, item_state] : std::views::zip(items, state)) {
-            if(item_state != Slot::UNRESOLVED) {
-                continue;
-            }
-            if(not item->isSubstitutable()) {
-                this->fatal_(
-                    "processBatch(): a work item that may not be substituted could not be "
-                    "evaluated (failed or missing) within the budgets of the submission policy." +
-                    first_error
-                );
-            }
-            else if(policy.unresolved_action == OnUnresolved::CLONE) {
-                this->refill_slot_(item, items, clone_template);
-            }
-            else {
-                this->fatal_(
-                    "processBatch(): a work item could not be evaluated (failed or missing) "
-                    "and the submission policy forbids substitution (full-success-or-fatal)." +
-                    first_error
-                );
-            }
-        }
+        return outcome;
     }
 
 protected:
+    /// How long a batch waits without a limit before it writes its first line about the wait
+    static constexpr std::chrono::seconds FIRST_LINE_WITHOUT_LIMIT{10};
+    /// The longest interval between two lines about the wait of one batch (the interval doubles)
+    static constexpr std::chrono::hours LONGEST_LINE_INTERVAL{1};
+
+    /**
+     * @brief The intervals between the lines about a batch that still runs in this process:
+     * FIRST_LINE_WITHOUT_LIMIT at first, then twice the last, up to LONGEST_LINE_INTERVAL, so that
+     * a long wait writes few lines
+     * @return A backoff whose next() is the next interval
+     */
+    [[nodiscard]] static Gem::Common::Concurrency::GBackoff lineIntervals_() {
+        return {FIRST_LINE_WITHOUT_LIMIT, LONGEST_LINE_INTERVAL};
+    }
+
+    /**
+     * @brief For a consumer that evaluates in this process: says once, with the first batch, that
+     * the time fields of a submission policy (overdue_basis, overdue_factor, overdue_after,
+     * max_copies, on_copies_used_up, min_evaluated_share) have no effect here -- it waits for every
+     * evaluation, since one that runs in this process cannot be left behind
+     * @param consumer The name of the consumer, for the line
+     */
+    void sayTimeFieldsHaveNoEffect_(std::string_view consumer) {
+        std::call_once(time_fields_said_, [consumer] {
+            GEM_LOGGER << "The " << consumer << " consumer evaluates in this process and waits "
+                       << "for every evaluation: the time fields of a submission policy" << '\n'
+                       << "(overdue_basis, overdue_factor, overdue_after, max_copies, "
+                       << "on_copies_used_up, min_evaluated_share) have no effect here" << '\n'
+                       << GEM_LOGGING;
+        });
+    }
+
+    /**
+     * @brief For a consumer that evaluates in this process: the line about a batch that still
+     * runs, with how long and how many of its items are not finished
+     * @param consumer The name of the consumer @param n_items The items of the batch
+     * @param open How many are not finished @param waited How long it runs
+     */
+    static void sayStillRunning_(
+        std::string_view consumer,
+        std::size_t n_items,
+        std::size_t open,
+        std::chrono::duration<double> waited
+    ) {
+        GEM_LOGGER << "A batch of " << n_items << " items of the " << consumer
+                   << " consumer still runs after " << waited.count() << " s: " << open
+                   << " not finished" << '\n'
+                   << GEM_LOGGING;
+    }
+
     /***************************************************************************/
     /**
      * Consumer-specific evaluation of one round, directly over the batch span. The consumer processes
      * exactly the slots whose status is DO_PROCESS (skipping null slots and slots in any other state),
      * leaving each evaluated item PROCESSED or -- on a caught processing exception -- EXCEPTION_CAUGHT/
-     * ERROR_FLAGGED, or -- for networked consumers that time out -- DO_PROCESS to signal MISSING. Must
-     * not let exceptions escape (a failed evaluation is reported via the item's status, not by throwing).
+     * ERROR_FLAGGED, or -- for a networked consumer that closes the batch by @p policy before the
+     * item came back, or any consumer once policy.wait_end is reached -- DO_PROCESS (outstanding).
+     * When it returns, no other thread reads or writes the range or its items any more; a result that
+     * comes later goes to the late returns of its submitter.
+     * A consumer starts no evaluation once the wait end is reached, and one that waits for
+     * results returns then. It writes into @p reports how long each evaluation
+     * took as it saw it, and for an outstanding slot how long it has been out and its copies. Must
+     * not let exceptions escape (a failed evaluation is reported via the item's status, not by
+     * throwing).
      *
      * A consumer that evaluates a copy elsewhere (e.g. a remote client) writes the resulting object back
      * into its originating span slot in place; a consumer that mutates each item in place leaves the
@@ -391,14 +571,33 @@ protected:
      *
      * @param items The batch span to evaluate in place; the consumer acts on the DO_PROCESS slots and
      *        writes each (possibly replaced) result straight back into the same slot
+     * @param policy The submitter's policy (a networked consumer acts by it)
+     * @param reports One report per slot of @p items, zeroed before the round
      */
-    virtual void dispatch_(std::span<item_ptr> items) = 0;
+    virtual void dispatch_(
+        std::span<item_ptr> items,
+        const GSubmissionPolicy &policy,
+        std::span<GSlotReport> reports
+    ) = 0;
+
+    /**
+     * @brief The policy of the rounds after the first of a batch that may close early: under it every
+     * item that was handed out is given up at a limit, so that no such round waits for ever. The
+     * default is the policy itself: a consumer that evaluates in this process leaves no evaluation
+     * behind and has no limit.
+     * @param policy The submitter's policy
+     * @return The policy, or nothing if the consumer has no limit to give: no such round is begun
+     */
+    [[nodiscard]] virtual std::optional<GSubmissionPolicy>
+    laterRoundPolicy_(const GSubmissionPolicy &policy) const {
+        return policy;
+    }
 
     /***************************************************************************/
     /**
-     * @brief Clean, fatal exit when the policy cannot be honoured. This is an expected terminal
-     * condition (e.g. a lost evaluation under a need-all policy), not an internal fault, so it
-     * exits cleanly via GEM_LOGEXIT rather than std::terminate()-ing with a core dump.
+     * @brief Clean, fatal exit when a consumer cannot go on at all (a batch it cannot route, an
+     * item it cannot copy). Not an internal fault, so it exits cleanly via GEM_LOGEXIT rather than
+     * std::terminate()-ing with a core dump.
      * @param msg The human-readable reason for the fatal exit (logged before exiting)
      */
     void fatal_(const std::string &msg) const {
@@ -413,8 +612,7 @@ protected:
      * the clone function, if one was set (setCloneFunction()); else the item's own clone(), if it
      * yields the item pointer (so a polymorphic base such as Geneva's GGenome is copied with its
      * dynamic type, not sliced); else copy construction (correct for leaf/concrete item types).
-     * Used both by the refill path and by the networked consumers when handing a session a copy to
-     * ship.
+     * Used by the networked consumers when handing a session a copy to ship.
      * @param src The (borrowed) uniquely owned work item to clone from
      * @return A fresh owning copy of @p src; an empty item_ptr if cloning is impossible (after fatal exit)
      */
@@ -456,56 +654,85 @@ public:
 
 private:
     /***************************************************************************/
+    /** @brief What the round loop of processBatch() keeps about the repair of its batch */
+    struct RepairRounds {
+        GSubmissionPolicy policy;                  ///< The policy of the next round
+        std::vector<std::size_t> earlier_attempts; ///< Per slot: the attempts of replaced items
+        std::size_t n_rounds = 0;                  ///< The repair rounds begun
+    };
+
     /**
-     * @brief Refills an unresolved slot @p dest with a viable sibling under clone-on-partial-return,
-     * preferring an in-place substitution that PRESERVES the slot's heap address.
-     *
-     * Source = a caller-supplied @p clone_template (e.g. a representative item) if present, else the
-     * first successfully evaluated sibling in the batch. The substitution copies the source's content INTO
-     * the failed slot without relocating it (@c loadContentFrom) and then mints a fresh lineage id -- a
-     * refill is a NEW item, distinct from the failed original, so a very-late return for that
-     * original never reunites with the substitute. Either way the refill is marked as a substitute
-     * (GProcessable::isSubstitute()), so the submitter sees that this evaluation went wrong. Item types that need no address stability (the
-     * containers of courtier's tests) return false from @c loadContentFrom and fall back to
-     * clone-and-replace, exactly as before. Keeping the address stable lets a submitter's
-     * concurrent per-item prefetch hold a snapshot of the batch's addresses across the submission.
-     *
-     * @param dest The unresolved slot to refill (its owning pointer, so a fallback can replace it)
-     * @param items The batch, scanned for a successfully evaluated sibling when no template is given
-     * @param clone_template An explicit clone source; if empty, the first processed item of @p items is used
+     * @brief Before the first attempt of an item with a pre-processor, keeps a copy of it; before a
+     * retry, gives the item its content back from that copy, so that the pre-processor does not run on
+     * what it has changed already. The object stays the same where its type can be loaded
+     * (a user such as Geneva's GGenome) or assigned; one that can only be cloned is replaced by the copy.
+     * @param item The item, due for processing @param submitted Its copy, if one is kept
+     * @param first_attempt Whether the item was not evaluated yet as it is now
      */
-    void
-    refill_slot_(item_ptr &dest, std::span<item_ptr> items, const item_ptr &clone_template) const {
-        // Items are uniquely owned, so the source is only borrowed (a pointer to the chosen owner).
-        const item_ptr *src = &clone_template;
-        if(not *src) {
-            for(auto &it : items) {
-                if(it && it->is_processed()) {
-                    src = &it;
-                    break;
+    void keepOrRestore_(item_ptr &item, item_ptr &submitted, bool first_attempt) const {
+        if constexpr(requires { hasActivePreProcessor(*item); }) {
+            if(first_attempt) {
+                submitted = hasActivePreProcessor(*item) ? this->clone_item_(item) : nullptr;
+            }
+            else if(submitted) {
+                const bool may_change = contentMayChange(*item); // the submission's demand
+                if constexpr(requires { item->load(*submitted); }) {
+                    item->load(*submitted);
                 }
+                else if constexpr(std::is_copy_assignable_v<processable_type> && not requires {
+                                      item->clone();
+                                  }) {
+                    *item = *submitted;
+                }
+                else {
+                    item = this->clone_item_(submitted);
+                }
+                // A clone function of the user may build a fresh item, which knows neither
+                item->set_processing_status(ProcessingStatus::DO_PROCESS);
+                setContentMayChange(*item, may_change);
             }
         }
-        if(not *src) {
-            this->fatal_(
-                "clone-on-partial-return: no clone template was supplied and no successfully "
-                "evaluated item is available to clone from."
-            );
-            return;
-        }
-        // Prefer the pointer-preserving in-place substitution; fall back to clone-and-replace for item
-        // types that do not support it (they need no address stability).
-        if(dest && dest->loadContentFrom(**src)) {
-            dest->setSubmissionUuid(Detail::mintSubmissionUuid()); // a refill is a new item
-        }
-        else {
-            dest = this->clone_item_(*src);
-        }
-        dest->setSubstitute_(true);
     }
 
-    /***************************************************************************/
+    /**
+     * @brief Has the submitter repair the slots without a result and makes the items it marked due
+     * pending for the next round (processBatch())
+     * @param items The batch @param outcome Its outcome so far @param repair The callable
+     * @param last_round Whether nothing more is evaluated
+     * @param repairs The state of the repair @param pending Per slot, whether it is evaluated next
+     */
+    static void beginRepairRound_(
+        std::span<item_ptr> items,
+        GBatchOutcome &outcome,
+        const repair_fn_type &repair,
+        bool last_round,
+        RepairRounds &repairs,
+        std::vector<bool> &pending
+    ) {
+        // An item the callable takes out of the batch is not to keep the demand of the submission
+        for(std::size_t k = 0; k < items.size(); ++k) {
+            if(outcome.slots[k].unresolved()) {
+                setContentMayChange(*items[k], true);
+            }
+        }
+        const bool more_rounds =
+            repairs.n_rounds < repairs.policy.max_repair_rounds && not last_round;
+        repairSlots(items, outcome, repair, more_rounds);
+        for(std::size_t k = 0; k < items.size(); ++k) {
+            if(outcome.slots[k].unresolved() && items[k]->is_due_for_processing()) {
+                // The status first: it forgets a processing begun before, which would keep the item's
+                // demand as it is
+                items[k]->set_processing_status(ProcessingStatus::DO_PROCESS);
+                setContentMayChange(*items[k], repairs.policy.content_may_change);
+                repairs.earlier_attempts[k] = outcome.slots[k].attempts.size();
+                pending[k] = true;
+            }
+        }
+        ++repairs.n_rounds;
+    }
+
     std::function<item_ptr(const item_ptr &)> clone_fn_; ///< The clone function, if one was set
+    std::once_flag time_fields_said_; ///< transient: whether the time fields' line was written
 };
 
 /******************************************************************************/

@@ -155,8 +155,11 @@ private:
      * @return The next raw random value
      */
     GRandomBase::result_type int_random() override {
-        if(p_->empty()) {
-            grf_->returnUsedPackage(std::move(p_));
+        // No package: the last draw found no producer and threw. This one asks again
+        if(not p_ or p_->empty()) {
+            if(p_) {
+                grf_->returnUsedPackage(std::move(p_));
+            }
             getNewRandomContainer();
         }
         return p_->next();

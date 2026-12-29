@@ -99,15 +99,15 @@ def expand(cfg: Config, *, full: bool,
     return jobs
 
 
-def _matches(job: Job, selectors: dict[str, str]) -> bool:
-    for key, val in selectors.items():
-        if key == "os" and job.guest.slug != val:
+def _matches(job: Job, selectors: dict[str, set[str]]) -> bool:
+    for key, values in selectors.items():
+        if key == "os" and job.guest.slug not in values:
             return False
-        if key == "compiler" and job.spec.compiler.value != val:
+        if key == "compiler" and job.spec.compiler.value not in values:
             return False
-        if key == "buildtype" and job.spec.build_type.value != val:
+        if key == "buildtype" and job.spec.build_type.value not in values:
             return False
-        if key == "label" and job.label != val:
+        if key == "label" and job.label not in values:
             return False
     return True
 
@@ -115,11 +115,13 @@ def _matches(job: Job, selectors: dict[str, str]) -> bool:
 def apply_filter(jobs: list[Job], filter_str: str | None) -> list[Job]:
     """Filter jobs by a ``key=value,key=value`` selector string.
 
-    Supported keys: ``os``, ``compiler``, ``buildtype``, ``label``.
+    Supported keys: ``os``, ``compiler``, ``buildtype``, ``label``. A value may name several
+    alternatives separated by ``|`` (``label=base|minimal|full``): a job matches when it has one
+    of them, so that the cells of one run can be split between hosts.
     """
     if not filter_str:
         return jobs
-    selectors: dict[str, str] = {}
+    selectors: dict[str, set[str]] = {}
     for part in filter_str.split(","):
         part = part.strip()
         if not part:
@@ -127,5 +129,5 @@ def apply_filter(jobs: list[Job], filter_str: str | None) -> list[Job]:
         if "=" not in part:
             raise ValueError(f"bad filter token {part!r}; expected key=value")
         key, val = part.split("=", 1)
-        selectors[key.strip()] = val.strip()
+        selectors[key.strip()] = {v.strip() for v in val.split("|")}
     return [j for j in jobs if _matches(j, selectors)]

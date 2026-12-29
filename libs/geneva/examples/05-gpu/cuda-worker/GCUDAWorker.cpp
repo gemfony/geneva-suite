@@ -38,7 +38,7 @@
  * per-pixel/per-channel deviation from the target through a rational saturation function (the
  * fitness measure PIXEL); the measure MULTI_RESOLUTION adds the deviations of the 2x2 and 4x4 block
  * means, the measure SSIM scores the structural similarity of 11x11 windows instead, MS_SSIM
- * that at the image and four halvings of it (key
+ * that at the image and four halvings of it, FLIP the difference an eye sees between them (key
  * fitness_measure of config/GImageGeneral.json, read in every process with the target).
  *
  * This is a THIN program: the optimization individual (GImageIndividual) AND its evaluation
@@ -49,6 +49,10 @@
  *
  *   ./GCUDAWorker --module ./libGImageIndividual.so --consumer batch   (evaluate on the device)
  *   ./GCUDAWorker --module ./libGImageIndividual.so --consumer threads     (CPU cross-check via evaluate())
+ *
+ * With --external_post_optimization every evaluated candidate is improved by a run of this program
+ * on the device of the process that evaluates it (GExternalPostOptimizer; README, "External
+ * post-optimization").
  *
  * The evaluation runs on the GPU via courtier's batch consumer (Gem::Courtier::Batch::GBatchConsumerT)
  * and its CUDA backend: a whole generation is packed and scored in ONE bulk kernel launch
@@ -92,11 +96,16 @@
 #include <vector>
 
 // Geneva headers
+#include "common/GChecks.hpp"
+#include "common/GCommandLineParser.hpp" // registerCLSettings() needs the command-line proxies
+#include "common/GFatalReport.hpp"
 #include "common/GParserBuilder.hpp"
+#include "common/GSettings.hpp"
 #include "courtier/batch/GBatchConsumerT.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeFactory.hpp"
+#include "geneva/oa/GExternalPostOptimizer.hpp"
 
 // Example-local headers (host-side rendering + the device marshaller; both header-only, no dependency on
 // the concrete individual, which lives in the runtime module).
@@ -173,7 +182,7 @@ reportParitySummary(const std::vector<double> &rel, int n, double rel_tol, doubl
     return within_fraction;
 }
 
-int runParityCheck(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>> &factory, int n) {
+int runParityCheck(Gem::Common::GFactoryT<Genome::GGenome> &factory, int n) {
     using Genome::GGenome;
 
     // The RELATIVE tolerance: the rounding of the result and a few pixels on an edge (the parity
@@ -181,9 +190,10 @@ int runParityCheck(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>
     // pixel such a pixel changes the score by at most 3, on the example's canvas (633 x 577) 2e-5
     // of a score of 150000. With multi_resolution it changes it by up to 3 (1 + w1 + w2) (the
     // weights of the levels, about 4 and 16), with ssim by up to 726 (121 windows, three channels,
-    // each in [0, 2]), so there an item can exceed kRelTol, which kPassFraction allows for.
+    // each in [0, 2]), so there an item can exceed REL_TOL, which PASS_FRACTION allows for. With flip,
+    // a mean over the pixels, it changes the score by some 1e-5 of it.
     constexpr double REL_TOL = 1.0e-4;
-    // At least this fraction of items must land within kRelTol for an overall PASS (the search is
+    // At least this fraction of items must land within REL_TOL for an overall PASS (the search is
     // stochastic, so a fraction, not every item, counts).
     constexpr double PASS_FRACTION = 0.90;
     // Floor for the relative-error denominator, so a near-zero CPU fitness cannot blow the ratio up.
@@ -195,12 +205,12 @@ int runParityCheck(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>
 
     // Draw n random individuals for the CPU reference and, for each, an independent clone for the GPU so the
     // two paths score IDENTICAL genomes (each process() stores its result on its own item).
-    std::vector<std::shared_ptr<GGenome>> cpu_inds;
+    std::vector<std::unique_ptr<GGenome>> cpu_inds;
     std::vector<std::unique_ptr<GGenome>> gpu_batch;
     cpu_inds.reserve(static_cast<std::size_t>(n));
     gpu_batch.reserve(static_cast<std::size_t>(n));
     for(int i = 0; i < n; ++i) {
-        auto ind = factory->get();         // a fresh random genome
+        auto ind = factory.get();          // a fresh random genome
         gpu_batch.push_back(ind->clone()); // identical-genome copy for the device path
         cpu_inds.push_back(std::move(ind));
     }
@@ -215,14 +225,18 @@ int runParityCheck(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>
     }
 
     // GPU: build the marshaller + batch consumer directly (the same GBatchConsumerT the "batch" mnemonic
-    // builds) and evaluate the whole batch in a single bulk launch. full_success_or_fatal: every item must be evaluated.
-    auto const marshaller = std::make_shared<MonaLisa::GMonaLisaGPUMarshaller>();
-    auto const consumer =
-        std::make_shared<Batch::GBatchConsumerT<GGenome, gimage_fp_t>>(marshaller);
-    consumer->processBatch(
-        std::span<std::unique_ptr<GGenome>>(gpu_batch.data(), gpu_batch.size()),
-        Gem::Courtier::GSubmissionPolicy::full_success_or_fatal()
+    // builds) and evaluate the whole batch in a single bulk launch. Every item must be evaluated.
+    auto const consumer = std::make_shared<Batch::GBatchConsumerT<GGenome, gimage_fp_t>>(
+        std::make_unique<MonaLisa::GMonaLisaGPUMarshaller>()
     );
+    const Gem::Courtier::GBatchOutcome outcome = consumer->processBatch(
+        std::span<std::unique_ptr<GGenome>>(gpu_batch.data(), gpu_batch.size()),
+        Gem::Courtier::GSubmissionPolicy::allValues()
+    );
+    if(outcome.anyUnresolved()) {
+        std::cerr << "The GPU batch could not be evaluated in full:\n" << outcome.describe();
+        return EXIT_FAILURE;
+    }
 
     std::vector<double> fitness_gpu(static_cast<std::size_t>(n));
     for(int i = 0; i < n; ++i) {
@@ -257,10 +271,52 @@ int runParityCheck(const std::shared_ptr<Gem::Common::GFactoryT<Genome::GGenome>
     return pass ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 
+/******************************************************************************/
+/** The post-optimizer's settings: --update_configs writes them, --external_post_optimization reads them */
+constexpr char POST_OPTIMIZER_CONFIG_FILE[] = "./config/GExternalPostOptimizer.json";
+
+/** The program's own options */
+struct ProgramOptions {
+    bool external_post_optimization = false; ///< --external_post_optimization
+
+    /** @brief The options, in the launcher's command line and help text @return The description */
+    static auto keys() {
+        using Gem::Common::setting;
+        return std::make_tuple(setting(
+            "external_post_optimization",
+            &ProgramOptions::external_post_optimization,
+            "Whether every evaluated candidate is improved by a run of this program on the "
+            "device of the process that evaluates it, as config/GExternalPostOptimizer.json "
+            "says (README, \"External post-optimization\")"
+        ));
+    }
+};
+
+/**
+ * The settings of the post-optimizer of this example: the external program is this program with the
+ * problem module, on the device (--consumer batch), found in the working directory of the process
+ * that evaluates (on a client: the client's), with that process's configuration and the overrides
+ * of ./post-optimization.json -- a short evolutionary algorithm, no images --, in a run directory
+ * into which the entries of the working directory (the kernels, the pictures, the module) are
+ * linked.
+ *
+ * @return The settings a missing configuration file is written with
+ */
+GExternalPostOptimizerSettings postOptimizationDefaults() {
+    GExternalPostOptimizerSettings settings;
+    settings.program = "./GCUDAWorker";
+    settings.options = "--module ./libGImageIndividual.so --consumer batch";
+    settings.config_overrides = "./post-optimization.json";
+    settings.template_directory = ".";
+    return settings;
+}
+
 } // anonymous namespace
 
 // NOLINTNEXTLINE(readability-function-size) -- example cuda-worker's main(): the program's linear setup script (config parsing, --update_configs, target-image load, client mode, parity-check dispatch, monitor + adaption-config registration, run); splitting would scatter tightly sequential one-shot setup steps
 int main(int argc, char **argv) {
+    Gem::Common::installFatalReport(); // an error nobody handles: its message and the exit code 1
+
     // ---- example-specific settings, read from a Geneva config file ----------------------------
     // Ordinary config-file parameters parsed through the standard GParserBuilder (which also writes the file
     // with documented defaults on first run). Edit config/GImageGeneral.json and re-run -- no rebuild.
@@ -294,7 +350,9 @@ int main(int argc, char **argv) {
         "wholly inside the image and the three channels;\n"
         "MS_SSIM: instead the multi-scale SSIM (Wang, Simoncelli, Bovik 2003) at the image\n"
         "and four halvings of it (2x2 means), per channel 1 - MS-SSIM, summed (0 to 3);\n"
-        "it needs a target of at least 176 x 176 pixels"
+        "it needs a target of at least 176 x 176 pixels;\n"
+        "FLIP: instead the mean over the pixels of the difference an eye sees when the two images\n"
+        "alternate (Andersson et al. 2020, at 67 pixels per degree), 0 to 1"
     );
     gpb.registerFileParameter<bool>(
         "log_images",
@@ -332,6 +390,9 @@ int main(int argc, char **argv) {
     );
     gpb.parseConfigFile("./config/GImageGeneral.json");
 
+    // The program's own options, in the launcher's command line and help text
+    ProgramOptions options;
+
     // courtier's launcher reads the command line and GOptimizer.json and loads the --module: the
     // module contributes BOTH the individual (claimed as the optimization problem) AND its
     // evaluation marshaller (registered in the marshaller store of GGenome), so "--consumer batch"
@@ -341,7 +402,10 @@ int main(int argc, char **argv) {
         argc,
         argv,
         //! [monalisa-prepare]
-        {.prepare = [&](Gem::Courtier::ProcessRole) -> std::optional<int> {
+        {.user_options = [&](
+                             Gem::Common::GParserBuilder &gpb_cl
+                         ) { Gem::Common::registerCLSettings(gpb_cl, options); },
+         .prepare = [&](Gem::Courtier::ProcessRole) -> std::optional<int> {
              // ---- load the target image (the canvas resolution and the fitness reference) -----
              // The target is process-wide state shared (via the single RTLD_GLOBAL symbol
              // namespace) by the loaded individual's evaluate() (CPU), the loaded marshaller (GPU),
@@ -366,14 +430,25 @@ int main(int argc, char **argv) {
              // GImageGeneral.json was already refreshed by the parse above; go.optimize() then
              // refreshes GOptimizer's own configs and the loaded individual's config, and ends the
              // process.
+             // The post-optimizer's configuration is written here as well.
+             std::optional<GExternalPostOptimizer> post_optimizer;
+             if(options.external_post_optimization or
+                Gem::Common::GParserBuilder::updateInPlace()) {
+                 post_optimizer.emplace(
+                     Gem::Common::readSettings(
+                         POST_OPTIMIZER_CONFIG_FILE,
+                         postOptimizationDefaults()
+                     )
+                 );
+             }
              if(Gem::Common::GParserBuilder::updateInPlace()) {
                  go.optimize();
              }
 
              // Pull the loaded problem's factory through the base interface (this program never names the concrete
              // individual type). A hard error if no problem was loaded.
-             auto const factory = go.contentCreator();
-             if(not factory) {
+             auto *const factory = go.contentCreator();
+             if(factory == nullptr) {
                  std::cerr
                      << "No optimization problem is available. Load the Mona-Lisa problem with"
                      << " --module ./libGImageIndividual.so" << '\n';
@@ -385,7 +460,21 @@ int main(int argc, char **argv) {
              // individuals and compare each individual's CPU evaluate() against the device kernel on identical
              // genomes, print the relative errors + a PASS/FAIL verdict, and return the verdict as the exit code.
              if(parity_check_n > 0) {
-                 return runParityCheck(factory, parity_check_n);
+                 return runParityCheck(*factory, parity_check_n);
+             }
+
+             // ---- --external_post_optimization: every evaluated candidate is improved by a run
+             // of this program on the device of the process that evaluates it, a client's GPU in a
+             // networked run (the post-optimizer travels with the candidate). Only the evolutionary
+             // algorithm takes changed candidates.
+             if(options.external_post_optimization) {
+                 auto *const genome_factory = dynamic_cast<Genome::GGenomeFactory *>(factory);
+                 Gem::Common::checkThat(
+                     genome_factory != nullptr,
+                     "The loaded problem's factory takes no post-processor"
+                 );
+                 post_optimizer->allowPostProcessingFor("ea");
+                 genome_factory->registerPostProcessor(*post_optimizer);
              }
 
              // ---- the start individuals of start_population, if its file exists ----------------
@@ -393,9 +482,9 @@ int main(int argc, char **argv) {
                  std::string const text = Gem::Common::loadTextDataFromFile(start_population);
                  auto const individuals = MonaLisa::readStartPopulation(text);
                  for(auto const &values : individuals) {
-                     std::shared_ptr<Genome::GGenome> const seed = factory->get();
+                     std::unique_ptr<Genome::GGenome> seed = factory->get();
                      seed->setParameterValues<gimage_fp_t>(values, ActivityMode::ALL);
-                     go.push_back(seed);
+                     go.push_back(std::move(seed));
                  }
                  GEM_LOGGER << "cuda-worker: " << individuals.size()
                             << " start individuals read from " << start_population << ", id "

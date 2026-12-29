@@ -51,7 +51,8 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * A CRTP-style scaffold for the per-algorithm factories. It generates the boilerplate every standard
+ * A scaffold for the per-algorithm factories, a class template of the algorithm it produces (not of
+ * a derived factory, so no CRTP). It generates the boilerplate every standard
  * optimization-algorithm factory repeats: the three constructors (the default one derives the config
  * path "./config/<class_name>.json"), mnemonic() (= the algorithm's oa_mnemonic), algorithmName()
  * (= the algorithm's human-readable name) and getObject_() (construct the algorithm and register its
@@ -124,8 +125,8 @@ public:
      *
      * @return A copy of this factory
      */
-    std::shared_ptr<Gem::Common::GFactoryT<GOptimizationAlgorithmBase>> clone() const override {
-        return std::make_shared<GOptimizationAlgorithmFactoryT<oa_type>>(*this);
+    std::unique_ptr<Gem::Common::GFactoryT<GOptimizationAlgorithmBase>> clone() const override {
+        return std::make_unique<GOptimizationAlgorithmFactoryT<oa_type>>(*this);
     }
 
     /**

@@ -88,10 +88,12 @@ GDoubleSumConstraint::GDoubleSumConstraint(const double &c)
 
 /******************************************************************************/
 /**
- * @brief Checks whether a given individual is valid (its parameter sum is below the target constant).
+ * @brief Checks whether a given individual is valid (its parameter sum is at most the target constant).
  *
  * @param p A pointer to the individual whose floating-point parameters are summed and checked
- * @return 0 if the parameter sum is below the constant c_; otherwise sum/c_ as a penalty measure
+ * @return 0 if the parameter sum is below the constant c_; otherwise the penalty 1 + (sum - c_) / s,
+ * with s = |c_| (1 for c_ = 0): exactly 1 at sum == c_, which GConstraint::check() counts as valid (the
+ * boundary belongs to the valid region), and above 1, a violation, for every sum above c_ and every c_
  */
 //! [constraints:sum-check]
 double GDoubleSumConstraint::check_(const Genome::GGenome *p) const {
@@ -102,7 +104,8 @@ double GDoubleSumConstraint::check_(const Genome::GGenome *p) const {
     if(sum < c_) {
         return 0.;
     }
-    return sum / c_;
+    const double scale = (c_ == 0.) ? 1. : std::fabs(c_);
+    return 1. + ((sum - c_) / scale);
 }
 //! [constraints:sum-check]
 
@@ -129,7 +132,8 @@ GDoubleSumGapConstraint::GDoubleSumGapConstraint(const double &c, const double &
  * @brief Checks whether a given individual is valid (its parameter sum lies within the allowed corridor).
  *
  * @param p A pointer to the individual whose floating-point parameters are summed and checked
- * @return 0 if the parameter sum is within [c_ - gap_, c_ + gap_]; otherwise 1 + |sum - c_| / c_ as a penalty measure
+ * @return 0 if the parameter sum is within [c_ - gap_, c_ + gap_]; otherwise the penalty
+ * 1 + |sum - c_| / s, with s = |c_| (1 for c_ = 0), which is above 1 for every c_
  */
 double GDoubleSumGapConstraint::check_(const Genome::GGenome *p) const {
     auto const par_vec = p->fpParameterValues();
@@ -140,19 +144,20 @@ double GDoubleSumGapConstraint::check_(const Genome::GGenome *p) const {
     if(sum >= (c_ - gap_) && sum <= (c_ + gap_)) {
         return 0.;
     }
-    return 1. + (fabs(sum - c_) / c_);
+    const double scale = (c_ == 0.) ? 1. : std::fabs(c_);
+    return 1. + (std::fabs(sum - c_) / scale);
 }
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
 /******************************************************************************/
 /**
- * @brief Initialization with the diameter.
+ * @brief Initialization with the radius.
  *
- * @param diameter The maximum allowed Euclidean norm of the parameter vector
+ * @param radius The maximum allowed Euclidean norm of the parameter vector
  */
-GSphereConstraint::GSphereConstraint(const double &diameter)
-  : diameter_(diameter) { /* nothing */
+GSphereConstraint::GSphereConstraint(const double &radius)
+  : radius_(radius) { /* nothing */
 }
 
 /******************************************************************************/
@@ -164,7 +169,8 @@ GSphereConstraint::GSphereConstraint(const double &diameter)
  * @brief Checks whether a given individual is valid (its parameter vector lies inside the sphere).
  *
  * @param p A pointer to the individual whose floating-point parameters form the vector whose norm is checked
- * @return 0 if the Euclidean norm of the parameters is at most diameter_; otherwise (norm / diameter_) squared as a penalty measure
+ * @return 0 if the Euclidean norm of the parameters is at most radius_; otherwise
+ *         (norm / radius_) squared as a penalty measure
  */
 double GSphereConstraint::check_(const Genome::GGenome *p) const {
     auto const par_vec = p->fpParameterValues();
@@ -177,10 +183,10 @@ double GSphereConstraint::check_(const Genome::GGenome *p) const {
         )
     );
 
-    if(sum <= diameter_) {
+    if(sum <= radius_) {
         return 0.;
     }
-    return Gem::Common::gsquared(sum / diameter_);
+    return Gem::Common::gsquared(sum / radius_);
 }
 
 /******************************************************************************/
@@ -333,11 +339,11 @@ void GFunctionIndividual::applyConfig(GFunctionIndividual &ind, const Config &c)
  *
  * @param c The Config driving the genome structure (e.g. an overridden par_dim) and the demo function
  * @param config_file The path to the configuration file from which the base GGenome options are parsed
- * @return A shared pointer to the newly created, fully configured GFunctionIndividual
+ * @return The newly created, fully configured GFunctionIndividual
  */
-std::shared_ptr<GFunctionIndividual>
+std::unique_ptr<GFunctionIndividual>
 GFunctionIndividual::buildConfigured(const Config &c, std::filesystem::path const &config_file) {
-    auto ind = std::make_shared<GFunctionIndividual>();
+    auto ind = std::make_unique<GFunctionIndividual>();
 
     Gem::Common::GParserBuilder gpb;
     Config sink;

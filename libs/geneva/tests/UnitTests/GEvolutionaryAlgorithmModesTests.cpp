@@ -46,6 +46,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <iostream>
 #include <limits>
@@ -76,8 +77,10 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
+#include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GMonitorBase.hpp"
@@ -154,7 +157,7 @@ protected:
  */
 template <std::size_t N>
 double runStockEA(std::size_t pop, std::size_t parents, std::size_t iterations) {
-    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = pop;
     p->settings().n_parents = parents;
     p->settings().max_iterations = iterations;
@@ -181,7 +184,7 @@ double runStockEA(std::size_t pop, std::size_t parents, std::size_t iterations) 
  */
 template <std::size_t N>
 double runAdaptiveEA(std::size_t pop, std::size_t parents, std::size_t iterations, StepControl sc) {
-    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = pop;
     p->settings().n_parents = parents;
     p->settings().max_iterations = iterations;
@@ -218,7 +221,7 @@ double runEAmode(
     StepControl sc,
     Gem::Geneva::OptimizationAlgorithms::SortingMode sm
 ) {
-    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = pop;
     p->settings().n_parents = parents;
     p->settings().max_iterations = iterations;
@@ -341,7 +344,7 @@ TEST_CASE("ea recombines the sigma of each Gauss group by itself", "[ea][oa]") {
     // mean of the parents' sigmas in group i, inside group i's band -- not one representative sigma
     // (the first group's) written into every group, which would give "main" the "loc" value 0.02,
     // below its band [0.05, 0.5].
-    auto const p = std::make_shared<GSigmaRecombinationProbe>();
+    auto const p = std::make_unique<GSigmaRecombinationProbe>();
     p->settings().population_size = 8;
     p->settings().n_parents = 3;
     p->settings().max_iterations = 1;
@@ -405,7 +408,7 @@ TEST_CASE(
              .adaption_probability = 0.}
         ); // an adaption probability of 0
         cfg.setMaxUnsuccessfulAdaptions(3);
-        auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
         p->settings().sorting_mode = mode;
         p->settings().population_size = 8;
         p->settings().n_parents = 2;
@@ -441,7 +444,7 @@ TEST_CASE("ea default step control is SELF_ADAPT_SCALED", "[ea][oa]") {
     // The default is the dimension-scaled per-parameter self-adaption: it converges cleanly in every
     // sorting mode. (The global-sigma controllers CSA / ONE_FIFTH are selectable but not the
     // default -- their success signal is only sound once measured per-offspring-vs-own-parent.)
-    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
     CHECK(p->settings().step_control == StepControl::SELF_ADAPT_SCALED);
 }
 
@@ -487,14 +490,15 @@ TEST_CASE("ea Pareto modes still converge on a single-objective problem", "[ea][
     // On one criterion the Pareto sorting degenerates to sorting by that criterion, so both Pareto
     // modes must still select the better individuals and converge from the f = 5 * 4 = 20 start. A
     // red means that the Pareto selection keeps parents at random or keeps the worst. Measured over
-    // 30 single runs: plus mode median 2e-9, largest 2.0; comma mode median 3.5, largest 8.0. The
-    // bars are 0.1 (plus) and 10 (comma), each judged by the best of three runs with early out.
+    // 1500 single runs: plus mode median 1e-9, largest 10, 8 % at 0.1 or above; comma mode median 2.9,
+    // largest 11, 0.1 % at 10 or above. The bars are 0.1 (plus) and 10 (comma), each judged by the best
+    // of five runs with early out, which misses by chance in 1 of 300000.
     using OA::SortingMode;
     for(auto const &[mode, bar] :
         {std::pair{SortingMode::MU_PLUS_NU_PARETO, 0.1},
          std::pair{SortingMode::MU_COMMA_NU_PARETO, 10.}}) {
         auto const run = [mode] {
-            auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+            auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
             p->settings().population_size = 18;
             p->settings().n_parents = 6;
             p->settings().max_iterations = 120;
@@ -513,7 +517,7 @@ TEST_CASE("ea Pareto modes still converge on a single-objective problem", "[ea][
             return f;
         };
         double f = run();
-        for(int rerun = 1; rerun < 3 && f >= bar; ++rerun) {
+        for(int rerun = 1; rerun < 5 && f >= bar; ++rerun) {
             f = (std::min)(f, run());
         }
         CAPTURE(mode, f);
@@ -676,7 +680,7 @@ TEST_CASE("ea out-converges the stock EA at n=10000", "[ea][oa][highdim10k]") {
 TEST_CASE("ea passes a worker-thread exception to the caller with its type", "[ea][oa]") {
     // An exception of a worker thread reaches the caller with its type and its state, not rewrapped
     // into a plain GException string.
-    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = 6;
     p->settings().n_parents = 2;
     p->settings().max_iterations = 2;
@@ -739,7 +743,7 @@ TEST_CASE("ea MUNU1PRETAIN never loses its best parent", "[ea][oa]") {
     // reorders the parents (15 among 40 individuals), and the selection then takes whichever parent
     // stands at position 0 for the best one and drops the real best with the rest.
     best_of_iteration.clear();
-    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = 40;
     p->settings().n_parents = 15;
     p->settings().max_iterations = 80;
@@ -766,6 +770,48 @@ TEST_CASE("ea MUNU1PRETAIN never loses its best parent", "[ea][oa]") {
 
 /******************************************************************************/
 
+TEST_CASE(
+    "the best known fitness of a complete Pareto run is the best reported",
+    "[ea][oa][pareto]"
+) {
+    // It is the best, by the first criterion, of what the iterations reported, and each reports the best of
+    // the front it archives. So it is the fitness of the first entry of the archive, which holds the front
+    // of the whole run, also where a single parent is taken from the other end of the front. A trim to a
+    // limit keeps that entry.
+    using OA::SortingMode;
+    std::size_t const n_parents = GENERATE(1UZ, 4UZ);
+    for(auto const mode : {SortingMode::MU_PLUS_NU_PARETO, SortingMode::MU_COMMA_NU_PARETO}) {
+        for(int run = 0; run < 20; ++run) {
+            best_of_iteration.clear();
+            OA::GEvolutionaryAlgorithm ea;
+            ea.settings().population_size = 12;
+            ea.settings().n_parents = n_parents;
+            ea.settings().max_iterations = 5;
+            ea.settings().max_stall_iterations = 0;
+            ea.settings().report_interval = 1;
+            ea.settings().emit_termination_reason = false;
+            ea.settings().n_record_best_individuals =
+                std::array{0UZ, 1UZ, 2UZ, 5UZ}.at(static_cast<std::size_t>(run) % 4);
+            ea.settings().sorting_mode = mode;
+            ea.registerMonitor(std::make_shared<GBestOfIterationMonitor>());
+            ea.push_back(
+                std::make_unique<Gem::Geneva::Individuals::GParetoBenchmarkIndividual>(
+                    Gem::Geneva::Individuals::ParetoBenchmark::ZDT1,
+                    3
+                )
+            );
+            ea.optimize();
+            REQUIRE(best_of_iteration.size() == 5);
+            double const record = ea.bestGlobalFitness().raw;
+            CHECK(record == std::ranges::min(best_of_iteration));
+            CAPTURE(mode, n_parents, run);
+            CHECK(ea.getBestGlobalIndividual<Genome::GGenome>()->rawFitness(0) == record);
+        }
+    }
+}
+
+/******************************************************************************/
+
 TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
     // The iteration archive is replaced in every iteration, so getBestIterationIndividual() returns
     // the best of the last iteration -- the fitness the EA reports as bestIterationFitness().
@@ -774,7 +820,7 @@ TEST_CASE("ea's iteration archive holds the last iteration only", "[ea][oa]") {
     // accumulate like the global archive and hand out the best of all iterations.
     std::size_t n_lost = 0; // runs whose last iteration was worse than the best found
     for(std::size_t run = 0; run < 20; ++run) {
-        auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
         p->settings().population_size = 5;
         p->settings().n_parents = 1;
         p->settings().max_iterations = 6;
@@ -816,7 +862,7 @@ TEST_CASE("ea's global archive holds no individual twice under plus selection", 
     // one per object, so getBestGlobalIndividuals() does not return a surviving parent several
     // times (e.g. 4 + 5 of 10 entries).
     for(std::size_t run = 0; run < 5; ++run) {
-        auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
         p->settings().population_size = 5;
         p->settings().n_parents = 1;
         p->settings().max_iterations = 30;
@@ -1127,7 +1173,7 @@ TEST_CASE(
     // The best handed over, (0, 0), dominates every other point, so no individual of the run can
     // replace it; comma selection loses it from the population after the first iteration. Guards
     // against an archive that holds the last front only. The archive holds no dominated member.
-    auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
     p->settings().population_size = 6;
     p->settings().n_parents = 2;
     p->settings().max_iterations = 3;
@@ -1225,7 +1271,7 @@ TEST_CASE("the progress lines of a run are flushed line by line", "[ea][oa]") {
     std::streambuf *const previous = std::cout.rdbuf(&recorder);
     {
         const Gem::Common::GScopeExitT restore([previous] { std::cout.rdbuf(previous); });
-        auto const p = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const p = std::make_unique<OA::GEvolutionaryAlgorithm>();
         p->settings().population_size = 6;
         p->settings().n_parents = 2;
         p->settings().max_iterations = 3;
@@ -1254,7 +1300,7 @@ TEST_CASE("ea writes its sorting method by name and reads a name or a number", "
     std::filesystem::create_directories(dir);
     const auto cfg = dir / "GEvolutionaryAlgorithm.json";
     {
-        auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
         Gem::Common::GParserBuilder gpb;
         ea->addConfigurationOptions(gpb);
         gpb.writeConfigFile(cfg);
@@ -1263,7 +1309,7 @@ TEST_CASE("ea writes its sorting method by name and reads a name or a number", "
     std::filesystem::remove(cfg);
     CHECK(written.at("sorting_mode").at("value") == boost::json::value("MU_COMMA_NU_SINGLE"));
 
-    auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+    auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
     Gem::Common::GParserBuilder gpb;
     ea->addConfigurationOptions(gpb);
     gpb.loadFromDocument(
@@ -1279,6 +1325,57 @@ TEST_CASE("ea writes its sorting method by name and reads a name or a number", "
             "MU_COMMA_NU_KEEP_BEST_SINGLE, MU_PLUS_NU_PARETO, MU_COMMA_NU_PARETO or "
             "METROPOLIS_SINGLE"
         )
+    );
+}
+
+/******************************************************************************/
+
+// One linear scenario; the complexity counted is that of Catch2's macros.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
+TEST_CASE(
+    "ea and cgd hold their submission policy as a block of their settings",
+    "[ea][oa][config][submission]"
+) {
+    // The policy is preset by the algorithm, may be set as a whole struct in code, and the
+    // configuration file overrides it entry by entry, as any other setting; a red means that a
+    // field cannot be set one of the ways, or the precedence differs from the other settings.
+    using Gem::Courtier::GSubmissionPolicy;
+    using Gem::Courtier::OverdueBasis;
+    CHECK(OA::GEvolutionaryAlgorithm().settings().submission == GSubmissionPolicy::population());
+    CHECK(OA::GConjugateGradientDescent().settings().submission == GSubmissionPolicy::allValues());
+
+    auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
+    auto in_code = GSubmissionPolicy::population();
+    in_code.min_evaluated_share = 0.5;
+    in_code.overdue_basis = OverdueBasis::MEAN;
+    ea->settings().submission = in_code;
+
+    const auto dir = Gem::Common::Testing::processScratchPath("geneva_ea_submission_tests");
+    std::filesystem::create_directories(dir);
+    const auto cfg = dir / "GEvolutionaryAlgorithm.json";
+    {
+        Gem::Common::GParserBuilder gpb;
+        ea->addConfigurationOptions(gpb);
+        gpb.writeConfigFile(cfg);
+    }
+    const auto written = Gem::Common::parseJsonFile(cfg);
+    std::filesystem::remove(cfg);
+    CHECK(written.at("submission").at("overdue_basis").at("value") == boost::json::value("MEAN"));
+
+    Gem::Common::GParserBuilder gpb;
+    ea->addConfigurationOptions(gpb);
+    gpb.loadFromDocument(
+        boost::json::parse(R"({ "submission": { "max_copies": { "value": 2 } } })")
+    );
+    CHECK(ea->settings().submission.max_copies == 2);
+    CHECK(ea->settings().submission.min_evaluated_share == 0.5); // the code's value stays
+    CHECK(ea->settings().submission.overdue_basis == OverdueBasis::MEAN);
+
+    // A policy that does not fit is refused by the settings' check
+    ea->settings().submission.min_evaluated_share = 1.5;
+    CHECK_THROWS_WITH(
+        ea->settings().check(),
+        Catch::Matchers::ContainsSubstring("min_evaluated_share")
     );
 }
 
@@ -1356,7 +1453,7 @@ std::array<double, 5> usedRates(OA::GParentChildAlgorithm &p, const OA::GAdaptio
     p.push_back(GRateGroups().clone());
     p.setAdaptionConfig(cfg);
     p.optimize();
-    auto const used = p.adaptionConfig();
+    auto const *const used = p.adaptionConfig();
     REQUIRE(used);
     std::array<double, 5> rates{};
     for(std::size_t i = 0; i < 4; ++i) {
@@ -1385,7 +1482,7 @@ TEST_CASE("a given sigma_sigma is used under every self-adaptive step control", 
     std::array<double, 5> const given{0.2, 0.5, 0.9, 0.3, 0.7};
 
     SECTION("ea, SELF_ADAPT_SCALED (the default)") {
-        auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
+        auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
         REQUIRE(ea->settings().step_control == StepControl::SELF_ADAPT_SCALED);
         CHECK(usedRates(*ea, cfg) == given);
     }
@@ -1407,23 +1504,22 @@ TEST_CASE("an automatic sigma_sigma is the number each step control chooses", "[
         {OA::AUTOMATIC, OA::AUTOMATIC, OA::AUTOMATIC, OA::AUTOMATIC},
         OA::AUTOMATIC
     );
-    double const n = 7.; // the adapted floating-point values
-    double const single = 1. / std::sqrt(2. * std::sqrt(n));
-    double const shared = 1. / std::sqrt(2. * n);
+    double const n = 7.;           // the adapted floating-point values
+    double const by_step = 1. / n; // several automatic groups learn from the steps
     double const d = Gem::Geneva::DEFAULT_SIGMA_SIGMA;
     REQUIRE(d == 0.2);
 
     SECTION("ea, SELF_ADAPT_SCALED: the dimension-scaled rate") {
         auto const rates = usedRates(*eaWith(StepControl::SELF_ADAPT_SCALED), cfg);
-        CHECK(rates[0] == Catch::Approx(single));
-        CHECK(rates[2] == Catch::Approx(single));
-        CHECK(rates[3] == Catch::Approx(shared));
+        CHECK(rates[0] == Catch::Approx(by_step));
+        CHECK(rates[2] == Catch::Approx(by_step));
+        CHECK(rates[3] == Catch::Approx(by_step));
         CHECK(rates[4] == d);
     }
     SECTION("ea, SELF_ADAPT_SCALED with learning_rate_c 2") {
         auto const rates = usedRates(*eaWith(StepControl::SELF_ADAPT_SCALED, 2.), cfg);
-        CHECK(rates[1] == Catch::Approx(2. * single));
-        CHECK(rates[3] == Catch::Approx(2. * shared));
+        CHECK(rates[1] == Catch::Approx(2. * by_step));
+        CHECK(rates[3] == Catch::Approx(2. * by_step));
         CHECK(rates[4] == d);
     }
     SECTION("ea, SELF_ADAPT") {
@@ -1438,16 +1534,28 @@ TEST_CASE("an automatic sigma_sigma is the number each step control chooses", "[
     CHECK(OA::defaultAdaptionConfig(src).doubleGroups()[0].sigma_sigma_automatic);
 }
 
-// Given and automatic rates in one run: each group keeps its own kind
+// Given and automatic rates in one run: each group keeps its own kind, and a single automatic Gauss
+// group gets the textbook rate of the log-normal rule
 TEST_CASE("given and automatic rates mix in one run", "[ea][oa]") {
     GRateGroups const src;
     auto const cfg = rateConfig(src, {0.5, OA::AUTOMATIC, 0.9, OA::AUTOMATIC}, 0.7);
     auto const rates = usedRates(*eaWith(StepControl::SELF_ADAPT_SCALED), cfg);
     CHECK(rates[0] == 0.5);
-    CHECK(rates[1] == Catch::Approx(1. / std::sqrt(2. * std::sqrt(7.))));
+    CHECK(rates[1] == Catch::Approx(1. / 7.));
     CHECK(rates[2] == 0.9);
-    CHECK(rates[3] == Catch::Approx(1. / std::sqrt(14.)));
+    CHECK(rates[3] == Catch::Approx(1. / 7.));
     CHECK(rates[4] == 0.7);
+
+    auto const one_value = rateConfig(src, {0.5, OA::AUTOMATIC, 0.9, 0.3}, 0.7);
+    CHECK(
+        usedRates(*eaWith(StepControl::SELF_ADAPT_SCALED), one_value)[1] ==
+        Catch::Approx(1. / std::sqrt(2. * std::sqrt(7.)))
+    );
+    auto const one_shared = rateConfig(src, {0.5, 0.2, 0.9, OA::AUTOMATIC}, 0.7);
+    CHECK(
+        usedRates(*eaWith(StepControl::SELF_ADAPT_SCALED), one_shared)[3] ==
+        Catch::Approx(1. / std::sqrt(14.))
+    );
 }
 
 namespace {
@@ -1477,8 +1585,8 @@ TEST_CASE("the start of a run states the automatic rates and the unused given on
         REQUIRE(lines.size() == 1);
         CHECK(
             lines.front() ==
-            "Algorithm \"ea\": the automatic sigma_sigma is 0.4347 on 1 floating-point group(s) of "
-            "one value, 0.2673 on 1 longer group(s) and 0.2 on 1 int32 group(s) (step_control "
+            "Algorithm \"ea\": the automatic sigma_sigma is 0.1429 on 2 floating-point group(s) "
+            "whose sigma learns from the steps taken and 0.2 on 1 int32 group(s) (step_control "
             "SELF_ADAPT_SCALED: learning_rate_c 1 over 7 adapted values). A number given in the "
             "adaption configuration is used as written.\n"
         );
@@ -1554,8 +1662,8 @@ TEST_CASE("ea refuses a bi-Gauss group under ONE_FIFTH and CSA", "[ea][oa]") {
     }
 }
 
-// applyScaledSelfAdaptionRate(c) writes the rates SELF_ADAPT_SCALED chooses for automatic ones as given
-// numbers, which every mode then uses as written
+// applyScaledSelfAdaptionRate(c) writes the textbook rates of the log-normal rule as given numbers,
+// which every mode then uses as written
 TEST_CASE("applyScaledSelfAdaptionRate writes the scaled rates as given numbers", "[ea][oa]") {
     GRateGroups const src;
     auto cfg = rateConfig(src, {0.5, OA::AUTOMATIC, 0.9, 0.5}, 0.7);
@@ -1571,4 +1679,287 @@ TEST_CASE("applyScaledSelfAdaptionRate writes the scaled rates as given numbers"
     auto const rates = usedRates(*eaWith(StepControl::SELF_ADAPT), cfg);
     CHECK(rates[1] == Catch::Approx(single));
     CHECK(rates[3] == Catch::Approx(shared));
+}
+
+/******************************************************************************/
+
+namespace {
+/**
+ * Thirty values in [-10, 10), each with a step width of its own, started at 5: the sum of
+ * (s_i x_i)^2 with s_i = 1 (SENSITIVITIES 1), or s_i = 1, 10, 100 in turn (3)
+ */
+template <std::size_t SENSITIVITIES>
+class GOwnWidthsT final : public Genome::GGenomeT<GOwnWidthsT<SENSITIVITIES>> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name =
+        Gem::Common::templateClassName<"EaModesTestsOwnWidths", SENSITIVITIES>();
+
+    GOwnWidthsT() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(30, Genome::Bounds{-10., 10.}).init(5.).separateGroups();
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double sum = 0.;
+        double sensitivity = 1.;
+        std::size_t i = 0;
+        for(double const x : this->template parameterValues<double>()) {
+            sum += sensitivity * sensitivity * x * x;
+            sensitivity = ++i % SENSITIVITIES == 0 ? 1. : 10. * sensitivity;
+        }
+        return {sum};
+    }
+};
+
+/**
+ * @brief The best value of two runs of the default EA (42 individuals, 2 parents) with automatic rates
+ * and a small min_sigma
+ * @param iterations The iterations of a run @return The best value
+ */
+template <std::size_t SENSITIVITIES>
+double bestWithOwnWidths(std::uint32_t iterations) {
+    double best = std::numeric_limits<double>::max();
+    for(int run = 0; run < 2; ++run) {
+        GOwnWidthsT<SENSITIVITIES> const src;
+        auto const ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
+        ea->settings().max_iterations = iterations;
+        ea->settings().max_stall_iterations = 0;
+        ea->settings().report_interval = 0;
+        ea->setInlineEvaluation(true);
+        ea->push_back(src.clone());
+        ea->setAdaptionConfig(OA::defaultAdaptionConfig(src, {.min_sigma = 1e-9}));
+        ea->optimize();
+        best = std::min(best, ea->bestGlobalFitness().raw);
+    }
+    return best;
+}
+} // namespace
+
+// The default EA converges with a step width per parameter, and learns widths that differ by a factor of
+// 100. Guards against widths that change at random by themselves and grow, with which the first sum
+// stays above 10 and the second above 1000.
+TEST_CASE("ea converges with a step width of its own for each of 30 parameters", "[ea][oa]") {
+    CHECK(bestWithOwnWidths<1>(700) < 1e-3);
+    CHECK(bestWithOwnWidths<3>(1500) < 1.);
+}
+
+/******************************************************************************/
+
+namespace {
+/** The distance from 0 on [-5, 5), started at its minimum */
+class GStartsAtMinimum final : public Genome::GGenomeT<GStartsAtMinimum> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "EaModesTestsStartsAtMinimum";
+
+    GStartsAtMinimum() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Bounds{-5., 5.}).init(0.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {std::abs(this->parameterValues<double>().at(0))};
+    }
+};
+} // namespace
+
+namespace {
+/**
+ * @brief Runs an EA of one parent and one child under METROPOLIS_SINGLE from the minimum
+ * @param temperature The start temperature @param iterations The iterations
+ * @return The EA after its run
+ */
+std::unique_ptr<OA::GEvolutionaryAlgorithm>
+metropolisFromMinimum(double temperature, std::uint32_t iterations) {
+    auto ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
+    ea->settings().sorting_mode = OA::SortingMode::METROPOLIS_SINGLE;
+    ea->settings().metropolis_temperature = temperature;
+    ea->settings().n_parents = 1;
+    ea->settings().population_size = 2;
+    ea->settings().max_iterations = iterations;
+    ea->settings().report_interval = 0;
+    ea->push_back(std::make_unique<GStartsAtMinimum>());
+    ea->optimize();
+    return ea;
+}
+/// At this temperature every child replaces the parent, also a worse one
+constexpr double ACCEPTS_ALL = 1e100;
+} // namespace
+
+TEST_CASE("a start parent that METROPOLIS_SINGLE replaces stays among the bests", "[ea][oa]") {
+    // It is replaced in the iteration that evaluates it. Guards against bests that are taken from the new
+    // parents alone.
+    auto const ea = metropolisFromMinimum(ACCEPTS_ALL, 5);
+    CHECK(ea->getBestGlobalIndividual<GStartsAtMinimum>()->rawFitness(0) == 0.);
+    CHECK(ea->bestGlobalFitness().raw == 0.);
+}
+
+TEST_CASE(
+    "the best of an iteration under METROPOLIS_SINGLE is one it evaluated or kept",
+    "[ea][oa]"
+) {
+    // The value and the individual are the same, in the first iteration the start that was replaced in it;
+    // later a replaced parent no longer counts, so that the values rise with an uphill search
+    for(std::uint32_t const iterations : {1U, 2U, 3U, 4U, 5U}) {
+        for(std::size_t run = 0; run < 5; ++run) {
+            CAPTURE(iterations, run);
+            auto const ea = metropolisFromMinimum(ACCEPTS_ALL, iterations);
+            double const best = ea->bestIterationFitness().raw;
+            CHECK(ea->getBestIterationIndividual<GStartsAtMinimum>()->rawFitness(0) == best);
+            CHECK((best == 0.) == (iterations == 1));
+        }
+    }
+}
+
+TEST_CASE(
+    "METROPOLIS_SINGLE refuses a much worse child when cold and accepts it when hot",
+    "[ea][oa]"
+) {
+    // From the minimum every child is worse. The parent left after the run is the start or it is not; an
+    // exponent of the wrong sign accepts at every temperature.
+    for(std::size_t run = 0; run < 5; ++run) {
+        CHECK(metropolisFromMinimum(1e-12, 5)->bestIterationFitness().raw == 0.);
+        CHECK(metropolisFromMinimum(ACCEPTS_ALL, 5)->bestIterationFitness().raw > 0.);
+    }
+    // At a temperature of the size of the differences both happen
+    std::size_t kept = 0;
+    constexpr std::size_t N_RUNS = 200;
+    for(std::size_t run = 0; run < N_RUNS; ++run) {
+        kept += metropolisFromMinimum(0.2, 2)->bestIterationFitness().raw == 0. ? 1 : 0;
+    }
+    CHECK(kept > 0);
+    CHECK(kept < N_RUNS);
+}
+
+TEST_CASE("the Pareto modes report the best fitness of the front they archive", "[ea][oa]") {
+    // From the minimum every child is worse. Under comma selection the parent is discarded in the second
+    // iteration, but it still stands in the population, whose front the archive of the iteration takes.
+    // Guards against a best fitness that is another than that of the best individual.
+    using enum OA::SortingMode;
+    for(auto const mode : {MU_PLUS_NU_PARETO, MU_COMMA_NU_PARETO}) {
+        for(std::uint32_t const iterations : {1U, 2U, 3U, 5U}) {
+            CAPTURE(mode, iterations);
+            OA::GEvolutionaryAlgorithm ea;
+            ea.settings().sorting_mode = mode;
+            ea.settings().n_parents = 1;
+            ea.settings().population_size = 4;
+            ea.settings().max_iterations = iterations;
+            ea.settings().max_stall_iterations = 0;
+            ea.settings().report_interval = 0;
+            ea.push_back(std::make_unique<GStartsAtMinimum>());
+            ea.optimize();
+            CHECK(
+                ea.getBestIterationIndividual<GStartsAtMinimum>()->rawFitness(0) ==
+                ea.bestIterationFitness().raw
+            );
+        }
+    }
+}
+
+/******************************************************************************/
+
+namespace {
+/** Doubles, floats and integers on a plateau: every iteration after the first is a stall */
+class GPlateau final : public Genome::GGenomeT<GPlateau> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ModesTestsPlateau";
+
+    GPlateau() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(3, Genome::Bounds<double>{.lower = -5., .upper = 5.});
+        b.add<float>(2, Genome::Bounds<float>{.lower = -5.F, .upper = 5.F});
+        b.add<std::int32_t>(2, Genome::Bounds<std::int32_t>{.lower = -1000, .upper = 1000});
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {1.};
+    }
+};
+
+/** Counts, over the reported iterations, the parents whose step widths are not as expected */
+class GParentSigmas final
+  : public Gem::Common::GReflectiveInterfaceT<GParentSigmas, OA::GMonitorBase> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "ModesTestsParentSigmas";
+
+    int not_global = 0; ///< Floating-point step widths that are not globalSigma()
+    int not_reset_int =
+        0;           ///< int32 step widths of all parents but the best that are not the start value
+    int n_moved = 0; ///< Iterations in which globalSigma() is not the start value
+
+private:
+    void
+    observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        if(when != Gem::Geneva::InfoMode::ITERATION or algorithm.iteration() == 0) {
+            return;
+        }
+        using enum Genome::ChannelTag;
+        auto const &ea = dynamic_cast<OA::GEvolutionaryAlgorithm const &>(algorithm);
+        auto const &config = *ea.adaptionConfig();
+        auto const near = [](double a, double b) { return std::abs(a - b) <= 1e-6 * b; };
+        n_moved += near(ea.globalSigma(), config.doubleGroups().at(0).start_sigma) ? 0 : 1;
+        for(std::size_t p = 0; p < ea.nParents(); ++p) {
+            auto const &scratch = ea.individualAs<Genome::GGenome>(p).scratch();
+            for(auto const channel : {DOUBLE, FLOAT}) {
+                for(double const sigma : OA::readAdaptionSigmas(scratch, config, channel)) {
+                    not_global += near(sigma, ea.globalSigma()) ? 0 : 1;
+                }
+            }
+            for(double const sigma : OA::readAdaptionSigmas(scratch, config, INT32)) {
+                bool const reset = near(sigma, config.int32Groups().at(0).start_sigma);
+                not_reset_int += p == 0 or reset ? 0 : 1;
+            }
+        }
+    }
+};
+} // namespace
+
+GEM_REGISTER_ARCHIVABLE(GParentSigmas) // NOLINT
+
+TEST_CASE("a stall leaves the common step width of ONE_FIFTH and CSA alone", "[oa][ea]") {
+    // Guards against parents that are put back to the start step width while the controller steers
+    // another one, which globalSigma() reports for all
+    auto const mode = GENERATE(OA::StepControl::ONE_FIFTH, OA::StepControl::CSA);
+    std::uint32_t const threshold = GENERATE(0U, 1U);
+    CAPTURE(Gem::Common::enumName(mode), threshold);
+    OA::GEvolutionaryAlgorithm ea;
+    ea.settings().population_size = 20;
+    ea.settings().n_parents = 4;
+    ea.settings().max_iterations = 8;
+    ea.settings().max_stall_iterations = 0;
+    ea.settings().report_interval = 1;
+    ea.settings().step_control = mode;
+    ea.settings().stall_counter_threshold = threshold;
+    ea.push_back(std::make_unique<GPlateau>());
+    auto const sigmas = std::make_shared<GParentSigmas>();
+    ea.registerMonitor(sigmas);
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    ea.optimize();
+    GEM_LOGGER.resetLogTargets();
+
+    CHECK(sigmas->n_moved > 0); // the controller has moved the step width from the start value
+    CHECK(sigmas->not_global == 0);
+    if(threshold != 0) {
+        CHECK(sigmas->not_reset_int == 0); // the integers adapt themselves and are reset
+    }
+    CHECK(
+        log->messagesWith({"stall_counter_threshold", "no effect on the common step width"})
+            .size() == threshold
+    );
 }

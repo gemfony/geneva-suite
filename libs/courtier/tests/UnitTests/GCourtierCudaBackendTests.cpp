@@ -45,12 +45,11 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
-#include "courtier/GSubmissionPolicy.hpp"
+#include "courtier/GSubmissionPolicy.hpp" // the policy of waitForAll()
 #include "courtier/batch/GBatchConsumerT.hpp"
 #include "courtier/batch/GCUDABackendT.hpp"
 
 using Gem::Courtier::GFaultyContainer;
-using Gem::Courtier::GSubmissionPolicy;
 using Gem::Courtier::makeBatch;
 using Gem::Courtier::Batch::BatchView;
 using Gem::Courtier::Batch::GBatchConsumerT;
@@ -371,6 +370,16 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
         }
     }
 
+    // An allocation that fails leaves no capacity behind: a later, smaller batch gets memory again
+    // instead of a null buffer that the larger capacity seemed to cover
+    needs.scratch = std::size_t{1} << 50U;
+    CHECK_THROWS(evaluateOn(backend, params, N_ITEMS, 1));
+    needs.scratch = 300 * sizeof(double);
+    const std::vector<double> after_failure = evaluateOn(backend, params, N_ITEMS, 1);
+    for(std::size_t i = 0; i < N_ITEMS; ++i) {
+        CHECK(after_failure[i] == 1000. * static_cast<double>(i + 1) * 300. + 300. * 299. / 2);
+    }
+
     const auto plain = kernelFile("GCourtierNoScratchKernel.cu", R"(
 extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
     const unsigned char *pconst, int pconst_size, double *results, int threads_per_item) {
@@ -416,15 +425,16 @@ extern "C" __global__ void evaluate(const double *params, int n_items, int dim,
     std::ofstream(config) << R"({ "kernel_path": { "value": ")" << kernel.string()
                           << R"(" }, "block_x": { "value": 32 } })";
 
-    const auto marshaller = std::make_shared<GDefinitionsMarshaller>();
+    auto owned_marshaller = std::make_unique<GDefinitionsMarshaller>();
+    const auto *const marshaller = owned_marshaller.get(); // the consumer owns it
     GBatchConsumerT<GFaultyContainer, double> consumer(
-        marshaller,
+        std::move(owned_marshaller),
         std::make_unique<GCUDABackendT<double>>(config)
     );
     std::vector<item_ptr> batch = makeBatch(4, 1);
     consumer.processBatch(
         std::span<item_ptr>(batch.data(), batch.size()),
-        GSubmissionPolicy::full_success_or_fatal()
+        Gem::Courtier::waitForAll()
     );
     CHECK(consumer.activeBackendName() == "cuda");
     REQUIRE(marshaller->received.size() == batch.size());

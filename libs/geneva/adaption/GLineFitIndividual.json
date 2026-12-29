@@ -4,7 +4,7 @@
 {
   "defaults": {
     "double": {
-      "sigma": { "value": 0.025 },
+      "sigma": { "value": 0.1 },
       "sigma_sigma": { "value": "auto" },
       "min_sigma": { "value": 0.0001 },
       "max_sigma": { "value": 0.4 },

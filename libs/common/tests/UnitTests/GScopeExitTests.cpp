@@ -44,24 +44,9 @@
 
 #include "common/GLogger.hpp"
 #include "common/GScopeExitT.hpp"
+#include "common/testing/GCapturedLog.hpp"
 
 using Gem::Common::GScopeExitT;
-
-namespace {
-
-/** @brief A log target that keeps every message routed to it */
-struct CapturingTarget : Gem::Common::GBaseLogTarget {
-    void log(
-        std::string const &msg,
-        Gem::Common::LogType /* severity */,
-        std::string const & /* source */
-    ) const override {
-        messages.push_back(msg);
-    }
-    mutable std::vector<std::string> messages;
-};
-
-} // anonymous namespace
 
 /******************************************************************************/
 TEST_CASE(
@@ -123,7 +108,7 @@ TEST_CASE(
     "GScopeExitT: an exception of the callable is logged and not thrown",
     "[common][scope-exit]"
 ) {
-    auto const capture = std::make_shared<CapturingTarget>();
+    auto const capture = std::make_shared<Gem::Common::Testing::GCapturedLog>();
     GEM_LOGGER.addLogTarget(capture);
 
     bool ran = false;
@@ -135,13 +120,7 @@ TEST_CASE(
     }());
     CHECK(ran);
 
-    bool logged = false;
-    for(const auto &m : capture->messages) {
-        if(m.contains("the clean-up failed")) {
-            logged = true;
-        }
-    }
-    CHECK(logged);
+    CHECK_FALSE(capture->messagesWith({"the clean-up failed"}).empty());
 
     GEM_LOGGER.resetLogTargets();
 }

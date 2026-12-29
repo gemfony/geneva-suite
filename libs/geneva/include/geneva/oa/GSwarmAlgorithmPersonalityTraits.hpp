@@ -61,7 +61,7 @@ class GSwarmAlgorithmPersonalityTraits // NOLINT(cppcoreguidelines-special-membe
     /**
      * Single declaration of this class's local data members. It drives the
      * GReflectiveInterfaceT-generated serialize()/load_()/compare_() from one place.
-     * personal_best_ (a std::shared_ptr<Genome::GGenome>) is a deep-cloned
+     * personal_best_ (a std::unique_ptr<Genome::GGenome>) is a deep-cloned
      * pointer with no post-load transform, so makeCloneableMember handles it
      * (deep clone on load, deep compare).
      */
@@ -69,7 +69,6 @@ class GSwarmAlgorithmPersonalityTraits // NOLINT(cppcoreguidelines-special-membe
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
             Gem::Common::makeMember("neighborhood_", self.neighborhood_),
-            Gem::Common::makeMember("no_position_update_", self.no_position_update_),
             Gem::Common::makeMember("personal_best_quality_", self.personal_best_quality_),
             Gem::Common::makeCloneableMember("personal_best_", self.personal_best_)
         );
@@ -105,26 +104,22 @@ public:
      */
     [[nodiscard]] std::size_t neighborhood() const;
 
-    /** @brief Sets the no_position_update_ flag */
-    void setNoPositionUpdate();
-    /**
-     * @brief Retrieves the current value of the no_position_update_ flag
-     */
-    [[nodiscard]] bool noPositionUpdate() const;
-    /**
-     * @brief Retrieves and resets the current value of the no_position_update_ flag
-     */
-    bool checkNoPositionUpdateAndReset();
-
     /**
      * @brief Registers a new personal best of the individual: a copy of an individual without its
      * personality, and its quality
      */
     void registerPersonalBest(const Genome::GGenome &p);
     /**
-     * @brief Allows to retrieve the personal best individual
+     * @brief The personal best individual, to look at; these traits own it
      */
-    [[nodiscard]] std::shared_ptr<Genome::GGenome> personalBest() const;
+    [[nodiscard]] const Genome::GGenome *personalBest() const;
+    /**
+     * @brief Whether a personal best was registered (none before the first evaluation of the
+     * particle was seen by its swarm) @return true if there is one
+     */
+    [[nodiscard]] bool hasPersonalBest() const {
+        return nullptr != personal_best_;
+    }
     /** @brief Resets the personal best individual */
     void resetPersonalBest();
     /**
@@ -152,11 +147,8 @@ private:
     /** @brief Stores the neighborhood id the individual currently belongs to */
     std::size_t neighborhood_ = 0;
 
-    /** @brief Determines whether the individual's position should not be updated */
-    bool no_position_update_ = false;
-
     /** @brief Holds the personally best GGenome */
-    std::shared_ptr<Genome::GGenome> personal_best_;
+    std::unique_ptr<Genome::GGenome> personal_best_;
     /** @brief The quality of the personally best individual */
     Fitness personal_best_quality_;
 };

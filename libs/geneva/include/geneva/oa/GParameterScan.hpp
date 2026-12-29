@@ -30,6 +30,7 @@
 #pragma once
 
 // Global checks, defines and includes needed for all of Geneva
+#include "common/GCommonMathHelperFunctionsT.hpp" // evenlySpacedAt()
 #include "common/GGlobalDefines.hpp"
 #include "geneva/GNamespaceAliases.hpp"
 
@@ -61,6 +62,7 @@
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
+#include "hap/GRandomDistributionsT.hpp"
 #include "hap/GRandomT.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
@@ -88,8 +90,9 @@ constexpr auto gem_enum_names(ScanMode) {
 /******************************************************************************/
 /**
  * @brief One parameter a run of a parameter scan scans: its specification, how its values are
- * chosen, and the position its traversal has reached. A grid scan holds the grid's values; the modes
- * that draw their values draw spec.n_steps of them.
+ * chosen, and the position its traversal has reached. A grid scan computes the grid's value from the
+ * position, so that a grid of any size takes no memory; the modes that draw their values draw
+ * spec.n_steps of them.
  *
  * @tparam T The parameter type (bool, std::int32_t, float, double)
  */
@@ -101,16 +104,15 @@ struct ScanAxis {
     T centre = T(0);                  ///< Mode AROUND_START: the value the draws scatter around
     /// Mode AROUND_START: the standard deviation (numeric types) or the flip probability (bool)
     double spread = 0.;
-    std::vector<T> grid;  ///< Mode GRID: the values, in the order of the traversal
     std::size_t step = 0; ///< The position the traversal has reached
 
     /**
-     * @brief The number of positions of the traversal: the size of the grid, or the number of draws
+     * @brief The number of positions of the traversal: the values of the grid, or the number of draws
      * (a boolean grid has two positions whatever its step count says)
      * @return The number of positions before the traversal wraps
      */
     [[nodiscard]] std::size_t nPositions() const {
-        return ScanMode::GRID == mode ? grid.size() : spec.n_steps;
+        return std::is_same_v<T, bool> and ScanMode::GRID == mode ? 2 : spec.n_steps;
     }
 
     /**
@@ -136,11 +138,22 @@ struct ScanAxis {
      */
     [[nodiscard]] T current(Gem::Hap::GRandomBase &gr) const {
         if(ScanMode::GRID == mode) {
-            return grid.at(step);
+            if constexpr(std::is_same_v<T, bool>) {
+                return step != 0;
+            }
+            else {
+                return Gem::Common::evenlySpacedAt(
+                    spec.n_steps,
+                    spec.lower_boundary,
+                    spec.upper_boundary,
+                    step
+                );
+            }
         }
         if constexpr(std::is_same_v<T, bool>) {
             const double p = ScanMode::AROUND_START == mode ? spread : 0.5;
-            return std::bernoulli_distribution(p)(gr) != (ScanMode::AROUND_START == mode && centre);
+            return Gem::Hap::GBernoulliDistributionT(p)(gr) !=
+                   (ScanMode::AROUND_START == mode && centre);
         }
         else if(ScanMode::RANDOM == mode) {
             if constexpr(std::is_integral_v<T>) {
@@ -156,7 +169,7 @@ struct ScanAxis {
         }
         else {
             const double x =
-                static_cast<double>(centre) + spread * std::normal_distribution<>()(gr);
+                static_cast<double>(centre) + spread * Gem::Hap::GNormalDistributionT<double>()(gr);
             if constexpr(std::is_integral_v<T>) {
                 // Integers far beyond any range are reflected the same way; the limit keeps the
                 // rounding defined
@@ -186,43 +199,9 @@ struct ScanAxis {
         archiveNamed(ar, "mode", mode);
         archiveNamed(ar, "centre", centre);
         archiveNamed(ar, "spread", spread);
-        archiveNamed(ar, "grid", grid);
         archiveNamed(ar, "step", step);
     }
 };
-
-/******************************************************************************/
-/**
- * @brief A single scanned parameter value together with its position in its value channel.
- *
- * @tparam T The parameter value type (bool, std::int32_t, float, double)
- */
-template <typename T>
-struct SingleParameter {
-    T value{};          ///< The parameter value to be written into the individual
-    std::size_t pos{0}; ///< The parameter's position within its value channel
-};
-
-// Convenience aliases for the value/position descriptor of a single scanned parameter
-using singleBPar = SingleParameter<bool>;
-using singleInt32Par = SingleParameter<std::int32_t>;
-using singleFPar = SingleParameter<float>;
-using singleDPar = SingleParameter<double>;
-
-/******************************************************************************/
-/**
- * This struct holds the entire data to be updated inside of an individual
- */
-struct ParSet {
-    std::vector<singleBPar> b_par_vec;
-    std::vector<singleInt32Par> i_par_vec;
-    std::vector<singleFPar> f_par_vec;
-    std::vector<singleDPar> d_par_vec;
-};
-
-/******************************************************************************/
-/** @brief A simple output operator for ParSet object, mostly meant for debugging */
-std::ostream &operator<<(std::ostream &os, const ParSet &p_s);
 
 /******************************************************************************/
 /**
@@ -232,8 +211,8 @@ std::ostream &operator<<(std::ostream &os, const ParSet &p_s);
 struct GParameterScanSettings : GOptimizationAlgorithmSettings {
     std::size_t population_size = DEFAULT_POPULATION_SIZE; ///< The size of the population
     /**
-     * The parameters to be scanned, e.g. "d(0, -10., 10., 100)" (a double at position 0, from -10
-     * to 10 in 100 steps), or "s(1000)" for 1000 random scans of all parameters. Empty: every active
+     * The parameters to be scanned, e.g. "d(0, -10., 10., 100)" (a double at position 0, 100
+     * points from -10 to 10), or "s(1000)" for 1000 random scans of all parameters. Empty: every active
      * parameter within its bounds (see GParameterScan, "Scan without a specification")
      */
     std::string parameter_options;
@@ -248,8 +227,12 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
     bool scan_sigma_absolute = false;
     /// Mode AROUND_START: the probability with which each boolean parameter is flipped (in [0, 1])
     double scan_flip_probability = 0.1;
-    /// How often a failed evaluation is evaluated again before the run ends
-    std::size_t max_failed_retries = 0;
+    /**
+     * How slow, missing and failed evaluations are treated: the grid preset, in every scan mode --
+     * a point is waited for, copied once when it is overdue and then given up as a gap of the scan,
+     * which its result fills when it comes
+     */
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::grid();
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -270,8 +253,9 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
                     "parameter_options",
                     &S::parameter_options,
                     "The parameters to be scanned, a comma-separated list of entries such as\n"
-                    "\"d(0, -10., 10., 100)\" (the double at position 0, from -10 to 10 in 100\n"
-                    "steps). The single entry \"s(1000)\" scans all parameters randomly, with\n"
+                    "\"d(0, -10., 10., 100)\" (the double at position 0, 100 points from -10 to\n"
+                    "10, inclusive). The single entry \"s(1000)\" scans all parameters randomly, "
+                    "with\n"
                     "up to 1000 individuals. Empty: every active parameter within its bounds\n"
                     "(without bounds: its initialization range), 10000 points if scan_mode\n"
                     "draws them, otherwise the full grid: 100 points per floating-point\n"
@@ -309,12 +293,7 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
                     "AROUND_START: the probability with which each boolean parameter is\n"
                     "flipped"
                 ),
-                setting(
-                    "max_failed_retries",
-                    &S::max_failed_retries,
-                    "0: the first failure ends the run. How often a failed evaluation is\n"
-                    "evaluated again before the run ends"
-                )
+                Gem::Common::settingBlock("submission", &S::submission)
             )
         );
     }
@@ -392,6 +371,12 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
  * In simple-scan mode (the specification "s(N)" of the setting parameter_options) the per-parameter specification is ignored: the @e whole
  * individual is randomly (re-)initialized \f$ N \f$ times, sampling the entire active parameter space.
  *
+ * @par A resumed scan
+ * What is scanned belongs to the run: a run resumed from a checkpoint finishes the scan the checkpoint
+ * holds, with its number of points, and one that has ended does nothing. A changed parameter_options takes
+ * effect in the next new run. For more points of a random scan, start another one: they are independent
+ * draws.
+ *
  * @par Scan without a specification
  * With an empty setting parameter_options, every active parameter of the individual is scanned within
  * its declared bounds (floating point \f$ [l_j, u_j) \f$, integer \f$ [l_j, u_j] \f$, boolean both
@@ -435,8 +420,8 @@ private:
         return std::make_tuple(
             Gem::Common::makeMember("settings_", self.settings_),
             Gem::Common::makeMember("simple_scan_items_", self.simple_scan_items_),
-            Gem::Common::makeMember("scans_performed_", self.scans_performed_),
-            Gem::Common::makeMember("cycle_logic_halt_", self.cycle_logic_halt_),
+            Gem::Common::makeMember("points_evaluated_", self.points_evaluated_),
+            Gem::Common::makeMember("scan_complete_", self.scan_complete_),
             Gem::Common::makeMember("b_axes_", self.b_axes_),
             Gem::Common::makeMember("i_axes_", self.i_axes_),
             Gem::Common::makeMember("f_axes_", self.f_axes_),
@@ -474,8 +459,11 @@ public:
      * setting parameter_options, read at the start of a new run
      */
     std::size_t nSimpleScans() const;
-    /** @brief Retrieves the number of scans performed so far */
-    std::size_t nScansPerformed() const;
+    /**
+     * @brief Retrieves the number of points of the scan evaluated so far, in every mode; a point
+     * whose evaluation gave no result (a gap) counts as well
+     */
+    std::size_t nPointsEvaluated() const;
 
 protected:
     /***************************************************************************/
@@ -483,15 +471,25 @@ protected:
 
 private:
     /**
-     * @brief Need-all algorithm: a missing or failed evaluation cannot be tolerated, so it submits
-     * through courtier under full-success-or-fatal, a failed evaluation evaluated again up to
-     * max_failed_retries times (a setting).
-     * @return The full-success-or-fatal submission policy
+     * @brief A point without a result does not end the scan: it is a gap, and its result reaches
+     * the archive when it comes
+     * @return false
      */
-    Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const override {
-        auto policy = Gem::Courtier::GSubmissionPolicy::full_success_or_fatal();
-        policy.max_failed_retries = settings_.max_failed_retries;
-        return policy;
+    [[nodiscard]] bool needsEveryValue_() const override {
+        return false;
+    }
+    /** @brief A value is that of the grid point it submitted @return true */
+    [[nodiscard]] bool demandsUnchangedItems_() const override {
+        return true;
+    }
+
+    /**
+     * @brief A point without a result is a gap of the scan, never filled with a copy of another
+     * point (evaluatePoints_() takes it out of the population)
+     * @return true
+     */
+    [[nodiscard]] bool leavesGaps_() const override {
+        return true;
     }
 
 protected:
@@ -503,8 +501,8 @@ protected:
     /** @brief Does some preparatory work before the optimization starts */
     void init() override;
     /**
-     * @brief Builds the run state of a new run: the parameters to be scanned and the count of
-     * random scans
+     * @brief Builds the run state of a new run: the parameters to be scanned, the count of random scans
+     * and the mark of the end
      */
     void initRunState_() override;
 
@@ -521,6 +519,16 @@ private:
     Fitness cycleLogic_() override;
     /** @brief Triggers fitness calculation of a number of individuals */
     void evaluatePopulation_() override;
+    /**
+     * @brief Evaluates the points of the population and takes those without a result out of it; if none
+     * has one, a single point stays, unevaluated, as a population is never empty
+     * @return What became of the points
+     */
+    Gem::Courtier::GBatchOutcome evaluatePoints_();
+    /** @brief Offers an iteration's points to the bests of the run, if any of them has a value */
+    void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
+    /** @brief The bests of an iteration: none if none of its points has a value */
+    void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
 
     /** @brief A custom halt criterion for the optimization, allowing to stop the loop when no items are left to be scanned */
     bool customHalt_() const override;
@@ -577,7 +585,10 @@ private:
         });
     }
 
-    bool cycle_logic_halt_ = false; ///< Whether the scan has visited its last point
+    /// Whether the scan has visited its last point (run state: initRunState_() clears it for a new run)
+    bool scan_complete_ = false;
+    /// transient: the points of this run without a result so far (gaps that a late value may fill)
+    std::size_t n_open_gaps_ = 0;
 
     std::vector<ScanAxis<bool>> b_axes_;         ///< The scanned boolean parameters
     std::vector<ScanAxis<std::int32_t>> i_axes_; ///< The scanned integer parameters
@@ -589,7 +600,7 @@ private:
      * setting parameter_options (0: the parameters are scanned individually)
      */
     std::size_t simple_scan_items_ = 0;
-    std::size_t scans_performed_ = 0; ///< The random scans of a simple scan performed so far
+    std::size_t points_evaluated_ = 0; ///< The points of the scan evaluated so far, in every mode
 
     /***************************************************************************/
 

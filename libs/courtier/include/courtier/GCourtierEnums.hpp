@@ -64,11 +64,11 @@ constexpr auto gem_enum_names(RunState) {
 
 /******************************************************************************/
 /**
- * @brief The CLOSED frame vocabulary of the networked consumer/worker session protocol -- the part of a
+ * @brief The closed frame vocabulary of the networked consumer/worker session protocol -- the part of a
  * message courtier itself acts on.
  *
  * A frame says what the message does to the *transport*: greet, pull for work, hand work out, check
- * a result back in. What the message MEANS to the using library (evaluate this, here
+ * a result back in. What the message means to the using library (evaluate this, here
  * are the results, ...) is not expressed here: it rides the frame as an opaque library tag plus a
  * library-defined payload that courtier relays without interpreting (see GCommandContainerT).
  *
@@ -90,7 +90,7 @@ constexpr auto gem_enum_names(RunState) {
  *
  * NONE is the cleared/default state of a frame container, never a transmitted frame. The values are
  * part of the wire format; the numbers in the gaps name no kind. A message of any other kind is
- * not a frame: its head cannot be read (see isFrameKind()). The end of a run is not a frame: the
+ * not a frame: its head cannot be read (Gem::Common::enumFromNumber() finds no kind). The end of a run is not a frame: the
  * transport's close says it (GPeerClose::RUN_ENDED).
  */
 //! [courtier-frame-kind]
@@ -115,22 +115,6 @@ constexpr auto gem_enum_names(GFrameKind) {
          {GFrameKind::RESULT, "RESULT"},
          {GFrameKind::HELLO, "HELLO"}}
     );
-}
-
-/**
- * @brief Whether @p kind is one of the values of GFrameKind (a message from the network may carry
- * any number) @param kind A frame kind, as read @return Whether GFrameKind has it
- */
-[[nodiscard]] constexpr bool isFrameKind(GFrameKind kind) noexcept {
-    switch(kind) {
-    case GFrameKind::NONE:
-    case GFrameKind::PULL:
-    case GFrameKind::WORK:
-    case GFrameKind::RESULT:
-    case GFrameKind::HELLO:
-        return true;
-    }
-    return false;
 }
 
 /******************************************************************************/
@@ -177,7 +161,7 @@ constexpr auto gem_enum_names(ProcessRole) {
  * Defaults of the socket consumers and their clients.
  */
 inline constexpr unsigned short CONSUMER_DEFAULT_PORT = 10000;
-inline constexpr std::uint16_t CONSUMER_LISTENER_THREADS = 4;
+inline constexpr std::uint16_t CONSUMER_SERVER_THREADS = 4;
 const Gem::Common::SerializationMode CONSUMER_SERIALIZATION_MODE =
     Gem::Common::SerializationMode::BINARY;
 /**
@@ -229,7 +213,7 @@ inline constexpr std::chrono::milliseconds MQTT_CONSUMER_STOP_GRACE{10'000};
  */
 /**
  * How often a networked client looks at its halt conditions (maximum run time, a close request)
- * and at its limits without a server.
+ * and at its limits without a server. A stop request needs no look: the client looks at once.
  */
 inline constexpr std::chrono::seconds CLIENT_HALT_POLL_INTERVAL{1};
 /**
@@ -243,6 +227,13 @@ inline constexpr std::chrono::seconds CLIENT_FIRST_CONTACT_LIMIT{0};
  * as it runs.
  */
 inline constexpr std::chrono::seconds CLIENT_RECONNECT_LIMIT{600};
+/**
+ * How long a networked client waits for the evaluations it still runs once it knows that the run is
+ * over (the server announced it, or stayed unreachable for the reconnect limit); then it asks its
+ * external programs to stop, and ends its process if an evaluation still runs. 0: it waits without
+ * end.
+ */
+inline constexpr std::chrono::seconds CLIENT_END_GRACE{60};
 /**
  * The pause of a networked client before it tries to connect again starts at the first value
  * and doubles with every failed attempt up to the second; the wait is drawn at random from its
@@ -325,7 +316,8 @@ inline constexpr std::string_view MPI_CASCADE_CONFIG_FILE = "./config/GMPICascad
 enum class ProcessingStatus : Gem::Common::ENUMBASETYPE {
     UNPROCESSED =
         0 // The item was taken out of processing (or reset) and carries no valid result. It is
-          // neither processed nor submitted. No defined object value.
+          // neither processed nor submitted; an item that waits for processing is DO_PROCESS. No
+          // defined object value.
         ,
     DO_PROCESS =
         1 // The item is due for processing: a new item, or one whose content changed since its
@@ -352,8 +344,8 @@ constexpr auto gem_enum_names(ProcessingStatus) {
 
 /******************************************************************************/
 /**
- * The per-batch SCHEDULING state of a work item, used by the courtier networked consumers. It is
- * distinct from ProcessingStatus (the item's domain/processing truth) and is NOT serialized: it is
+ * The per-batch scheduling state of a work item, used by the courtier networked consumers. It is
+ * distinct from ProcessingStatus (the item's domain/processing truth) and is not serialized: it is
  * transient, server-side-only bookkeeping that lets the consumer track, within one dispatch round,
  * which slots are awaiting a client, in flight, or done -- directly on the item, so no side queues
  * are needed.
@@ -370,17 +362,17 @@ enum class DispatchState : Gem::Common::ENUMBASETYPE {
  * These typedefs steer the types of the routing / lineage ids carried by submitted work items
  */
 // 64-bit so the networked consumer can pack a 40-bit, process-unique, never-wrapping batch id with a
-// 24-bit slot index (GNetworkedConsumerT). This is the per-DISPATCH ROUTING token: it is minted fresh each
+// 24-bit slot index (GNetworkedConsumerT). This is the per-DISPATCH routing token: it is minted fresh each
 // dispatch and is unique per in-flight slot, so a return is matched back to exactly the slot it was served
 // from -- correct even when an item is submitted more than once within one round of its submitter (large
-// batches chunked into several spans, in-round re-dispatch). It deliberately does NOT identify the
-// item across re-dispatch; that LINEAGE identity is SUBMISSION_UUID_TYPE below.
+// batches chunked into several spans, in-round re-dispatch). It deliberately does not identify the
+// item across re-dispatch; that lineage identity is SUBMISSION_UUID_TYPE below.
 using CORRELATION_ID_TYPE = std::uint64_t;
 
-// The stable, per-item LINEAGE identity of a work item. Minted ONCE, at construction, and
-// carried IMMUTABLY across every (re-)dispatch and serialized round-trip (fresh only on clone() = a new
+// The stable, per-item lineage identity of a work item. Minted once, at construction, and
+// carried immutably across every (re-)dispatch and serialized round-trip (fresh only on clone() = a new
 // item). Distinct from the per-dispatch CORRELATION_ID_TYPE above: the correlation id routes a single
-// return to its slot, while the uuid lets a LATE return be reunited with -- and de-duplicated against -- the
+// return to its slot, while the uuid lets a late return be reunited with -- and de-duplicated against -- the
 // live item it belongs to, even after that item has been resubmitted under a new correlation id.
 // 128-bit (process salt + monotonic counter) so ids never collide within or across runs / checkpoint resumes.
 // The salt half has a second use: it names the process that handed an item out, so a networked

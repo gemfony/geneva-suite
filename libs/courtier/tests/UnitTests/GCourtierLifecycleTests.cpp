@@ -50,14 +50,16 @@
 #include <boost/asio.hpp>
 
 #include "GDemoProcessingContainers.hpp"
-#include "courtier/GSubmissionPolicy.hpp"
+#include "common/testing/GTestSupport.hpp"
+#include "courtier/GSubmissionPolicy.hpp" // the policy of waitForAll()
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
 #include "courtier/transport/GWebsocketTransportT.hpp"
 
 using Gem::Courtier::FaultMode;
 using Gem::Courtier::GBaseClientT;
+using Gem::Courtier::GBatchOutcome;
 using Gem::Courtier::GFaultyContainer;
-using Gem::Courtier::GSubmissionPolicy;
+using Gem::Courtier::SlotState;
 using Gem::Courtier::Consumers::GWebsocketClientT;
 using namespace std::chrono_literals;
 
@@ -71,7 +73,7 @@ constexpr auto BIN = Gem::Common::SerializationMode::BINARY;
 /** @brief Builds a started server on a port the system chooses. */
 std::shared_ptr<WebsocketConsumer> startedServer() {
     auto consumer = std::make_shared<WebsocketConsumer>(
-        Gem::Courtier::GWebsocketConsumerConfig{.serialization_mode = BIN, .n_threads = 2}
+        Gem::Courtier::GWebsocketConsumerConfig{.serialization_mode = BIN, .n_server_threads = 2}
     );
     consumer->startServer();
     return consumer;
@@ -126,7 +128,7 @@ TEST_CASE(
         Gem::Courtier::GWebsocketConsumerConfig{
             .listen_address = "127.0.0.1",
             .serialization_mode = BIN,
-            .n_threads = 2
+            .n_server_threads = 2
         }
     );
     local.startServer();
@@ -137,7 +139,7 @@ TEST_CASE(
         Gem::Courtier::GWebsocketConsumerConfig{
             .listen_address = "localhost",
             .serialization_mode = BIN,
-            .n_threads = 2
+            .n_server_threads = 2
         }
     );
     std::string message;
@@ -202,7 +204,7 @@ TEST_CASE(
     }
     consumer->processBatch(
         std::span<item_ptr>(items.data(), items.size()),
-        GSubmissionPolicy::full_success_or_fatal()
+        Gem::Courtier::waitForAll()
     );
 
     consumer.reset(); // the server goes away without a word to its clients
@@ -210,11 +212,7 @@ TEST_CASE(
 
     // The clients notice (a closed connection, or a refused one) and return without being told --
     // and promptly: a timer left armed on a client's io context would hold it back for seconds.
-    const auto give_up_at = std::chrono::steady_clock::now() + 5s;
-    while(returned.load() < N_CLIENTS && std::chrono::steady_clock::now() < give_up_at) {
-        std::this_thread::sleep_for(20ms);
-    }
-    CHECK(returned.load() == N_CLIENTS);
+    CHECK(Gem::Common::Testing::eventually([&] { return returned.load() == N_CLIENTS; }, 5s));
     CHECK_FALSE(any_threw.load());
 
     for(const auto &client : clients) {
@@ -281,36 +279,37 @@ TEST_CASE(
     auto first = batch(false);
     consumer->processBatch(
         std::span<item_ptr>(first.data(), first.size()),
-        GSubmissionPolicy::full_success_or_fatal()
+        Gem::Courtier::waitForAll()
     );
     CHECK(all_marked(first));
     CHECK(calls.load() == N_ITEMS);
 
-    // 2. A processor that throws leaves its item flagged; the slots are refilled with clones.
+    // 2. A processor that throws leaves its item flagged, and the batch reports it.
     auto second = batch(true);
-    consumer->processBatch(
+    const GBatchOutcome outcome = consumer->processBatch(
         std::span<item_ptr>(second.data(), second.size()),
-        GSubmissionPolicy::clone_on_partial_return()
+        Gem::Courtier::waitForAll()
     );
-    CHECK(all_marked(second));
+    for(std::size_t i = 0; i < N_ITEMS; ++i) {
+        INFO("slot " << i);
+        const bool fails = i % 4 == 0;
+        CHECK(outcome.slots[i].state == (fails ? SlotState::ERROR_REPORTED : SlotState::EVALUATED));
+        CHECK(second[i]->has_errors() == fails);
+    }
     CHECK(calls.load() == 2 * N_ITEMS);
 
     // 3. Both clients kept running after their processors threw.
     auto third = batch(false);
     consumer->processBatch(
         std::span<item_ptr>(third.data(), third.size()),
-        GSubmissionPolicy::full_success_or_fatal()
+        Gem::Courtier::waitForAll()
     );
     CHECK(all_marked(third));
     CHECK(calls.load() == 3 * N_ITEMS);
     CHECK(returned.load() == 0); // neither client has left run() while its server is there
 
     consumer.reset(); // the clients notice and return on their own
-    const auto give_up_at = std::chrono::steady_clock::now() + 5s;
-    while(returned.load() < N_CLIENTS && std::chrono::steady_clock::now() < give_up_at) {
-        std::this_thread::sleep_for(20ms);
-    }
-    CHECK(returned.load() == N_CLIENTS);
+    CHECK(Gem::Common::Testing::eventually([&] { return returned.load() == N_CLIENTS; }, 5s));
     CHECK_FALSE(any_threw.load());
 
     for(const auto &client : clients) {

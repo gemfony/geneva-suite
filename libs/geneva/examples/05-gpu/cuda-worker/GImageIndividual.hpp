@@ -137,9 +137,9 @@ public:
         double bg_red = 0.9;
         double bg_green = 0.9;
         double bg_blue = 0.9;
-        double start_size = -1.;
-        double min_size = 0.;
-        double max_size = 0.3;
+        double start_radius = -1.;
+        double min_radius = 0.;
+        double max_radius = 0.3;
         double min_opaqueness = 0.3;
         double max_opaqueness = 0.6;
         bool alpha_sort = true;
@@ -158,29 +158,33 @@ public:
             using Gem::Common::setting;
             return std::make_tuple(
                 setting(
-                    "min_size",
-                    &Config::min_size,
+                    "min_radius",
+                    &Config::min_radius,
                     "The smallest radius of a triangle's circumcircle,\n"
                     "as a fraction of the shorter canvas side\n"
                     "(a triangle spans at most twice its radius)\n"
-                    "The allowed value range is [0,max_size["
-                ),
+                    "The allowed value range is [0,max_radius["
+                )
+                    .formerly("min_size"),
                 setting(
-                    "max_size",
-                    &Config::max_size,
+                    "max_radius",
+                    &Config::max_radius,
                     "The largest radius of a triangle's circumcircle,\n"
                     "as a fraction of the shorter canvas side\n"
                     "(a triangle spans at most twice its radius)\n"
-                    "The allowed value range is ]min_size,1]"
-                ),
+                    "The allowed value range is ]min_radius,1]"
+                )
+                    .formerly("max_size"),
                 setting(
-                    "start_size",
-                    &Config::start_size,
+                    "start_radius",
+                    &Config::start_radius,
                     "The radius of its circumcircle every triangle starts with,\n"
                     "as a fraction of the shorter canvas side\n"
-                    "The allowed value range is [min_size,max_size[\n"
-                    "A value < 0 (the default) draws each radius at random in [min_size,max_size["
-                ),
+                    "The allowed value range is [min_radius,max_radius[\n"
+                    "A value < 0 (the default) draws each radius at random in "
+                    "[min_radius,max_radius["
+                )
+                    .formerly("start_size"),
                 setting(
                     "min_opaqueness",
                     &Config::min_opaqueness,

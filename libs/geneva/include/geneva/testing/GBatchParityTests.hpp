@@ -111,7 +111,7 @@ struct GBatchParitySettings {
      * Makes an individual as a run gets it (from the class's factory, say); empty:
      * makeTestObject<T>()
      */
-    std::function<std::shared_ptr<T>()> make_individual;
+    std::function<std::unique_ptr<T>()> make_individual;
     /**
      * Changes each individual after its random initialization, before either path evaluates it
      * (empty: nothing) -- to keep it away from a case the two paths may decide differently by
@@ -146,7 +146,7 @@ double checkBatchParity(
     std::vector<std::unique_ptr<Genome::GGenome>> batch;
     std::vector<std::vector<double>> expected;
     for(std::size_t i = 0; i < settings.n_individuals; ++i) {
-        std::shared_ptr<T> individual;
+        std::unique_ptr<T> individual;
         REQUIRE_NOTHROW(
             individual = settings.make_individual ? settings.make_individual()
                                                   : Gem::Common::Testing::makeTestObject<T>()

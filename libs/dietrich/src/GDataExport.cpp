@@ -36,10 +36,10 @@
 #include "common/GJsonIO.hpp"
 #include "common/record/GCsvSink.hpp" // csvField()
 #include "weft/GByteOrder.hpp"
+#include <boost/crc.hpp>
 #include <boost/json/object.hpp>
 #include <boost/json/serialize.hpp>
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -144,9 +144,13 @@ std::string emitCsv(const std::vector<DataSeries> &series, const boost::json::ob
         }
         first = false;
 
-        // Column-name header row, each name quoted where RFC 4180 needs it.
-        out << (s.spec.columns | std::views::transform(Gem::Common::Record::csvField) |
-                std::views::join_with(',') | std::ranges::to<std::string>())
+        // Column-name header row, each name quoted where RFC 4180 needs it, and an empty one: the
+        // only column's would leave a blank line, which ends a section.
+        const auto header = [](const std::string &name) {
+            return name.empty() ? std::string(R"("")") : Gem::Common::Record::csvField(name);
+        };
+        out << (s.spec.columns | std::views::transform(header) | std::views::join_with(',') |
+                std::ranges::to<std::string>())
             << '\n';
 
         // Data rows, at full precision; a whole number (an integer histogram's) without a point.
@@ -177,30 +181,11 @@ void putU32(std::string &buf, std::uint32_t v) {
     Gem::Weft::appendLittleEndian(buf, v);
 }
 
-/** @brief A table-based CRC-32 (the ISO-HDLC / ZIP polynomial 0xEDB88320), built once. */
-const std::array<std::uint32_t, 256> &crc32Table() {
-    static const std::array<std::uint32_t, 256> TABLE = [] {
-        std::array<std::uint32_t, 256> t{};
-        for(std::uint32_t n = 0; n < 256; ++n) {
-            std::uint32_t c = n;
-            for(int k = 0; k < 8; ++k) {
-                c = (c & 1u) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
-            }
-            t[n] = c;
-        }
-        return t;
-    }();
-    return TABLE;
-}
-
-/** @brief CRC-32 of a byte range (ZIP local/central-directory checksum). */
+/** @brief The CRC-32 of a byte range, the checksum of a ZIP member @param data The bytes */
 std::uint32_t crc32(const std::string &data) {
-    const auto &table = crc32Table();
-    std::uint32_t crc = 0xFFFFFFFFu;
-    for(unsigned char const byte : data) {
-        crc = table[(crc ^ byte) & 0xFFu] ^ (crc >> 8);
-    }
-    return crc ^ 0xFFFFFFFFu;
+    boost::crc_32_type crc;
+    crc.process_bytes(data.data(), data.size());
+    return crc.checksum();
 }
 
 /**
@@ -376,7 +361,7 @@ boost::json::object manifestOf(
     // The backend refuses a figure it does not draw (a function, say) with an exception; the
     // export stays valid without the script and says why.
     try {
-        manifest["matplotlib"] = emitMatplotlib(document, ScriptData::EXPORT);
+        manifest["matplotlib"] = emitMatplotlib(drawable(document), ScriptData::EXPORT);
     }
     catch(const Gem::Common::GException &e) {
         manifest["matplotlib_refused"] = e.what();
@@ -417,7 +402,7 @@ std::vector<DataSeries> collectSeries(const std::vector<PlotPad> &pads) {
         const auto sample_of =
             [&entries](std::size_t series_in_pad) -> std::optional<LegendSample> {
             for(const auto &e : entries) {
-                if(e.series == series_in_pad) {
+                if(not e.marker.has_value() and e.series == series_in_pad) {
                     return e.sample;
                 }
             }

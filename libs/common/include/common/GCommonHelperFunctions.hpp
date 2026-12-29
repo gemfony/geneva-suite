@@ -53,6 +53,7 @@
 #include <thread>
 #include <tuple>
 #include <typeinfo>
+#include <utility>
 #include <vector>
 
 // Geneva headers go here
@@ -62,6 +63,18 @@
 #include "common/GLogger.hpp"
 
 namespace Gem::Common {
+
+namespace Detail {
+/**
+ * @brief The text of a number without a leading '+', which std::from_chars does not know ("+-1" stays
+ * as it is and is refused)
+ * @param number The text @return The text from its sign '-' or its first digit on
+ */
+[[nodiscard]] constexpr std::string_view withoutPlus(std::string_view number) {
+    return number.starts_with('+') && not number.substr(1).starts_with('-') ? number.substr(1)
+                                                                            : number;
+}
+} /* namespace Detail */
 
 /******************************************************************************/
 /**
@@ -73,6 +86,14 @@ std::filesystem::file_time_type touchTime(
     std::string const &content = "",
     bool remove_if_not_present = false
 );
+
+/******************************************************************************/
+/**
+ * @brief Whether a file was modified after a time: a file that does not exist was not (a user may
+ * create it only to signal, as a termination file).
+ */
+[[nodiscard]] bool
+modifiedAfter(std::filesystem::path const &path, std::filesystem::file_time_type since);
 
 /******************************************************************************/
 /**
@@ -104,10 +125,11 @@ std::vector<std::string> loadTextLinesFromFile(std::filesystem::path const &p);
  * @brief How a program started by runExternalCommand() ended
  */
 enum class ProgramEnd {
-    EXITED,      ///< it ended by itself with an exit status
-    SIGNALLED,   ///< a signal ended it that runExternalCommand() did not send
-    TIME_LIMIT,  ///< runExternalCommand() ended it: the time limit was reached
-    STOP_REQUEST ///< a stop was requested (stopRequested()) while it ran
+    EXITED,        ///< it ended by itself with an exit status
+    SIGNALLED,     ///< a signal ended it that runExternalCommand() did not send
+    TIME_LIMIT,    ///< runExternalCommand() ended it: the time limit was reached
+    STOP_REQUEST,  ///< a stop was requested (stopRequested()) while it ran
+    OUTPUT_SILENCE ///< runExternalCommand() ended it: it wrote no output for too long
 };
 
 /******************************************************************************/
@@ -119,6 +141,14 @@ struct GProgramLimits {
     std::filesystem::path working_directory;
     /** @brief Wall-clock time after which the program is ended; 0: none */
     std::chrono::seconds time_limit{0};
+    /**
+     * @brief Time without new output (standard output or standard error) after which the program
+     * is ended; 0: none. Needs an output file, whose size is watched: output written to a file is
+     * block-buffered by most programs, so a program under this limit must flush each line it
+     * writes (or write enough), else its output reaches the file late and it may be ended though
+     * it works.
+     */
+    std::chrono::seconds output_silence_limit{0};
     /** @brief Whether a stop request (stopRequested()) ends the program */
     bool end_on_stop_request = false;
     /** @brief Time between SIGTERM and SIGKILL when the program is ended */
@@ -153,13 +183,16 @@ struct GProgramResult {
  * they are inherited. It changes no process-wide signal disposition; several threads may call it at
  * once.
  *
- * A program that reaches the time limit, or that runs when a stop is requested and the limits say
- * end_on_stop_request, gets SIGTERM and, if it is still running after the grace, SIGKILL. The
+ * A program that reaches the time limit, that writes no new output for the output silence limit,
+ * or that runs when a stop is requested and the limits say end_on_stop_request, gets SIGTERM and,
+ * if it is still running after the grace, SIGKILL. The output silence limit needs an output file:
+ * without one, a set limit is refused. The
  * program stays in the caller's process group, so Ctrl-C and a hangup of the terminal reach it too;
  * a program that starts further programs passes SIGTERM on to them (or replaces itself with exec),
  * otherwise they outlive it. With end_on_stop_request a program that ends while a stop is requested
  * counts as ended by the stop request even if it exited by itself: a batch system's warning may have
- * reached it as well, and what it wrote may be incomplete.
+ * reached it as well, and what it wrote may be incomplete. endExternalProgramsNow() ends every
+ * program it runs, whatever the limits say, and after it no program is started any more.
  */
 GProgramResult runExternalCommand(
     std::filesystem::path const &program,
@@ -167,6 +200,53 @@ GProgramResult runExternalCommand(
     std::filesystem::path const &command_output_file_name,
     GProgramLimits const &limits = {}
 );
+
+/******************************************************************************/
+/**
+ * @brief Ends every program that runExternalCommand() runs in this process now, whatever its limits
+ * say, and lets no further one start: for a process about to leave whose programs' results are not
+ * needed (a user such as courtier's client after the end of the run), so that no program outlives it
+ * and none runs in a directory the process removes as it leaves.
+ *
+ * Each program gets SIGTERM; one still running after @p grace gets SIGKILL. Only the program
+ * runExternalCommand() started is signalled: a program that starts further programs passes SIGTERM
+ * on to them (or replaces itself with exec), otherwise they outlive it. The call returns once every
+ * program has ended, at most about a second after the SIGKILL; from then on runExternalCommand()
+ * refuses to start a program. Several threads may call it; it never throws.
+ */
+void endExternalProgramsNow(std::chrono::seconds grace) noexcept;
+
+/******************************************************************************/
+/**
+ * @brief An external program that failed, with what is known of its end: thrown by a caller of
+ * runExternalCommand() that cannot go on without the program's result, so that a handler can tell
+ * the exit status or the signal and the end of the program's output apart from the message (a
+ * user such as courtier's processing passes them on with the failed evaluation).
+ */
+class GProgramFailure : public GException {
+public:
+    /**
+     * @brief @param what The message @param run How the program ended
+     * @param output_tail The last lines of its output (empty if not known)
+     */
+    GProgramFailure(const std::string &what, GProgramResult run, std::string output_tail)
+      : GException(what)
+      , run_(std::move(run))
+      , output_tail_(std::move(output_tail)) { /* nothing */
+    }
+    /** @brief @return How the program ended */
+    [[nodiscard]] const GProgramResult &run() const noexcept {
+        return run_;
+    }
+    /** @brief @return The last lines of the program's output (empty if not known) */
+    [[nodiscard]] const std::string &outputTail() const noexcept {
+        return output_tail_;
+    }
+
+private:
+    GProgramResult run_;      ///< How the program ended
+    std::string output_tail_; ///< The last lines of its output
+};
 
 /******************************************************************************/
 /**
@@ -197,6 +277,10 @@ constexpr std::string_view serializationModeToString(SerializationMode s) noexce
     }
     return {}; // unreachable for valid enumerator inputs
 }
+
+/******************************************************************************/
+/// The characters trimWhitespace() removes and parseNumbers() reads as separators
+inline constexpr std::string_view WHITE_SPACE = " \t\r\n";
 
 /******************************************************************************/
 /**
@@ -290,7 +374,8 @@ bool backupExistingFile(const std::string &file_name, std::string_view context);
  * temporary file of its own, so several threads or processes may replace one target at the same time:
  * the target then holds the whole content of the writer that renamed last. If @p write throws or the
  * stream fails, the temporary file is removed, @p target is left as it was and the error is passed on
- * (a failed stream as a GException naming @p context). Only a process that is ended while it
+ * (a failed stream as a GException naming @p context). A file that is replaced keeps its permissions;
+ * a target that is a symbolic link is replaced by a file, not followed. Only a process that is ended while it
  * writes leaves its temporary file behind.
  *
  * @param target The file to replace (it need not exist yet; a missing directory is created; a path

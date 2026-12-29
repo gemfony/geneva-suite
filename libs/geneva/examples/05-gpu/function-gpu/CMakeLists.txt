@@ -60,12 +60,9 @@ TARGET_LINK_LIBRARIES ( ${EXECUTABLENAME} PRIVATE
 	${Boost_LIBRARIES}
 )
 
-# Runtime assets. The kernel is runtime-loaded source, so copy it at BUILD time (a POST_BUILD command) --
-# editing the kernel + rebuilding then re-stages it, instead of the stale copy a configure-time FILE(COPY)
-# would leave.
-ADD_CUSTOM_COMMAND ( TARGET ${EXECUTABLENAME} POST_BUILD
-	COMMAND ${CMAKE_COMMAND} -E copy_directory
-		${CMAKE_CURRENT_SOURCE_DIR}/kernels ${CMAKE_CURRENT_BINARY_DIR}/kernels )
+# Runtime asset: the kernel, source that the program compiles at run time. The benchmark
+# GCUDAOptBenchmark uses it and GFunctionGPUMarshaller.hpp from here as well.
+GEM_STAGE_KERNELS ( ${EXECUTABLENAME} ${CMAKE_CURRENT_SOURCE_DIR}/kernels )
 
 # Materialize the configuration from code defaults at build time and overlay this example's overrides
 # (config/config-overrides.json: consumer=batch and the CUDA backend's kernel path), then install it.
@@ -73,6 +70,17 @@ GEM_MATERIALIZE_CONFIGS ( ${EXECUTABLENAME} ${INSTALL_PREFIX_DATA}/examples/GFun
 
 # The adaption file shipped for GFunctionIndividual, beside the program
 GEM_COPY_ADAPTION_FILE ( GFunctionIndividual )
+
+# An invalid key in the program's own configuration file, which it reads before the launcher starts,
+# ends it with the message and the exit code of the fatal report, not with an abort
+SET ( _invalid_dir ${CMAKE_CURRENT_BINARY_DIR}/invalid-config )
+FILE ( WRITE ${_invalid_dir}/config/GFunctionGPUGeneral.json "{ \"no_such_key\": { \"value\": 1 } }\n" )
+SET_PROPERTY ( GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS
+	${_invalid_dir}/config/GFunctionGPUGeneral.json )
+ADD_TEST ( NAME GFunctionGPU_InvalidConfig COMMAND ${EXECUTABLENAME} WORKING_DIRECTORY ${_invalid_dir} )
+SET_TESTS_PROPERTIES ( GFunctionGPU_InvalidConfig PROPERTIES LABELS "geneva;example" TIMEOUT 60
+	PASS_REGULAR_EXPRESSION "no_such_key.*ends with the exit code 1" )
+GEM_TEST_SIZE ( GFunctionGPU_InvalidConfig S )
 
 # End-to-end test on the GPU: registered only where this host has a CUDA device at configure time
 # (GEM_CUDA_DEVICE_FOUND), as the example evaluates on it. The result is checked: one of 3 runs ends

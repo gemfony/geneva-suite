@@ -1,0 +1,13 @@
+# The ThreadSanitizer reports that a ThreadSanitizer build of the tree suppresses (TSAN_OPTIONS
+# suppressions=<this file>). Every test gets it (GemTestSize.cmake), and so does every command of the
+# release harness's Sanitize cell (ReleaseTests/releaseharness/runner.py). A line names a function
+# of a third-party library only, never one of the collection, and says why its report is false.
+#
+# Boost.Asio's reference count (boost/asio/detail/atomic_count.hpp, ref_count_down()): the last
+# owner of a shared object (an executor's impl, for instance) decrements with memory_order_release
+# and then orders the delete with std::atomic_thread_fence(memory_order_acquire), which is correct.
+# ThreadSanitizer does not model a stand-alone fence, so it reports the delete as racing with
+# another owner's earlier decrement. Boost.Asio itself calls __tsan_acquire() there under
+# ThreadSanitizer in newer releases (1.92 does); the Boost of Ubuntu 26.10 (1.90) does not. A
+# planted race elsewhere is still reported with this file in use.
+race:boost::asio::detail::ref_count_down

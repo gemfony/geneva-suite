@@ -39,12 +39,12 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
+#include <limits>
 #include <memory>
 #include <regex>
-#include <sstream>
 #include <string>
 
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GExceptions.hpp"
 #include "common/record/GCsvSink.hpp"
 #include "common/record/GRecorder.hpp"
@@ -59,13 +59,6 @@ using namespace Gem::Dietrich;
 using Gem::Common::Testing::GRecordScratch;
 
 namespace {
-
-std::string contentOf(std::filesystem::path const &file) {
-    std::ifstream const in(file);
-    std::stringstream text;
-    text << in.rdbuf();
-    return text.str();
-}
 
 GPlotSpec curve(std::string name, std::vector<std::string> columns) {
     GPlotSpec spec(PlotKind::GRAPH_2D);
@@ -108,7 +101,7 @@ TEST_CASE(
             {"iteration", "fitness", "algorithm"},
             WithTime::NONE,
             GStreamOptions{
-                .sinks = {std::make_shared<GCsvSink>(), std::make_shared<GPlotSink>(layout)}
+                .sinks = sinkList(std::make_unique<GCsvSink>(), std::make_unique<GPlotSink>(layout))
             }
         );
         s.append(1, 123.25, "EA");
@@ -116,7 +109,7 @@ TEST_CASE(
         CHECK(std::filesystem::exists(dir / "progress.csv"));
         CHECK(not std::filesystem::exists(dir / "progress.C"));
     }
-    std::string const macro = contentOf(dir / "progress.C");
+    std::string const macro = Gem::Common::loadTextDataFromFile(dir / "progress.C");
     CHECK(macro.contains("123.25"));
     CHECK(macro.contains("99.5"));
     CHECK(macro.contains("best"));
@@ -135,7 +128,9 @@ TEST_CASE("the backend is chosen per sink and names the extension", "[dietrich][
             "curve",
             {"x", "y"},
             WithTime::NONE,
-            GStreamOptions{.sinks = {std::make_shared<GPlotSink>(layout, PlotBackend::GNUPLOT)}}
+            GStreamOptions{
+                .sinks = sinkList(std::make_unique<GPlotSink>(layout, PlotBackend::GNUPLOT))
+            }
         );
         s.append(1., 2.);
     }
@@ -157,24 +152,26 @@ TEST_CASE(
     GPlotSpec hist_1d(PlotKind::HIST_1D);
     hist_1d.columns = {"n"};
     layout.declareSeries(hist_1d);
-    auto const sink = std::make_shared<GLookingSink>(layout);
-    sink->own_series = own;
+    auto owned = std::make_unique<GLookingSink>(layout);
+    owned->own_series = own;
+    auto const *const sink = owned.get();
     {
         auto s = recorder().stream<std::uint64_t, std::int64_t>(
             "adaptions",
             {"iteration", "n"},
             WithTime::NONE,
-            GStreamOptions{.sinks = {sink}}
+            GStreamOptions{.sinks = sinkList(std::move(owned))}
         );
         for(std::uint64_t it = 0; it < 4; ++it) {
             s.append(it, 1);
             s.append(it, 2);
             s.append(it, 7);
         }
+        s.close(); // the plot is complete; the handle still keeps the sink
+        CHECK(sink->bins_x == 4);
+        CHECK(sink->bins_y == 3);
     }
-    CHECK(sink->bins_x == 4);
-    CHECK(sink->bins_y == 3);
-    const std::string macro = contentOf(dir / "adaptions.C");
+    const std::string macro = Gem::Common::loadTextDataFromFile(dir / "adaptions.C");
     CHECK(macro.contains("1234.5"));
 
     // The automatic range holds every value: the upper edges lie above 3 (the last iteration) and
@@ -195,6 +192,28 @@ TEST_CASE(
     CHECK(std::stod(m[3].str()) > 7.);
 }
 
+TEST_CASE("a NaN in a column does not cost a histogram its bins", "[dietrich][record]") {
+    GRecordScratch const dir("gem_plot_sink_tests", "hist_nan");
+    GDataLog layout("Values", 1, 1);
+    GPlotSpec hist(PlotKind::HIST_1D);
+    hist.columns = {"n"};
+    layout.declareSeries(hist);
+    {
+        auto s = recorder().stream<double>(
+            "values",
+            {"n"},
+            WithTime::NONE,
+            GStreamOptions{.sinks = sinkList(std::make_unique<GPlotSink>(layout))}
+        );
+        for(double const v : {std::numeric_limits<double>::quiet_NaN(), 1., 2., 3., 4., 5.}) {
+            s.append(v);
+        }
+        s.close();
+    }
+    const std::string macro = Gem::Common::loadTextDataFromFile(dir / "values.C");
+    CHECK(macro.contains(R"("histD_0",5, 1, )")); // one bin per distinct value
+}
+
 TEST_CASE(
     "a plot sink refuses text columns and series that are only partly the stream's",
     "[dietrich][record]"
@@ -207,7 +226,7 @@ TEST_CASE(
             "text",
             {"x", "name"},
             WithTime::NONE,
-            GStreamOptions{.sinks = {std::make_shared<GPlotSink>(layout)}}
+            GStreamOptions{.sinks = sinkList(std::make_unique<GPlotSink>(layout))}
         );
         CHECK_THROWS_AS(s.append(1., "a"), Gem::Common::GException);
     }
@@ -218,7 +237,7 @@ TEST_CASE(
             "partly",
             {"x"},
             WithTime::NONE,
-            GStreamOptions{.sinks = {std::make_shared<GPlotSink>(layout)}}
+            GStreamOptions{.sinks = sinkList(std::make_unique<GPlotSink>(layout))}
         );
         CHECK_THROWS_AS(s.append(1.), Gem::Common::GException);
     }
@@ -233,15 +252,15 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
     GDataLog layout("Resume", 1, 1);
     layout.declareSeries(curve("run", {"x", "y"}));
     auto const declare = [&layout](bool resume, bool with_csv, bool plot_first = false) {
-        std::vector<std::shared_ptr<GSink>> sinks;
+        std::vector<std::unique_ptr<GSink>> sinks;
         if(plot_first) {
-            sinks.push_back(std::make_shared<GPlotSink>(layout));
+            sinks.push_back(std::make_unique<GPlotSink>(layout));
         }
         if(with_csv) {
-            sinks.push_back(std::make_shared<GCsvSink>());
+            sinks.push_back(std::make_unique<GCsvSink>());
         }
         if(not plot_first) {
-            sinks.push_back(std::make_shared<GPlotSink>(layout));
+            sinks.push_back(std::make_unique<GPlotSink>(layout));
         }
         return recorder().stream<double, double>(
             "run",
@@ -265,7 +284,7 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
         auto s = declare(true, true);
         s.append(3., 8883.25);
     }
-    std::string macro = contentOf(dir / "run.C");
+    std::string macro = Gem::Common::loadTextDataFromFile(dir / "run.C");
     for(const char *kept : {"7770.25", "7771.25", "7772.25", "8883.25"}) {
         CHECK(macro.contains(kept));
     }
@@ -279,7 +298,7 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
         auto s = declare(true, false);
         s.append(3., 9993.25);
     }
-    macro = contentOf(dir / "run.C");
+    macro = Gem::Common::loadTextDataFromFile(dir / "run.C");
     CHECK(macro.contains("9993.25"));
     CHECK(not macro.contains("7770.25"));
 
@@ -295,7 +314,7 @@ TEST_CASE("a resumed plot reads the stream's CSV and draws the whole run", "[die
         auto s = declare(true, true, true);
         s.append(3., 5553.25);
     }
-    macro = contentOf(dir / "run.C");
+    macro = Gem::Common::loadTextDataFromFile(dir / "run.C");
     for(const char *kept : {"6660.25", "6661.25", "6662.25", "5553.25"}) {
         CHECK(macro.contains(kept));
     }
@@ -310,7 +329,7 @@ TEST_CASE("a plot added to a stream that another library declares draws it", "[d
     GRecordScratch const dir("gem_plot_sink_tests", "added_plot");
     GDataLog layout("End of run", 1, 1);
     layout.declareSeries(curve("returns", {"requeued", "dropped_returns"}));
-    recorder().addSink("report", std::make_shared<GPlotSink>(layout));
+    recorder().addSink("report", std::make_unique<GPlotSink>(layout));
     {
         auto s = recorder().stream<std::string, std::uint64_t, std::uint64_t>(
             "report",
@@ -319,7 +338,7 @@ TEST_CASE("a plot added to a stream that another library declares draws it", "[d
         s.append("beast", 4321, 8765);
     }
     CHECK(std::filesystem::exists(dir / "report.csv"));
-    const std::string macro = contentOf(dir / "report.C");
+    const std::string macro = Gem::Common::loadTextDataFromFile(dir / "report.C");
     CHECK(macro.contains("4321"));
     CHECK(macro.contains("8765"));
 }
@@ -327,6 +346,19 @@ TEST_CASE("a plot added to a stream that another library declares draws it", "[d
 /******************************************************************************/
 // The names of dietrich's enums (gem_enum_names()): every name is pinned, as the plot specs' JSON, the
 // data export, scripts and the manual quote them, and each name leads back to its value.
+TEST_CASE("dietrich's enums: each name is the spelling of its value", "[dietrich][names]") {
+    using Gem::Common::Testing::checkEnumNamesAreSpellings;
+    checkEnumNamesAreSpellings<Color>();
+    checkEnumNamesAreSpellings<Marker>();
+    checkEnumNamesAreSpellings<LineStyle>();
+    checkEnumNamesAreSpellings<GraphPlotMode>();
+    checkEnumNamesAreSpellings<SurfaceProjection>();
+    checkEnumNamesAreSpellings<LegendPosition>();
+    checkEnumNamesAreSpellings<PlotBackend>();
+    checkEnumNamesAreSpellings<PlotKind>();
+    checkEnumNamesAreSpellings<LegendSample>();
+}
+
 TEST_CASE("dietrich's enums: every value has its name", "[dietrich][names]") {
     using Gem::Common::Testing::checkEnumNames;
     checkEnumNames<PlotKind>(
@@ -362,7 +394,22 @@ TEST_CASE("dietrich's enums: every value has its name", "[dietrich][names]") {
          {LegendPosition::BOTTOM_LEFT, "BOTTOM_LEFT"},
          {LegendPosition::BOTTOM_RIGHT, "BOTTOM_RIGHT"},
          {LegendPosition::CENTER_RIGHT, "CENTER_RIGHT"},
-         {LegendPosition::FREEST, "FREEST"}}
+         {LegendPosition::FREEST, "FREEST"},
+         {LegendPosition::OUTSIDE_RIGHT, "OUTSIDE_RIGHT"}}
+    );
+    checkEnumNames<Color>(
+        {{Color::WHITE, "WHITE"},
+         {Color::BLACK, "BLACK"},
+         {Color::RED, "RED"},
+         {Color::GREEN, "GREEN"},
+         {Color::BLUE, "BLUE"},
+         {Color::MAGENTA, "MAGENTA"},
+         {Color::CYAN, "CYAN"},
+         {Color::GREY, "GREY"},
+         {Color::DARK_GREEN, "DARK_GREEN"},
+         {Color::BROWN, "BROWN"},
+         {Color::ORANGE, "ORANGE"},
+         {Color::VIOLET, "VIOLET"}}
     );
     checkEnumNames<PlotBackend>(
         {{PlotBackend::ROOT, "ROOT"},

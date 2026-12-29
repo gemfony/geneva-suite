@@ -150,8 +150,10 @@ void GMetaOptimizationMonitor::observe_(
             this->streamName(),
             std::move(columns),
             algorithm,
-            {std::make_shared<Gem::Common::Record::GCsvSink>(),
-             std::make_shared<Gem::Dietrich::GPlotSink>(std::move(layout))}
+            Gem::Common::Record::sinkList(
+                std::make_unique<Gem::Common::Record::GCsvSink>(),
+                std::make_unique<Gem::Dietrich::GPlotSink>(std::move(layout))
+            )
         );
     } break;
 

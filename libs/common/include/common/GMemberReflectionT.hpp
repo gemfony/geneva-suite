@@ -155,6 +155,20 @@ struct SerBaseObject {
 /******************************************************************************/
 // --- load axis ------------------------------------------------------------
 
+namespace Detail {
+/**
+ * @brief An ordered map whose keys can be compared with == and whose values can be assigned one by one
+ * @tparam T The type checked
+ */
+template <typename T>
+concept ValueAssignableMap =
+    requires {
+        typename T::key_compare;
+        typename T::mapped_type;
+    } && std::equality_comparable<typename T::key_type> &&
+    std::is_copy_assignable_v<typename T::mapped_type>;
+} /* namespace Detail */
+
 /** @brief Load policy: plain assignment (copies a scalar; SHARES a std::shared_ptr, not deep-cloned). */
 struct LoadAssign {
     /**
@@ -170,21 +184,10 @@ struct LoadAssign {
      */
     template <typename dst_type, typename src_type>
     static void load(dst_type &dst, const src_type &src) {
-        if constexpr(requires {
-                         typename dst_type::key_compare;
-                         typename dst_type::mapped_type;
-                     } && std::same_as<dst_type, src_type>) {
-            if constexpr(
-                std::equality_comparable<typename dst_type::key_type> &&
-                std::is_copy_assignable_v<typename dst_type::mapped_type>
-            ) {
-                const auto key = [](const auto &entry) -> const auto & { return entry.first; };
-                if(dst.size() == src.size() && std::ranges::equal(dst, src, {}, key, key)) {
-                    for(auto &&[d, s] : std::views::zip(dst, src)) {
-                        d.second = s.second;
-                    }
-                    return;
-                }
+        if constexpr(std::same_as<dst_type, src_type> && Detail::ValueAssignableMap<dst_type>) {
+            if(std::ranges::equal(std::views::keys(dst), std::views::keys(src))) {
+                std::ranges::copy(std::views::values(src), std::views::values(dst).begin());
+                return;
             }
         }
         dst = src;
@@ -553,24 +556,6 @@ void loadOne(
 }
 
 /**
- * @brief Loads each member of the two tuples pairwise (implementation helper).
- * @tparam dst_tuple_type The destination localMembers_() tuple type
- * @tparam src_tuple_type The source localMembers_() tuple type
- * @tparam I The compile-time member indices expanded by the fold
- * @param dst The destination member tuple (written to)
- * @param src The source member tuple (read from)
- * @param seq Index sequence used to expand the pack; its value is unused
- */
-template <typename dst_tuple_type, typename src_tuple_type, std::size_t... I>
-void loadMembersImpl(
-    dst_tuple_type &dst,
-    const src_tuple_type &src,
-    [[maybe_unused]] std::index_sequence<I...> seq
-) {
-    (loadOne(std::get<I>(dst), std::get<I>(src)), ...);
-}
-
-/**
  * @brief Copies each local member from src to dst, member by member.
  * @tparam dst_tuple_type The destination localMembers_() tuple type
  * @tparam src_tuple_type The source localMembers_() tuple type
@@ -583,7 +568,9 @@ void loadMembers(dst_tuple_type dst, src_tuple_type src) {
         std::tuple_size_v<dst_tuple_type> == std::tuple_size_v<src_tuple_type>,
         "loadMembers: localMembers_() arity mismatch"
     );
-    loadMembersImpl(dst, src, std::make_index_sequence<std::tuple_size_v<dst_tuple_type>>{});
+    [&]<std::size_t... I>(std::index_sequence<I...>) {
+        (loadOne(std::get<I>(dst), std::get<I>(src)), ...);
+    }(std::make_index_sequence<std::tuple_size_v<dst_tuple_type>>{});
 }
 
 /******************************************************************************/

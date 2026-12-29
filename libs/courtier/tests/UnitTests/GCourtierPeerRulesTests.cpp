@@ -84,6 +84,7 @@ using Gem::Courtier::Consumers::GPeerClose;
 using Gem::Courtier::Consumers::GPeerEnd;
 using Gem::Courtier::Consumers::GPeerHandlers;
 using Gem::Courtier::Consumers::GPeerI;
+using Gem::Courtier::Tests::flushed;
 using Gem::Courtier::Tests::GInProcessConnector;
 using Gem::Courtier::Tests::GInProcessFaults;
 using Gem::Courtier::Tests::GInProcessListener;
@@ -140,21 +141,24 @@ public:
         auto [a, b] = pairOn(io_.executor());
         const auto handed_over = std::make_shared<std::atomic<std::size_t>>(0);
         handed_over_ = handed_over;
+        first_ = a;
         a->setTransmitHook([handed_over](std::string_view) { handed_over->fetch_add(1); });
         return {a, b};
     }
 
     /**
      * @brief @param n A number @return Whether @p n messages (closes included) of the first end of
-     * the last pair have been posted to the second end's strand
+     * the last pair have been posted to the second end's strand. The hook counts a message before it
+     * is posted, both in one handler of the first end's strand: the handlers so far must have run.
      */
     [[nodiscard]] bool arrived(std::size_t n) const {
-        return handed_over_ && handed_over_->load() >= n;
+        return handed_over_ && handed_over_->load() >= n && flushed(first_->executor(), PATIENCE);
     }
 
 private:
     GIoThreads io_;                                         ///< The threads
     std::shared_ptr<std::atomic<std::size_t>> handed_over_; ///< See arrived()
+    std::shared_ptr<GInProcessPeer> first_;                 ///< The first end of the last pair
 };
 
 /**
@@ -224,10 +228,10 @@ public:
 
     /**
      * @brief @param n A number @return Whether @p n messages (closes included) of the first end of
-     * the last pair have been received by the second rank's poll (and posted to its end's strand)
+     * the last pair have been received by the second rank's poll and posted to its end's strand
      */
     [[nodiscard]] bool arrived(std::size_t n) const {
-        return world_ && world_->counts(1).receives >= n;
+        return world_ && world_->counts(1).passed_on >= n;
     }
 
 private:
@@ -333,17 +337,6 @@ holdStrand(const boost::asio::any_io_executor &executor) {
 }
 
 /**
- * @brief Waits, at most PATIENCE, until every handler posted to @p executor before this call has
- * run (a strand runs its handlers in the order they were posted)
- * @param executor A strand @return Whether they ran in time
- */
-bool flushed(const boost::asio::any_io_executor &executor) {
-    const auto done = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
-    boost::asio::post(executor, [done] { done->count_down(); });
-    return done->wait_for(PATIENCE);
-}
-
-/**
  * @brief The value @p future brings, waited for at most PATIENCE: a handler that never runs (a
  * stuck strand) fails the case instead of letting it hang
  * @param future Set by a handler @return Its value
@@ -358,9 +351,9 @@ value_type within(std::future<value_type> future) {
 
 /******************************************************************************/
 /**
- * Rule 1: nothing is reported before start(), and onOpen comes before any message. Messages that
+ * Rule 1: nothing is reported before start(), and on_open comes before any message. Messages that
  * reach an end before it is started are kept, not lost. After a close() made before the end opened
- * (on its strand, for these transports) onOpen is not delivered, nor is any message that arrived
+ * (on its strand, for these transports) on_open is not delivered, nor is any message that arrived
  * before (rule 6).
  */
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- linear; Catch2 macros count
@@ -371,7 +364,7 @@ TEMPLATE_TEST_CASE(
 ) {
     TestType transport;
 
-    SECTION("onOpen precedes the messages that arrived before start()") {
+    SECTION("on_open precedes the messages that arrived before start()") {
         auto [a, b] = transport.pair();
         const auto role_a = makeRole();
         const auto role_b = makeRole();
@@ -383,7 +376,7 @@ TEMPLATE_TEST_CASE(
         role_a->start(a);
         REQUIRE(eventually([&] { return role_a->events().size() == 1; }));
         REQUIRE(eventually([&] { return transport.arrived(3); }));
-        REQUIRE(flushed(b->executor())); // what arrived has been handled by b
+        REQUIRE(flushed(b->executor(), PATIENCE)); // what arrived has been handled by b
         CHECK(role_b->events().empty());
 
         role_b->start(b);
@@ -394,7 +387,7 @@ TEMPLATE_TEST_CASE(
     }
 
     SECTION(
-        "after close() onOpen is not delivered, also when close() precedes the open; nor is "
+        "after close() on_open is not delivered, also when close() precedes the open; nor is "
         "any message then"
     ) {
         auto [a, b] = transport.pair();
@@ -451,7 +444,7 @@ TEMPLATE_TEST_CASE(
         REQUIRE(eventually([&] { return role_a->nClosed() == 1 && role_b->nClosed() == 1; }));
         const auto events_a = role_a->events();
         REQUIRE_FALSE(events_a.empty());
-        // Closed right after start(): onOpen only if the open came before the close (rule 6)
+        // Closed right after start(): on_open only if the open came before the close (rule 6)
         CHECK((events_a.front() == "open" || round % 2 == 0));
         CHECK(events_a.back().starts_with("closed:"));
         CHECK(role_a->nNested() == 0);
@@ -461,12 +454,12 @@ TEMPLATE_TEST_CASE(
 
 /******************************************************************************/
 /**
- * Rule 5: onClosed is called exactly once while the executor runs -- when one end closes, when
+ * Rule 5: on_closed is called exactly once while the executor runs -- when one end closes, when
  * both close at once from two threads, and when close() is called twice.
  */
 // NOLINTNEXTLINE(readability-function-cognitive-complexity) -- linear; Catch2 macros count
 TEMPLATE_TEST_CASE(
-    "Peer rules: rule 5 -- onClosed exactly once",
+    "Peer rules: rule 5 -- on_closed exactly once",
     "[courtier][peer]",
     GEM_PEER_RULE_TRANSPORTS
 ) {
@@ -496,8 +489,8 @@ TEMPLATE_TEST_CASE(
         // strands: when those have run, the count is final.
         REQUIRE(eventually([&] { return role_a->nClosed() >= 1 && role_b->nClosed() >= 1; }));
         REQUIRE(eventually([&] { return a->ended() && b->ended(); }));
-        REQUIRE(flushed(a->executor()));
-        REQUIRE(flushed(b->executor()));
+        REQUIRE(flushed(a->executor(), PATIENCE));
+        REQUIRE(flushed(b->executor(), PATIENCE));
         CHECK(role_a->nClosed() == 1);
         CHECK(role_b->nClosed() == 1);
     }
@@ -625,7 +618,7 @@ TEMPLATE_TEST_CASE(
     }
 }
 /******************************************************************************/
-/** Rule 1, for the in-process pair: a peer that cannot be opened reports FAILED without onOpen. */
+/** Rule 1, for the in-process pair: a peer that cannot be opened reports FAILED without on_open. */
 TEST_CASE("Peer rules (in-process): rule 1 -- a peer that cannot be opened", "[courtier][peer]") {
     GIoThreads io;
     auto [a, b] = pairOn(io.executor(), GInProcessFaults{.fail_start = true});
@@ -637,7 +630,7 @@ TEST_CASE("Peer rules (in-process): rule 1 -- a peer that cannot be opened", "[c
 
 /******************************************************************************/
 /**
- * Rule 4: the peer owns the role through its handlers and drops them after onClosed (the role,
+ * Rule 4: the peer owns the role through its handlers and drops them after on_closed (the role,
  * which nobody else holds, then goes); the role holds the peer weakly, so the ends go too. And
  * an open end keeps its executor's context running. (Two linear scenarios; the size and the
  * complexity the linter counts come from Catch2's macros and the local stopper class.)
@@ -818,7 +811,7 @@ TEST_CASE("Peer rules (in-process): listener and connector", "[courtier][peer]")
         issued->count_down();
     });
     REQUIRE(issued->wait_for(PATIENCE));
-    REQUIRE(flushed(strand)); // done would have been posted to the strand before this
+    REQUIRE(flushed(strand, PATIENCE)); // done would have been posted to the strand before this
     CHECK_FALSE(called.load());
 
     // After stop() there are no new connections.
@@ -977,8 +970,8 @@ TEST_CASE("Peer rules (in-process): a severed connection fails at both ends", "[
         cut->count_down();
     });
     REQUIRE(eventually([&] { return role_a->nClosed() == 1 && role_b->nClosed() == 1; }));
-    REQUIRE(flushed(a->executor())); // what was on its way has been handled
-    REQUIRE(flushed(b->executor()));
+    REQUIRE(flushed(a->executor(), PATIENCE)); // what was on its way has been handled
+    REQUIRE(flushed(b->executor(), PATIENCE));
     CHECK(role_a->events().back() == "closed:FAILED:NORMAL");
     CHECK(role_b->events().back() == "closed:FAILED:NORMAL");
     CHECK(role_b->nMessages() == 1);

@@ -105,11 +105,11 @@ int main(int argc, char **argv) {
              //---------------------------------------------------------------------------
 
              // Add a content creator so GOptimizer can generate its own individuals, if necessary
-             auto const first_ind = Individuals::GDelayIndividual::create(
+             auto first_ind = Individuals::GDelayIndividual::create(
                  delay_config,
                  Individuals::GDelayIndividual::tupleToTime(sleep_times.at(0))
              );
-             go.push_back(first_ind);
+             go.push_back(std::move(first_ind));
 
              // GDelay's genome is transport ballast (its VALUES are irrelevant to the timing benchmark), but the EA
              // still mutates + re-evaluates it every generation -- that mutate/evaluate cycle IS the workload being

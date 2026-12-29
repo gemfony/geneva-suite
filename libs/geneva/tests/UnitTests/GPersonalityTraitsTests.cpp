@@ -29,15 +29,19 @@
 
 /**
  * Tests of the algorithms' personality traits through their public interface: the parent/child state
- * and population position of the parent/child traits, and the swarm traits' flags.
+ * and population position of the parent/child traits, and the swarm traits' neighborhood
+ * and personal best.
  */
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstddef>
 #include <cstdint>
+#include <tuple>
+#include <vector>
 
 #include "common/GExceptions.hpp"
+#include "geneva/individuals/GLineFitIndividual.hpp"
 #include "geneva/oa/GParentChildPersonalityTraits.hpp"
 #include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
 
@@ -141,24 +145,6 @@ TEST_CASE("GParentChildPersonalityTraits: reading an unset parent id throws", "[
 /******************************************************************************/
 
 TEST_CASE(
-    "GSwarmAlgorithmPersonalityTraits: the no-position-update flag is set and reset",
-    "[geneva][traits]"
-) {
-    OA::GSwarmAlgorithmPersonalityTraits p_test;
-
-    CHECK_NOTHROW(p_test.setNoPositionUpdate());
-    CHECK(p_test.noPositionUpdate() == true);
-
-    // Reading resets the flag
-    CHECK(p_test.checkNoPositionUpdateAndReset() == true);
-    CHECK(p_test.noPositionUpdate() == false);
-
-    // Read again: "false" stays
-    CHECK(p_test.checkNoPositionUpdateAndReset() == false);
-    CHECK(p_test.noPositionUpdate() == false);
-}
-
-TEST_CASE(
     "GSwarmAlgorithmPersonalityTraits: the neighborhood can be set and read",
     "[geneva][traits]"
 ) {
@@ -171,3 +157,27 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+
+TEST_CASE(
+    "GSwarmAlgorithmPersonalityTraits: a personal best can be taken back",
+    "[geneva][traits]"
+) {
+    // The individual and its fitness go together: one without the other would rank a particle by
+    // a value it does not hold
+    Gem::Geneva::Individuals::GLineFitIndividual best({{0., 1.}});
+    best.setParameterValues<double>(std::vector<double>{3., 2.}); // beside the point: 2
+    best.process();
+    OA::GSwarmAlgorithmPersonalityTraits traits;
+    CHECK_FALSE(traits.hasPersonalBest());
+    traits.registerPersonalBest(best);
+    REQUIRE(traits.hasPersonalBest());
+    CHECK(best.rawFitness(0) == 2.);
+    CHECK(traits.personalBestQuality() == best.fitness());
+    CHECK(traits.personalBest()->parameterValues<double>() == std::vector<double>{3., 2.});
+    CHECK(traits.personalBest() != &best);
+
+    traits.resetPersonalBest();
+    CHECK_FALSE(traits.hasPersonalBest());
+    CHECK(traits.personalBestQuality() == Gem::Geneva::Fitness{});
+    CHECK_THROWS_AS(traits.personalBest(), Gem::Common::GException);
+}

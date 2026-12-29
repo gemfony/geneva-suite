@@ -118,8 +118,10 @@ class GMPIFakeWorld final : public std::enable_shared_from_this<GMPIFakeWorld> {
 public:
     /** @brief What happened on one rank so far */
     struct GCounts {
-        std::uint64_t probes = 0;     ///< Calls of probe()
-        std::uint64_t receives = 0;   ///< Messages received
+        std::uint64_t probes = 0;   ///< Calls of probe()
+        std::uint64_t receives = 0; ///< Messages received
+        /// Messages received before the last probe(): these the poll has passed on
+        std::uint64_t passed_on = 0;
         std::uint64_t sends = 0;      ///< Sends started
         std::uint64_t given_up = 0;   ///< Sends given up
         std::uint64_t test_somes = 0; ///< Calls of testSome() with at least one send under way
@@ -331,6 +333,7 @@ inline std::optional<Gem::Courtier::Consumers::GMPIProbed> GMPIFakeCalls::probe(
     const std::scoped_lock lock(world_->mutex_);
     auto &me = world_->ranks_.at(static_cast<std::size_t>(rank_));
     ++me.counts.probes;
+    me.counts.passed_on = me.counts.receives;
     GMPIFakeWorld::strike_(me, GMPIFakeWorld::GFault::PROBE);
     if(me.probed && me.prober != std::this_thread::get_id()) {
         world_->violation_("a second receiver probed on rank " + std::to_string(rank_));

@@ -56,7 +56,7 @@ void GMonitorStream::declare(
     std::string const &name,
     std::vector<Gem::Common::Record::GColumn> columns,
     GOptimizationAlgorithmBase const &goa,
-    std::vector<std::shared_ptr<Gem::Common::Record::GSink>> sinks
+    std::vector<std::unique_ptr<Gem::Common::Record::GSink>> sinks
 ) {
     using Gem::Common::Record::ColumnType;
     using Gem::Common::Record::GColumn;
@@ -87,6 +87,17 @@ void GMonitorStream::declare(
  */
 Gem::Common::Record::GRow GMonitorStream::row(GOptimizationAlgorithmBase const &goa) {
     return {goa.algorithmName(), std::uint64_t{goa.iteration()}, chainIteration(goa)};
+}
+
+/******************************************************************************/
+/**
+ * The values of the three first columns for the last iteration that ran, at END (see the header).
+ *
+ * @param goa The algorithm, whose iteration() stands one past it
+ * @return The start of the row
+ */
+Gem::Common::Record::GRow GMonitorStream::lastRow(GOptimizationAlgorithmBase const &goa) {
+    return {goa.algorithmName(), std::uint64_t{goa.iteration()} - 1, chainIteration(goa) - 1};
 }
 
 /******************************************************************************/

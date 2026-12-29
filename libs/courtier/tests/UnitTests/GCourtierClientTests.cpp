@@ -36,8 +36,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -47,13 +45,14 @@
 #include <vector>
 
 #include "GDemoProcessingContainers.hpp"
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GScopeExitT.hpp"
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GStandardTests.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GProcessingContainerT.hpp"
-#include "courtier/GSubmissionPolicy.hpp"
+#include "courtier/GSubmissionPolicy.hpp" // the policy of waitForAll()
 #include "courtier/consumers/GStdThreadConsumerT.hpp"
 
 using Gem::Common::Testing::GScratchDirectory;
@@ -237,8 +236,10 @@ namespace {
 
 /** @brief How often the injected failure of GFaultyContainer is in GEM-EXCEPTION.log */
 std::size_t recordedFailures() {
-    std::ifstream in("GEM-EXCEPTION.log");
-    const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    if(not std::filesystem::exists("GEM-EXCEPTION.log")) {
+        return 0; // written with the first failure
+    }
+    const std::string text = Gem::Common::loadTextDataFromFile("GEM-EXCEPTION.log");
     constexpr std::string_view FAILURE = "injected GProcessingException";
     std::size_t n = 0;
     for(std::size_t pos = text.find(FAILURE); pos != std::string::npos;
@@ -280,7 +281,6 @@ TEST_CASE(
     using Gem::Courtier::FaultMode;
     using Gem::Courtier::GStdThreadConsumerConfig;
     using Gem::Courtier::GStdThreadConsumerT;
-    using Gem::Courtier::GSubmissionPolicy;
 
     const GScratchDirectory directory("gem_courtier_error_report_consumer");
     const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
@@ -298,10 +298,10 @@ TEST_CASE(
         );
     }
     GStdThreadConsumerT<GFaultyContainer> consumer(GStdThreadConsumerConfig{.n_threads = 2});
-    // One failed attempt, then the slot is refilled with a clone of a survivor
+    // One failed attempt, which the outcome reports
     consumer.processBatch(
         std::span<std::unique_ptr<GFaultyContainer>>(batch.data(), batch.size()),
-        GSubmissionPolicy::clone_on_partial_return()
+        Gem::Courtier::waitForAll()
     );
 
     CHECK(log->messagesWith({"injected GProcessingException", "ERROR"}).size() == 1);

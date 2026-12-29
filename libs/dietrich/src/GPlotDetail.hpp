@@ -46,11 +46,13 @@
 #include "common/GChecks.hpp"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <format>
 #include <locale>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <sstream>
 #include <string>
@@ -224,10 +226,18 @@ inline void warnPadOverflow(
  * @brief Emit one numeric column as a bracketed, comma-separated list literal `[v0, v1, ...]` --
  * the shared shape of a Python list and an Octave row vector. It is how std::format writes a range:
  * a floating-point value as the shortest text that reads back as the same value, independent of
- * the locale; a whole number (the values of an integer histogram) without a decimal point.
+ * the locale; a whole number (the values of an integer histogram) without a decimal point, but for
+ * one beyond 64 bits: Python would read it as an integer of its own that numpy has no number type for.
  */
 inline std::string bracketedRow(const std::vector<double> &col) {
-    return std::format("{}", col);
+    std::string out = "[";
+    for(const double v : col) {
+        const std::string text = std::format("{}", v);
+        out += out.size() > 1 ? ", " : "";
+        out += text;
+        out += std::abs(v) >= 0x1p63 and text.find_first_of(".e") == std::string::npos ? ".0" : "";
+    }
+    return out + "]";
 }
 
 /**
@@ -241,6 +251,20 @@ inline std::pair<double, double> columnRange(const std::vector<double> &c) {
     }
     const auto [lo, hi] = std::ranges::minmax_element(c);
     return {*lo, *hi};
+}
+
+/**
+ * @brief The z range a surface is drawn in: that of its data. A flat surface still needs a range to be
+ * drawn in, which is 1 wide.
+ * @param z The surface's z values
+ * @return (minimum, maximum)
+ */
+inline std::pair<double, double> surfaceRange(const std::vector<double> &z) {
+    auto [lo, hi] = columnRange(z);
+    if(not(hi > lo)) {
+        hi = lo + 1.;
+    }
+    return {lo, hi};
 }
 
 /**
@@ -262,16 +286,25 @@ inline bool drawsSurface(const PadSeries &p) {
 }
 
 /**
- * @brief The markers of a pad: those of its series, the primary's first, each series' in its order
+ * @brief The markers of the series of a pad, the primary's first, each series' in its order
+ * @param series The series
+ * @return The markers; a legend entry names one by its place among them (GLegendEntry::marker)
+ */
+inline std::vector<PlotMarker> markersOf(const std::vector<PadSeries> &series) {
+    std::vector<PlotMarker> markers;
+    for(const auto &s : series) {
+        markers.insert(markers.end(), s.spec.markers.begin(), s.spec.markers.end());
+    }
+    return markers;
+}
+
+/**
+ * @brief The markers of a pad (markersOf() its series)
  * @param pad The pad
  * @return The markers
  */
 inline std::vector<PlotMarker> padMarkers(const PlotPad &pad) {
-    std::vector<PlotMarker> markers;
-    for(const auto &s : pad.series) {
-        markers.insert(markers.end(), s.spec.markers.begin(), s.spec.markers.end());
-    }
-    return markers;
+    return markersOf(pad.series);
 }
 
 /**
@@ -324,10 +357,63 @@ inline ScriptColour scriptColour(Color c) {
         return {.hex = "#00ff00", .rgb = {0., 1., 0.}};
     case Color::BLUE:
         return {.hex = "#0000ff", .rgb = {0., 0., 1.}};
+    case Color::MAGENTA:
+        return {.hex = "#ff00ff", .rgb = {1., 0., 1.}};
+    case Color::CYAN:
+        return {.hex = "#00ffff", .rgb = {0., 1., 1.}};
     case Color::GREY:
         return {.hex = "#7f7f7f", .rgb = {.5, .5, .5}};
+    case Color::DARK_GREEN:
+        return {.hex = "#009900", .rgb = {0., .6, 0.}};
+    case Color::BROWN:
+        return {.hex = "#663300", .rgb = {.4, .2, 0.}};
+    case Color::ORANGE:
+        return {.hex = "#ff6600", .rgb = {1., .4, 0.}};
+    case Color::VIOLET:
+        return {.hex = "#6600cc", .rgb = {.4, 0., .8}};
     }
     return {.hex = "#000000", .rgb = {0., 0., 0.}};
+}
+
+/** @brief The colour of a place in a pad, for ROOT and for the script backends */
+struct PlaceColour {
+    int root = 0;          ///< ROOT's colour index
+    ScriptColour script{}; ///< the same colour for the script backends
+};
+
+/**
+ * @brief The colour of the n-th series of a pad that holds several: the primary series is series 0, its
+ * overlays follow. ROOT draws every series of a kind in one colour unless it is told otherwise; the
+ * script backends use it for what their programs draw in one colour (3-d points, Octave's histograms).
+ *
+ * @param place The position of the series in its pad
+ * @return The colour
+ */
+inline const PlaceColour &placeColour(std::size_t place) {
+    static constexpr std::array<PlaceColour, 8> COLOURS{{
+        {.root = 4, .script = {.hex = "#0000ff", .rgb = {0., 0., 1.}}},
+        {.root = 2, .script = {.hex = "#ff0000", .rgb = {1., 0., 0.}}},
+        {.root = 8, .script = {.hex = "#59d354", .rgb = {.35, .83, .33}}},
+        {.root = 6, .script = {.hex = "#ff00ff", .rgb = {1., 0., 1.}}},
+        {.root = 7, .script = {.hex = "#00ffff", .rgb = {0., 1., 1.}}},
+        {.root = 9, .script = {.hex = "#5954d8", .rgb = {.35, .33, .85}}},
+        {.root = 28, .script = {.hex = "#876656", .rgb = {.53, .4, .34}}},
+        {.root = 1, .script = {.hex = "#000000", .rgb = {0., 0., 0.}}},
+    }};
+    return COLOURS.at(place % COLOURS.size());
+}
+
+/**
+ * @brief Whether a series' markers are drawn in a colour of their own, apart from its line's (the
+ * script backends draw a series in one colour otherwise)
+ * @param line_and_markers Whether the series, or its legend sample, shows a line through markers
+ * @param line The colour of its line (absent: the colour of its place)
+ * @param marker The colour of its markers (absent: the colour of its place)
+ * @return true for a line through markers whose marker colour is set and is not the line's
+ */
+inline bool
+ownMarkerColour(bool line_and_markers, std::optional<Color> line, std::optional<Color> marker) {
+    return line_and_markers and marker.has_value() and marker != line;
 }
 
 /**
@@ -380,15 +466,17 @@ inline GDrawStyle scriptStyle(const PadSeries &p) {
 
 /**
  * @brief The legend of a pad as the script backends draw it: the pad's description
- * (PlotPad::legend) with each sample taken from scriptStyle(), so that it shows what these
- * backends draw.
+ * (PlotPad::legend) with the sample of each series taken from scriptStyle(), so that it shows what
+ * these backends draw.
  * @param pad The pad
  * @return The entries; empty: the pad has no legend
  */
 inline std::vector<GLegendEntry> scriptLegendEntries(const PlotPad &pad) {
     auto entries = pad.legend;
     for(auto &e : entries) {
-        e.sample = legendSampleOf(scriptStyle(pad.series.at(e.series)));
+        if(not e.marker.has_value()) {
+            e.sample = legendSampleOf(scriptStyle(pad.series.at(e.series)));
+        }
     }
     return entries;
 }

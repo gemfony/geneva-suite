@@ -69,6 +69,11 @@ namespace Gem::Common::Concurrency {
  * @tparam CAP The queue capacity; CAP == 0 means unbounded (only valid for the Deque backend)
  * @tparam BACKEND The backend selected at compile time (Deque or Preallocated)
  */
+// The facade names the preallocated backend for every queue; the warning that backend gives where
+// the standard library is affected (GEM_PREALLOCATED_QUEUE_WARNING) is meant for the code that
+// selects it, not for every user of the facade.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 template <
     typename T,
     std::size_t CAP = DEFAULT_BUFFER_SIZE,
@@ -180,6 +185,7 @@ public:
 private:
     impl_type impl_;
 };
+#pragma GCC diagnostic pop
 
 /******************************************************************************/
 

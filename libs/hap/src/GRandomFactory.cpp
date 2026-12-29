@@ -151,8 +151,8 @@ void GRandomContainer::refresh(Detail::GFillBackend &backend) {
  */
 GRandomFactory::~GRandomFactory() {
     // Make sure the finalization code is executed
-    // (if this hasn't happened already). Calling
-    // finalize() multiple times is safe.
+    // (if this hasn't happened already). A later
+    // call of finalize() does nothing.
     finalize();
 }
 
@@ -161,7 +161,8 @@ GRandomFactory::~GRandomFactory() {
  * @brief Finalization code for the GRandomFactory.
  *
  * Closes the fresh and return buffers, which ends every producer at its next push (and wakes one
- * that waits in a push), and joins the producer threads. Only the first call does anything.
+ * that waits in a push), and joins the producer threads. It is called by one thread at a time, as the
+ * producers are joined once; a later call does nothing.
  */
 void GRandomFactory::finalize() {
     // Only allow one finalization action to be carried out

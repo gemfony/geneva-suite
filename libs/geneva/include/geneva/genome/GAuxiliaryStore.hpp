@@ -217,7 +217,7 @@ public:
      * serialization / clone machinery can drive it directly; the
      * explicit object parameter lets its constness flow (a const store yields a const reference).
      *
-     * @return A reference to the personality-traits shared pointer slot (const iff *this is const)
+     * @return A reference to the slot that owns the personality traits (const iff *this is const)
      */
     template <typename self_type>
     // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward): self only selects the constness
@@ -396,7 +396,7 @@ private:
     // Data
 
     /** @brief The personality traits -- the per-individual, algorithm-scoped OA object */
-    std::shared_ptr<Gem::Geneva::GPersonalityTraits> personality_;
+    std::unique_ptr<Gem::Geneva::GPersonalityTraits> personality_;
 
     /** @brief Opaque per-group/per-individual OA metadata blocks (adaptor state, …), keyed; transient scratch */
     std::map<AuxKey, AuxBlock> pods_;

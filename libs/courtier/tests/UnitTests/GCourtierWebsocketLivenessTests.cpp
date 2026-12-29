@@ -65,7 +65,7 @@
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GProcessable.hpp" // Detail::lineageSalt (a foreign result)
 #include "courtier/GProcessingContainerT.hpp"
-#include "courtier/GSubmissionPolicy.hpp"
+#include "courtier/GSubmissionPolicy.hpp" // the policy of waitForAll()
 #include "courtier/consumers/GWebsocketConsumerT.hpp"
 #include "courtier/transport/GWebsocketTransportT.hpp"
 
@@ -200,7 +200,6 @@ using Gem::Courtier::GFaultyContainer;
 using Gem::Courtier::GFrameKind;
 using Gem::Courtier::GRandomNumberContainer;
 using Gem::Courtier::GSimpleContainer;
-using Gem::Courtier::GSubmissionPolicy;
 using Gem::Courtier::GWebsocketConsumerT;
 using Gem::Courtier::Consumers::GWebsocketClientT;
 using namespace std::chrono_literals;
@@ -219,7 +218,7 @@ std::shared_ptr<GWebsocketConsumerT<item_type>> startedServer(std::size_t n_thre
     auto consumer =
         std::make_shared<GWebsocketConsumerT<item_type>>(Gem::Courtier::GWebsocketConsumerConfig{
             .serialization_mode = BIN,
-            .n_threads = n_threads,
+            .n_server_threads = n_threads,
             .ping_interval = {PING_INTERVAL_S},
         });
     consumer->startServer();
@@ -308,7 +307,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::full_success_or_fatal()
+            Gem::Courtier::waitForAll()
         );
     });
     const bool served = batch.wait_for(PATIENCE) == std::future_status::ready;
@@ -347,15 +346,14 @@ TEST_CASE(
     GEM_LOGGER.addLogTarget(log);
     const Gem::Common::GScopeExitT reset_log([] { GEM_LOGGER.resetLogTargets(); });
 
-    const auto client = std::make_shared<GWebsocketClientT<GFaultyContainer>>(
-        Gem::Courtier::GWebsocketConsumerConfig{
-            .ip = "127.0.0.1",
-            .port = port,
-            .serialization_mode = BIN,
-            .ping_interval = {PING_INTERVAL_S},
-            .client_first_contact_limit = {3s},
-        }
-    );
+    Gem::Courtier::GWebsocketConsumerConfig config{
+        .ip = "127.0.0.1",
+        .port = port,
+        .serialization_mode = BIN,
+        .ping_interval = {PING_INTERVAL_S},
+    };
+    config.client_first_contact_limit = {3s};
+    const auto client = std::make_shared<GWebsocketClientT<GFaultyContainer>>(config);
     std::atomic<bool> returned{false};
     const std::jthread client_thread([client, &returned] {
         client->run();
@@ -411,7 +409,7 @@ TEST_CASE(
     items.push_back(std::make_unique<GFaultyContainer>(0, FaultMode::SLEEP, /*sleep_ms=*/5000));
     consumer->processBatch(
         std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-        GSubmissionPolicy::full_success_or_fatal()
+        Gem::Courtier::waitForAll()
     );
 
     CHECK(items.front()->is_processed());
@@ -436,12 +434,16 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GRandomNumberContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::full_success_or_fatal()
+            Gem::Courtier::waitForAll()
         );
     });
 
     // With a limit on the message size the client fails to read the item and the batch never ends.
-    const bool done = batch.wait_for(4 * PATIENCE) == std::future_status::ready;
+    // The round trip of the item takes about 3 s in a Debug build and 15 s under ThreadSanitizer,
+    // and more than 32 s there on a host that runs a second test suite at the same time; the
+    // limit only ends a batch that would wait for ever.
+    constexpr auto LARGE_ITEM_PATIENCE = 120s;
+    const bool done = batch.wait_for(LARGE_ITEM_PATIENCE) == std::future_status::ready;
     CHECK(done);
     if(done) {
         CHECK(items.front()->is_processed());
@@ -467,23 +469,20 @@ GCommandContainerT<GFaultyContainer> readFrame(HandDrivenPeer &peer) {
 }
 
 /**
- * @brief A batch of one item that may end without a usable result: its slot is then filled with
- * a clone of a template, so that the test, not the policy, judges it
- * @param consumer The server @param items The batch @return It, running
+ * @brief A batch of one item that may end without a usable result: its slot is then reported
+ * as such, and the test judges it. A failed evaluation is retried once.
+ * @param consumer The server @param items The batch @return It, running, with its outcome
  */
-std::future<void> tolerantBatch(
+std::future<Gem::Courtier::GBatchOutcome> tolerantBatch(
     const std::shared_ptr<GWebsocketConsumerT<GFaultyContainer>> &consumer,
     std::vector<std::unique_ptr<GFaultyContainer>> &items
 ) {
     return std::async(std::launch::async, [consumer, &items] {
-        auto policy = GSubmissionPolicy::clone_on_partial_return();
-        policy.fatal_on_none_returned = false;
-        auto clone_template = std::make_unique<GFaultyContainer>(99, FaultMode::NONE);
-        clone_template->markAsProcessedWith({true});
-        consumer->processBatch(
+        auto policy = Gem::Courtier::waitForAll();
+        policy.max_failed_retries = 1;
+        return consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            policy,
-            std::move(clone_template)
+            policy
         );
     });
 }
@@ -521,17 +520,36 @@ TEST_CASE(
     const std::string result = Gem::Courtier::containerToString(work, BIN);
     peer.ws.write(boost::asio::buffer(result.substr(0, result.size() - 8))); // the payload is cut
 
+    // The item failed and is retried by the policy, on the same connection, and this time the
+    // result arrives whole.
+    peer.ws.write(
+        boost::asio::buffer(
+            Gem::Courtier::containerToString(
+                GCommandContainerT<GFaultyContainer>{GFrameKind::PULL},
+                BIN
+            )
+        )
+    );
+    auto again = readFrame(peer);
+    REQUIRE(again.kind() == GFrameKind::WORK);
+    Gem::Courtier::processWorkFrame(again, "hand-driven client");
+    Gem::Courtier::makeReturnFrame(again);
+    peer.ws.write(boost::asio::buffer(Gem::Courtier::containerToString(again, BIN)));
+
     const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;
     CHECK(done);
     if(not done) {
         consumer->stopServer(); // releases the waiting batch, so the test ends
     }
-    batch.get();
-    // The item failed: the tolerant policy refilled its slot from the clone template (99). Taken
-    // for a successful return, the slot would keep its own item.
+    const Gem::Courtier::GBatchOutcome outcome = batch.get();
+    // The first result was taken for a failure, not for a successful return: its attempt is on
+    // record, and the item came back evaluated from the retry
     REQUIRE(items.front());
-    CHECK(items.front()->get_stored_number() == 99);
-    CHECK(consumer->requeuedCount() == 0);   // failed, not handed out again
+    CHECK(items.front()->is_processed());
+    REQUIRE(outcome.slots.size() == 1);
+    CHECK(outcome.slots[0].state == Gem::Courtier::SlotState::EVALUATED);
+    CHECK(outcome.slots[0].attempts.size() == 1);
+    CHECK(consumer->requeuedCount() == 0);   // failed, not put back
     CHECK(consumer->nActiveSessions() == 1); // and the connection goes on
 }
 
@@ -545,7 +563,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::full_success_or_fatal()
+            Gem::Courtier::waitForAll()
         );
     });
 
@@ -632,7 +650,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::full_success_or_fatal()
+            Gem::Courtier::waitForAll()
         );
     });
 
@@ -702,7 +720,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::full_success_or_fatal()
+            Gem::Courtier::waitForAll()
         );
     });
 
@@ -737,10 +755,11 @@ TEST_CASE(
     std::vector<std::unique_ptr<GSimpleContainer>> items;
     items.push_back(std::make_unique<GSimpleContainer>(0));
     items.push_back(std::make_unique<GSimpleContainer>(1));
+    Gem::Courtier::GBatchOutcome outcome;
     const auto batch = std::async(std::launch::async, [&] {
-        consumer->processBatch(
+        outcome = consumer->processBatch(
             std::span<std::unique_ptr<GSimpleContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::clone_on_partial_return()
+            Gem::Courtier::waitForAll()
         );
     });
 
@@ -750,10 +769,11 @@ TEST_CASE(
         consumer->stopServer(); // releases the waiting batch, so the test ends
         batch.wait();
     }
-    CHECK(check_ins_to_fail.load() == 0);    // the failure did happen
-    CHECK(consumer->requeuedCount() == 0);   // the failed slot was not handed out again
-    CHECK(items.front()->is_processed());    // both slots are filled, the failed one from the
-    CHECK(items.back()->is_processed());     // one that succeeded
+    CHECK(check_ins_to_fail.load() == 0);  // the failure did happen
+    CHECK(consumer->requeuedCount() == 0); // the failed slot was not handed out again
+    // One slot ended as failed, the other was evaluated
+    CHECK(outcome.count(Gem::Courtier::SlotState::ERROR_REPORTED) == 1);
+    CHECK(outcome.count(Gem::Courtier::SlotState::EVALUATED) == 1);
     CHECK(consumer->nActiveSessions() == 1); // and the client is still there
 }
 
@@ -768,7 +788,7 @@ namespace {
 /** @brief One case of slow codec work: which run is slow, and the shape of the server. */
 struct SlowCodecCase {
     CodecRun run;               ///< The codec run of every item that is slow
-    std::size_t server_threads; ///< The server's io threads (nThreads)
+    std::size_t server_threads; ///< The server's io threads (n_server_threads)
     std::size_t clients;        ///< How many clients take part, each with its own connection
 };
 
@@ -810,7 +830,7 @@ void runSlowCodecCase(const SlowCodecCase &c) {
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GSlowCodecItem>>(items.data(), items.size()),
-            GSubmissionPolicy::full_success_or_fatal()
+            Gem::Courtier::waitForAll()
         );
     });
 
@@ -909,7 +929,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GRandomNumberContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::full_success_or_fatal()
+            Gem::Courtier::waitForAll()
         );
     });
     REQUIRE(eventually([&] { return n_evaluated.load() == 1; }));
@@ -951,7 +971,7 @@ TEST_CASE(
     const auto batch = std::async(std::launch::async, [&] {
         consumer->processBatch(
             std::span<std::unique_ptr<GFaultyContainer>>(items.data(), items.size()),
-            GSubmissionPolicy::full_success_or_fatal()
+            Gem::Courtier::waitForAll()
         );
     });
     const bool done = batch.wait_for(PATIENCE) == std::future_status::ready;

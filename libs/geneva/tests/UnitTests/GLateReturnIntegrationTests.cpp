@@ -46,23 +46,39 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <ranges>
 #include <set>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
+#include "GLateReturnTestSupport.hpp"
+#include "common/GCommonEnums.hpp"
 #include "common/GScopeExitT.hpp"
+#include "courtier/GCommandContainerT.hpp"
 #include "courtier/GConsumerRegistry.hpp"
 #include "courtier/GCourtierEnums.hpp" // SUBMISSION_UUID_TYPE
+#include "courtier/GSlotOutcome.hpp"   // GBatchOutcome
+#include "courtier/GWireSerializationContext.hpp"
+#include "courtier/consumers/GNetworkedConsumerT.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/individuals/GFunctionIndividual.hpp" // GSphereConstraint
+#include "geneva/oa/GAdaption.hpp"                    // makeAdaptionConfig
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "geneva/oa/GParentChildPersonalityTraits.hpp"
+#include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
+#include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
 
@@ -141,49 +157,73 @@ std::unique_ptr<Genome::GGenome> makeUnprocessed(SUBMISSION_UUID_TYPE uuid) {
     return p;
 }
 
+/** @brief A work item as a submission leaves it in a slot whose item did not come back */
+std::unique_ptr<Genome::GGenome> makeOpen(SUBMISSION_UUID_TYPE uuid) {
+    auto p = makeUnprocessed(uuid);
+    p->mark_as_ignorable(); // the consumer takes it out of processing
+    return p;
+}
+
 constexpr SUBMISSION_UUID_TYPE uuid(std::uint64_t a, std::uint64_t b) {
     return SUBMISSION_UUID_TYPE{{a, b}};
 }
 
-/** @brief A consumer that evaluates nothing and hands back the late returns it was given */
+/** @brief A consumer that evaluates nothing and hands each submitter the late returns given for it */
 class GLateReturnsConsumer : public Gem::Courtier::GBaseConsumerT<Genome::GGenome> {
 public:
-    std::vector<item_ptr> late; ///< What the next getLateReturns() hands back
+    /// What the next getLateReturns() of each submitter hands back
+    std::map<SUBMISSION_UUID_TYPE, std::vector<item_ptr>> late;
 
-    std::vector<item_ptr> getLateReturns() override {
-        return std::exchange(late, {});
+    std::vector<item_ptr> getLateReturns(const SUBMISSION_UUID_TYPE &submitter) override {
+        return std::exchange(late[submitter], {});
     }
 
 protected:
-    void dispatch_(std::span<item_ptr> /*items*/) override {
+    void dispatch_(
+        std::span<item_ptr> /*items*/,
+        const Gem::Courtier::GSubmissionPolicy & /*policy*/,
+        std::span<Gem::Courtier::GSlotReport> /*reports*/
+    ) override {
     }
 };
+
+/// The submitter of the algorithm of reapedLineages(), and one beside it
+constexpr SUBMISSION_UUID_TYPE OWN{{40, 40}};
+constexpr SUBMISSION_UUID_TYPE OTHER{{41, 41}};
 
 /**
  * @brief Reaps, through getOldWorkItems() of @p alg in iteration 5, a late return of the live
  * lineage (20, 20), one of the iteration before (21, 21), one of iteration 3 (22, 22) and an errored
- * one (23, 23), with the individual of lineage (20, 20) in the population
+ * one (23, 23), with the individual of lineage (20, 20) in the population, all kept for the
+ * submitter OWN; and a clean late return (30, 30) kept for another submitter
  * @param alg The algorithm
+ * @param submitter The identity of @p alg as a submitter
  * @return The lineages of what the algorithm would integrate
  */
-std::vector<SUBMISSION_UUID_TYPE>
-reapedLineages(Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase &alg) {
+std::vector<SUBMISSION_UUID_TYPE> reapedLineages(
+    Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase &alg,
+    const SUBMISSION_UUID_TYPE &submitter = OWN
+) {
     auto const consumer = std::make_shared<GLateReturnsConsumer>();
     auto &registry = Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance();
     registry.setConsumer(consumer);
     const Gem::Common::GScopeExitT clear([&registry] { registry.clear(); });
 
+    GOptimizationAlgorithmBaseTestAccess::setSubmitter(alg, submitter);
     GOptimizationAlgorithmBaseTestAccess::population(alg).push_back(makeProcessed(uuid(20, 20)));
     GOptimizationAlgorithmBaseTestAccess::setIteration(alg, 5);
     for(auto const &[lineage, iteration] :
         {std::pair{uuid(20, 20), 5U}, std::pair{uuid(21, 21), 4U}, std::pair{uuid(22, 22), 3U}}) {
         auto item = makeProcessed(lineage);
         item->setAssignedIteration(iteration);
-        consumer->late.push_back(std::move(item));
+        consumer->late[OWN].push_back(std::move(item));
     }
     auto errored = makeErrored(uuid(23, 23));
     errored->setAssignedIteration(5);
-    consumer->late.push_back(std::move(errored));
+    consumer->late[OWN].push_back(std::move(errored));
+    auto foreign = makeProcessed(uuid(30, 30));
+    foreign->setAssignedIteration(5);
+    consumer->late[OTHER].push_back(std::move(foreign));
 
     std::vector<SUBMISSION_UUID_TYPE> lineages;
     for(auto const &item : GOptimizationAlgorithmBaseTestAccess::oldWorkItems(alg)) {
@@ -302,20 +342,346 @@ TEST_CASE(
 }
 
 /******************************************************************************/
-// The reaping of a run: getOldWorkItems() fills the filter's seen set from the live population (the
-// late return of a lineage still there is dropped) and applies the algorithm's age window on top.
-// Guards against a reaping that passes an empty seen set, or forgets the age window.
+// The reaping of a run: getOldWorkItems() takes the late returns kept for the run's own submitter
+// only, and fills the filter's seen set from the live population (the late return of a lineage
+// still there is dropped). Guards against a reaping that takes another submitter's late returns
+// (two runs at once on one consumer, a meta-EA beside its inner runs), or passes an empty seen set.
 TEST_CASE(
-    "late-return gate: an algorithm reaps neither a live lineage nor a return beyond its age "
-    "window",
+    "late-return gate: an algorithm reaps only its own late returns and no live lineage",
     "[lateret][reap]"
 ) {
-    SECTION("the evolutionary algorithm takes returns of the iteration before at the oldest") {
+    SECTION("the evolutionary algorithm takes its own clean returns of any age") {
         OA::GEvolutionaryAlgorithm ea;
-        CHECK(reapedLineages(ea) == std::vector<SUBMISSION_UUID_TYPE>{uuid(21, 21)});
+        CHECK(reapedLineages(ea) == std::vector<SUBMISSION_UUID_TYPE>{uuid(21, 21), uuid(22, 22)});
     }
-    SECTION("an algorithm without an age window takes the older ones too") {
-        OA::GNelderMead nm;
-        CHECK(reapedLineages(nm) == std::vector<SUBMISSION_UUID_TYPE>{uuid(21, 21), uuid(22, 22)});
+    SECTION("an algorithm of another submitter takes none of them") {
+        OA::GEvolutionaryAlgorithm ea;
+        CHECK(reapedLineages(ea, uuid(42, 42)).empty());
+    }
+    SECTION("a meta-EA beside an inner run takes no individual of the inner run") {
+        // The meta-EA evaluates its candidates on a pool of its own and submits nothing: whatever
+        // the consumer keeps belongs to other submitters
+        OA::GMetaEvolutionaryAlgorithm meta;
+        CHECK(reapedLineages(meta, uuid(43, 43)).empty());
+    }
+}
+
+/******************************************************************************/
+// Every run is a submitter of its own, so that the consumer keeps late returns apart: two runs, and
+// two runs of one algorithm, never share an identity. Guards against runs that submit as one.
+TEST_CASE("late-return gate: every run is a submitter of its own", "[lateret][reap]") {
+    const auto run = [](OA::GEvolutionaryAlgorithm &ea) {
+        ea.settings().population_size = 4;
+        ea.settings().n_parents = 1;
+        ea.settings().max_iterations = 1;
+        ea.settings().report_interval = 0;
+        auto cfg = OA::makeAdaptionConfig(GLRSphere());
+        cfg.groupDouble(0).gauss(
+            {.sigma = 0.5,
+             .sigma_sigma = 0.8,
+             .min_sigma = 1e-3,
+             .max_sigma = 2.,
+             .adaption_probability = 1.}
+        );
+        ea.setAdaptionConfig(cfg);
+        GOptimizationAlgorithmBaseTestAccess::population(ea).clear();
+        GOptimizationAlgorithmBaseTestAccess::population(ea).push_back(
+            std::make_unique<GLRSphere>()
+        );
+        ea.optimize();
+        return GOptimizationAlgorithmBaseTestAccess::submitter(ea);
+    };
+    OA::GEvolutionaryAlgorithm first;
+    OA::GEvolutionaryAlgorithm second;
+    const auto a = run(first);
+    const auto b = run(second);
+    CHECK(a != SUBMISSION_UUID_TYPE{{0, 0}});
+    CHECK(a != b);
+    CHECK(run(first) != a); // a new run of the same algorithm
+}
+
+/******************************************************************************/
+// An algorithm that ends early hands on its evaluated individuals together with the best found so
+// far, so that the best is never lost; with neither, its individuals go on unevaluated, due again.
+// Guards against handing on the archive's best only when nothing of the iteration was evaluated.
+TEST_CASE("an algorithm that ends early hands its best known on", "[oa][earlyend]") {
+    SECTION("the evaluated individuals and the best found so far") {
+        OA::GEvolutionaryAlgorithm ea;
+        const auto best = makeProcessed(uuid(50, 50));
+        GOptimizationAlgorithmBaseTestAccess::addToArchive(ea, *best);
+        auto &population = GOptimizationAlgorithmBaseTestAccess::population(ea);
+        population.push_back(makeProcessed(uuid(51, 51)));
+        population.push_back(makeErrored(uuid(52, 52)));
+        GOptimizationAlgorithmBaseTestAccess::keepEvaluatedIndividuals(ea);
+        REQUIRE(population.size() == 2);
+        CHECK(std::ranges::all_of(population, [](const auto &ind) {
+            return ind->is_processed() && not ind->has_errors();
+        }));
+    }
+    SECTION("nothing evaluated and nothing found: the individuals go on, due again") {
+        OA::GEvolutionaryAlgorithm ea;
+        auto &population = GOptimizationAlgorithmBaseTestAccess::population(ea);
+        population.push_back(makeErrored(uuid(53, 53)));
+        GOptimizationAlgorithmBaseTestAccess::keepEvaluatedIndividuals(ea);
+        REQUIRE(population.size() == 1);
+        CHECK(population.front()->is_due_for_processing());
+    }
+}
+
+/******************************************************************************/
+// A population algorithm fills the slots without a result with copies of the evaluated individuals
+// of the submission, taken in turn. Guards against every gap holding a copy of one individual,
+// which would crowd the next selection with a single genome.
+TEST_CASE("the slots without a result hold copies of different evaluated ones", "[oa][fill]") {
+    OA::GSepCmaEvolutionStrategy alg; // it keeps the default repair
+    std::vector<std::unique_ptr<GGenome>> items;
+    for(const double value : {1., 2.}) {
+        auto ind = std::make_unique<GLRSphere>();
+        ind->setParameterValues<double>(std::vector<double>{value, value});
+        ind->process();
+        items.push_back(std::move(ind));
+    }
+    Gem::Courtier::GBatchOutcome outcome;
+    outcome.slots.resize(6);
+    for(std::size_t k = 2; k < 6; ++k) {
+        items.push_back(makeOpen(uuid(60 + k, 60 + k)));
+        outcome.slots[k].state = Gem::Courtier::SlotState::OUTSTANDING;
+    }
+    GOptimizationAlgorithmBaseTestAccess::settleOutcome(alg, items, 0, outcome);
+    std::multiset<double> held;
+    for(std::size_t k = 2; k < 6; ++k) {
+        REQUIRE(items[k]->is_processed());
+        held.insert(items[k]->parameterValues<double>().front());
+    }
+    CHECK(held.count(1.) == 2);
+    CHECK(held.count(2.) == 2);
+}
+
+/******************************************************************************/
+// Only the individuals that were due in a submission count as evaluated in it: one that kept an
+// earlier result (the current state of a chain beside its proposal) is no source of a copy, and a
+// submission whose due individuals all failed ends the algorithm although such individuals hold
+// results. Guards against failed proposals turned into copies of states the search already had.
+TEST_CASE("an individual that was not due is neither a source nor counted", "[oa][fill]") {
+    OA::GSepCmaEvolutionStrategy alg; // it keeps the default repair
+    const auto evaluated = [](double value) {
+        auto ind = std::make_unique<GLRSphere>();
+        ind->setParameterValues<double>(std::vector<double>{value, value});
+        ind->process();
+        return ind;
+    };
+    SECTION("the copies are taken from the due individuals only") {
+        std::vector<std::unique_ptr<GGenome>> items;
+        items.push_back(evaluated(1.)); // not due: kept its result
+        items.push_back(evaluated(2.)); // due, evaluated in the submission
+        items.push_back(makeOpen(uuid(80, 80)));
+        items.push_back(makeOpen(uuid(81, 81)));
+        Gem::Courtier::GBatchOutcome outcome;
+        outcome.slots.resize(4);
+        outcome.slots[0].state = Gem::Courtier::SlotState::NOT_DUE;
+        outcome.slots[2].state = Gem::Courtier::SlotState::ERROR_REPORTED;
+        outcome.slots[3].state = Gem::Courtier::SlotState::OUTSTANDING;
+        GOptimizationAlgorithmBaseTestAccess::settleOutcome(alg, items, 0, outcome);
+        for(std::size_t k = 2; k < 4; ++k) {
+            CHECK(items[k]->is_processed());
+            CHECK(items[k]->parameterValues<double>().front() == 2.);
+        }
+    }
+    SECTION("no due individual evaluated: the algorithm ends early") {
+        std::vector<std::unique_ptr<GGenome>> items;
+        items.push_back(evaluated(1.));
+        items.push_back(makeOpen(uuid(82, 82)));
+        Gem::Courtier::GBatchOutcome outcome;
+        outcome.slots.resize(2);
+        outcome.slots[0].state = Gem::Courtier::SlotState::NOT_DUE;
+        outcome.slots[1].state = Gem::Courtier::SlotState::ERROR_REPORTED;
+        bool ended = false;
+        try {
+            GOptimizationAlgorithmBaseTestAccess::settleOutcome(alg, items, 0, outcome);
+        }
+        catch(...) { // the signal of an early end, which only the algorithm's run loop names
+            ended = true;
+        }
+        CHECK(ended);
+        CHECK_FALSE(items[1]->is_processed());
+    }
+}
+
+/******************************************************************************/
+// A parent of an EA, which may not be replaced when its evaluation failed, is replaced all the same when it did not
+// come back in time -- its result may still arrive -- and ends the algorithm only when its
+// evaluation reported an error. Guards against an EA that ends in its first iteration because a
+// parent is slow.
+TEST_CASE("an outstanding parent is replaced and one that reported an error ends", "[oa][fill]") {
+    OA::GEvolutionaryAlgorithm ea;
+    const auto submission = [](Gem::Courtier::SlotState parent_state) {
+        std::vector<std::unique_ptr<GGenome>> items;
+        items.push_back(makeOpen(uuid(70, 70)));
+        items.push_back(makeProcessed(uuid(71, 71)));
+        for(const auto &ind : items) {
+            ind->setPersonality(std::make_unique<OA::GParentChildPersonalityTraits>());
+        }
+        items.front()->personalityTraits<OA::GParentChildPersonalityTraits>().setIsParent();
+        Gem::Courtier::GBatchOutcome outcome;
+        outcome.slots.resize(2);
+        outcome.slots[0].state = parent_state;
+        return std::make_pair(std::move(items), outcome);
+    };
+    auto [outstanding, outstanding_outcome] = submission(Gem::Courtier::SlotState::OUTSTANDING);
+    GOptimizationAlgorithmBaseTestAccess::settleOutcome(ea, outstanding, 0, outstanding_outcome);
+    CHECK(outstanding[0]->is_processed());
+
+    auto [errored, errored_outcome] = submission(Gem::Courtier::SlotState::ERROR_REPORTED);
+    bool ended = false;
+    try {
+        GOptimizationAlgorithmBaseTestAccess::settleOutcome(ea, errored, 0, errored_outcome);
+    }
+    catch(...) { // the signal of an early end, which only the algorithm's run loop names
+        ended = true;
+    }
+    CHECK(ended);
+
+    // At a halt the iteration is completed all the same: the error may come from the end itself
+    auto [halted, halted_outcome] = submission(Gem::Courtier::SlotState::ERROR_REPORTED);
+    halted_outcome.wait_ended = true;
+    CHECK_NOTHROW(
+        GOptimizationAlgorithmBaseTestAccess::settleOutcome(ea, halted, 0, halted_outcome)
+    );
+    CHECK(halted[0]->is_processed());
+}
+
+/******************************************************************************/
+// What a networked consumer hands an algorithm of an individual that a client evaluated: over the
+// wire go the results or the individual, never the algorithm's private data (step widths, personal
+// best, velocity), which stay with the submitter. A late return must get them back from the
+// original the consumer kept: without them the adaption of a late individual would begin anew.
+namespace {
+
+/** @brief A networked consumer without a server; the test plays its sessions */
+class GSessionlessConsumer final : public Gem::Courtier::GNetworkedConsumerT<GGenome> {};
+
+/** @brief A frame as it arrives at the other end: written and read as on the wire */
+Gem::Courtier::GCommandContainerT<GGenome>
+overTheWire(Gem::Courtier::GCommandContainerT<GGenome> const &frame) {
+    constexpr auto BINARY = Gem::Common::SerializationMode::BINARY;
+    Gem::Courtier::GWireBlobRegistry registry;
+    Gem::Courtier::GWireSerializationContext const
+        context{.enabled = true, .mode = BINARY, .registry = &registry, .may_intern_blobs = false};
+    Gem::Courtier::GWireSerializationScope const scope(&context);
+    Gem::Courtier::GCommandContainerT<GGenome> received{Gem::Courtier::GFrameKind::NONE};
+    Gem::Courtier::containerFromString(
+        Gem::Courtier::containerToString(frame, BINARY),
+        received,
+        BINARY
+    );
+    return received;
+}
+
+/** @brief What a client does with an item: evaluates it, and returns it whole if it @p changes it */
+Gem::Courtier::GCommandContainerT<GGenome>
+evaluatedByClient(std::unique_ptr<GGenome> item, bool changes) {
+    using namespace Gem::Courtier;
+    auto work = overTheWire(GCommandContainerT<GGenome>{GFrameKind::WORK, std::move(item)});
+    auto held = work.releaseItem();
+    CHECK(held->scratch().personalityRef() == nullptr); // it did not travel
+    if(changes) { // as a post-processor that improves the individual does
+        held->setParameterValues<double>(std::vector<double>{0.5, 0.25});
+    }
+    held->process();
+    if(not changes) {
+        GCommandContainerT<GGenome> result{GFrameKind::WORK, std::move(held)};
+        makeReturnFrame(result);
+        return overTheWire(result);
+    }
+    GCommandContainerT<GGenome> result{GFrameKind::RESULT};
+    result.setTag(static_cast<std::uint32_t>(GenevaCommand::EVALUATED_AND_MODIFIED));
+    result.setOutcome(held->processingOutcome());
+    result.setItem(std::move(held));
+    return overTheWire(result);
+}
+
+} // namespace
+
+TEST_CASE("a late individual keeps the private data of its algorithm", "[lateret][scratch]") {
+    constexpr Genome::AuxKey KEY = 8;
+    bool const changes = GENERATE(false, true);
+    CAPTURE(changes);
+    std::vector<std::unique_ptr<GGenome>> items;
+    for(std::size_t i = 0; i < 2; ++i) {
+        auto item = std::make_unique<GLRSphere>();
+        item->mark_as_due_for_processing();
+        auto traits = std::make_unique<OA::GSwarmAlgorithmPersonalityTraits>();
+        traits->setNeighborhood(3 + i);
+        item->setPersonality(std::move(traits));
+        item->scratch().installAuxBlock<double>(KEY, 2, Genome::AuxScope::PER_INDIVIDUAL);
+        std::ranges::fill(
+            item->scratch().metaRecords<double>(KEY),
+            0.125 * static_cast<double>(i + 1)
+        );
+        items.push_back(std::move(item));
+    }
+
+    GSessionlessConsumer consumer;
+    auto const late = Gem::Courtier::Tests::returnLate<GGenome>(
+        consumer,
+        items,
+        [changes](std::unique_ptr<GGenome> item) {
+            return evaluatedByClient(std::move(item), changes);
+        }
+    );
+    REQUIRE(late.size() == 2);
+    for(auto const &item : late) {
+        CHECK(item->is_processed());
+        CHECK(item->rawFitness(0) == Catch::Approx(changes ? 0.3125 : 2.));
+        auto const *const traits = dynamic_cast<OA::GSwarmAlgorithmPersonalityTraits const *>(
+            item->scratch().personalityRef().get()
+        );
+        REQUIRE(traits != nullptr);
+        auto const i = traits->neighborhood() - 3;
+        REQUIRE(i < 2);
+        REQUIRE(item->scratch().hasAux(KEY));
+        for(double const v : std::as_const(*item).scratch().metaRecords<double>(KEY)) {
+            CHECK(v == 0.125 * static_cast<double>(i + 1));
+        }
+    }
+    CHECK(
+        late[0]->personalityTraits<OA::GSwarmAlgorithmPersonalityTraits>().neighborhood() !=
+        late[1]->personalityTraits<OA::GSwarmAlgorithmPersonalityTraits>().neighborhood()
+    );
+}
+
+/******************************************************************************/
+// The invalidity a client computes reaches the submitter with the results; an infeasible individual
+// that came home as feasible would win against valid ones.
+TEST_CASE(
+    "an individual evaluated elsewhere is as infeasible as at home",
+    "[lateret][constraint]"
+) {
+    using Gem::Geneva::Individuals::GSphereConstraint;
+    for(double const radius :
+        {0.5, 5.}) { // the norm of (1, 1) is beyond the first, within the second
+        CAPTURE(radius);
+        GLRSphere home;
+        home.settings().eval_policy = EvaluationPolicy::WORST_CASE_FOR_INVALID;
+        home.addConstraint(GSphereConstraint(radius));
+        home.mark_as_due_for_processing();
+        auto local = home.clone<GLRSphere>();
+        local->process();
+
+        auto const received = evaluatedByClient(home.clone<GGenome>(), false);
+        REQUIRE(received.libraryPayload() != nullptr);
+        home.applyProcessingOutcome(received.outcome());
+        Gem::Courtier::GWireProtocolT<GGenome>::applyReturn(
+            home,
+            received.tag(),
+            received.libraryPayload(),
+            nullptr
+        );
+        CHECK(home.isFeasible() == (radius > 2.));
+        CHECK(home.isFeasible() == local->isFeasible());
+        CHECK(home.isValid() == local->isValid());
+        CHECK(home.invalidity() == local->invalidity());
+        CHECK(home.invalidity() == home.checkConstraints());
+        CHECK(home.transformedFitness(0) == local->transformedFitness(0));
     }
 }

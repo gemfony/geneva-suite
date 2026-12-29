@@ -90,8 +90,8 @@ public:
     /***************************************************************************/
     /**
      * Converts the class(-hierarchy) to a serial representation that is
-     * then written to a stream. The text is the one Gem::Common::sharedPtrToString() writes for the
-     * same object, so Gem::Common::sharedPtrFromString() reads it as well as fromStream().
+     * then written to a stream. The text is the one Gem::Common::objectToString() writes for the
+     * same object, so Gem::Common::objectFromString() reads it as well as fromStream().
      *
      * @tparam self_type The deduced most-derived type of *this (an accessible g_class_type derivative)
      * @param self The (deduced) object being serialized
@@ -104,25 +104,13 @@ public:
         std::ostream &oarchive_stream,
         Gem::Common::SerializationMode ser_mod
     ) {
-        // With deducing this, `self` already IS the most-derived caller object, so taking its address
-        // yields a g_class_type pointer by an implicit, compile-time-checked upcast. The object is
-        // serialized through a NON-owning shared_ptr, so the archive's smart-pointer arm writes its
-        // dynamic type and members: the deleter does nothing, as `self` is borrowed; the const_cast is
-        // safe because saving never mutates.
-        const g_class_type *local = &self;
-        std::shared_ptr<g_class_type> const sp(
-            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): saving never mutates, see above
-            const_cast<g_class_type *>(local),
-            [](g_class_type *) {
-                /* borrowed: nothing to delete */
-            }
-        );
-        oarchive_stream << Gem::Common::sharedPtrToString(sp, ser_mod);
+        // Through the root of the hierarchy, so that the string holds the dynamic type of self
+        oarchive_stream << Gem::Common::objectToString<g_class_type>(self, ser_mod);
     }
 
     /***************************************************************************/
     /**
-     * Loads the object from a stream. Reads what toStream() and Gem::Common::sharedPtrToString()
+     * Loads the object from a stream. Reads what toStream() and Gem::Common::objectToString()
      * write.
      *
      * @param istr The stream from which the object should be loaded
@@ -132,7 +120,7 @@ public:
     void fromStream(std::istream &istr, Gem::Common::SerializationMode ser_mod) {
         std::ostringstream ss;
         ss << istr.rdbuf();
-        auto const loaded = Gem::Common::sharedPtrFromString<g_class_type>(ss.str(), ser_mod);
+        auto const loaded = Gem::Common::objectFromString<g_class_type>(ss.str(), ser_mod);
         checkThat(
             loaded != nullptr,
             "fromStream(): the stream holds no object, only an empty pointer"
@@ -298,36 +286,6 @@ public:
         }
         raw.release(); // ownership passes to the converted pointer
         return std::unique_ptr<clone_type>(converted);
-    }
-
-    /***************************************************************************/
-    /**
-     * Loads the data of another g_class_type(-derivative), wrapped in a shared pointer. Note that this
-     * function is only accessible to the compiler if load_type is a derivative of g_class_type.
-     *
-     * @tparam load_type The (derived) type of the object to load from (must derive from g_class_type)
-     * @param cp A copy of another g_class_type-derivative, wrapped into a std::shared_ptr<>
-     */
-    template <typename load_type>
-        requires std::derived_from<load_type, g_class_type>
-    void load(const std::shared_ptr<load_type> &cp) {
-        load_(cp.get());
-    }
-
-    /***************************************************************************/
-    /**
-     * Loads the data of another g_class_type(-derivative), wrapped in a unique pointer. Symmetric with
-     * the shared_ptr overload above; lets owning unique_ptr containers load element-from-element without
-     * an explicit dereference. Note that this function is only accessible to the compiler if load_type
-     * is a derivative of g_class_type.
-     *
-     * @tparam load_type The (derived) type of the object to load from (must derive from g_class_type)
-     * @param cp A copy of another g_class_type-derivative, wrapped into a std::unique_ptr<>
-     */
-    template <typename load_type>
-        requires std::derived_from<load_type, g_class_type>
-    void load(const std::unique_ptr<load_type> &cp) {
-        load_(cp.get());
     }
 
     /***************************************************************************/

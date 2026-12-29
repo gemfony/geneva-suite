@@ -37,6 +37,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <numbers>
 #include <span>
 #include <string_view>
 
@@ -69,15 +70,20 @@ namespace Gem::Geneva::Genome {
 /** @brief Static, shared Gauss-adaption configuration for one group of parameters. */
 template <typename T>
 struct GaussConfig {
-    T sigma_sigma = T(0.8);  ///< the log-normal self-adaption rate of sigma
-    T min_sigma = T(0.001);  ///< the lower bound of sigma
-    T max_sigma = T(2.);     ///< the upper bound of sigma
-    T min_ad_prob = T(0.);   ///< the lower bound of the adaption probability
-    T max_ad_prob = T(1.);   ///< the upper bound of the adaption probability
-    T adapt_ad_prob = T(0.); ///< the self-adaption rate of the adaption probability (0 disables)
+    T sigma_sigma = T(0.8); ///< the self-adaption rate of sigma (0: sigma stays fixed)
+    /**
+     * the share of the step factor common to all groups that sigma keeps (adaptGaussGroupByStep());
+     * 0: sigma adapts itself log-normally (adaptGaussGroup())
+     */
+    T common_rate = T(0.);
+    T min_sigma = T(0.001); ///< the lower bound of sigma
+    T max_sigma = T(2.);    ///< the upper bound of sigma
+    T min_ad_prob = T(0.);  ///< the lower bound of the adaption probability
+    T max_ad_prob = T(1.);  ///< the upper bound of the adaption probability
+    T ad_prob_rate = T(0.); ///< the self-adaption rate of the adaption probability (0 disables)
     T adapt_sigma_prob =
-        T(0.); ///< probability of a sigma self-adaption when adaption_threshold == 0
-    std::uint32_t adaption_threshold =
+        T(0.); ///< probability of a sigma self-adaption when sigma_adaption_interval == 0
+    std::uint32_t sigma_adaption_interval =
         1; ///< sigma self-adapts every Nth adaption (0 ⇒ use adapt_sigma_prob)
     AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with-probability / never
 
@@ -125,7 +131,7 @@ T changedByAtLeastOneUlp(T before, T after, bool downwards) {
  * @brief The adaption probability adapts itself log-normally once per group, within its bounds
  * (nothing happens with a self-adaption rate of 0)
  *
- * @param cfg A configuration with the rate adapt_ad_prob and the bounds min_ad_prob / max_ad_prob
+ * @param cfg A configuration with the rate ad_prob_rate and the bounds min_ad_prob / max_ad_prob
  * @param ad_prob The adaption probability; updated in place
  * @param gr The random engine the step draws from
  * @param caller The kernel's name, for the message of a NaN
@@ -137,10 +143,10 @@ void selfAdaptAdProb(
     Gem::Hap::GRandomBase &gr,
     std::string_view caller
 ) {
-    if(cfg.adapt_ad_prob > T(0.)) {
+    if(cfg.ad_prob_rate > T(0.)) {
         Gem::Hap::GNormalDistributionT<T> normal;
         using n_param = Gem::Hap::GNormalDistributionT<T>::param_type;
-        ad_prob *= std::exp(normal(gr, n_param(T(0.), cfg.adapt_ad_prob)));
+        ad_prob *= std::exp(normal(gr, n_param(T(0.), cfg.ad_prob_rate)));
         Gem::Common::enforceRangeConstraint<T>(ad_prob, cfg.min_ad_prob, cfg.max_ad_prob, caller);
     }
 }
@@ -149,7 +155,8 @@ void selfAdaptAdProb(
  * @brief Multiplies a width by a log-normal factor and keeps it within its bounds
  *
  * @param width The width; updated in place
- * @param rate The self-adaption rate (its magnitude is the standard deviation of the exponent)
+ * @param rate The self-adaption rate (its magnitude is the standard deviation of the exponent; 0: the
+ * width stays as it is)
  * @param lower The lower bound of the width
  * @param upper The upper bound of the width
  * @param at_least_one_ulp Whether a factor lost in the width's precision still moves it by one ULP
@@ -170,16 +177,17 @@ void selfAdaptWidth(
 ) {
     using n_param = Gem::Hap::GNormalDistributionT<T>::param_type;
     const T factor = std::exp(normal(gr, n_param(T(0.), std::abs(rate))));
-    width = at_least_one_ulp ? changedByAtLeastOneUlp(width, width * factor, factor < T(1.))
-                             : width * factor;
+    width = at_least_one_ulp and rate != T(0.)
+              ? changedByAtLeastOneUlp(width, width * factor, factor < T(1.))
+              : width * factor;
     Gem::Common::enforceRangeConstraint<T>(width, lower, upper, caller);
 }
 
 /**
- * @brief Whether the widths are due to adapt themselves: every adaption_threshold-th call, or,
- * with a threshold of 0, with the probability adapt_sigma_prob
+ * @brief Whether the widths are due to adapt themselves: every sigma_adaption_interval-th call, or,
+ * with an interval of 0, with the probability adapt_sigma_prob
  *
- * @param cfg A configuration with adaption_threshold and adapt_sigma_prob
+ * @param cfg A configuration with sigma_adaption_interval and adapt_sigma_prob
  * @param counter The adaptions since the widths last adapted; updated in place
  * @param bernoulli The bernoulli distribution of the probability's draw
  * @param gr The random engine
@@ -193,8 +201,8 @@ bool widthsDue(
     Gem::Hap::GRandomBase &gr
 ) {
     using b_param = Gem::Hap::GBernoulliDistributionT::param_type;
-    if(cfg.adaption_threshold > 0) {
-        if(++counter < cfg.adaption_threshold) {
+    if(cfg.sigma_adaption_interval > 0) {
+        if(++counter < cfg.sigma_adaption_interval) {
             return false;
         }
         counter = 0;
@@ -323,6 +331,78 @@ std::size_t adaptGaussGroup(
 
 /******************************************************************************/
 /**
+ * The spread of the logarithm of the step factor that all groups of an individual have in common
+ * (adaptGaussGroupByStep()), as published (Hansen, Arnold and Auger 2015, Algorithm 3)
+ */
+inline constexpr double COMMON_STEP_SPREAD = 1. / 3.;
+
+/**
+ * @brief Adapts one group of values sharing a single GaussState, whose sigma learns from the steps
+ * taken instead of from a change of its own (derandomized self-adaption, Ostermeier, Gawelczyk and
+ * Hansen 1994, in the form of Hansen, Arnold and Auger 2015, Algorithm 3).
+ *
+ * With N the deviate @p common, which all groups of the individual share, and z the standard normal
+ * deviate of a value, each value the adaption probability selects moves by sigma * exp(N/3) * z
+ * (COMMON_STEP_SPREAD). Then sigma is multiplied by exp(common_rate * N/3), and by
+ * exp(min(1, m * sigma_sigma) * (mean(|z|) / E|z| - 1)) for the m values moved: a step longer than
+ * expected widens it, a shorter one narrows it. Both exponents have the mean 0, so without selection the
+ * logarithm of sigma does not drift from one call to the next. (An average over the sigmas of several
+ * individuals between the calls can add a drift.) A call that moves no value multiplies sigma by the
+ * common factor all the same. Of the values moved only those count for which sigma is due to adapt
+ * (sigma_adaption_interval); the common factor acts in every call, whatever the interval. The bounds
+ * of sigma hold for sigma, not for the width sigma * exp(N/3) of a step: that varies also where
+ * min_sigma and max_sigma are equal. The adaption probability self-adapts as in adaptGaussGroup().
+ *
+ * The publication has one sigma per value. The mean over the values of a group, with the sum of their
+ * rates up to 1, is Geneva's extension to a sigma that several values share; for one value it is the
+ * published rule.
+ *
+ * @tparam T The adaption floating-point type (double for double parameters, float for float).
+ * @param cfg The static, shared Gauss configuration of the group, with a common_rate
+ * @param st The per-individual evolving Gauss state; updated in place
+ * @param values The group's parameter values, in their normalized internal representation
+ * @param common The standard normal deviate all groups of the individual share in this adaption
+ * @param gr The per-individual random engine
+ * @return The number of values that were adapted
+ */
+template <typename T>
+std::size_t adaptGaussGroupByStep(
+    const GaussConfig<T> &cfg,
+    GaussState<T> &st,
+    std::span<T> values,
+    T common,
+    Gem::Hap::GRandomBase &gr
+) {
+    constexpr std::string_view CALLER = "adaptGaussGroupByStep()";
+    // E|z| = sqrt(2/pi) of a standard normal deviate z
+    constexpr T EXPECTED_LENGTH = std::numbers::sqrt2_v<T> * std::numbers::inv_sqrtpi_v<T>;
+    Gem::Hap::GNormalDistributionT<T> normal;
+    Gem::Hap::GBernoulliDistributionT bernoulli;
+    Detail::selfAdaptAdProb(cfg, st.ad_prob, gr, CALLER);
+
+    const T common_step = T(COMMON_STEP_SPREAD) * common;
+    const T width = st.sigma * std::exp(common_step);
+    T excess(0.); // the sum of |z| / E|z| - 1
+    T n_counted(0.);
+    const std::size_t n_adapted =
+        Detail::adaptSelected(cfg.mode, st.ad_prob, values, bernoulli, gr, [&](T &v) {
+            const T z = normal(gr);
+            v = Detail::changedByAtLeastOneUlp(v, v + (width * z), z < T(0.));
+            if(Detail::widthsDue(cfg, st.counter, bernoulli, gr)) {
+                excess += (std::abs(z) / EXPECTED_LENGTH) - T(1.);
+                n_counted += T(1.);
+            }
+        });
+
+    // min(1, m * rate) * excess / m, without a division by 0
+    const T weight = std::min(cfg.sigma_sigma, T(1.) / std::max(n_counted, T(1.)));
+    st.sigma *= std::exp((cfg.common_rate * common_step) + (weight * excess));
+    Gem::Common::enforceRangeConstraint<T>(st.sigma, cfg.min_sigma, cfg.max_sigma, CALLER);
+    return n_adapted;
+}
+
+/******************************************************************************/
+/**
  * @brief Adds a step, computed in 64 bits, to an int32 parameter value. The sum saturates at the
  * limits of int32: the parameter stays int32, and a constrained one folds into its range afterwards.
  *
@@ -404,9 +484,9 @@ inline std::size_t adaptGaussIntGroup(
 
 /** @brief Static, shared flip-adaption configuration for one group of int32 / bool parameters. */
 struct FlipConfig {
-    double min_ad_prob = 0.;   ///< the lower bound of the adaption probability
-    double max_ad_prob = 1.;   ///< the upper bound of the adaption probability
-    double adapt_ad_prob = 0.; ///< the self-adaption rate of the adaption probability (0 disables)
+    double min_ad_prob = 0.;  ///< the lower bound of the adaption probability
+    double max_ad_prob = 1.;  ///< the upper bound of the adaption probability
+    double ad_prob_rate = 0.; ///< the self-adaption rate of the adaption probability (0 disables)
     AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with-probability / never
 
     /** @brief Field-wise equality @return Whether both configurations are equal */
@@ -488,10 +568,10 @@ struct BiGaussConfig {
     T max_delta = T(2.);     ///< the upper bound of delta
     T min_ad_prob = T(0.);   ///< the lower bound of the adaption probability
     T max_ad_prob = T(1.);   ///< the upper bound of the adaption probability
-    T adapt_ad_prob = T(0.); ///< the self-adaption rate of the adaption probability (0 disables)
+    T ad_prob_rate = T(0.);  ///< the self-adaption rate of the adaption probability (0 disables)
     T adapt_sigma_prob =
-        T(0.); ///< probability of a sigma self-adaption when adaption_threshold == 0
-    std::uint32_t adaption_threshold =
+        T(0.); ///< probability of a sigma self-adaption when sigma_adaption_interval == 0
+    std::uint32_t sigma_adaption_interval =
         1; ///< sigmas/delta self-adapt every Nth adaption (0 ⇒ use adapt_sigma_prob)
     bool use_symmetric_sigmas = true; ///< whether the value step uses sigma1 for both gaussians
     AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with-probability / never

@@ -43,6 +43,7 @@
 #include <string>
 #include <thread>
 #include <tuple>
+#include <utility>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -63,6 +64,7 @@ TEST_CASE(
         GRandomT<RandomSource::QUEUE> proxy;
         std::ignore = proxy();
     }
+    GRandomT<RandomSource::QUEUE> drawing;
     factory->finalize();
     CHECK(factory->finalized());
 
@@ -78,6 +80,17 @@ TEST_CASE(
         what = e.what();
     }
     CHECK(what.contains("has been finalized"));
+
+    // So must every further draw of a proxy that has used up its package: a proxy is handed on to
+    // the next work item after a draw that threw
+    auto const draw_to_the_end = [&drawing] {
+        for(std::size_t i = 0; i <= DEFAULT_ARRAY_SIZE; ++i) {
+            std::ignore = drawing();
+        }
+    };
+    CHECK_THROWS_AS(draw_to_the_end(), Gem::Common::GException);
+    CHECK_THROWS_AS(drawing(), Gem::Common::GException);
+    CHECK_THROWS_AS(drawing(), Gem::Common::GException);
 }
 
 TEST_CASE(
@@ -127,4 +140,37 @@ TEST_CASE(
                       }));
         REQUIRE(delivered);
     }
+}
+
+TEST_CASE("Move assignment goes on with the package of its source", "[moved-package]") {
+    // Which words a package holds is not known, but how many: once the factory delivers no more, a
+    // proxy ends exactly with the last word of its package
+    using Proxy = GRandomT<RandomSource::QUEUE>;
+    auto const left = [](Proxy &proxy) {
+        std::size_t n = 0;
+        try {
+            for(; n <= DEFAULT_ARRAY_SIZE; ++n) {
+                std::ignore = proxy();
+            }
+        }
+        // NOLINTNEXTLINE(bugprone-empty-catch): no package any more, which is the end asked for
+        catch(Gem::Common::GException const &) {
+        }
+        return n;
+    };
+
+    Proxy source;
+    Proxy target;
+    randomFactory()->finalize();
+    while(randomFactory()->getNewRandomContainer()) { // the packages left in the buffer
+    }
+    for(int i = 0; i < 3; ++i) {
+        std::ignore = source();
+    }
+    REQUIRE(left(target) == DEFAULT_ARRAY_SIZE);
+
+    // The source cannot be given a new package here, which the assignment reports; the target has
+    // the old one by then
+    CHECK_THROWS_AS(target = std::move(source), Gem::Common::GException);
+    CHECK(left(target) == DEFAULT_ARRAY_SIZE - 3);
 }

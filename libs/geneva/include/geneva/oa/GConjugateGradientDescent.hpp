@@ -47,7 +47,6 @@
 #include "common/GExceptions.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
-#include "geneva/oa/GHesseError.hpp"
 #include "geneva/oa/GLineSearch.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
@@ -58,55 +57,32 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 /******************************************************************************/
 /**
  * Selects how the search direction is built from the (finite-difference) gradient. Steepest descent is
- * the beta == 0 special case (also selected by the mnemonic "gd"). The nonlinear
+ * the beta == 0 special case. The nonlinear
  * conjugate gradient (CG) variants differ in their choice of beta; LBFGS builds its quasi-Newton
  * direction with the two-loop recursion over the last m (s,y) pairs.
  */
 //! [algo-gd-gradient-method-enum]
-enum class GradientMethod : std::uint8_t {
-    CONJUGATE_PR_PLUS = 0, ///< Polak-Ribiere+ nonlinear CG with restarts (the default)
+enum class DirectionRule : std::uint8_t {
+    CONJUGATE_PR_PLUS = 0, ///< Polak-Ribiere+ nonlinear CG with restarts
     STEEPEST_DESCENT = 1,  ///< Plain steepest descent (beta == 0)
     CONJUGATE_FR = 2,      ///< Fletcher-Reeves (beta = g.g / g_prev.g_prev)
     CONJUGATE_HS = 3,      ///< Hestenes-Stiefel+ (beta = g.y / d_prev.y, y = g-g_prev)
     CONJUGATE_DY = 4,      ///< Dai-Yuan (beta = g.g / d_prev.(g-g_prev))
-    LBFGS = 5              ///< Limited-memory BFGS quasi-Newton (last m (s,y) pairs)
+    LBFGS = 5              ///< Limited-memory BFGS quasi-Newton, last m (s,y) pairs (the default)
 };
 //! [algo-gd-gradient-method-enum]
 
 /**
  * @brief The names of the search-direction rules, as a configuration file holds them
  */
-constexpr auto gem_enum_names(GradientMethod) {
-    return std::to_array<std::pair<GradientMethod, std::string_view>>(
-        {{GradientMethod::CONJUGATE_PR_PLUS, "CONJUGATE_PR_PLUS"},
-         {GradientMethod::STEEPEST_DESCENT, "STEEPEST_DESCENT"},
-         {GradientMethod::CONJUGATE_FR, "CONJUGATE_FR"},
-         {GradientMethod::CONJUGATE_HS, "CONJUGATE_HS"},
-         {GradientMethod::CONJUGATE_DY, "CONJUGATE_DY"},
-         {GradientMethod::LBFGS, "LBFGS"}}
-    );
-}
-
-/**
- * Selects whether (and how thoroughly) a MINUIT-style parameter-error estimate is computed at the
- * minimum once the descent has converged. Opt-in (off by default).
- */
-enum class ErrorEstimationMode : std::uint8_t {
-    NONE = 0, ///< No error estimate (the default)
-    DIAGONAL =
-        1, ///< Cheap, always-affordable parameter-fixed (parabolic) errors from the Hessian diagonal
-    FULL = 2, ///< Full Hessian -> covariance -> correlation-aware errors (small dimension only)
-    MINOS =
-        3 ///< MINOS asymmetric errors: profiled (re-minimised) UP-contour bounds, low dimension only
-};
-
-/** @brief The names of the error-estimation modes, as a configuration file holds them */
-constexpr auto gem_enum_names(ErrorEstimationMode) {
-    return std::to_array<std::pair<ErrorEstimationMode, std::string_view>>(
-        {{ErrorEstimationMode::NONE, "NONE"},
-         {ErrorEstimationMode::DIAGONAL, "DIAGONAL"},
-         {ErrorEstimationMode::FULL, "FULL"},
-         {ErrorEstimationMode::MINOS, "MINOS"}}
+constexpr auto gem_enum_names(DirectionRule) {
+    return std::to_array<std::pair<DirectionRule, std::string_view>>(
+        {{DirectionRule::CONJUGATE_PR_PLUS, "CONJUGATE_PR_PLUS"},
+         {DirectionRule::STEEPEST_DESCENT, "STEEPEST_DESCENT"},
+         {DirectionRule::CONJUGATE_FR, "CONJUGATE_FR"},
+         {DirectionRule::CONJUGATE_HS, "CONJUGATE_HS"},
+         {DirectionRule::CONJUGATE_DY, "CONJUGATE_DY"},
+         {DirectionRule::LBFGS, "LBFGS"}}
     );
 }
 
@@ -115,26 +91,26 @@ constexpr auto gem_enum_names(ErrorEstimationMode) {
 
 /******************************************************************************/
 /**
- * @brief The settings of conjugate gradient descent: the base's, the starting points, the steps,
- * the search-direction rule and the error estimate at convergence.
+ * @brief The settings of conjugate gradient descent: the base's, the starting points, the steps and
+ * the search-direction rule.
  */
 struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
     /// The number of simultaneous, independent descents (> 0)
     std::size_t n_starting_points = 1;
     /// The size of the difference-quotient step, in per mill of the value range (in ]0, 1000])
     double finite_step = 0.001;
-    /// The size of the initial trial step along the search direction, in per mill (in ]0, 1000])
-    double step_size = 0.1;
-    /// The search-direction rule (STEEPEST_DESCENT is what "gd" selects)
-    GradientMethod gradient_method = GradientMethod::CONJUGATE_PR_PLUS;
+    /**
+     * The size of the first step of a descent: the largest change of a parameter, in per mill of its
+     * value range (in ]0, 1000])
+     */
+    double first_step = 0.1;
+    /// The search-direction rule (STEEPEST_DESCENT: steepest descent)
+    DirectionRule direction_rule = DirectionRule::LBFGS;
     /// The L-BFGS history size m (LBFGS only; > 0)
     std::size_t lbfgs_memory = 10;
     bool central_differences = false; ///< O(h^2) central differences instead of O(h) forward ones
-    /// The parameter-error estimate at convergence
-    ErrorEstimationMode error_estimation = ErrorEstimationMode::NONE;
-    double error_definition = 1.; ///< The MINUIT error definition UP (1 = chi^2, 0.5 = -logL; > 0)
-    /// How often a failed evaluation is evaluated again before the run ends
-    std::size_t max_failed_retries = 0;
+    /// How slow, missing and failed evaluations are treated (the all-values preset)
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -156,30 +132,35 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
                     &S::finite_step,
                     "The size of the adjustment in the difference quotient,\n"
                     "specified in per mill of the allowed or expected value\n"
-                    "range of a parameter"
+                    "range of a parameter. It must be large enough for the change of\n"
+                    "the function to exceed its noise, if it has any"
                 ),
                 setting(
-                    "step_size",
-                    &S::step_size,
-                    "The size of the INITIAL trial step along the search direction\n"
-                    "(in per mill of the value range); the line search then refines it"
-                ),
+                    "first_step",
+                    &S::first_step,
+                    "The size of the FIRST step of a descent: the largest change of a parameter\n"
+                    "in the first trial, in per mill of its value range. The line search tries\n"
+                    "longer and shorter steps. Later steps start from the length L-BFGS expects,\n"
+                    "with the other rules from the length of the step before. It is used again\n"
+                    "after a step that failed"
+                )
+                    .formerly("step_size"),
                 setting(
-                    "gradient_method",
-                    &S::gradient_method,
-                    "The search-direction rule: CONJUGATE_PR_PLUS = Polak-Ribiere+ conjugate "
-                    "gradient\n"
-                    "(the default), STEEPEST_DESCENT = plain steepest descent (the former "
-                    "\"gd\"),\n"
+                    "direction_rule",
+                    &S::direction_rule,
+                    "The search-direction rule: LBFGS = L-BFGS, limited-memory quasi-Newton\n"
+                    "(the default), CONJUGATE_PR_PLUS = Polak-Ribiere+ conjugate gradient,\n"
                     "CONJUGATE_FR = Fletcher-Reeves, CONJUGATE_HS = Hestenes-Stiefel+,\n"
-                    "CONJUGATE_DY = Dai-Yuan, LBFGS = L-BFGS (limited-memory quasi-Newton)"
-                ),
+                    "CONJUGATE_DY = Dai-Yuan, STEEPEST_DESCENT = plain steepest descent (the\n"
+                    "former \"gd\")"
+                )
+                    .formerly("gradient_method"),
                 setting(
                     "lbfgs_memory",
                     &S::lbfgs_memory,
                     "The L-BFGS history size m (number of (s, y) curvature pairs kept per "
                     "starting\n"
-                    "point); only used when gradient_method = LBFGS. Larger m approximates the "
+                    "point); only used when direction_rule = LBFGS. Larger m approximates the "
                     "inverse\n"
                     "Hessian better at the cost of m*n storage and O(m*n) work per iteration"
                 ),
@@ -191,26 +172,7 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
                     "instead of the default O(h) forward difference (one probe). More accurate,\n"
                     "but doubles the per-iteration evaluation cost"
                 ),
-                setting(
-                    "error_estimation",
-                    &S::error_estimation,
-                    "MINUIT-style parameter-error estimate at convergence:\n"
-                    "NONE (default), DIAGONAL = diagonal (parabolic) errors,\n"
-                    "FULL = full Hessian -> covariance (small dimension only),\n"
-                    "MINOS = asymmetric (profiled) errors (small dimension only)"
-                ),
-                setting(
-                    "error_definition",
-                    &S::error_definition,
-                    "The MINUIT error definition UP: the objective increase\n"
-                    "defining one standard deviation (1 = chi^2, 0.5 = -logL)"
-                ),
-                setting(
-                    "max_failed_retries",
-                    &S::max_failed_retries,
-                    "0: the first failure ends the run. How often a failed evaluation is\n"
-                    "evaluated again before the run ends"
-                )
+                Gem::Common::settingBlock("submission", &S::submission)
             )
         );
     }
@@ -233,7 +195,7 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
 /**
  * @brief An approximate non-linear conjugate-gradient / quasi-Newton local optimizer that needs no
  * analytic gradient: the gradient is estimated by finite differences and the step is taken along a
- * direction that is conjugate to (or quasi-Newton-scaled relative to) the previous ones.
+ * quasi-Newton direction (L-BFGS, the default) or along one that is conjugate to the previous ones.
  *
  * @details
  * For each of \f$ n_\text{start} \f$ independent starting points the population holds one "parent"
@@ -247,15 +209,36 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  *   g_{k,j} = \frac{f(\mathbf{x}_k + h_j\mathbf{e}_j) - f(\mathbf{x}_k - h_j\mathbf{e}_j)}{2 h_j},
  * \f]
  * where the probe size \f$ h_j \f$ is the configured finite step taken as a fraction of the parameter's
- * value range (so every coordinate is probed on its own scale).
+ * value range (so every coordinate is probed on its own scale). A probe never leaves the bounds of its
+ * parameter: near one, a forward difference is taken inward and a central one over the part inside.
+ *
+ * @par What it is made for
+ * Smooth functions. Where the value carries noise, the quotient over the default probe size is mostly
+ * noise: finite_step must then be large enough for the change of the function over a probe to exceed
+ * the noise. A function with kinks (absolute values, maxima of several terms) has no gradient where
+ * it matters most, and a descent can end at a kink far from the minimum; Nelder-Mead (mnemonic "nm")
+ * needs no gradient.
+ *
+ * @par Bounds and invalid regions
+ * A trial step stops at the bound of a bounded parameter. A parameter that is at its bound and would
+ * descend out of its range is held for the iteration: its component of the gradient and of the
+ * direction is 0, and the others descend as if it were a constant (the projected gradient with a set
+ * of held parameters, after D. P. Bertsekas, "Projected Newton methods for optimization problems with
+ * simple constraints", SIAM J. Control and Optimization 20, 1982). Which ones are held is decided anew
+ * in every iteration; when it changes, the descent begins anew. A parameter whose probe lies in an
+ * invalid region (its value is not finite or the worst case) is held in the same way; with central
+ * differences it is probed on the valid side and held only if the descent leads to the invalid one.
+ * The descent therefore stops at a constraint that ties several parameters together and does not
+ * follow it.
  *
  * @par Search direction
- * The new search direction \f$ \mathbf{d}_k \f$ is built from the gradient and the previous direction
+ * The setting direction_rule chooses how the search direction \f$ \mathbf{d}_k \f$ is built: by default as
+ * the quasi-Newton direction of L-BFGS (below), else from the gradient and the previous direction
  * \f$ \mathbf{d}_{k-1} \f$,
  * \f[
  *   \mathbf{d}_k = -\mathbf{g}_k + \beta_k\,\mathbf{d}_{k-1},\qquad \mathbf{d}_0 = -\mathbf{g}_0,
  * \f]
- * where \f$ \beta_k \f$ selects the method (the setting gradient_method). With
+ * where \f$ \beta_k \f$ depends on the rule. With
  * \f$ \mathbf{y}_k=\mathbf{g}_k-\mathbf{g}_{k-1} \f$ the supported variants are
  * \f[
  *   \beta^{\mathrm{SD}}=0,\quad
@@ -264,33 +247,69 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  *   \beta^{\mathrm{HS}}=\frac{\mathbf{g}_k^{\!\top}\mathbf{y}_k}{\mathbf{d}_{k-1}^{\!\top}\mathbf{y}_k},\quad
  *   \beta^{\mathrm{DY}}=\frac{\mathbf{g}_k^{\!\top}\mathbf{g}_k}{\mathbf{d}_{k-1}^{\!\top}\mathbf{y}_k},
  * \f]
- * for steepest descent (SD), Fletcher-Reeves (FR), Polak-Ribière (PR+, the default), Hestenes-Stiefel
+ * for steepest descent (SD), Fletcher-Reeves (FR), Polak-Ribière (PR+), Hestenes-Stiefel
  * (HS) and Dai-Yuan (DY). \f$ \beta_k \f$ is clamped to \f$ \max(0,\beta) \f$ (the "+" automatic
  * restart, keeping every variant globally convergent), capped to avoid blow-up when the denominator
  * nearly vanishes, and forced to \f$ 0 \f$ both periodically (a conjugate direction loses accuracy after
  * about \f$ n \f$ steps) and on a Powell restart when successive gradients are insufficiently orthogonal,
  * \f$ |\mathbf{g}_k^{\!\top}\mathbf{g}_{k-1}| / \lVert\mathbf{g}_k\rVert^2 \ge 0.1 \f$.
  *
- * @par L-BFGS option
- * With gradient_method LBFGS the direction is the quasi-Newton step \f$ \mathbf{d}_k=-H_k\mathbf{g}_k \f$,
- * where the inverse-Hessian approximation \f$ H_k \f$ is defined implicitly by the last \f$ m \f$ curvature
- * pairs \f$ (\mathbf{s}_i,\mathbf{y}_i) \f$ with \f$ \mathbf{s}_i=\mathbf{x}_i-\mathbf{x}_{i-1} \f$ and
+ * @par L-BFGS (the default)
+ * With direction_rule LBFGS (Liu and Nocedal, "On the limited memory BFGS method for large scale
+ * optimization", Math. Programming 45, 1989) the direction is the quasi-Newton step \f$
+ * \mathbf{d}_k=-H_k\mathbf{g}_k \f$, where the inverse-Hessian approximation \f$ H_k \f$ is defined
+ * implicitly by the last \f$ m \f$ curvature pairs \f$ (\mathbf{s}_i,\mathbf{y}_i) \f$ with \f$
+ * \mathbf{s}_i=\mathbf{x}_i-\mathbf{x}_{i-1} \f$ and
  * \f$ \mathbf{y}_i=\mathbf{g}_i-\mathbf{g}_{i-1} \f$. It is recovered by the two-loop recursion (Nocedal)
  * without ever forming \f$ H_k \f$, using the initial scaling
  * \f$ \gamma = (\mathbf{s}^{\!\top}\mathbf{y})/(\mathbf{y}^{\!\top}\mathbf{y}) \f$ from the newest pair
  * (\f$ \gamma=1 \f$ when no pair is available, i.e. plain steepest descent).
+ * The periodic restart of the conjugate directions does not apply to it: the history is bounded by
+ * \f$ m \f$ pairs, and a pair is taken only if \f$ \mathbf{s}_i^{\!\top}\mathbf{y}_i>0 \f$. It is
+ * dropped only after a search without a step, and when a parameter becomes held or free (above).
+ *
+ * @par Which rule
+ * On quadratic functions of differing sensitivities, on the function of Rosenbrock, with kinks and with
+ * noise, L-BFGS came as close to the minimum as the conjugate rules for the same number of evaluations
+ * or closer, with few and small exceptions (2 to 40 parameters, medians of 21 starts). The pairs
+ * describe a curvature that hardly changes. Where the function flattens towards its minimum, as a fourth power
+ * does, they are outdated at every step, and a conjugate rule needs fewer evaluations for a first,
+ * rough result. L-BFGS keeps 2 m numbers more per parameter and starting point, which counts only for
+ * very many parameters.
  *
  * @par Step and batch model
  * A descent safeguard forces \f$ \mathbf{d}_k=-\mathbf{g}_k \f$ whenever a stale direction fails
  * \f$ \mathbf{g}_k^{\!\top}\mathbf{d}_k<0 \f$, after which the next point is
  * \f$ \mathbf{x}_{k+1}=\mathbf{x}_k+\lambda\,\mathbf{d}_k \f$. The step length \f$ \lambda \f$ comes
- * from a backtracking line search under the Armijo sufficient-decrease condition (GLineSearch): its
- * first trial step is step_size / finite_step times the difference-quotient step, and each round
- * evaluates several shorter trial steps at once, as one batch through the algorithm's consumer, which
- * fits Geneva's batch evaluation model. A starting point for which no trial step decreases the
+ * from a line search under the Armijo sufficient-decrease condition (GLineSearch), which evaluates
+ * several trial lengths at once, as one batch through the algorithm's consumer, takes the lowest
+ * trial and refines it once. The lengths are tried around an expected one. In the first iteration,
+ * and after a search without a step, that is the length whose largest change of a parameter is
+ * first_step per mill of its range; later it is the length that promises the same first-order
+ * change as the step before, \f$ \lambda_{k-1}\,\mathbf{g}_{k-1}^{\!\top}\mathbf{d}_{k-1} /
+ * \mathbf{g}_k^{\!\top}\mathbf{d}_k \f$, and 1 for an L-BFGS direction built from curvature pairs.
+ * The path of a descent therefore depends neither on the scale of the function value nor on the unit
+ * of a parameter whose range is scaled with it. A starting point for which no trial step decreases the
  * objective enough stays where it is. Only difference quotients of the objective are used; no analytic
- * gradient is required. Optional post-run parameter-error estimates (ErrorEstimationMode: DIAGONAL /
- * FULL / MINOS) can be computed from the Hessian but do not influence the optimization itself.
+ * gradient is required. The parameter errors at the minimum are the work of the algorithm
+ * GErrorEstimation (mnemonic "errors"), run after this one.
+ *
+ * @par The end of a descent
+ * A starting point where every slope is 0, leads out of the range of its parameter or cannot be
+ * measured has no direction to descend in, as on a step of a piecewise constant function. When that
+ * holds for all starting points, the run ends and says so (after min_iterations and min_duration): a
+ * further iteration would evaluate nothing and change nothing.
+ *
+ * @par What counts for the best
+ * Everything a descent evaluates: the starting points, their difference-quotient children and every
+ * trial of a line search. The archives of the best individuals see all of them, and so does the best
+ * fitness of an iteration, on which bestGlobalFitness(), the stall counter and quality_threshold rest.
+ * The best reported is therefore the best evaluated, the archive and bestGlobalFitness() agree after
+ * every iteration, and an iteration counts as stalled when nothing it evaluated improved on the best
+ * known. On a function with noise the best can be a trial whose value the starting point did not
+ * reach again when it moved there. The path of the descent does not depend on any of this. When an
+ * iteration breaks off, its evaluated trials stay in the population and join the archive with it, and
+ * bestGlobalFitness() follows the archive, as for every algorithm.
  */
 class GConjugateGradientDescent // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GConjugateGradientDescent> {
@@ -320,7 +339,7 @@ private:
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
             Gem::Common::makeMember("settings_", self.settings_),
-            Gem::Common::makeMember("n_fp_parms_first_", self.n_fp_parms_first_)
+            Gem::Common::makeMember("n_fp_parms_", self.n_fp_parms_)
         );
     }
 
@@ -351,27 +370,21 @@ public:
         return settings_;
     }
 
-    /**
-     * @brief Retrieves the most recent convergence error estimate (valid only if one was requested).
-     */
-    GHesseErrorResult lastErrorEstimate() const;
-
 protected:
     /***************************************************************************/
     // Virtual or overridden protected functions
 
 private:
     /**
-     * @brief Need-all algorithm: a missing or failed evaluation cannot be tolerated, so it submits
-     * through courtier under full-success-or-fatal, a failed evaluation evaluated again up to
-     * max_failed_retries times (a setting).
-     *
-     * @return The full-success-or-fatal submission policy
+     * @brief A slot without an evaluated individual ends this algorithm early
+     * @return true
      */
-    Gem::Courtier::GSubmissionPolicy getSubmissionPolicy_() const override {
-        auto policy = Gem::Courtier::GSubmissionPolicy::full_success_or_fatal();
-        policy.max_failed_retries = settings_.max_failed_retries;
-        return policy;
+    [[nodiscard]] bool needsEveryValue_() const override {
+        return true;
+    }
+    /** @brief A value is that of the point it submitted @return true */
+    [[nodiscard]] bool demandsUnchangedItems_() const override {
+        return true;
     }
 
 protected:
@@ -381,14 +394,20 @@ protected:
     void init() override;
     /** @brief Builds the run state of a new run: starting points, children, conjugate-gradient memory */
     void initRunState_() override;
-    /** @brief Does any necessary finalization work */
-    void finalize() override;
+    /**
+     * @brief Registers the settings in the configuration file, and the keys of the algorithm
+     * "errors" that a file of this algorithm may still hold, so that such a file is refused naming it
+     */
+    void addConfigurationOptions_(Gem::Common::GParserBuilder &gpb) override;
 
     /** @brief Rebuilds the difference-quotient children of the starting points that moved */
     void updateChildParameters();
 
-    /** @brief Performs a gradient step for every starting point (driver; see the phase helpers below) */
-    void updateParentIndividuals();
+    /**
+     * @brief Performs a gradient step for every starting point (driver; see the phase helpers below)
+     * @return Whether a line search evaluated a trial, for any starting point
+     */
+    bool updateParentIndividuals();
 
     /** @brief Installs any missing conjugate-gradient / L-BFGS scratch blocks on a central slot's store */
     void ensureGradientScratch_(Genome::GAuxiliaryStore &cg_scratch) const;
@@ -400,14 +419,31 @@ protected:
     computeProxyGradient_(std::size_t starting_point, double parent_fitness) const;
 
     /**
+     * @brief The options of a line search: the first length to try and the limits of the length
+     */
+    GLineSearchOptions lineSearchOptions_(
+        Genome::GAuxiliaryStore const &cg_scratch,
+        const std::vector<double> &direction,
+        double g_dot_d,
+        std::vector<Genome::Bounds<double>> const &limits
+    ) const;
+
+    /** @brief Decides which parameters are held in this iteration, at a bound or without a quotient */
+    static std::vector<bool> holdParameters_(
+        Genome::GAuxiliaryStore &cg_scratch,
+        const std::vector<double> &x,
+        std::vector<Genome::Bounds<double>> const &limits,
+        std::vector<double> &gradient
+    );
+
+    /**
      * @brief Builds the L-BFGS quasi-Newton direction -H_k g_k, updating the curvature history
      */
     std::vector<double> lbfgsDirection_(
         Genome::GAuxiliaryStore &cg_scratch,
         const std::vector<double> &parm_vec,
         const std::vector<double> &gradient,
-        bool history_valid,
-        bool periodic_restart
+        bool history_valid
     ) const;
 
     /**
@@ -436,6 +472,15 @@ private:
     Fitness cycleLogic_() override;
     /** @brief Triggers fitness calculation of a number of individuals */
     void evaluatePopulation_() override;
+    /** @brief Ends the run when no starting point can go on @return Whether that is so */
+    [[nodiscard]] bool customHalt_() const override;
+    /** @brief Offers the population and the trials of the line searches to the global archive */
+    void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
+    /** @brief Offers the population and the trials to the archive of the iteration */
+    void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
+    /** @brief Evaluates trial points of a line search and keeps the best of them for the archives */
+    std::vector<double>
+    evaluateTrials_(std::size_t starting_point, std::vector<std::vector<double>> const &points);
 
     /**
      * @brief The evaluations of the next iteration, an upper bound: the population and, after the
@@ -445,6 +490,10 @@ private:
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
     /** @brief Determines the sizes of the population and does some error checks */
     void adjustPopulation_() override;
+    /** @brief One start individual for each @return Their number and the key that sets it */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
+        return {.n = settings_.n_starting_points, .setting = "n_starting_points"};
+    }
 
     /**
      * @brief The dimensionless difference-quotient step: settings_.finite_step per mill of the
@@ -453,6 +502,9 @@ private:
     [[nodiscard]] double finiteStep() const {
         return settings_.finite_step / 1000.;
     }
+    /** @brief The step of a probe of a difference quotient, inside the limits of its parameter */
+    [[nodiscard]] double
+    probeStep_(double x, Genome::Bounds<double> const &limits, std::size_t probe) const;
     /** @brief The population position of a forward probe (its backward probe follows it) */
     [[nodiscard]] std::size_t
     probePosition_(std::size_t starting_point, std::size_t direction) const;
@@ -460,29 +512,30 @@ private:
     void resetCGState();
     /** @brief Installs the zeroed conjugate-gradient / L-BFGS scratch blocks on a central slot's store */
     void installGradientScratch_(Genome::GAuxiliaryStore &cg_scratch) const;
-    /**
-     * @brief Evaluates a batch of trial parameter vectors (line-search probes) as clones of the
-     * given starting point, submitted through the same consumer the algorithm uses, and returns one
-     * min-only fitness per probe.
-     */
-    std::vector<double>
-    evaluateProbes(std::size_t starting_point, std::vector<std::vector<double>> const &points);
 
     /***************************************************************************/
     // Data
 
-    std::size_t n_fp_parms_first_ =
-        0; ///< The amount of active floating point values per individual
+    std::size_t n_fp_parms_ = 0; ///< The amount of active floating point values per individual
 
-    /// transient: the most recent error estimate, a result of the run for the caller
-    GHesseErrorResult last_error_estimate_;
-
-    // The per-starting-point conjugate-gradient memory (g_{k-1} / d_{k-1} / history-valid flag)
-    // lives on the OA scratch of each starting point's central individual slot, as POD blocks keyed
-    // AUX_KEY_CGD_PREV_GRADIENT / _PREV_DIRECTION / _HISTORY_VALID (see GConjugateGradientDescent.cpp).
-    // It remains transient (recomputed during optimization, neither serialized nor restored).
+    // The per-starting-point conjugate-gradient memory (g_{k-1}, d_{k-1} and the length of
+    // that step) lives on the OA scratch of each starting point's central individual slot, as POD blocks
+    // keyed AUX_KEY_CGD_PREV_GRADIENT / _PREV_DIRECTION / _PREV_LENGTH (see
+    // GConjugateGradientDescent.cpp). A checkpoint holds it with the individual, so that a resumed
+    // run goes on as an uninterrupted one.
 
     settings_type settings_; ///< The settings of this algorithm
+    /**
+     * transient: whether no starting point could go on in the current iteration, set by each. A run
+     * resumed from the final checkpoint of one that ended this way makes one iteration, which evaluates
+     * nothing, and ends again
+     */
+    bool at_end_ = false;
+    /**
+     * transient: the best trials of the line searches of the current iteration, as many as an archive
+     * holds; the archives, which a checkpoint holds, take them at the end of the iteration
+     */
+    Genome::GGenomeFixedSizePriorityQueue trials_;
 };
 
 /******************************************************************************/

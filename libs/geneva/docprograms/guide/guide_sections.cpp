@@ -185,7 +185,7 @@ void addAdaptingAlgorithm(Gem::Geneva::GOptimizer &go, GMyProblem const &proto) 
     // clang-format off
     //! [guide-defaults]
     auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-    ea->setAdaptionConfig(OA::defaultAdaptionConfig(proto, {.sigma = 0.1}));
+    ea->setAdaptionConfig(OA::defaultAdaptionConfig(proto, {.sigma = 0.3}));
     go.addAlgorithm(ea);
     //! [guide-defaults]
     // clang-format on

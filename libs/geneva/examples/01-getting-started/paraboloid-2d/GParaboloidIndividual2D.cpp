@@ -80,6 +80,17 @@ Genome::GGenomeData GParaboloidIndividual2D::buildGenome(const Config &c) {
 
 /********************************************************************************************/
 /**
+ * Draws the start values within the bounds. Without this every start individual would lie in the middle
+ * of the range, which is the optimum of this problem.
+ *
+ * @param ind The individual, with the genome buildGenome() made
+ */
+void GParaboloidIndividual2D::applyConfig(GParaboloidIndividual2D &ind, const Config & /*c*/) {
+    ind.randomInit(ActivityMode::ADAPTED);
+}
+
+/********************************************************************************************/
+/**
  * The evaluation hook: the sum of squares of the genome's external parameters (single criterion).
  *
  * @return The raw fitness as a one-element vector

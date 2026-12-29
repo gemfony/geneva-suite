@@ -36,8 +36,10 @@
 #include <atomic>
 #include <concepts>
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -47,11 +49,14 @@
 // Boost headers
 
 // Geneva headers
-#include "common/GArchiveNamed.hpp"  // archiveNamed (named-member emitter)
-#include "common/GErrorStreamer.hpp" // GErrorStreamer
+#include "common/GArchiveNamed.hpp" // archiveNamed (named-member emitter)
+#include "common/GChecks.hpp"
+#include "common/GCommonHelperFunctions.hpp" // GProgramFailure (a failed external program)
+#include "common/GErrorStreamer.hpp"         // GErrorStreamer
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
 #include "common/GMoveOnlyFunctionT.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/GStopwatch.hpp"           // GStopwatch, the times of the processing steps
 #include "courtier/GCourtierEnums.hpp"     // ProcessingStatus, DispatchState, the id typedefs
 #include "courtier/GProcessingOutcome.hpp" // the transportable lifecycle record
@@ -69,6 +74,17 @@ namespace Detail {
 [[nodiscard]] std::uint64_t lineageSalt() noexcept;
 
 /**
+ * @brief Whether the item with the lineage id @p id was handed out by this process. An id from another
+ * process comes with a client that has outlived its server; the correlation id beside it names
+ * nothing here.
+ * @param id The lineage id of an item or of a returned outcome
+ * @return true if this process made it
+ */
+[[nodiscard]] inline bool fromThisProcess(const SUBMISSION_UUID_TYPE &id) noexcept {
+    return id[0] == lineageSalt();
+}
+
+/**
  * @brief Mints a process-unique 128-bit work-item lineage id: a per-process random salt combined with a
  * monotonic atomic counter. The salt makes ids minted in different runs (or after a checkpoint resume,
  * where the counter restarts at 0) non-colliding with serialized ids from an earlier run; the counter
@@ -82,12 +98,12 @@ inline SUBMISSION_UUID_TYPE mintSubmissionUuid() {
 }
 
 /**
- * @brief A self-minting lineage id whose value-semantics encode the identity contract in ONE place, so
+ * @brief A self-minting lineage id whose value-semantics encode the identity contract in one place, so
  * the enclosing GProcessable can keep its special members defaulted:
  *  - default construction / move  -> a fresh (or transferred) id, as usual;
- *  - COPY construction            -> a FRESH id (a copy of a work item is a NEW item, e.g. a refill);
- *  - COPY assignment              -> KEEPS the target's own id (load(other) must not steal the source's lineage);
- *  - (de)serialization            -> the raw value is written/read, so a wire or checkpoint round-trip PRESERVES
+ *  - copy construction            -> a fresh id (a copy of a work item is a new item, e.g. a refill);
+ *  - copy assignment              -> keeps the target's own id (load(other) must not steal the source's lineage);
+ *  - (de)serialization            -> the raw value is written/read, so a wire or checkpoint round-trip preserves
  *                                    the id (a deserialized object is default-constructed -> fresh -> then the
  *                                    archived value overwrites it).
  * The asymmetry is intentional and is pinned by the [proc][id] unit tests.
@@ -109,60 +125,69 @@ struct LineageId {
 };
 
 /**
- * @brief The mark that a work item's processing was begun (GProcessable::beginProcessing()) and not
- * yet completed. It belongs to the object it was set on, and its value-semantics say so in ONE
- * place, so the enclosing GProcessable can keep its special members defaulted:
- *  - COPY construction / assignment -> the target is NOT begun (a clone is a new item, a load
+ * @brief What a work item knows of its own processing: whether it is in processing now, whether its
+ * content may change meanwhile (the demand of its submitter, GSubmissionPolicy::content_may_change),
+ * and whether it did change. An item is in processing while a step of the lifecycle runs and between
+ * beginProcessing() and completeProcessing(). The marks belong to the object they were set on, and
+ * their value-semantics say so in one place, so the enclosing GProcessable can keep its special
+ * members defaulted:
+ *  - copy construction / assignment -> the target is not begun (a clone is a new item, a load
  *                                      replaces the content; neither may be completed without a
- *                                      beginning of its own);
- *  - move                           -> transferred, as usual;
- *  - (de)serialization              -> not serialized (transient, like the dispatch state).
+ *                                      beginning of its own). It takes the demand of a source outside
+ *                                      of processing (the clone a client gets is protected there);
+ *                                      the copy of an item in processing is free to change (a
+ *                                      processor works on it). A target that is itself in
+ *                                      processing keeps its demand and what was recorded;
+ *  - move construction              -> a begun processing is transferred with its demand and record.
+ *                                      There is no move assignment: it would replace the content of
+ *                                      an item past the check of a load (beforeContentChange_()), so
+ *                                      an assignment from a temporary is a copy assignment;
+ *  - (de)serialization              -> the demand only, as a copy takes it.
  */
-struct ProcessingBegunMark {
-    bool begun = false; ///< Whether the processing was begun and not yet completed
+// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions): no move assignment, on purpose
+struct ProcessingMarks {
+    bool begun = false;             ///< Whether the processing was begun and not yet completed
+    bool running = false;           ///< Whether a step of the processing lifecycle runs
+    bool content_may_change = true; ///< Whether the content may change in processing
+    bool content_changed = false;   ///< Whether it changed in processing since the submission
 
-    ProcessingBegunMark() = default;
-    ProcessingBegunMark(const ProcessingBegunMark & /* cp */) noexcept { /* a copy is not begun */
+    ProcessingMarks() = default;
+    ProcessingMarks(const ProcessingMarks &cp) noexcept
+      : content_may_change(cp.copyMayChange()) { /* nothing */
     }
-    ProcessingBegunMark(ProcessingBegunMark &&) noexcept = default;
-    ProcessingBegunMark &operator=(const ProcessingBegunMark &cp) noexcept {
+    ProcessingMarks(ProcessingMarks &&cp) noexcept
+      : begun(cp.begun)
+      , content_may_change(cp.content_may_change)
+      , content_changed(cp.content_changed) { /* nothing */
+    }
+    ProcessingMarks &operator=(const ProcessingMarks &cp) noexcept {
         if(this != &cp) {
-            begun = false; // a loaded item is not begun
+            this->load(cp.copyMayChange());
         }
         return *this;
     }
-    ProcessingBegunMark &operator=(ProcessingBegunMark &&) noexcept = default;
-    ~ProcessingBegunMark() = default;
-};
+    ~ProcessingMarks() = default;
 
-/**
- * @brief The two marks a work item carries for a failed evaluation (GSubmissionPolicy): that a consumer
- * put the item into its slot in place of one whose evaluation failed or went missing (a substitute),
- * and that the submitter forbids such a substitution for it. They belong to the object they were set
- * on -- to the slot of a batch, not to its content -- and their value-semantics say so in ONE place,
- * so the enclosing GProcessable can keep its special members defaulted:
- *  - COPY construction -> the target carries neither mark (a clone is a new item);
- *  - COPY assignment   -> the target KEEPS its own marks (a load or an absorbed return replaces the
- *                         content of a slot, not its part in the submission);
- *  - move              -> transferred, as usual;
- *  - (de)serialization -> not serialized (transient, like the dispatch state).
- */
-struct SubmissionMarks {
-    /// A consumer refilled the slot with a copy of an evaluated item
-    bool substitute = false;
-    /// The submitter forbids a substitute for this item
-    bool not_substitutable = false;
-
-    SubmissionMarks() = default;
-    SubmissionMarks(const SubmissionMarks & /* cp */) noexcept { /* a copy carries no marks */
+    /** @brief @return Whether the item is in processing */
+    [[nodiscard]] bool inProcessing() const noexcept {
+        return begun || running;
     }
-    SubmissionMarks(SubmissionMarks &&) noexcept = default;
-    // NOLINTNEXTLINE(bugprone-unhandled-self-assignment) -- deliberate: assignment keeps our own marks (see block comment above)
-    SubmissionMarks &operator=(const SubmissionMarks & /* cp */) noexcept {
-        return *this; /* keep the marks of this slot */
+    /** @brief @return Whether the content of a copy may change in the copy's processing */
+    [[nodiscard]] bool copyMayChange() const noexcept {
+        return content_may_change || this->inProcessing();
     }
-    SubmissionMarks &operator=(SubmissionMarks &&) noexcept = default;
-    ~SubmissionMarks() = default;
+    /**
+     * @brief What an assignment or an archive read into the item does: it takes the demand, unless the
+     * item is in processing (then its own demand and record stay), and is not begun any more
+     * @param may_change The demand of the source
+     */
+    void load(bool may_change) noexcept {
+        if(not this->inProcessing()) {
+            content_may_change = may_change;
+            content_changed = false;
+        }
+        begun = false;
+    }
 };
 
 } // namespace Detail
@@ -174,7 +199,7 @@ class GBaseConsumerT;
 // An exception to be thrown if an exception was thrown during a work item's processing. It lives on the
 // non-generic lifecycle base so both the courtier transports (which catch it around a process() call) and
 // any processable (a GProcessingContainerT or another class that derives GTypedProcessableT)
-// throw and catch the SAME type.
+// throw and catch the same type.
 class GProcessingException : public Gem::Common::GException {
     using Gem::Common::GException::GException;
 };
@@ -183,11 +208,11 @@ class GProcessingException : public Gem::Common::GException {
 /**
  * @brief The non-generic processing lifecycle of a courtier work item.
  *
- * GProcessable holds everything about a work item that is INDEPENDENT of what it computes: its
+ * GProcessable holds everything about a work item that is independent of what it computes: its
  * processing status (the UNPROCESSED / DO_PROCESS / PROCESSED / EXCEPTION_CAUGHT / ERROR_FLAGGED
  * state machine), its accumulated error descriptions, the transport routing ids (the per-dispatch
  * correlation id and the stable lineage id), the transient per-batch dispatch-scheduling state, and
- * the processing timing. It carries NO result store and is NOT
+ * the processing timing. It carries NO result store and is not
  * templated on a result type, so the courtier transport and consumer machinery can reason about a work
  * item's lifecycle without knowing what it evaluates to.
  *
@@ -205,21 +230,14 @@ class GProcessingException : public Gem::Common::GException {
  * when the status is reset, the pre-processing step, the results of an absorbed return -- is bridged
  * by the virtual hooks below, which GTypedProcessableT overrides.
  */
+// NOLINTNEXTLINE(cppcoreguidelines-special-member-functions): no move assignment, on purpose
 class GProcessable {
     ///////////////////////////////////////////////////////////////////////
     friend struct Gem::Weft::GAccess;
     /**
-     * The consumer's reconciliation (GBaseConsumerT::processBatch()) sets and clears the mark of a
-     * substitute; nothing else may.
-     */
-    template <typename processable_type>
-    friend class GBaseConsumerT;
-
-    /**
      * @brief Serialises the non-generic lifecycle state (status, errors, routing ids, timing).
-     * The transient dispatch-scheduling state (dispatch_state_), the transient mark of a begun
-     * processing (processing_begun_) and the transient marks of a failed evaluation
-     * (submission_marks_) are deliberately NOT serialised.
+     * The transient dispatch-scheduling state (dispatch_state_) and, of the marks of the processing
+     * (processing_marks_), everything but the submitter's demand are deliberately not serialised.
      *
      * @tparam archive_type The GArchive codec type
      * @param ar The archive to (de)serialise the lifecycle state with
@@ -229,7 +247,7 @@ class GProcessable {
     void serialize(archive_type &ar, [[maybe_unused]] const unsigned int version) {
         using Gem::Common::archiveNamed;
         // The stable lineage id travels by value (its two 64-bit halves) so a wire / checkpoint round-trip
-        // PRESERVES it -- see Detail::LineageId for why this preserves while clone() mints fresh.
+        // preserves it -- see Detail::LineageId for why this preserves while clone() mints fresh.
         archiveNamed(ar, "submission_uuid_hi", submission_uuid_.value[0]);
         archiveNamed(ar, "submission_uuid_lo", submission_uuid_.value[1]);
         archiveNamed(ar, "correlation_id_", correlation_id_);
@@ -237,7 +255,15 @@ class GProcessable {
         archiveNamed(ar, "processing_time_", processing_time_);
         archiveNamed(ar, "post_processing_time_", post_processing_time_);
         archiveNamed(ar, "stored_error_descriptions_", stored_error_descriptions_);
+        archiveNamed(ar, "program_exit_code_", program_exit_code_);
+        archiveNamed(ar, "program_signal_", program_signal_);
+        archiveNamed(ar, "program_output_tail_", program_output_tail_);
         archiveNamed(ar, "processing_status_", processing_status_);
+        bool content_may_change = processing_marks_.copyMayChange();
+        archiveNamed(ar, "content_may_change_", content_may_change);
+        if constexpr(archive_type::is_loading) {
+            processing_marks_.load(content_may_change);
+        }
     }
     ///////////////////////////////////////////////////////////////////////
 
@@ -245,8 +271,7 @@ public:
     GProcessable() = default;
     GProcessable(const GProcessable &) = default;
     GProcessable(GProcessable &&) noexcept = default;
-    GProcessable &operator=(const GProcessable &) = default;
-    GProcessable &operator=(GProcessable &&) noexcept = default;
+    GProcessable &operator=(const GProcessable &) = default; // no move: Detail::ProcessingMarks
     virtual ~GProcessable() = default;
 
     /***************************************************************************/
@@ -267,7 +292,7 @@ public:
         return (ProcessingStatus::PROCESSED == this->processingStatus());
     }
 
-    /** @brief @return true if the item is currently UNPROCESSED */
+    /** @brief @return true if the item was taken out of processing; false for one that waits for it */
     [[nodiscard]] bool is_unprocessed() const noexcept {
         return (ProcessingStatus::UNPROCESSED == this->processingStatus());
     }
@@ -344,10 +369,12 @@ public:
         }
 
         // Every accepted transition performs the same reset: adopt the state (which forgets a
-        // begun processing), forget past errors and drop any stored results (via the
-        // clearStoredResults_() hook of the result-bearing class).
+        // begun processing), forget past errors with what was observed of a failed external
+        // program, and drop any stored results (via the clearStoredResults_() hook of the
+        // result-bearing class).
         this->assignStatus_(target_ps);
         stored_error_descriptions_.clear();
+        this->clearProgramFailure_();
         this->clearStoredResults_();
     }
 
@@ -405,7 +432,7 @@ public:
     /**
      * @brief The stable, per-item lineage id. Minted once at construction, preserved across
      * every (re-)dispatch and serialized round-trip, fresh only on clone(). Unlike the per-dispatch
-     * correlation id (which routes a single return to its slot), this identifies the ITEM, so a late
+     * correlation id (which routes a single return to its slot), this identifies the item, so a late
      * return can be reunited with -- and de-duplicated against -- the live item it belongs to even
      * after it has been resubmitted under a new correlation id.
      * @return This work item's 128-bit lineage id
@@ -414,7 +441,7 @@ public:
         return submission_uuid_.value;
     }
     /**
-     * @brief Overwrites the lineage id. Used only to RESTORE a source's identity onto a stand-in copy:
+     * @brief Overwrites the lineage id. Used only to restore a source's identity onto a stand-in copy:
      * a plain clone mints a fresh id, but a copy that stands in for an existing item (a consumer's
      * retained original, a checkpoint restore) must keep the lineage of the item it represents. Not for
      * general use -- the id is otherwise immutable after construction. In particular, the clone a
@@ -428,7 +455,7 @@ public:
 
     /**
      * @brief Sets the courtier per-batch scheduling state. This is transient, server-side-only
-     * bookkeeping (NOT serialized): it lets a networked consumer track, on the item itself, whether
+     * bookkeeping (not serialized): it lets a networked consumer track, on the item itself, whether
      * the slot is awaiting a client / in flight / done within one dispatch round.
      * @param s The new per-batch dispatch/scheduling state for this work item
      */
@@ -441,35 +468,48 @@ public:
     }
 
     /***************************************************************************/
-    // Substitutes for failed evaluations (see GSubmissionPolicy)
+    // Whether the content may change in processing (functions beside the class, see above)
 
     /**
-     * @brief Whether a consumer put this item into its slot in place of one whose evaluation failed or
-     * went missing: a copy of a successfully evaluated item of the same submission (OnUnresolved::CLONE).
-     * The consumer sets it; it is cleared when the item is submitted again. A copy of the item does not
-     * carry it, and it is not serialized.
-     * @return true if this item is a substitute from its last submission
+     * @brief Says whether the content of @p item may change while it is processed, and forgets a
+     * change recorded before. A consumer calls it for every item at every submission, with
+     * GSubmissionPolicy::content_may_change, and sets it back to true when the item is back; it
+     * travels with the item to where it is processed. See beforeContentChange_() for its effect.
+     * @param item The item, in whatever state (one left begun, too). The call belongs to who submits
+     *        the item, never to a processor of it
+     * @param may_change false if a change is refused
      */
-    [[nodiscard]] bool isSubstitute() const noexcept {
-        return submission_marks_.substitute;
+    friend void setContentMayChange(GProcessable &item, bool may_change) noexcept {
+        item.processing_marks_.content_may_change = may_change;
+        item.processing_marks_.content_changed = false;
+    }
+    /** @brief @param item An item @return Whether its content may change while it is processed */
+    [[nodiscard]] friend bool contentMayChange(const GProcessable &item) noexcept {
+        return item.processing_marks_.content_may_change;
+    }
+    /**
+     * @brief Whether a processing of @p item changed its content since it was submitted (on a
+     * client: since it arrived), as far as the functions that changed it say so
+     * (beforeContentChange_()). A worker then returns the content, not only the results.
+     * @param item An item
+     * @return true if a change was recorded
+     */
+    [[nodiscard]] friend bool contentChanged(const GProcessable &item) noexcept {
+        return item.processing_marks_.content_changed;
     }
 
     /**
-     * @brief Says whether a consumer may replace this item by a substitute when its evaluation fails or
-     * goes missing. An item that may not be replaced follows the strict rule whatever the policy: it is
-     * evaluated again within the policy's budgets (max_failed_retries, max_resubmissions), and the
-     * program ends if it still has no result. Set by the submitter before the submission (a user
-     * such as Geneva's evolutionary algorithm forbids it for its parents); kept until it is set
-     * again. A copy of the item does not carry it, and it is not serialized.
-     * @param substitutable false if a failed evaluation of this item may not be replaced by a substitute
+     * @brief Marks @p item as in processing until the returned object ends: a step of the lifecycle, or
+     * the call of a function that processes the item in place of its process() (GItemProcessorT), so
+     * that what that function changes around process() is refused or recorded as well. Calls nest.
+     * @param item The item; it outlives the returned object
+     * @return The object that ends the mark
      */
-    void setSubstitutable(bool substitutable) noexcept {
-        submission_marks_.not_substitutable = not substitutable;
-    }
-
-    /** @brief @return Whether a consumer may replace this item by a substitute (see setSubstitutable()) */
-    [[nodiscard]] bool isSubstitutable() const noexcept {
-        return not submission_marks_.not_substitutable;
+    [[nodiscard]] friend auto markInProcessing(GProcessable &item) {
+        return Gem::Common::GScopeExitT(
+            [&marks = item.processing_marks_,
+             outer = std::exchange(item.processing_marks_.running, true)] { marks.running = outer; }
+        );
     }
 
     /***************************************************************************/
@@ -507,7 +547,7 @@ public:
      *
      * A work item may hold state that deliberately does not travel on the wire: it stays with the
      * submitter and is written only to a checkpoint or file (see SerWireOmittedPtr). A work item
-     * that has made a networked round-trip therefore comes back WITHOUT it. When a networked
+     * that has made a networked round-trip therefore comes back without it. When a networked
      * consumer reconciles such a return against the originally-submitted item it still holds, it
      * calls this to take that state back from the original, so the submitter's item keeps it across
      * the round-trip. The base retains no such state, so this is a no-op unless a derived class
@@ -537,6 +577,9 @@ public:
             .pre_processing_time = pre_processing_time_,
             .processing_time = processing_time_,
             .post_processing_time = post_processing_time_,
+            .program_exit_code = program_exit_code_,
+            .program_signal = program_signal_,
+            .program_output_tail = program_output_tail_,
             .correlation_id = correlation_id_,
             .submission_uuid = submission_uuid_.value
         };
@@ -546,10 +589,10 @@ public:
      * @brief Writes a returned outcome onto this (server-side) work item.
      *
      * The counterpart of processingOutcome(), applied by the consumer to the live slot the return belongs
-     * to. The status is assigned DIRECTLY rather than through set_processing_status(), because this is a
+     * to. The status is assigned directly rather than through set_processing_status(), because this is a
      * remote report of an already-completed evaluation, not a local state transition: the validating
      * setter would reject e.g. PROCESSED -> PROCESSED and would clear the very results the caller is about
-     * to write. The item KEEPS its own lineage id (the consumer checks the outcome's uuid at
+     * to write. The item keeps its own lineage id (the consumer checks the outcome's uuid at
      * check-in, but a slot's identity is not redefined by a return); the transient dispatch state
      * is likewise untouched. A begun processing is forgotten: the outcome ends it.
      * @param outcome The lifecycle record reported by the worker
@@ -560,6 +603,9 @@ public:
         pre_processing_time_ = outcome.pre_processing_time;
         processing_time_ = outcome.processing_time;
         post_processing_time_ = outcome.post_processing_time;
+        program_exit_code_ = outcome.program_exit_code;
+        program_signal_ = outcome.program_signal;
+        program_output_tail_ = outcome.program_output_tail;
         correlation_id_ = outcome.correlation_id;
     }
 
@@ -567,7 +613,7 @@ public:
     // In-place, pointer-preserving return reconciliation (server-side).
 
     /**
-     * @brief Absorbs the computed results + processing lifecycle of a returned item @p src INTO this
+     * @brief Absorbs the computed results + processing lifecycle of a returned item @p src into this
      * work item, keeping this item's own heap address and lineage id.
      *
      * This is the pointer-preserving counterpart of "the returned object becomes the slot": rather
@@ -576,7 +622,7 @@ public:
      * originally-submitted object and absorbs only what the worker computed. Address stability lets
      * other parts of the system (e.g. a submitter's per-item prefetch overlapping the processing)
      * hold a snapshot of the batch's addresses across a submission. The lifecycle (status / errors /
-     * timing / correlation id) is copied while THIS item keeps its own stable lineage id; a
+     * timing / correlation id) is copied while this item keeps its own stable lineage id; a
      * result-bearing derived class additionally copies its result store, and deliberately keeps its
      * own input data and the state that does not travel on the wire (such a class documents what
      * it keeps).
@@ -589,13 +635,12 @@ public:
 
     /**
      * @brief Replaces this work item's content in place with a deep copy of @p src, keeping this item's
-     * heap address (a fresh lineage id is the caller's responsibility -- a refill is a new item).
+     * heap address. The item keeps its lineage id.
      *
-     * Used by the clone-on-partial-return refill to substitute a viable sibling into a failed slot without
-     * relocating it (so a concurrent address snapshot stays valid). The base has no content and returns
-     * false ("not supported"); a result-bearing derived class overrides it to perform the in-place copy
-     * and returns true. A consumer that gets false falls back to clone-and-replace (correct for the
-     * item types of courtier's tests, which need no address stability).
+     * Used by a submitter that fills a failed or outstanding slot with a copy of an evaluated sibling
+     * without relocating it (so a concurrent address snapshot stays valid). The base has no content
+     * and returns false ("not supported"); a result-bearing derived class overrides it to perform the
+     * in-place copy and returns true. A caller that gets false falls back to clone-and-replace.
      *
      * @param src The source item to deep-copy into this one
      * @return true if the in-place content copy was performed; false if unsupported (caller should replace)
@@ -607,7 +652,42 @@ public:
 protected:
     /***************************************************************************/
     /**
-     * @brief The shared processing lifecycle, stated ONCE for every processable item. This is the
+     * @brief A function of an item type that changes the content of the item (what its results are
+     * computed from) calls this before it changes anything. Outside of processing it does
+     * nothing. In processing -- from the start of the pre-processing step to the end of the
+     * post-processing step, also between beginProcessing() and completeProcessing(), and on a client
+     * during the whole call of its item processor (GItemProcessorT) -- it refuses the
+     * change if the submitter demands that the content stays (GSubmissionPolicy::content_may_change
+     * is false): the exception leaves the pre- or post-processor that asked for the change, and the
+     * item fails as with any exception of its processing. Without that demand it records the change
+     * (contentChanged()).
+     *
+     * Loading another item or an archive into the item calls it for every item type
+     * (GTypedProcessableT). It cannot see a change that passes it by: through a const_cast, through a
+     * reference or span to the content fetched before the processing and kept, or of a data member
+     * whose class does not call it.
+     * @param function What changes the content, for the message
+     * @throws GException if the change is refused; nothing is changed then
+     */
+    void beforeContentChange_(std::string_view function) {
+        if(not processing_marks_.inProcessing()) {
+            return;
+        }
+        Gem::Common::checkThat(
+            processing_marks_.content_may_change,
+            function,
+            ": the change of a work item in its processing is refused. Its submitter demands that "
+            "the content stays as it was submitted (GSubmissionPolicy::content_may_change), since "
+            "it takes the results for those of the content it submitted.\n"
+            "Let the pre- or post-processor work on a copy (clone()) and leave the item as it is, "
+            "or use the processor only with a submitter that allows the change."
+        );
+        processing_marks_.content_changed = true;
+    }
+
+    /***************************************************************************/
+    /**
+     * @brief The shared processing lifecycle, stated once for every processable item. This is the
      * template method the typed process() entry points (GProcessingContainerT::process, and the
      * process() of another class that derives GTypedProcessableT) wrap: DO_PROCESS precondition,
      * error/result reset, the timed pre -> core -> (guarded) post sequence, exception funneling
@@ -615,8 +695,8 @@ protected:
      * raises GProcessingException. The pre-processing step is the preProcess_() hook
      * (beginProcessing() on this class needs it); the other two class-specific steps arrive as
      * callables: @p core the actual evaluation/processing, @p post the post-processing step. The
-     * item is marked PROCESSED BEFORE post-processing runs -- a post-processor refines an
-     * ALREADY-EVALUATED item (e.g. by a short refinement) and rejects a dirty one -- and an
+     * item is marked PROCESSED before post-processing runs -- a post-processor refines an
+     * already-EVALUATED item (e.g. by a short refinement) and rejects a dirty one -- and an
      * item that flagged an error (ERROR_FLAGGED) keeps its error status: PROCESSED is never
      * assigned and post-processing is skipped.
      *
@@ -645,7 +725,7 @@ protected:
         core_fn_type &&core,
         post_fn_type &&post
     ) {
-        if(results_given && processing_begun_.begun) {
+        if(results_given && processing_marks_.begun) {
             throw Gem::Common::GException(
                 Gem::Common::GErrorStreamer()
                 << "In " << context << ": Results were given to an item whose processing was"
@@ -689,8 +769,9 @@ protected:
 
         // Clear the error descriptions and nullify the result list
         stored_error_descriptions_.clear();
+        this->clearProgramFailure_();
         this->clearStoredResults_();
-        processing_begun_.begun = false;
+        processing_marks_.begun = false;
 
         this->funnelProcessingStep_(context, [this] {
             const Gem::Common::GStopwatch stopwatch;
@@ -707,7 +788,7 @@ protected:
                 );
             }
         });
-        processing_begun_.begun = true;
+        processing_marks_.begun = true;
     }
 
     /***************************************************************************/
@@ -731,21 +812,21 @@ protected:
         core_fn_type &&core,
         post_fn_type &&post
     ) {
-        if(ProcessingStatus::DO_PROCESS != processing_status_ || not processing_begun_.begun) {
+        if(ProcessingStatus::DO_PROCESS != processing_status_ || not processing_marks_.begun) {
             throw Gem::Common::GException(
                 Gem::Common::GErrorStreamer()
                 << "In " << context << ": Processing was completed without having been begun"
                 << " (processing_status_ is " << processing_status_ << ")" << '\n'
             );
         }
-        processing_begun_.begun = false;
+        processing_marks_.begun = false;
 
         this->funnelProcessingStep_(context, [this, &core, &post, evaluation_time] {
             Gem::Common::GStopwatch stopwatch;
             std::forward<core_fn_type>(core)();
 
             // The results have now been computed, so the work item is processed. Mark it PROCESSED
-            // BEFORE post-processing: a post-processor refines an ALREADY-EVALUATED item and rejects
+            // before post-processing: a post-processor refines an already-EVALUATED item and rejects
             // a dirty one. If processing flagged an error (ERROR_FLAGGED), the error status is left
             // intact and post-processing is skipped.
             const double core_time = stopwatch.elapsedSeconds();
@@ -772,7 +853,7 @@ protected:
     static void requireResults_(std::string_view context, bool results_given) {
         if(not results_given) {
             throw Gem::Common::GException(
-                Gem::Common::GErrorStreamer() << "In " << context << ": Error!" << '\n'
+                Gem::Common::GErrorStreamer() << "In " << context << ": "
                                               << "No results were given" << '\n'
             );
         }
@@ -793,11 +874,14 @@ protected:
         std::string exception_description; // built only when the step throws
 
         try {
+            // A processor may process its item again itself: the outer step goes on afterwards
+            const auto in_processing = markInProcessing(*this);
             std::forward<step_fn_type>(step)();
         }
         catch(...) {
-            // Let the audience know we had an error
+            // Let the audience know we had an error, and what is known of a failed program
             processing_status_ = ProcessingStatus::EXCEPTION_CAUGHT;
+            this->recordProgramFailure_(std::current_exception());
             std::ostringstream error_description_stream;
             error_description_stream << "In " << context << ":" << '\n'
                                      << "Processing has thrown an exception: "
@@ -811,7 +895,7 @@ protected:
             pre_processing_time_ = 0.;
             processing_time_ = 0.;
             post_processing_time_ = 0.;
-            processing_begun_.begun = false;
+            processing_marks_.begun = false;
 
             // Nullify the result list
             this->clearStoredResults_();
@@ -841,7 +925,7 @@ protected:
      */
     void assignStatus_(ProcessingStatus ps) noexcept {
         processing_status_ = ps;
-        processing_begun_.begun = false;
+        processing_marks_.begun = false;
     }
 
     /**
@@ -879,7 +963,10 @@ protected:
      * @param src The returned item whose lifecycle state is absorbed
      */
     virtual void absorbResultsFrom_(const GProcessable &src) {
+        // The demand on the content belongs to this item's submission, not to the return
+        const bool may_change = processing_marks_.content_may_change;
         GProcessable::operator=(src);
+        processing_marks_.content_may_change = may_change;
     }
 
     /**
@@ -930,40 +1017,74 @@ protected:
     double processing_time_ = 0.;      ///< Time needed for the actual processing step (seconds)
     double post_processing_time_ = 0.; ///< Time needed for post-processing (seconds)
 
-    /**
-     * transient: belongs to one processing in this process -- set when the first half of the
-     * processing lifecycle has run, until the second half starts or the status is set from outside
-     * the lifecycle (assignStatus_()); never copied (see Detail::ProcessingBegunMark).
-     */
-    Detail::ProcessingBegunMark processing_begun_;
-
     std::string
         stored_error_descriptions_; ///< Stores exceptions that may have occurred during processing
     ProcessingStatus processing_status_ =
         ProcessingStatus::DO_PROCESS; ///< A new item is due: it has no result for its content yet
 
 private:
+    /***************************************************************************/
     /**
-     * @brief Marks or unmarks this item as a substitute (see isSubstitute()); the consumer's
-     * reconciliation is the only caller.
-     * @param substitute Whether the item stands in for one whose evaluation failed or went missing
+     * @brief Records what is known of a failed external program, if @p failure is one
+     * (Gem::Common::GProgramFailure): its exit status or signal and the end of its output
+     * @param failure The exception that ended the processing
      */
-    void setSubstitute_(bool substitute) noexcept {
-        submission_marks_.substitute = substitute;
+    void recordProgramFailure_(const std::exception_ptr &failure) noexcept {
+        try {
+            std::rethrow_exception(failure);
+        }
+        catch(const Gem::Common::GProgramFailure &program) {
+            using Gem::Common::ProgramEnd;
+            if(program.run().end == ProgramEnd::EXITED) {
+                program_exit_code_ = program.run().code;
+            }
+            else if(program.run().end == ProgramEnd::SIGNALLED) {
+                program_signal_ = program.run().code;
+            }
+            program_output_tail_ = program.outputTail();
+        }
+        // NOLINTNEXTLINE(bugprone-empty-catch): any other failure has no program to record
+        catch(...) {
+        }
     }
 
+    /** @brief Forgets what was recorded of a failed external program */
+    void clearProgramFailure_() noexcept {
+        program_exit_code_.reset();
+        program_signal_.reset();
+        program_output_tail_.clear();
+    }
+
+    /// A failed external program: its exit status, if it exited (not set: not known)
+    std::optional<int> program_exit_code_;
+    std::optional<int> program_signal_; ///< A failed external program: the signal that ended it
+    std::string program_output_tail_;   ///< A failed external program: the end of its output
+
     /**
-     * transient: the marks of a failed evaluation belong to the slot of one submission; never
-     * copied to a clone (see Detail::SubmissionMarks).
+     * Whether the item is in processing, may change there and did (see Detail::ProcessingMarks). Only
+     * the submitter's demand is serialized; the rest belongs to one processing in this process. begun
+     * is set when the first half of the processing lifecycle has run, until the second half starts or
+     * the status is set from outside the lifecycle (assignStatus_()).
      */
-    Detail::SubmissionMarks submission_marks_;
+    Detail::ProcessingMarks processing_marks_;
 };
+
+/** @brief Says whether an item's content may change in processing (see the friend of GProcessable) */
+void setContentMayChange(GProcessable &item, bool may_change) noexcept;
+/** @brief Whether an item's content may change in processing (see the friend of GProcessable) */
+[[nodiscard]] bool contentMayChange(const GProcessable &item) noexcept;
+/** @brief Whether an item's content changed in processing (see the friend of GProcessable) */
+[[nodiscard]] bool contentChanged(const GProcessable &item) noexcept;
 
 /******************************************************************************/
 /**
  * A function that processes one work item in place of the item's own process(). A client can be
  * given one (GBaseClientT::setItemProcessor()); processWorkFrame() calls it for an item that is
- * due. The function must leave the item processed or flagged, as process() does.
+ * due. The function must leave the item processed or flagged, as process() does. The item is in
+ * processing for the whole call: what the function changes before or after process() is refused or
+ * recorded as a change by a pre- or post-processor is (GProcessable::beforeContentChange_()). It
+ * takes results computed on a copy with absorbResultsFrom() or markAsProcessedWith(); loading the
+ * copy into the item is a change of its content.
  *
  * @tparam processable_type The type of the work item
  */

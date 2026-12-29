@@ -115,6 +115,31 @@ TEST_CASE("GTimeLimit: setLimit() keeps the start", "[common][stopwatch]") {
 }
 
 /******************************************************************************/
+TEST_CASE("GTimeLimit: deadline() is the point in time the limit ends at", "[common][stopwatch]") {
+    using clock = std::chrono::steady_clock;
+    CHECK_FALSE(GTimeLimit{}.deadline().has_value());
+    CHECK_FALSE(GTimeLimit{-1s}.deadline().has_value());
+
+    const auto before = clock::now();
+    const GTimeLimit hour{1h};
+    const auto after = clock::now();
+    const auto deadline = hour.deadline();
+    REQUIRE(deadline.has_value());
+    // 1 us for the rounding of the limit, a double, to the clock's unit
+    CHECK(deadline.value() >= before + 1h - 1us);
+    CHECK(deadline.value() <= after + 1h + (clock::now() - after) + 1us);
+
+    const GTimeLimit past{1ms};
+    std::this_thread::sleep_for(5ms);
+    const auto passed = past.deadline();
+    REQUIRE(passed.has_value());
+    CHECK(passed.value() <= clock::now());
+
+    // A limit beyond what the clock can hold does not wrap round to a deadline in the past
+    CHECK(GTimeLimit{GTimeLimit::duration{1e30}}.deadline() == clock::time_point::max());
+}
+
+/******************************************************************************/
 TEST_CASE("GTimeLimit: a negative limit is none", "[common][stopwatch]") {
     const GTimeLimit limit{-1s};
     CHECK_FALSE(limit.expired());

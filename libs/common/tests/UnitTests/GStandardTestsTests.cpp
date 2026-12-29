@@ -39,6 +39,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 #include "common/GArchiveNamed.hpp" // archiveNamed (named-member emitter)
 #include "common/GCommonEnums.hpp"
@@ -173,6 +174,14 @@ private:
     friend struct Gem::Weft::GAccess;
     template <class archive_type>
     void serialize([[maybe_unused]] archive_type &ar, [[maybe_unused]] unsigned int version) {
+    }
+};
+
+// One whose function changes nothing and says so, as after a member it changed was removed
+class GReportsNoChange : public GUnchangeable {
+public:
+    bool modifyForTest() { // NOLINT(readability-convert-member-functions-to-static)
+        return false;
     }
 };
 
@@ -385,6 +394,10 @@ struct ThrowsOther {
 
 } // namespace
 
+template <>
+inline constexpr std::string_view Gem::Common::Testing::unchangeable_for_test_v<GUnchangeable> =
+    "has no members";
+
 GEM_REGISTER_ARCHIVABLE(GRoot)                   // NOLINT
 GEM_REGISTER_ARCHIVABLE(GDerived)                // NOLINT
 GEM_REGISTER_ARCHIVABLE(GUnchangeable)           // NOLINT
@@ -548,22 +561,20 @@ TEST_CASE(
     STATIC_REQUIRE(std::same_as<category_root_t<GDerived>, GRoot>);
     STATIC_REQUIRE(std::same_as<category_root_t<GRoot>, GRoot>);
 
-    std::shared_ptr<GDerived> const changed = makeChangedForTest<GDerived>();
+    std::unique_ptr<GDerived> const changed = makeChangedForTest<GDerived>();
     CHECK(changed->value() == 1);
     CHECK(changed->label() == "derived_m");
-    std::shared_ptr<Cached> const used = makeUsedTarget<Cached>();
+    std::unique_ptr<Cached> const used = makeUsedTarget<Cached>();
     CHECK(used->useForTest() == 0);
 
     GEqualityPrinter const gep("steps", CE_DEF_SIMILARITY_DIFFERENCE, CE_WITH_MESSAGES);
-    std::shared_ptr<GRoot> const copy = std::make_shared<GDerived>(*changed);
-    std::shared_ptr<GRoot> const original = std::make_shared<GDerived>(*changed);
-    checkCopyOf(gep, copy, original);
+    std::unique_ptr<GRoot> const copy = changed->clone();
+    checkCopyOf<GRoot>(gep, *copy, *changed);
 
     testCopyConstruction<GDerived>(gep);
     testCloneToCategoryRoot<GDerived>(gep);
     testCloneToTarget<GDerived>(gep);
-    testLoadThroughPointer<GDerived>(gep);
-    testLoadThroughReference<GDerived>(gep);
+    testLoad<GDerived>(gep);
     testCopyAssignment<GRoot>(gep);
     for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
         testOwnRoundTrip<GDerived>(gep, mode);
@@ -584,6 +595,20 @@ namespace {
 GEqualityPrinter const QUIET_PRINTER("faulty", CE_DEF_SIMILARITY_DIFFERENCE, not CE_WITH_MESSAGES);
 
 } // namespace
+
+TEST_CASE(
+    "A type whose modifyForTest() reports no change fails the standard tests",
+    "[common][standard-tests][!shouldfail]"
+) {
+    checkChangeForTest<GReportsNoChange>();
+}
+
+TEST_CASE(
+    "A type without modifyForTest() and without a reason fails the standard tests",
+    "[common][standard-tests][!shouldfail]"
+) {
+    checkChangeForTest<GHiddenModify>();
+}
 
 TEST_CASE(
     "A copy constructor that forgets a member fails the copy construction test",
@@ -614,17 +639,10 @@ TEST_CASE(
 }
 
 TEST_CASE(
-    "A load_() that forgets a member fails the load test through a pointer",
+    "A load_() that forgets a member fails the load test",
     "[common][standard-tests][!shouldfail]"
 ) {
-    testLoadThroughPointer<GForgetsOnLoad>(QUIET_PRINTER);
-}
-
-TEST_CASE(
-    "A load_() that forgets a member fails the load test through a reference",
-    "[common][standard-tests][!shouldfail]"
-) {
-    testLoadThroughReference<GForgetsOnLoad>(QUIET_PRINTER);
+    testLoad<GForgetsOnLoad>(QUIET_PRINTER);
 }
 
 TEST_CASE(
@@ -678,6 +696,6 @@ TEST_CASE(
     testOwnRoundTrip<GForgetsOnAssignment>(QUIET_PRINTER, SerializationMode::JSON);
     testCopyAssignment<GForgetsOnCopy>(QUIET_PRINTER);
     testCloneToTarget<GForgetsOnLoad>(QUIET_PRINTER);
-    testLoadThroughPointer<GForgetsOnSerialization>(QUIET_PRINTER);
+    testLoad<GForgetsOnSerialization>(QUIET_PRINTER);
     checkMisuse<GForgetsOnLoad>();
 }

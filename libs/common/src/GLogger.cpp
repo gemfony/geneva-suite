@@ -42,11 +42,15 @@
 #include "common/GCommonEnums.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GScopeExitT.hpp"
+#include <algorithm>
+#include <exception>
 #include <filesystem>
 #include <format>
 #include <fstream>
 #include <ios>
 #include <iostream>
+#include <memory>
+#include <mutex>
 #include <ostream>
 #include <sstream>
 #include <string>
@@ -145,6 +149,9 @@ void GLogger::logWithSource(
  * lock of its own. A call from inside a target, on the same thread, writes the message to
  * std::cerr instead and returns: it does not lock again and does not reach the targets.
  *
+ * A target that throws does not take the message from the others, nor does its exception leave: a
+ * failure to write a log must not bring the program down. The reason and the message go to std::cerr.
+ *
  * @param message The message
  * @param extension The identifier of the message's source; none: the targets get an empty source
  * @param severity The kind of message
@@ -159,18 +166,43 @@ void GLogger::deliver_(
         return;
     }
     std::scoped_lock const lk(logger_mutex_);
-    // This thread hands a message to the targets until the end of the call -- the mark is cleared
-    // on every way out, also when a target throws
+    // This thread hands a message to the targets until the end of the call
     this_thread_delivers = true;
     const GScopeExitT delivering([] { this_thread_delivers = false; });
 
     std::string const &source = extension != nullptr ? *extension : std::string();
+    auto const hand_to = [&](GBaseLogTarget const &target) {
+        try {
+            target.log(message, severity, source);
+        }
+        catch(...) {
+            std::cerr << "[GLogger] a log target did not take a message ("
+                      << describeException(std::current_exception())
+                      << "); it follows here:" << '\n'
+                      << message;
+        }
+    };
     if(log_cnt_.empty()) {
-        default_logger_->log(message, severity, source);
+        hand_to(*default_logger_);
     }
     for(auto const &target : log_cnt_) {
-        target->log(message, severity, source);
+        hand_to(*target);
     }
+}
+
+/******************************************************************************/
+/**
+ * @brief Whether one of the targets a message goes to is the console
+ *
+ * @return true if a GConsoleLogger is registered, or is the default target in use
+ */
+bool GLogger::reachesConsole_() const {
+    auto const is_console = [](std::shared_ptr<GBaseLogTarget> const &target) {
+        return dynamic_cast<GConsoleLogger const *>(target.get()) != nullptr;
+    };
+    auto const lk = this->lock_();
+    return log_cnt_.empty() ? is_console(default_logger_)
+                            : std::ranges::any_of(log_cnt_, is_console);
 }
 
 /******************************************************************************/
@@ -492,11 +524,14 @@ void GLogStreamer::operator<<(GManipulator const &gm) {
     //------------------------------------------------------------------------
     case Gem::Common::LogType::EXIT: {
         // A deliberate, clean exit with a chosen return code -- NOT a crash, so no "please file a
-        // bug" framing. Record the message in the normal log, then print it and exit cleanly
-        // (std::exit, no core dump).
+        // bug" framing. Record the message in the normal log, print it if the log is not the
+        // console, and exit cleanly (std::exit, no core dump).
         const std::string message = oss_.str() + '\n';
         this->toTargets_(message, LogType::EXIT);
-        GEM_LOGGER_PTR->exitApplication(message, gm.returnCode());
+        GEM_LOGGER_PTR->exitApplication(
+            GEM_LOGGER_PTR->reachesConsole_() ? std::string() : message,
+            gm.returnCode()
+        );
     } break;
 
         //------------------------------------------------------------------------

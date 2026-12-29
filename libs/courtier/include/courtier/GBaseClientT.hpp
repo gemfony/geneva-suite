@@ -47,7 +47,8 @@
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GLogger.hpp"
-#include "common/GStopwatch.hpp" // GTimeLimit, the client's time frame
+#include "common/GStopRequest.hpp" // stopRequested(): a stop request halts the client
+#include "common/GStopwatch.hpp"   // GTimeLimit, the client's time frame
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GProcessable.hpp"
 
@@ -63,8 +64,6 @@ namespace Gem::Courtier {
  * set with setItemProcessor() takes the place of that call for every item that is due.
  *
  * @tparam processable_type The work-item type the client retrieves, processes and returns (must derive GProcessable)
- *
- * TODO: Identify this client with a UUID
  */
 template <typename processable_type>
 class GBaseClientT {
@@ -93,9 +92,8 @@ public:
 	  * @brief Allows to set a maximum number of processing steps.
 	  *
 	  * If set to 0 or left unset, there is no processing-count limit (the client runs until another halt condition triggers).
-	  * A client that evaluates several items at a time starts no evaluation once the limit is reached,
-	  * but the evaluations that run then are finished and counted: the count may pass the limit by
-	  * them.
+	  * A client asks for no more items than it may still process, so that the count does not pass the
+	  * limit and no item waits at a client that will not evaluate it.
 	  *
 	  * @param process_max Desired value for the process_max_ variable (maximum number of items to process; 0 == unlimited)
 	  */
@@ -190,6 +188,7 @@ public:
                     Gem::Common::GErrorStreamer() << "Finalization failed." << '\n'
                 );
             }
+            this->afterRun_();
         }
         catch(...) {
             throw Gem::Common::GException(
@@ -238,7 +237,8 @@ protected:
     /**
 	  * @brief Increments the processing counter.
 	  *
-	  * We do not use atomics, as only one processing step is supposed to run at the same time.
+	  * Called on the one thread that keeps the client's books (a networked client's io thread),
+	  * so the count needs no atomic.
 	  */
     void incrementProcessingCounter() {
         processed_++;
@@ -270,7 +270,7 @@ protected:
 	  */
     bool halt() {
         // The transports poll this once per second (halt timer), so the reason is logged only
-        // ONCE -- otherwise every poll after the condition triggers would repeat the line.
+        // once -- otherwise every poll after the condition triggers would repeat the line.
         const auto halt_once = [this](const char *reason) {
             if(not halt_logged_) {
                 halt_logged_ = true;
@@ -287,6 +287,12 @@ protected:
         // Has the application been asked to shut down?
         if(closeRequested()) {
             return halt_once("the application was asked to shut down");
+        }
+
+        // A stop request (a batch system's warning) is the client's own halt: it takes no new
+        // work, and an evaluation its program ended for it is no result (see GPeerClientT)
+        if(Gem::Common::stopRequested()) {
+            return halt_once("a stop was requested");
         }
 
         // Maximum number of processing steps reached ?
@@ -332,6 +338,15 @@ private:
 
     //---------------------------------------------------------------------------
     /**
+     * @brief Called at the very end of run(), after finally(), on the thread of run(): a client
+     * that leaves its process there (GPeerClientT after the end of the run) does it here, once
+     * its last lines are written and its end has run. Default: nothing.
+     */
+    virtual void afterRun_() { /* nothing */
+    }
+
+    //---------------------------------------------------------------------------
+    /**
      * @brief Custom halt condition for processing.
      * @return true to request termination (default: never)
      */
@@ -351,7 +366,7 @@ private:
     std::atomic<bool> terminal_error_{false}; ///< Indicates whether a terminal error was received
     std::atomic<bool> close_requested_{
         false
-    }; ///< Indicates whether a the termination was requested by the server
+    }; ///< Indicates whether the termination was requested by the server
     bool halt_logged_ = false; ///< Ensures the halt reason is logged only once (halt() is polled)
 
     /// Processes a due item in place of its process(); empty: the item's process()

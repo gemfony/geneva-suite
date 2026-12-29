@@ -43,6 +43,7 @@
 #include "common/GExceptions.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 
 using namespace Gem::Common;
 
@@ -75,19 +76,10 @@ private:
 /** @brief An object without configuration options */
 class GNoOption : public GConfigurableI {};
 
-/** @brief The path of a configuration file in the test directory that does not exist yet */
-std::filesystem::path freshConfig(std::string const &tag) {
-    auto const out =
-        Gem::Common::Testing::processScratchPath("gem_configurable_tests") / (tag + ".json");
-    std::filesystem::create_directories(out.parent_path());
-    std::filesystem::remove(out);
-    return out;
-}
-
 } // namespace
 
 TEST_CASE("GConfigurableI writes a file from its options and reads it back", "[common][config]") {
-    auto const path = freshConfig("round_trip");
+    auto const path = Gem::Common::Testing::scratchPath("configurable_round_trip.json");
 
     GOneOption writer(7);
     writer.writeConfigFile(path, "a header");
@@ -102,7 +94,7 @@ TEST_CASE(
     "GConfigurableI refuses to write a file for an object without options",
     "[common][config]"
 ) {
-    auto const path = freshConfig("no_options");
+    auto const path = Gem::Common::Testing::scratchPath("configurable_no_options.json");
 
     GNoOption object;
     CHECK_THROWS_AS(object.writeConfigFile(path, "a header"), GException);

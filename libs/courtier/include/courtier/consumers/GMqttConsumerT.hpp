@@ -34,6 +34,7 @@
 // Standard headers
 #include <chrono>
 #include <memory>
+#include <string_view>
 
 // Geneva headers
 #include "courtier/GCourtierEnums.hpp"
@@ -52,8 +53,8 @@ namespace Gem::Courtier {
  * GMqttClientT; both are configured by a GMqttConsumerConfig.
  *
  * startServer() connects to the broker and refuses, naming it, if the broker cannot be reached.
- * Threads: one thread moves the bytes of every connection; the sessions run on n_threads threads of
- * the shell's (0: one per hardware thread).
+ * Threads: one thread moves the bytes of every connection; the sessions run on n_server_threads
+ * threads of the shell's (0: one per hardware thread).
  *
  * The end of a run (stopServer()): every client is told that the run has ended and the server waits
  * for the connections to end, at most the stop grace (MQTT_CONSUMER_STOP_GRACE by default).
@@ -67,6 +68,8 @@ namespace Gem::Courtier {
 template <typename processable_type>
 class GMqttConsumerT final : public GPeerConsumerT<processable_type> {
 public:
+    /// The name of the class, for listings (GPeerConsumerProviderT::name())
+    static constexpr std::string_view CLASS_NAME = "GMqttConsumerT";
     /// The configuration this consumer (and its client) is built from
     using config_type = GMqttConsumerConfig;
 
@@ -74,8 +77,9 @@ public:
     /**
      * @brief Constructs the MQTT consumer from the configuration of its family.
      *
-     * @param config Reads ip, port and topic (the broker and the topic prefix), n_threads (the
-     *        threads of the sessions; 0 selects getNHardwareThreads()), serialization_mode,
+     * @param config Reads ip, port and topic_prefix (the broker and the prefix of the topics),
+     *        n_server_threads (the threads of the sessions; 0 selects getNHardwareThreads()),
+     *        serialization_mode,
      *        ping_interval (the MQTT keep-alive of the server's ends, in seconds; 0: off) and the
      *        settings of every networked consumer (its base, applyNetworkedConfig()). The client
      *        members are ignored.
@@ -93,13 +97,13 @@ public:
                     .name = "GMqttConsumerT<> session",
                     .host = config.ip,
                     .port = config.port,
-                    .topic = config.topic,
+                    .topic_prefix = config.topic_prefix,
                     .keep_alive =
                         std::chrono::ceil<std::chrono::seconds>(config.ping_interval.value)
                 },
                 stop_grace
             ),
-            config.n_threads,
+            config.n_server_threads,
             config.serialization_mode
         ) {
         this->applyNetworkedConfig(config);

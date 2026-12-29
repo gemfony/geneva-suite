@@ -90,16 +90,24 @@ constexpr auto gem_enum_names(CoolingSchedule) {
  */
 struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
     std::size_t n_chains = 4; ///< The number of independent Markov chains (> 0)
-    double qv = 2.62;         ///< The visiting (distribution) parameter q_v, in [1,3[ (1: Gaussian)
-    double qa = -5.0;         ///< The acceptance parameter q_a (1: Metropolis acceptance)
-    double t0 = 0.;           ///< The initial visiting temperature (0: derived from the ranges)
-    /// The per-chain stall steps before a cooling-clock restart (0: none)
-    std::uint32_t reannealing_steps = 0;
+    /// The visiting (distribution) parameter q_v, in [1,3[ (1: Gaussian; 2.62: GenSA's default)
+    double qv = 2.62;
+    /// The acceptance parameter q_a (1: Metropolis acceptance; -5: GenSA's default)
+    double qa = -5.0;
+    double t0 = 0.; ///< The initial visiting temperature (0: derived from the ranges)
+    /// The steps of a chain without improvement after which its cooling clock restarts (0: never)
+    std::uint32_t reannealing_threshold = 0;
     /// Divides the step counter of the schedule (1: strict Tsallis; larger cools slower; >= 1)
     double cooling_timescale = 3.;
     /// How the visiting temperature falls
     CoolingSchedule cooling = CoolingSchedule::TSALLIS;
     double alpha = 0.95; ///< The factor per step of the GEOMETRIC schedule, in ]0,1[
+
+    /**
+     * How slow, missing and failed evaluations are treated (the all-values preset: the algorithm
+     * takes no late results, so it waits for every one)
+     */
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -131,10 +139,12 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
                     "(0 => derive from the parameter ranges)"
                 ),
                 setting(
-                    "reannealing_steps",
-                    &S::reannealing_steps,
-                    "Per-chain stall steps before a cooling-clock restart (0 = disabled)"
-                ),
+                    "reannealing_threshold",
+                    &S::reannealing_threshold,
+                    "0: never. The number of steps of a chain without improvement after which\n"
+                    "its cooling clock starts again"
+                )
+                    .formerly("reannealing_steps"),
                 setting(
                     "cooling_timescale",
                     &S::cooling_timescale,
@@ -155,7 +165,8 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
                     &S::alpha,
                     "The factor by which the GEOMETRIC schedule lowers the visiting\n"
                     "temperature per step, in ]0,1["
-                )
+                ),
+                Gem::Common::settingBlock("submission", &S::submission)
             )
         );
     }
@@ -222,7 +233,7 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * \f$T(t)=\alpha^t T(0)\f$ of the classical algorithm, so long exploratory
  * jumps remain possible for many more steps; at \f$q_v = 1\f$ it is the
  * logarithmic limit above. The acceptance temperature is
- * coupled to it by
+ * coupled to it (Xiang, Sun & Gong 2000; Tsallis & Stariolo set \f$T_{q_a} = T_{q_v}\f$) by
  * \f[
  *   T_{q_a}(t) \;=\; \frac{T_{q_v}(t)}{t}
  * \f]
@@ -319,7 +330,7 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  *
  * \par Reannealing
  * If a chain fails to improve its own best energy for a configurable number of
- * steps (\c reannealing_steps, 0 = disabled), that chain's cooling clock is
+ * steps (\c reannealing_threshold, 0 = disabled), that chain's cooling clock is
  * reset toward \f$T_{q_v}(1)\f$ (its step index \f$t\f$ is sent back to 1),
  * re-enabling large exploratory jumps -- a per-chain restart of the schedule.
  *
@@ -330,7 +341,8 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * chain's proposal slot, the population is submitted to the one process consumer
  * (which evaluates the proposals; a current point is unchanged and keeps its result), and the
  * generalized acceptance rule then (conditionally)
- * copies the proposal into the current slot.
+ * copies the proposal into the current slot. A proposal whose evaluation fails is replaced by the
+ * chain's own current point (repairSlots_()), so a failure never moves a chain.
  *
  * \par Reuse of Geneva facilities
  * Candidate parameters are read and written through the standard flat genome FP
@@ -353,6 +365,12 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
  * - Y. Xiang, D. Y. Sun, W. Fan and X. G. Gong, "Generalized simulated annealing
  *   algorithm and its application to the Thomson model", Physics Letters A,
  *   233(3):216-220, 1997.
+ * - Y. Xiang, D. Y. Sun and X. G. Gong, "Generalized simulated annealing studies on
+ *   structures and properties of Ni_n (n = 2-55) clusters", J. Phys. Chem. A,
+ *   104(12):2746-2751, 2000 (the acceptance temperature \f$T_{q_a} = T_{q_v}/t\f$).
+ * - Y. Xiang, S. Gubian, B. Suomela and J. Hoeng, "Generalized Simulated Annealing for
+ *   Global Optimization: The GenSA Package", The R Journal, 5(1):13-28, 2013 (the defaults
+ *   \f$q_v = 2.62\f$, \f$q_a = -5\f$).
  */
 class GGeneralizedSimulatedAnnealing // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GGeneralizedSimulatedAnnealing> {
@@ -455,21 +473,32 @@ private:
     void evaluatePopulation_() override;
 
     /**
-     * @brief The evaluations of the next iteration: in the first one both slots of every chain
-     * (an upper bound: a current point handed over evaluated is not evaluated again), afterwards
-     * the proposal of every chain (exact; a current point is unchanged)
-     * @return The population size in the first iteration, the number of chains afterwards
+     * @brief Repairs the slots without a result from their own chain: a failed proposal becomes a
+     * copy of the chain's current point, so that the acceptance rule leaves the chain where it is and
+     * its clock advances as after a rejection. A current point is evaluated in the first iteration
+     * only; one that fails there is drawn anew, and a failed proposal of its chain waits for it.
+     * What is left in the last call is the default's.
      */
-    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
-        return static_cast<std::uint64_t>(
-            this->afterFirstIteration() ? settings_.n_chains : this->size()
-        );
-    }
+    void repairSlots_(
+        std::span<std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome,
+        bool more_rounds
+    ) override;
+
+    /**
+     * @brief The evaluations of the next iteration (exact)
+     * @return The proposal of every chain, in the first iteration also the current points that are due
+     */
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
 
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;
     /** @brief The nominal size of the population: two slots per chain @return It */
     [[nodiscard]] std::size_t configuredPopulationSize_() const override;
+    /** @brief The start individuals a new run uses @return Their number and the key that sets it */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
+        return {.n = settings_.n_chains, .setting = "n_chains"};
+    }
 
     /***************************************************************************/
     // Algorithm-internal helpers

@@ -46,6 +46,7 @@
 
 // Geneva headers go here
 #include "common/concurrency/GStoreCommon.hpp"
+#include "common/concurrency/GWaitLimit.hpp"
 
 namespace Gem::Common::Concurrency {
 
@@ -230,13 +231,13 @@ public:
      * @brief Blocks until the store holds no entry, but not longer than @p limit. Returns at once
      * if it is empty already. The store must outlive every thread that may still be inside
      * remove() or clear() when this returns (see the class description).
-     * @param limit The longest time to wait.
+     * @param limit The longest time to wait (see waitLimit()).
      * @return true if the store is empty, false if the limit passed first.
      */
     template <typename rep_type, typename period_type>
     bool waitUntilEmpty(const std::chrono::duration<rep_type, period_type> &limit) const {
         std::unique_lock guard(mutex_);
-        return emptied_.wait_for(guard, limit, [this] { return kvp_.empty(); });
+        return emptied_.wait_for(guard, waitLimit(limit), [this] { return kvp_.empty(); });
     }
 
 private:

@@ -42,6 +42,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 // Boost headers go here
@@ -55,6 +56,7 @@
 #include "common/GMoveOnlyFunctionT.hpp"
 #include "courtier/GCommandContainerT.hpp"
 #include "courtier/GCourtierEnums.hpp"
+#include "courtier/GProcessable.hpp"        // Detail::fromThisProcess
 #include "courtier/GServerSessionLogic.hpp" // GWakeFn, GCheckoutResult
 #include "courtier/GWireCodec.hpp"          // scope-wrapped (de)serialization, HELLO
 #include "courtier/GWireProtocolT.hpp"      // the WORK tag
@@ -83,12 +85,14 @@ namespace Gem::Courtier::Consumers {
  * Messages that cannot be read. The head of a message is read first and by itself. A head that
  * cannot be read, or that names a kind a client does not send, ends the connection
  * (GPeerClose::ERROR); the lease gives back what the client held. A RESULT whose payload cannot be
- * read fails its item (failPayloadItem), which the item's retry budget and the submission policy
- * then treat like any failure. A RESULT that carries no result (the client could not read its item,
- * or could not return it) and a payload that cannot be read both make the session forget the
- * client's blob state: its blobs are sent in full again.
+ * read fails its item (fail_payload_item), which the item's retry budget and the submission policy
+ * then treat like any failure -- unless another server process handed that item out: then its ids
+ * name no item of this server, and the consumer drops and counts it like any foreign result. A
+ * RESULT that carries no result (the client could not read its item, or could not return it) and a
+ * payload that cannot be read both make the session forget the client's blob state: its blobs are
+ * sent in full again.
  *
- * An item whose answer cannot be encoded ends as failed through the consumer (failPayloadItem): it
+ * An item whose answer cannot be encoded ends as failed through the consumer (fail_payload_item): it
  * is that item's failure. The request is still owed, and the client's blob state is forgotten.
  *
  * The end of the run. Once the server has been stopped, the session no longer answers: it closes
@@ -102,11 +106,11 @@ namespace Gem::Courtier::Consumers {
  *
  * Ownership. The session is owned by its peer (through the peer's handlers), so it lives exactly as
  * long as its connection; it refers to the peer weakly. It releases what it holds in its
- * destructor, never in its onClosed handler: a peer that is discarded with its executor's context
- * ends without onClosed (rule 5). The destructor forgets the client's blob state and signs the
+ * destructor, never in its on_closed handler: a peer that is discarded with its executor's context
+ * ends without on_closed (rule 5). The destructor forgets the client's blob state and signs the
  * session off; the hooks (and the lease of the client's items the shell keeps in them) go with it.
  *
- * Signing on. The session signs on (serverSignOn(true)) in start(), after its peer's start() has
+ * Signing on. The session signs on (server_sign_on(true)) in start(), after its peer's start() has
  * returned: whoever learns of the session through the sign-on can then only close a peer that has
  * been started (GPeerI.hpp, rule 2).
  *
@@ -128,7 +132,7 @@ public:
         Gem::Common::GMoveOnlyFunctionT<void(GCommandContainerT<processable_type> &&)>
             put_payload_item;
         /**
-         * Ends an item that getPayloadItem handed out as failed (its answer could not be encoded,
+         * Ends an item that get_payload_item handed out as failed (its answer could not be encoded,
          * or its RESULT could not be read): its correlation id, and why
          */
         Gem::Common::GMoveOnlyFunctionT<
@@ -147,7 +151,6 @@ public:
          * session's executor)
          */
         Gem::Common::GMoveOnlyFunctionT<void()> client_spoke;
-        // NOLINTEND(readability-identifier-naming)
     };
 
     //-------------------------------------------------------------------------
@@ -299,8 +302,8 @@ private:
     /**
      * @brief Checks a RESULT in: its payload is read under the session's wire scope (a blob
      * referenced by id in it resolves against the server's registry) and the frame goes to the
-     * consumer. A payload that cannot be read fails the item the head names (see the class
-     * comment).
+     * consumer. A payload that cannot be read fails the item the head names, if this server handed
+     * it out (see the class comment).
      *
      * @param payload The payload part of the message
      */
@@ -320,7 +323,14 @@ private:
                 " could not be read: " + Gem::Common::describeException(std::current_exception());
             GEM_LOGGER << "GPeerSessionT<processable_type>: " << what << '\n' << GEM_LOGGING;
             this->forgetBlobs_();
-            hooks_.fail_payload_item(id, what);
+            if(Gem::Courtier::Detail::fromThisProcess(
+                   command_container_.outcome().submission_uuid
+               )) {
+                hooks_.fail_payload_item(id, what);
+            }
+            else {
+                hooks_.put_payload_item(std::move(command_container_)); // dropped there and counted
+            }
             return;
         }
         if(command_container_.payloadEmpty()) {
@@ -412,6 +422,13 @@ private:
             const auto executor = peer->executor();
             boost::asio::post(executor, [self = std::move(self), peer = std::move(peer)] {
                 self->parked_ = false;
+                if(self->stopping_ && not self->hooks_.check_server_stopped()) {
+                    // The session serves nothing any more (its connection closes), but the wake-up
+                    // stands for an item: it takes the item, which its lease gives back when the
+                    // session goes, and that wakes the next one
+                    std::ignore = self->hooks_.get_payload_item(self->wake_function_());
+                    return;
+                }
                 self->serve_(*peer);
             });
             return true;
@@ -515,7 +532,7 @@ private:
      */
     bool stopping_ = false;
     bool signed_on_ = false; ///< start() has signed the session on (the destructor signs it off)
-    bool spoke_ = false;     ///< A message of the client has been read (clientSpoke was called)
+    bool spoke_ = false;     ///< A message of the client has been read (client_spoke was called)
     bool closed_with_error_ = false; ///< The session has closed its connection with ERROR
 
     /**

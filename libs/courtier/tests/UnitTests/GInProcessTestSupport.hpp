@@ -35,6 +35,7 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <tuple>
 #include <vector>
@@ -42,11 +43,14 @@
 // Boost headers go here
 #include <boost/asio/any_io_executor.hpp>
 #include <boost/asio/executor_work_guard.hpp>
+#include <boost/asio/io_context.hpp>
+#include <boost/asio/ip/tcp.hpp>
 #include <boost/asio/post.hpp>
 
 // Geneva headers go here
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
+#include "courtier/GCommandContainerT.hpp"
 #include "courtier/transport/GIoContext.hpp"
 #include "courtier/transport/GPeerI.hpp"
 
@@ -54,7 +58,8 @@
 /**
  * @file
  * What the tests of the roles and transports share: an io context with threads of its own, a hold
- * on the one thread of an executor and a watch on whether the threads of an executor have ended.
+ * on the one thread of an executor, a wait for the handlers of an executor, a watch on whether its
+ * threads have ended, a port that refuses connections and the kind of an encoded frame.
  */
 
 namespace Gem::Courtier::Tests {
@@ -268,6 +273,58 @@ private:
         std::make_shared<std::atomic<std::size_t>>(0);
     bool marked_ = false; ///< n distinct threads were marked
 };
+
+/******************************************************************************/
+/**
+ * @brief Waits until every handler posted to @p executor before this call has run (an executor with
+ * one thread, or a strand, runs them in the order they were posted)
+ * @param executor The executor
+ * @param patience How long at most
+ * @return Whether they ran in time
+ */
+inline bool
+flushed(const boost::asio::any_io_executor &executor, std::chrono::milliseconds patience) {
+    const auto done = std::make_shared<Gem::Common::Concurrency::GCompletionLatch>(1);
+    boost::asio::post(executor, [done] { done->count_down(); });
+    return done->wait_for(patience);
+}
+
+/******************************************************************************/
+/**
+ * @brief A port that refuses connections for as long as this object lives: it is bound and does
+ * not listen, so no other process can take it meanwhile
+ */
+class GClosedPort {
+public:
+    GClosedPort()
+      : socket_(ctx_) {
+        socket_.open(boost::asio::ip::tcp::v4());
+        socket_.bind(boost::asio::ip::tcp::endpoint(boost::asio::ip::address_v4::loopback(), 0));
+    }
+    /** @brief @return The port */
+    [[nodiscard]] unsigned short port() const {
+        return socket_.local_endpoint().port();
+    }
+
+private:
+    boost::asio::io_context ctx_;         ///< Never runs
+    boost::asio::ip::tcp::socket socket_; ///< Bound, not listening
+};
+
+/******************************************************************************/
+/**
+ * @brief The kind of an encoded frame, read from its head
+ * @tparam item_type The work item of the run
+ * @param bytes The frame, in binary form
+ * @return Its kind
+ */
+template <typename item_type>
+GFrameKind kindOf(const std::string &bytes) {
+    GCommandContainerT<item_type> frame{GFrameKind::NONE};
+    std::ignore =
+        frameHeadFromString(std::string_view{bytes}, frame, Gem::Common::SerializationMode::BINARY);
+    return frame.kind();
+}
 
 /******************************************************************************/
 

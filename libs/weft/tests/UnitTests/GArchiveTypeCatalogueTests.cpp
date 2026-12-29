@@ -41,10 +41,12 @@
 #include <chrono>
 #include <cmath>
 #include <complex>
+#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <filesystem>
 #include <forward_list>
+#include <functional>
 #include <limits>
 #include <list>
 #include <map>
@@ -52,6 +54,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
@@ -63,6 +66,7 @@
 #include "weft/GArchivePolymorphic.hpp"
 #include "weft/GBinaryArchive.hpp"
 #include "weft/GJsonArchive.hpp"
+#include "weft/GTemplateInstance.hpp"
 
 #include "GArchiveRoundTrip.hpp"
 
@@ -335,7 +339,70 @@ bool samePointee(const P &a, const P &b) {
     }
 }
 
+/// An enumeration whose underlying type is bool
+enum class YesNo : bool {
+    NO = false,
+    YES = true
+};
+
+/// A class without state: it takes no bytes in the binary archive
+struct Stateless {
+    template <typename archive_type>
+    void serialize(archive_type & /*ar*/, unsigned /*version*/) { /* nothing */
+    }
+    bool operator==(const Stateless &) const = default;
+};
+
+/// A chain of nested objects, with an array in each
+struct Chain {
+    std::vector<double> values{1.5};
+    std::unique_ptr<Chain> next;
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned /*version*/) {
+        ar &makeNvp("values", values);
+        ar &makeNvp("next", next);
+    }
+    [[nodiscard]] std::size_t length() const {
+        std::size_t n = 0;
+        for(const Chain *c = this; c != nullptr; c = c->next.get()) {
+            ++n;
+        }
+        return n;
+    }
+};
+
+/// A class derived from a container, which is archived as a class and not as the container
+struct DerivedVector : std::vector<int> {};
+
 } // namespace
+
+TEST_CASE(
+    "Archives: a type is taken for the shape it is and for no similar one",
+    "[weft][archive][catalogue]"
+) {
+    using namespace Gem::Weft::Detail;
+    using Gem::Weft::InstanceOf;
+    using Gem::Weft::is_std_array_v;
+
+    STATIC_REQUIRE(InstanceOf<std::pair<int, bool>, std::pair>);
+    STATIC_REQUIRE(InstanceOf<std::shared_ptr<int>, std::unique_ptr, std::shared_ptr>);
+    STATIC_REQUIRE_FALSE(InstanceOf<std::weak_ptr<int>, std::unique_ptr, std::shared_ptr>);
+    STATIC_REQUIRE_FALSE(InstanceOf<const std::optional<int>, std::optional>);
+    STATIC_REQUIRE_FALSE(InstanceOf<DerivedVector, std::vector>);
+
+    STATIC_REQUIRE(MapContainer<std::map<int, int, std::greater<>>>);
+    STATIC_REQUIRE_FALSE(MapContainer<std::set<int>>);
+    STATIC_REQUIRE(SequenceContainer<std::set<int, std::greater<>>>);
+    STATIC_REQUIRE_FALSE(SequenceContainer<std::string>);
+    STATIC_REQUIRE_FALSE(SequenceContainer<std::forward_list<int>>);
+    STATIC_REQUIRE_FALSE(SequenceContainer<std::array<int, 2>>);
+    STATIC_REQUIRE_FALSE(SequenceContainer<std::map<int, int>>);
+
+    STATIC_REQUIRE(NumberVector<std::vector<double>>);
+    STATIC_REQUIRE_FALSE(NumberVector<std::vector<bool>>);
+    STATIC_REQUIRE_FALSE(NumberVector<std::vector<std::string>>);
+    STATIC_REQUIRE_FALSE(NumberVector<std::list<double>>);
+}
 
 GEM_REGISTER_ARCHIVABLE(Circle)
 GEM_REGISTER_ARCHIVABLE(Polygon)
@@ -638,4 +705,177 @@ TEST_CASE(
     PublicMember back;
     ia & back;
     CHECK(back == in);
+}
+
+/******************************************************************************/
+// A codec that offers no put_array() / get_array() of its own: the defaults of the dispatch bases
+// hand a vector of numbers to its scalar hooks one element at a time, so a codec written before the
+// hooks existed keeps working.
+
+namespace {
+/** A saving codec with only the required hooks; it records the numbers it is given */
+class GRecordingOArchive : public Gem::Weft::GOArchiveT<GRecordingOArchive> {
+public:
+    std::vector<double> numbers; ///< The numbers in the order the hooks received them
+    std::size_t sequences = 0;   ///< The number of begin_seq() calls
+    std::size_t elements = 0;    ///< The number of begin_elem() calls
+
+    void put_bool(bool b) {
+        numbers.push_back(b ? 1. : 0.);
+    }
+    template <typename int_type>
+    void put_scalar(int_type v) {
+        numbers.push_back(static_cast<double>(v));
+    }
+    template <typename float_type>
+    void put_fp(float_type v) {
+        numbers.push_back(static_cast<double>(v));
+    }
+    void put_string(std::string_view /* s */) {
+    }
+    void begin_object() {
+    }
+    void end_object() {
+    }
+    void member(const char * /* name */) {
+    }
+    void begin_seq(std::size_t n) {
+        ++sequences;
+        numbers.push_back(static_cast<double>(n));
+    }
+    void end_seq() {
+    }
+    void begin_elem() {
+        ++elements;
+    }
+    void end_elem() {
+    }
+};
+
+/** A loading codec with only the required hooks; it hands out the numbers it holds, in order */
+class GReplayingIArchive : public Gem::Weft::GIArchiveT<GReplayingIArchive> {
+public:
+    /** @brief Replays @p numbers @param numbers The numbers to hand out */
+    explicit GReplayingIArchive(std::vector<double> numbers)
+      : numbers_(std::move(numbers)) {
+    }
+
+    void get_bool(bool &b) {
+        b = next() != 0.;
+    }
+    template <typename int_type>
+    void get_scalar(int_type &v) {
+        v = static_cast<int_type>(next());
+    }
+    template <typename float_type>
+    void get_fp(float_type &v) {
+        v = static_cast<float_type>(next());
+    }
+    void get_string(std::string &s) {
+        s.clear();
+    }
+    void enter_object() {
+    }
+    void leave_object() {
+    }
+    void member(const char * /* name */) {
+    }
+    std::size_t begin_seq() {
+        return static_cast<std::size_t>(next());
+    }
+    void end_seq() {
+    }
+    void begin_elem() {
+    }
+    void end_elem() {
+    }
+
+private:
+    double next() {
+        return numbers_.at(pos_++);
+    }
+    std::vector<double> numbers_;
+    std::size_t pos_ = 0;
+};
+} // namespace
+
+TEST_CASE(
+    "Weft codec without array hooks: a vector of numbers goes through its scalar hooks",
+    "[weft][archive]"
+) {
+    GRecordingOArchive oa;
+    const std::vector<std::int32_t> ints{4, -5, 6};
+    oa & ints;
+    CHECK(oa.numbers == std::vector<double>{3., 4., -5., 6.});
+    CHECK(oa.sequences == 1);
+    CHECK(oa.elements == 3);
+
+    GReplayingIArchive ia(oa.numbers);
+    std::vector<std::int32_t> back{9};
+    ia & back;
+    CHECK(back == ints);
+}
+
+TEMPLATE_TEST_CASE(
+    "Weft type catalogue: an enumeration over bool and a variant that holds a type twice",
+    "[weft][archive][catalogue]",
+    BinaryFormat,
+    JsonFormat
+) {
+    checkSame<TestType>(YesNo::NO);
+    checkSame<TestType>(YesNo::YES);
+    // The alternative is stored by its index, so two of one type stay apart
+    using V = std::variant<int, std::string, int>;
+    checkSame<TestType>(V{std::in_place_index<0>, 3});
+    checkSame<TestType>(V{std::in_place_index<2>, 3});
+}
+
+TEMPLATE_TEST_CASE(
+    "Weft type catalogue: a value nested as deep as it can be written can be read",
+    "[weft][archive][catalogue]",
+    BinaryFormat,
+    JsonFormat
+) {
+    // An archive nobody can read back must not come into being: at every depth around the limit
+    // either the writer refuses the value or the reader returns it
+    std::size_t refused = 0;
+    std::size_t read = 0;
+    for(std::size_t length = 500; length <= 530; ++length) {
+        Chain chain;
+        Chain *last = &chain;
+        for(std::size_t i = 1; i < length; ++i) {
+            last->next = std::make_unique<Chain>();
+            last = last->next.get();
+        }
+        typename TestType::oarchive oa;
+        try {
+            oa & chain;
+        }
+        catch(const GWeftException &) {
+            ++refused;
+            continue;
+        }
+        const std::string saved = oa.str();
+        typename TestType::iarchive ia(saved);
+        Chain back;
+        REQUIRE_NOTHROW(ia & back);
+        CHECK(back.length() == length);
+        ++read;
+    }
+    CHECK(refused > 0);
+    CHECK(read > 0);
+}
+
+TEST_CASE(
+    "Weft type catalogue: elements that take no bytes are read up to a fixed number",
+    "[weft][archive][catalogue]"
+) {
+    checkSame<BinaryFormat>(std::vector<Stateless>(1000));
+    checkSame<JsonFormat>(std::vector<Stateless>(1000));
+    checkSame<BinaryFormat>(std::list<std::monostate>(1000));
+
+    // The writer refuses what the reader refuses
+    const std::vector<Stateless> too_many(Detail::MAX_EMPTY_ELEMENTS + 1);
+    GBinaryOArchive oa;
+    CHECK_THROWS_AS(oa & too_many, GWeftException);
 }

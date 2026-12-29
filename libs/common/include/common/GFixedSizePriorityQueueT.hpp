@@ -41,6 +41,7 @@
 #include <memory>
 #include <ranges>
 #include <span>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -371,7 +372,7 @@ public:
      * @param item The item to be copied into the queue
      */
     void addClone(StoredType const &item) {
-        merge_(candidates_(std::span<StoredType const>(&item, 1)), false, cloneStored_);
+        merge_(candidates_(std::span<StoredType const>(&item, 1)), false, copyTaker_());
     }
 
     /**
@@ -420,7 +421,7 @@ public:
     template <std::forward_iterator it_type>
         requires std::same_as<std::iter_value_t<it_type>, StoredType>
     void addClone(it_type begin, it_type end, bool replace) {
-        merge_(bulkCandidates_(begin, end), replace, cloneStored_);
+        merge_(bulkCandidates_(begin, end), replace, copyTaker_());
     }
 
     /**
@@ -437,7 +438,7 @@ public:
     void addClone(const_iterator begin, const_iterator end, bool replace)
         requires (not HOLDS_VALUES)
     {
-        merge_(bulkCandidates_(begin.it_, end.it_), replace, cloneStored_);
+        merge_(bulkCandidates_(begin.it_, end.it_), replace, copyTaker_());
     }
 
     /**
@@ -763,6 +764,13 @@ protected:
     ContainerType data_cnt_{}; ///< Holds the actual data. Empty at the beginning.
 
 private:
+    /**
+     * transient: entries a merge dropped, whose objects a later copy is loaded into
+     * (copyTaker_()); not part of the queue's content, so neither copied, moved, compared nor
+     * serialized
+     */
+    ContainerType spare_{};
+
     /***************************************************************************/
     /**
      * @brief The item behind a stored handle, read-only
@@ -794,6 +802,50 @@ private:
         }
         else {
             return item->template clone<ValueType>();
+        }
+    }
+
+    /** @brief Whether the queue solely owns its items (unique storage), so that a dropped one can be reused */
+    static constexpr bool HOLDS_UNIQUE = std::same_as<StoredType, std::unique_ptr<ValueType>>;
+
+    /***************************************************************************/
+    /**
+     * @brief The taker of the copying insertions: an independent copy of the caller's item, loaded
+     * into an entry the queue dropped before where there is one of the same type (sole ownership
+     * only), so that an archive replaced in every iteration does not allocate its entries anew
+     *
+     * @return A callable that produces the handle to be stored from the caller's handle
+     */
+    [[nodiscard]] auto copyTaker_() {
+        return [this](StoredType const &item) -> StoredType {
+            if constexpr(HOLDS_UNIQUE && requires(ValueType &v, ValueType const &c) {
+                             v.load(c);
+                         }) {
+                if(not spare_.empty() && typeid(*spare_.back()) == typeid(*item)) {
+                    StoredType reused = std::move(spare_.back());
+                    spare_.pop_back();
+                    reused->load(*item); // a throw drops the spare, the queue is not changed yet
+                    return reused;
+                }
+            }
+            return cloneStored_(item);
+        };
+    }
+
+    /***************************************************************************/
+    /**
+     * @brief Keeps the entries a merge dropped (sole ownership only), for copyTaker_(): at most as
+     * many as the queue holds, none for a queue without a size limit
+     *
+     * @param dropped The container the merge left behind; its non-empty handles are the dropped entries
+     */
+    void keepSpares_(ContainerType &dropped) {
+        if constexpr(HOLDS_UNIQUE) {
+            for(auto &entry : dropped) {
+                if(entry && spare_.size() < max_size_) {
+                    spare_.push_back(std::move(entry));
+                }
+            }
         }
     }
 
@@ -968,6 +1020,7 @@ private:
             }
         }
         data_cnt_.swap(merged);
+        keepSpares_(merged);
     }
 };
 

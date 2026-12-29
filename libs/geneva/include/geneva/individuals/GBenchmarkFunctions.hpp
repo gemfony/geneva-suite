@@ -43,9 +43,11 @@
  *
  * Each function is annotated with G_CALLABLE, which expands to
  * `__host__ __device__` when compiled by nvcc (__CUDACC__ defined), and to
- * nothing for plain C++ compilation.  This means the same source code is used
- * by GFunctionIndividual::evaluate() on the CPU and by the CUDA kernels of the
- * GPU example and benchmark (function_eval.cu, benchmark_eval.cu) — no duplication.
+ * nothing for plain C++ compilation.  GFunctionIndividual::evaluate() uses them
+ * on the CPU, and a kernel compiled by nvcc can.  The kernel of the example
+ * function-gpu (function_eval.cu, also used by the benchmark GCUDAOptBenchmark)
+ * is compiled at run time by NVRTC, which does not find this header: it repeats
+ * the formulas, and a change here is made there as well.
  *
  * ## Dependencies
  *
@@ -151,6 +153,7 @@ G_CALLABLE inline double parabola(const double *x, int n) {
  * @brief Berlich noisy parabola: f(x) = (cos(‖x‖²)+2)·‖x‖²
  *
  * Radially symmetric, non-separable. Global minimum f=0 at origin.
+ * Recommended domain [-4π, 4π].
  * The cosine overlay creates a dense shell structure of local optima
  * centred on the origin while the global parabolic shape remains.
  *
@@ -170,6 +173,7 @@ G_CALLABLE inline double noisyParabola(const double *x, int n) {
  * @brief Generalized Rosenbrock: f(x) = Σ[100(xᵢ₊₁-xᵢ²)²+(1-xᵢ)²], n≥2
  *
  * Non-separable, unimodal for n≤3. Global minimum f=0 at (1,...,1).
+ * Recommended domain [-2, 2].
  * The narrow, curved banana-shaped valley is nearly flat along its floor,
  * making it hard for gradient-free methods and slow for gradient descent.
  *
@@ -191,7 +195,7 @@ G_CALLABLE inline double rosenbrock(const double *x, int n) {
  * @brief Ackley pairwise variant (Geneva-specific): f = Σ[e⁻⁰·²√(xᵢ²+xᵢ₊₁²)+3(cos2xᵢ+sin2xᵢ₊₁)], n≥2
  *
  * Non-canonical form (Geneva's pairwise variant).
- * For the standard formulation (a basic function of the CEC suites), use ackleyCanonical().
+ * For the standard formulation, use ackleyCanonical().
  *
  * @param x Pointer to the array of n parameter values (n≥2 expected)
  * @param n Number of parameters (problem dimension)
@@ -282,7 +286,6 @@ G_CALLABLE inline double negParabola(const double *x, int n) {
  * Non-separable, multimodal. Global minimum f=0 at origin.
  * Recommended domain [-32.768, 32.768].
  * Almost flat outer plateau (near-zero gradient) followed by steep drop to global basin.
- * A basic function of the CEC competition suites (the BBOB suites do not contain it).
  *
  * @param x Pointer to the array of n parameter values
  * @param n Number of parameters (problem dimension)
@@ -448,7 +451,8 @@ G_CALLABLE inline double zakharov(const double *x, int n) {
  * @param func_id  Integer function identifier (0=PARABOLA … 14=ZAKHAROV)
  * @param x       Pointer to n parameter values
  * @param n       Number of parameters (dimension)
- * @return        Fitness value (lower = better for all minimisation functions)
+ * @return        Fitness value (lower = better for all minimisation functions); NaN for an unknown
+ *                func_id, which an individual reports as an error
  */
 //! [appendix:benchmark-dispatch#2]
 G_CALLABLE inline double eval(int func_id, const double *x, int n) {
@@ -485,7 +489,7 @@ G_CALLABLE inline double eval(int func_id, const double *x, int n) {
     case FUNC_ZAKHAROV:
         return zakharov(x, n);
     default:
-        return 0.; // unreachable with valid input
+        return nan(""); // the evaluation fails (0 would look like a perfect result)
     }
 }
 

@@ -826,14 +826,16 @@ IF (GEM_BUILD_TESTS)
 		# (Registered as an MPI test: the delay probe runs an MPI job under the build's launcher.)
 		GEM_ADD_MPI_TEST(
 			NAME GenevaInstalledPackageProbes
-			TIMEOUT 180
+			TIMEOUT 600
 			COMMAND ${CMAKE_COMMAND} ${_gem_installed_probe_args}
 				-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckInstalledPackage.cmake
 		)
 		# The timeout guards against a hang only; how long the test may take is said by its size
-		# label. The test takes about 10 s on an idle host (gcc Release and clang Debug alike), up
-		# to 25 s under the load of a full "ctest -j16", and once reached 52 s on a host loaded by
-		# other compilations; 180 s leave room for such load without letting a hang wait long.
+		# label. Most of its time is the compilation of the probes, in the build type of the tree:
+		# about 20 s on an idle host in a clang Debug build, about 75 s in a gcc RelWithDebInfo
+		# build, and up to 105 s under the load of a full "ctest -j10" in a Release build; on a host
+		# of 20 cores that ran two such test suites at once it went past 180 s. 600 s leave room for
+		# that load without letting a hang wait long.
 		SET_TESTS_PROPERTIES(GenevaInstalledPackageProbes PROPERTIES LABELS "install")
 		GEM_TEST_SIZE(GenevaInstalledPackageProbes L)
 
@@ -1257,7 +1259,7 @@ IF (GEM_BUILD_TESTS)
 	ADD_TEST(
 		NAME GenomeThisMembersCapped
 		COMMAND ${CMAKE_COMMAND} -DTEST_NAME=GenomeThisMembersCapped
-			-DLIST_FILE=${PROJECT_SOURCE_DIR}/docs/api-surface/genome-this.txt -DCEILING=215
+			-DLIST_FILE=${PROJECT_SOURCE_DIR}/docs/api-surface/genome-this.txt -DCEILING=210
 			"-DHINT=A public or protected member added to a class that problem classes inherit from is offered on this-> in every problem: keep it out of that part of the class"
 			-P ${PROJECT_SOURCE_DIR}/CMakeModules/CheckListCeiling.cmake
 	)
@@ -1361,15 +1363,16 @@ IF (GEM_BUILD_TESTS)
 		SET_TESTS_PROPERTIES(ApiSurfaceDriverTests PROPERTIES LABELS "conventions" TIMEOUT 60)
 		GEM_TEST_SIZE(ApiSurfaceDriverTests S)
 		# The public members of the classes a program names are read from Doxygen's XML of the headers
-		# (courtier's for the members a problem inherits from it), with the configuration of doc-geneva. Without Doxygen this part is neither compared nor
-		# rewritten.
+		# (courtier's for the members a problem inherits from it, weft's for the hooks a codec of a
+		# user may offer), with the configuration of doc-geneva. Without Doxygen this part is neither
+		# compared nor rewritten.
 		SET(_api_members "")
 		IF (DOXYGEN_FOUND)
 			SET(_api_members --doxygen ${DOXYGEN_EXECUTABLE}
 				--doxyfile ${CMAKE_BINARY_DIR}/libs/geneva/doc/Doxyfile
 				--doxygen-input
-				${PROJECT_SOURCE_DIR}/libs/common/include ${PROJECT_SOURCE_DIR}/libs/courtier/include
-				${PROJECT_SOURCE_DIR}/libs/geneva/include)
+				${PROJECT_SOURCE_DIR}/libs/weft/include ${PROJECT_SOURCE_DIR}/libs/common/include
+				${PROJECT_SOURCE_DIR}/libs/courtier/include ${PROJECT_SOURCE_DIR}/libs/geneva/include)
 			ADD_TEST(NAME ApiSurfaceMembersUnchanged COMMAND ${_api_surface} ${_api_members}
 				--mode check --work ${CMAKE_BINARY_DIR}/ApiSurfaceMembersUnchanged)
 			SET_TESTS_PROPERTIES(ApiSurfaceMembersUnchanged PROPERTIES LABELS "conventions" TIMEOUT 120)
@@ -1565,6 +1568,7 @@ ADD_CUSTOM_TARGET(
 SET ( INFORMATIONFILES
 	docs/CHANGES-2.0.md
 	CHANGES
+	CREDITS
 	INSTALL
 	LICENSE
 	NOTICE
@@ -1609,8 +1613,8 @@ where the evaluation of a single candidate solution will typically take longer
 than a few seconds."
 )
 
-SET(CPACK_PACKAGE_VENDOR "Gemfony scientific")
-SET(CPACK_PACKAGE_CONTACT "Gemfony scientific <contact (AT) gemfony (DOT) eu>")
+SET(CPACK_PACKAGE_VENDOR "The Geneva project")
+SET(CPACK_PACKAGE_CONTACT "The Geneva project <geneva@gemfony.eu>")
 SET(CPACK_PACKAGE_VERSION_MAJOR ${VERSION_MAJOR})
 SET(CPACK_PACKAGE_VERSION_MINOR ${VERSION_MINOR})
 SET(CPACK_PACKAGE_VERSION_PATCH ${VERSION_PATCH})

@@ -57,8 +57,10 @@
 #include "geneva/individuals/GNeuralNetworkIndividual.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE (probe types)
 // Optimization algorithms (each names its personality traits) and the store they register in
+#include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
+#include "geneva/oa/GErrorEstimation.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
@@ -93,9 +95,9 @@ namespace Gem::Common::Testing {
 
 /** @brief Individuals::GTestIndividual2 -- public constructor (size, genome structure). */
 template <>
-inline std::shared_ptr<Individuals::GTestIndividual2>
+inline std::unique_ptr<Individuals::GTestIndividual2>
 makeTestObject<Individuals::GTestIndividual2>() {
-    return std::make_shared<Individuals::GTestIndividual2>(
+    return std::make_unique<Individuals::GTestIndividual2>(
         static_cast<std::size_t>(100),
         Individuals::ParameterType::UNBOUNDED_PER_PARAMETER
     );
@@ -103,11 +105,11 @@ makeTestObject<Individuals::GTestIndividual2>() {
 
 /** @brief Individuals::GLineFitIndividual -- public constructor taking a vector of {x,y} sample points. */
 template <>
-inline std::shared_ptr<Individuals::GLineFitIndividual>
+inline std::unique_ptr<Individuals::GLineFitIndividual>
 makeTestObject<Individuals::GLineFitIndividual>() {
     std::vector<std::tuple<double, double>> const
         data_points{{0., 0.}, {1., 1.}, {2., 2.}, {3., 3.}};
-    return std::make_shared<Individuals::GLineFitIndividual>(data_points);
+    return std::make_unique<Individuals::GLineFitIndividual>(data_points);
 }
 
 /**
@@ -115,9 +117,9 @@ makeTestObject<Individuals::GLineFitIndividual>() {
  * is used with the default settings.
  */
 template <>
-inline std::shared_ptr<Individuals::GNeuralNetworkIndividual>
+inline std::unique_ptr<Individuals::GNeuralNetworkIndividual>
 makeTestObject<Individuals::GNeuralNetworkIndividual>() {
-    return std::make_shared<Individuals::GNeuralNetworkIndividual>(
+    return std::make_unique<Individuals::GNeuralNetworkIndividual>(
         Individuals::GNeuralNetworkIndividual::Config{}.min_var,
         Individuals::GNeuralNetworkIndividual::Config{}.max_var
     );
@@ -137,6 +139,7 @@ namespace {
 using registered_algorithm_types = std::tuple<
     OA::GAntColonyOptimization,
     OA::GConjugateGradientDescent,
+    OA::GErrorEstimation,
     OA::GEvolutionaryAlgorithm,
     OA::GGeneralizedSimulatedAnnealing,
     OA::GNelderMead,
@@ -450,7 +453,7 @@ TEST_CASE("GSphereConstraint round-trips in BINARY/JSON", "[geneva][serializatio
     using Gem::Common::SerializationMode;
 
     for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
-        // Non-default value (default 1.0): GSphereConstraint::serialize() must store diameter_.
+        // Non-default value (default 1.0): GSphereConstraint::serialize() must store radius_.
         Individuals::GSphereConstraint const original(3.5);
         Individuals::GSphereConstraint restored(2.0);
 
@@ -639,7 +642,7 @@ TEST_CASE(
         a.settings().c_neighborhood = 2.25;
         a.settings().c_global = 3.5;
         a.settings().c_velocity = 0.875;
-        a.settings().velocity_range_percentage = 0.42;
+        a.settings().velocity_range_fraction = 0.42;
         a.settings().update_rule = OA::UpdateRule::LINEAR;
         a.settings().repulsion_threshold = 17;
         a.settings().random_fill_up = false;
@@ -651,7 +654,7 @@ TEST_CASE(
         CHECK(restored.settings().c_neighborhood == 2.25);
         CHECK(restored.settings().c_global == 3.5);
         CHECK(restored.settings().c_velocity == 0.875);
-        CHECK(restored.settings().velocity_range_percentage == 0.42);
+        CHECK(restored.settings().velocity_range_fraction == 0.42);
         CHECK(restored.settings().update_rule == OA::UpdateRule::LINEAR);
         CHECK(restored.settings().repulsion_threshold == 17);
         CHECK(restored.neighborhoodsFilledUpRandomly() == false);
@@ -696,7 +699,7 @@ TEST_CASE(
 
 // OA::GParameterScan serializes, loads and compares through a single localMembers_() declaration
 // (the plain members) plus a manual tail (the scan-parameter vectors, whose element type lacks the
-// Gemfony common interface, and the load-only transient cycle_logic_halt_). This test sets several
+// Gemfony common interface, and the load-only transient scan_complete_). This test sets several
 // of the plain members to NON-DEFAULT values and verifies they survive a
 // wire round-trip AND an in-memory load() (clone path).
 TEST_CASE(
@@ -759,8 +762,8 @@ TEST_CASE(
     }
 }
 
-// A scanned parameter (OA::ScanAxis) carries the scan of one parameter: its position, range and step, in
-// grid mode the grid's values, around the start its centre and spread. A checkpoint and a copy of the scan
+// A scanned parameter (OA::ScanAxis) carries the scan of one parameter: its position, range and step,
+// around the start its centre and spread. A checkpoint and a copy of the scan
 // hold it, so it survives a round-trip (BINARY, JSON) with all of it, in both modes; a member left out of
 // its serialize() would come back as the value of the object it was read into.
 namespace {
@@ -773,9 +776,6 @@ void checkScanAxisRoundTrip(OA::ScanMode mode, T lower, T upper, T centre) {
         .centre = centre,
         .spread = 0.3
     };
-    if(OA::ScanMode::GRID == mode) {
-        original.grid = {lower, centre, upper};
-    }
     original.advance(); // a position other than the first
 
     for(auto const ser_mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
@@ -785,7 +785,6 @@ void checkScanAxisRoundTrip(OA::ScanMode mode, T lower, T upper, T centre) {
             .mode = OA::ScanMode::RANDOM,
             .centre = lower,
             .spread = 0.,
-            .grid = {upper},
             .step = 0
         };
         Gem::Common::archiveFromString(
@@ -1022,7 +1021,7 @@ TEST_CASE(
     "GSwarmAlgorithmPersonalityTraits: an assigned copy does not share the personal best",
     "[geneva][copy]"
 ) {
-    auto const best = std::make_shared<Individuals::GTestIndividual1>();
+    auto const best = std::make_unique<Individuals::GTestIndividual1>();
     best->process(); // registerPersonalBest() wants a processed individual
 
     OA::GSwarmAlgorithmPersonalityTraits source;
@@ -1034,7 +1033,7 @@ TEST_CASE(
     REQUIRE(assigned.personalBest());
     // registerPersonalBest() loads into the stored individual in place, so a shared one would carry a
     // later registration on the copy back into the source.
-    CHECK(assigned.personalBest().get() != source.personalBest().get());
+    CHECK(assigned.personalBest() != source.personalBest());
 }
 
 TEST_CASE(
@@ -1072,7 +1071,7 @@ public:
 
 TEST_CASE("GOAFactoryT: an assigned copy does not share the monitor", "[geneva][copy]") {
     GEAFactoryProbe source(std::filesystem::path("./config/source.json"));
-    source.registerMonitor(std::make_shared<GFitnessMonitor>());
+    source.registerMonitor(GFitnessMonitor());
 
     GEAFactoryProbe assigned(std::filesystem::path("./config/assigned.json"));
     assigned = source;
@@ -1129,6 +1128,33 @@ TEST_CASE("The meta-optimizer's default search space fits every sorting mode", "
 // configurations quote them, and each name leads back to its value.
 // ============================================================================
 
+TEST_CASE("geneva's enums: each name is the spelling of its value", "[geneva][names]") {
+    using Gem::Common::Testing::checkEnumNamesAreSpellings;
+    checkEnumNamesAreSpellings<MaxMode>();
+    checkEnumNamesAreSpellings<ActivityMode>();
+    checkEnumNamesAreSpellings<ConstraintCombinerPolicy>();
+    checkEnumNamesAreSpellings<EvaluationPolicy>();
+    checkEnumNamesAreSpellings<OA::ParentChoice>();
+    checkEnumNamesAreSpellings<InfoMode>();
+    checkEnumNamesAreSpellings<OA::SortingMode>();
+    checkEnumNamesAreSpellings<AdaptionMode>();
+    checkEnumNamesAreSpellings<OA::UpdateRule>();
+    checkEnumNamesAreSpellings<Individuals::SolverFunction>();
+    checkEnumNamesAreSpellings<Individuals::ParameterType>();
+    checkEnumNamesAreSpellings<Individuals::MetaOptimizationTarget>();
+    checkEnumNamesAreSpellings<Individuals::TrainingDataType>();
+    checkEnumNamesAreSpellings<Individuals::TransferFunction>();
+    checkEnumNamesAreSpellings<Individuals::ParetoBenchmark>();
+    checkEnumNamesAreSpellings<OA::StepControl>();
+    checkEnumNamesAreSpellings<OA::DirectionRule>();
+    checkEnumNamesAreSpellings<OA::ErrorEstimationMode>();
+    checkEnumNamesAreSpellings<OA::CoolingSchedule>();
+    checkEnumNamesAreSpellings<OA::MinosStatus>();
+    checkEnumNamesAreSpellings<OA::EllipseEndStatus>();
+    checkEnumNamesAreSpellings<OA::OnUnresolved>();
+    checkEnumNamesAreSpellings<OA::ScanMode>();
+}
+
 TEST_CASE("geneva's enums: every value has its name", "[geneva][names]") {
     using Gem::Common::Testing::checkEnumNames;
     checkEnumNames<AdaptionMode>(
@@ -1173,7 +1199,7 @@ TEST_CASE("geneva's enums: every value has its name", "[geneva][names]") {
 
     // The meta-optimizer's report and an individual's JSON carry the names
     using Meta = Individuals::GMetaOptimizerIndividualT<Individuals::GFunctionIndividual>;
-    auto const p = std::make_shared<Meta>();
+    auto const p = std::make_unique<Meta>();
     CHECK(p->print(false).contains("Optimization target: \"BEST_FITNESS\""));
-    CHECK(p->toJSON().at("transformationPolicy").as_string() == "SIMPLE");
+    CHECK(p->toJSON().at("eval_policy").as_string() == "SIMPLE");
 }

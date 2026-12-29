@@ -96,10 +96,10 @@ void GImageIndividual::Config::check() const {
     // (GMonaLisaGPUMarshaller::sharedMemoryPerBlock()); 500 triangles fit with every fitness measure
     // in the kernel, and fewer triangles leave room for more blocks on a multiprocessor.
     checkValueRange<std::size_t>(n_triangles, 1, 500, false, false, FP_NO_WARNING, "n_triangles");
-    range(min_size, 0., 1., FP_LOWER_CLOSED, FP_UPPER_OPEN, "min_size");
-    range(max_size, min_size, 1., FP_LOWER_OPEN, FP_UPPER_CLOSED, "max_size");
-    if(start_size >= 0.) { // a value < 0 draws each radius at random in [min_size,max_size[
-        range(start_size, min_size, max_size, FP_LOWER_CLOSED, FP_UPPER_OPEN, "start_size");
+    range(min_radius, 0., 1., FP_LOWER_CLOSED, FP_UPPER_OPEN, "min_radius");
+    range(max_radius, min_radius, 1., FP_LOWER_OPEN, FP_UPPER_CLOSED, "max_radius");
+    if(start_radius >= 0.) { // a value < 0 draws each radius at random in [min_radius,max_radius[
+        range(start_radius, min_radius, max_radius, FP_LOWER_CLOSED, FP_UPPER_OPEN, "start_radius");
     }
     range(min_opaqueness, 0., 1., FP_LOWER_CLOSED, FP_UPPER_OPEN, "min_opaqueness");
     range(max_opaqueness, min_opaqueness, 1., FP_LOWER_OPEN, FP_UPPER_CLOSED, "max_opaqueness");
@@ -165,12 +165,12 @@ Genome::GGenomeData GImageIndividual::buildGenome(const Config &c) {
         add_unit("loc");
         add_unit("loc");
 
-        // radius: drawn by applyConfig(), which then applies start_size; the main adaptor.
+        // radius: drawn by applyConfig(), which then applies start_radius; the main adaptor.
         auto rad = add_param(
             triangles,
-            static_cast<gimage_fp_t>(c.min_size),
-            static_cast<gimage_fp_t>(c.min_size),
-            static_cast<gimage_fp_t>(c.max_size)
+            static_cast<gimage_fp_t>(c.min_radius),
+            static_cast<gimage_fp_t>(c.min_radius),
+            static_cast<gimage_fp_t>(c.max_radius)
         );
         main_gauss(rad);
 
@@ -221,7 +221,7 @@ Genome::GGenomeData GImageIndividual::buildGenome(const Config &c) {
 	 * Per-object post-config hook. The factory installs the shared, structure-only genome (above) on the
 	 * produced individual; this then sets the individual's local members and randomly initialises the
 	 * ACTIVE parameters within their bounds (inactive frozen-alpha / frozen-background groups keep their
-	 * seeds). A start_size >= 0 then sets every radius to it. How the values change is the adapting
+	 * seeds). A start_radius >= 0 then sets every radius to it. How the values change is the adapting
 	 * algorithm's (the adaption file GImageAdaption.json), not the individual's.
 	 */
 void GImageIndividual::applyConfig(GImageIndividual &ind, const Config &c) {
@@ -234,11 +234,11 @@ void GImageIndividual::applyConfig(GImageIndividual &ind, const Config &c) {
 
     // Among the active values a triangle has 9, or 10 when its alpha is mutated (buildGenome()); the
     // radius is the third of them.
-    if(c.start_size >= 0.) {
+    if(c.start_radius >= 0.) {
         const std::size_t stride = c.mutate_alpha_channel ? 10 : 9;
         auto values = ind.parameterValues<gimage_fp_t>(ActivityMode::ADAPTED);
         for(std::size_t t_cnt = 0; t_cnt < c.n_triangles; t_cnt++) {
-            values.at(t_cnt * stride + 2) = static_cast<gimage_fp_t>(c.start_size);
+            values.at(t_cnt * stride + 2) = static_cast<gimage_fp_t>(c.start_radius);
         }
         ind.setParameterValues<gimage_fp_t>(values, ActivityMode::ADAPTED);
     }

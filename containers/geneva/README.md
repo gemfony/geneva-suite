@@ -121,6 +121,7 @@ To ship an optimization problem as an image of its own -- for a cluster, say -- 
 Geneva image. A `Containerfile` in your project directory:
 
 ```dockerfile
+# The name Podman gives the image built locally; with Docker: FROM geneva:cpu
 FROM localhost/geneva:cpu
 COPY . /src/myproblem
 RUN cmake -S /src/myproblem -B /build/myproblem -DCMAKE_BUILD_TYPE=Release \

@@ -19,6 +19,8 @@ from .model import BuildType, CheckResult, Job, Status, Tier
 # Standard in-guest paths.
 GUEST_SRC = "/work/src"
 GUEST_BUILD = "/work/build"
+# The ThreadSanitizer suppressions of the tree, in the guest
+TSAN_SUPPRESSIONS = f"{GUEST_SRC}/CMakeModules/TsanSuppressions.txt"
 
 
 @dataclass
@@ -56,8 +58,11 @@ class JobContext:
         # `setarch -R` for the whole Sanitize cell (harmless for build commands).
         # This needs the personality() syscall, which the podman backend unblocks
         # with --security-opt seccomp=unconfined for Sanitize builds.
+        # Every command of the cell also reads the ThreadSanitizer suppressions of the tree
+        # (CMakeModules/TsanSuppressions.txt says which and why): a program the cell starts itself,
+        # outside ctest, as a ctest entry does.
         if self.job.spec.build_type is BuildType.SANITIZE:
-            argv = ["setarch", "-R", *argv]
+            argv = ["setarch", "-R", "env", f"TSAN_OPTIONS=suppressions={TSAN_SUPPRESSIONS}", *argv]
         return self.backend.run(
             self.job.guest, self.job.spec, argv,
             mounts=self.mounts(), workdir=workdir,

@@ -47,14 +47,9 @@ namespace Gem::Common {
 /******************************************************************************/
 /**
  * A common provisioning interface for the mnemonic-keyed global stores. The
- * objects of such a store are looked up by mnemonic and then asked to hand out a
- * usable object via provide(). Providers come in two flavours, which differ only
- * in how provide() is implemented:
- *
- *  - a provider that wraps a config-file-driven factory produces a freshly
- *    configured object on every call (many instances per run);
- *  - a provider that wraps a single prototype instance returns that same instance
- *    on every call (one instance per run, used in place).
+ * objects of such a store are looked up by mnemonic and then asked for an object via
+ * provide(). Every call makes a new one, which the caller owns alone: two runs that ask one
+ * provider never work on the same object.
  *
  * The remaining methods (mnemonic / name) expose metadata without producing
  * an object, which is what the help output needs.
@@ -70,10 +65,10 @@ public:
     virtual ~GProviderT() = default;
 
     /**
-     * @brief Hands out a usable object (produced or prototype, depending on the flavour)
-     * @return A usable object of type T (a freshly produced instance or a shared prototype)
+     * @brief Makes a new object, ready for use (e.g. configured from its configuration file)
+     * @return The object, owned by the caller alone
      */
-    virtual std::shared_ptr<T> provide() = 0;
+    virtual std::unique_ptr<T> provide() = 0;
     /**
      * @brief The mnemonic this provider is registered under
      * @return The short mnemonic key used to look this provider up in the global store
@@ -100,8 +95,7 @@ public:
  * This is the single, reusable spelling of the "map of named providers" idiom: a
  * @c GSingletonT wrapping a @c GGlobalOptionsT (a keyed store over
  * @c GThreadSafeKeyedStoreT) of @c GProviderT<T> handles. Each provider self-registers under its
- * mnemonic at static init and hands out a usable @c T on @c provide() (see @c GProviderT for the two
- * flavours -- a config-driven factory, or a shared prototype). A library that needs a registry of
+ * mnemonic at static init and makes a new @c T on @c provide(). A library that needs a registry of
  * named providers instantiates THIS template rather than building a bespoke store; a provider with
  * an interface of its own (not @c provide()) names it as @p provider_type. It is defined here,
  * beside the interface whose storeWitness() names it; common/GProviderStoreT.hpp is the header

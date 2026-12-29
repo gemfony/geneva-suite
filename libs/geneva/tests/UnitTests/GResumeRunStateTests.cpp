@@ -43,31 +43,44 @@
 #include <limits>
 #include <memory>
 #include <optional>
-#include <random>
+#include <set>
+#include <span>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include <boost/json.hpp>
 
 #include "GAdaptionFiles.hpp"
+#include "GArchiveNumbers.hpp"
+#include "GPositionInjector.hpp"
 #include "common/GCommonEnums.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/testing/GStandardTests.hpp"
+#include "common/testing/GTestSupport.hpp"
 #include "geneva/GFaultInjector.hpp"
+#include "geneva/genome/GGenomeBuilder.hpp"
+#include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GLineFitIndividual.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
+#include "geneva/oa/GErrorEstimation.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GParameterScan.hpp"
+#include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 
 namespace Fs = std::filesystem;
 namespace Individuals = Gem::Geneva::Individuals;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
+using Gem::Geneva::Tests::collectNumbers;
+using Gem::Geneva::Tests::findMember;
 
 namespace {
 
@@ -109,28 +122,6 @@ oa_type setupOf(GSetupProbeT<oa_type> &probe, std::uint32_t offset) {
     return probe.after_setup.value();
 }
 
-/** @brief The first member named key in a JSON document (depth first), or nullptr */
-boost::json::value const *findMember(boost::json::value const &doc, std::string const &key) {
-    if(doc.is_object()) {
-        for(auto const &[name, value] : doc.as_object()) {
-            if(name == key) {
-                return &value;
-            }
-            if(auto const *found = findMember(value, key)) {
-                return found;
-            }
-        }
-    }
-    else if(doc.is_array()) {
-        for(auto const &value : doc.as_array()) {
-            if(auto const *found = findMember(value, key)) {
-                return found;
-            }
-        }
-    }
-    return nullptr;
-}
-
 /**
  * @brief A member of an algorithm as the checkpoint codec (JSON) writes it.
  * @param alg The algorithm
@@ -143,26 +134,6 @@ std::string member(oa_type const &alg, std::string const &key) {
     auto const *found = findMember(doc, key);
     REQUIRE(found != nullptr);
     return boost::json::serialize(*found);
-}
-
-/** @brief Appends every number of a JSON value (the codec writes a double as a string) */
-void collectNumbers(boost::json::value const &v, std::vector<double> &numbers) {
-    if(v.is_array()) {
-        for(auto const &e : v.as_array()) {
-            collectNumbers(e, numbers);
-        }
-    }
-    else if(v.is_object()) {
-        for(auto const &member : v.as_object()) {
-            collectNumbers(member.value(), numbers);
-        }
-    }
-    else if(v.is_string()) {
-        numbers.push_back(std::stod(std::string(v.as_string())));
-    }
-    else if(v.is_number()) {
-        numbers.push_back(v.to_number<double>());
-    }
 }
 
 /**
@@ -217,6 +188,92 @@ numbersNamed(oa_type const &alg, std::string const &container, std::string const
     return result;
 }
 
+/** Two integers of four values each: a population holds many equal individuals */
+class GFewValues : public Gem::Geneva::Genome::GGenomeT<GFewValues> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ResumeTestsFewValues";
+    GFewValues() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<std::int32_t>(2, Gem::Geneva::Genome::Bounds{0, 3}).init(2);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const v = this->parameterValues<std::int32_t>();
+        return {static_cast<double>((4 * v[0]) + v[1])};
+    }
+};
+
+/** @brief An individual that names a data file, in whatever encoding its path has. */
+class GNamedData : public Gem::Geneva::Genome::GGenomeT<GNamedData> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+public:
+    static constexpr std::string_view class_name = "ResumeTestsNamedData";
+    GNamedData() = default;
+    explicit GNamedData(std::string data_file)
+      : data_file_(std::move(data_file)) {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(1, Gem::Geneva::Genome::Bounds{-5., 5.}).init(1.);
+        this->setGenome(b.build());
+    }
+    [[nodiscard]] std::string const &dataFile() const {
+        return data_file_;
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const x = this->parameterValues<double>().at(0);
+        return {x * x};
+    }
+
+private:
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        return std::make_tuple(Gem::Common::makeMember("data_file_", self.data_file_));
+    }
+
+    std::string data_file_;
+};
+
+/** Two double parameters, each a group of its own */
+class GTwoGroups : public Gem::Geneva::Genome::GGenomeT<GTwoGroups> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ResumeTestsTwoGroups";
+    GTwoGroups() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(1, Gem::Geneva::Genome::Bounds{-5., 5.}).init(1.);
+        b.add<double>(1, Gem::Geneva::Genome::Bounds{-5., 5.}).init(1.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const v = this->parameterValues<double>();
+        return {(v[0] * v[0]) + (v[1] * v[1])};
+    }
+};
+
+/** A constant function of two parameters */
+class GNoSlope : public Gem::Geneva::Genome::GGenomeT<GNoSlope> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "ResumeTestsNoSlope";
+    GNoSlope() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(2, Gem::Geneva::Genome::Bounds{-5., 5.}).init(1.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {1.};
+    }
+};
+
 /** @brief The individual of the tests: a line fit, two floating point parameters */
 Individuals::GLineFitIndividual lineFit() {
     return Individuals::GLineFitIndividual({{0., 0.}, {1., 1.}, {2., 2.}});
@@ -224,14 +281,16 @@ Individuals::GLineFitIndividual lineFit() {
 
 /**
  * @brief Runs an algorithm a few iterations on the line fit and writes its final checkpoint.
- * @param alg The algorithm, configured by the caller
- * @return The final checkpoint, in a directory of its own
+ * @param alg The algorithm, configured by the caller @param start The start individual
+ * @return The final checkpoint, in a directory that the next call empties
  */
 template <typename oa_type>
-Fs::path runToCheckpoint(oa_type &alg) {
-    Fs::path const cp_dir = Fs::temp_directory_path() /
-                            ("geneva-resume-test-" + std::to_string(std::random_device{}()));
-    alg.push_back(lineFit().clone());
+Fs::path runToCheckpoint(
+    oa_type &alg,
+    std::unique_ptr<Gem::Geneva::Genome::GGenome> start = lineFit().clone()
+) {
+    Fs::path const cp_dir = Gem::Common::Testing::scratchPath("geneva-resume-test");
+    alg.push_back(std::move(start));
     alg.settings().max_iterations = 4;
     alg.settings().max_stall_iterations = 0;
     alg.settings().report_interval = 0;
@@ -372,6 +431,30 @@ oa_type oneMoreIteration(
 }
 
 /**
+ * @brief Resumes an algorithm from a checkpoint for one iteration in which the evaluations of the
+ * individuals at some positions fail.
+ * @param cp The checkpoint
+ * @param positions The positions
+ * @return The algorithm after the iteration
+ */
+template <typename oa_type>
+oa_type iterationWithFailures(Fs::path const &cp, std::set<std::size_t> const &positions) {
+    oa_type alg;
+    alg.loadCheckpoint(cp);
+    alg.settings().checkpoint_interval = 0;
+    alg.settings().report_interval = 0;
+    alg.settings().max_iterations = alg.iteration() + 2; // one iteration
+    auto injector = std::make_unique<Gem::Tests::GPositionInjector>(positions, alg.iteration() + 1);
+    auto *const watch = injector.get();
+    Gem::Geneva::GFaultInjectorRegistry::set(std::move(injector));
+    Gem::Common::GScopeExitT const cleared([] { Gem::Geneva::GFaultInjectorRegistry::clear(); });
+    alg.optimize(alg.iteration() + 1);
+    CHECK(watch->allFailed()); // the case was really met
+    CHECK_FALSE(alg.earlyEnd().has_value());
+    return alg;
+}
+
+/**
  * @brief The floating point parameters of every individual of an algorithm.
  * @param alg The algorithm
  * @return One vector per individual
@@ -417,11 +500,15 @@ TEST_CASE("A resumed Standard PSO 2011 goes on with its velocities and bests", "
     auto const cp = runToCheckpoint(run);
 
     auto const resumed = resumedSetupOf<OA::GStandardPSO2011>(cp);
-    for(auto const *key :
-        {"velocities_", "personal_bests_", "personal_best_fitness_", "global_best_fitness_"}) {
+    for(auto const *key : {"velocities_", "global_best_fitness_"}) {
         INFO(key);
         CHECK(member(resumed, key) == member(run, key));
     }
+    // The points of the bests; a copy of an individual has an id of its own
+    CHECK(
+        numbersNamed(resumed, "personal_bests_", "dv_") ==
+        numbersNamed(run, "personal_bests_", "dv_")
+    );
     // The state survives both codecs (the resumed algorithm, whose best-of-iteration record -- compared,
     // but not serialized -- is still empty)
     checkRoundTrips(resumed);
@@ -436,11 +523,76 @@ TEST_CASE("A resumed Standard PSO 2011 goes on with its velocities and bests", "
         Catch::Matchers::ContainsSubstring("does not fit the population")
     );
 
-    // A new run starts from unevaluated bests
+    // A new run starts without personal bests
     auto const started = newSetupOf(run);
-    CHECK(numbers(started, "personal_best_fitness_") == std::vector<double>(5, UNSET));
+    CHECK(numbers(started, "personal_bests_").empty());
     CHECK(numbers(started, "global_best_fitness_") == std::vector<double>{UNSET});
     CHECK(member(started, "velocities_") != member(run, "velocities_"));
+}
+
+/******************************************************************************/
+
+TEST_CASE("sep-CMA-ES keeps its distribution without mu evaluated offspring", "[oa][repair]") {
+    // The update of the distribution needs mu different samples. Guards against one made from
+    // copies, which pulls the mean to the copied point and shrinks the variances.
+    OA::GSepCmaEvolutionStrategy run;
+    run.settings().lambda = 6;
+    run.settings().mu = 3;
+    auto const cp = runToCheckpoint(run);
+    auto const keys = {"m_", "sigma_", "C_", "p_sigma_", "p_c_"};
+
+    auto const two = iterationWithFailures<OA::GSepCmaEvolutionStrategy>(cp, {0, 1, 3, 5});
+    for(auto const *key : keys) {
+        INFO(key);
+        CHECK(member(two, key) == member(run, key));
+    }
+    auto const three = iterationWithFailures<OA::GSepCmaEvolutionStrategy>(cp, {0, 1, 3});
+    Fs::remove_all(cp.parent_path());
+    for(auto const *key : keys) {
+        INFO(key);
+        CHECK(member(three, key) != member(run, key));
+    }
+}
+
+TEST_CASE("a particle of PSO 2011 that fails goes to its own best", "[oa][repair]") {
+    // Guards against a particle that takes the point of another one, which would become its personal
+    // best as well when it is better
+    OA::GStandardPSO2011 run;
+    run.settings().swarm_size = 6;
+    auto const cp = runToCheckpoint(run);
+    auto const after = iterationWithFailures<OA::GStandardPSO2011>(cp, {1, 4});
+    Fs::remove_all(cp.parent_path());
+
+    // Two parameters per individual
+    auto const before = numbersNamed(run, "personal_bests_", "dv_");
+    auto const now = numbersNamed(after, "personal_bests_", "dv_");
+    auto const held = numbersNamed(after, "population_", "dv_"); // in another order
+    REQUIRE(before.size() == 12);
+    REQUIRE(now.size() == 12);
+    REQUIRE(held.size() == 12);
+    for(std::size_t const i : {1UZ, 4UZ}) {
+        CAPTURE(i);
+        auto const best = std::span(before).subspan(2 * i, 2);
+        CHECK(std::ranges::equal(best, std::span(now).subspan(2 * i, 2)));
+        CHECK_FALSE(std::ranges::search(held, best).empty());
+    }
+}
+
+TEST_CASE("the archive of ACOR takes no copy for a failed ant", "[oa][repair]") {
+    // Guards against a point that enters the archive once for each failed ant whose slot holds a
+    // copy of it, which narrows the kernels the next ants are sampled from
+    OA::GAntColonyOptimization run;
+    run.settings().archive_size = 8;
+    run.settings().n_ants = 6;
+    auto const cp = runToCheckpoint(run);
+    // Only an ant good enough for the archive would enter it twice, so several iterations are tried
+    for(std::size_t attempt = 0; attempt < 10; ++attempt) {
+        auto const after = iterationWithFailures<OA::GAntColonyOptimization>(cp, {0, 1, 2, 3, 4});
+        auto const fitness = numbersNamed(after, "archive_", "fitness");
+        CHECK(fitness.size() == 8);
+        CHECK(std::set<double>(fitness.begin(), fitness.end()).size() == 8);
+    }
+    Fs::remove_all(cp.parent_path());
 }
 
 /******************************************************************************/
@@ -675,14 +827,113 @@ TEST_CASE("A resumed random parameter scan goes on with its count", "[oa][resume
     OA::GParameterScan run;
     run.settings().parameter_options = "s(1000)";
     auto const cp = runToCheckpoint(run);
-    REQUIRE(run.nScansPerformed() > 0);
+    REQUIRE(run.nPointsEvaluated() > 0);
 
     auto const resumed = resumedSetupOf<OA::GParameterScan>(cp);
     Fs::remove_all(cp.parent_path());
-    CHECK(resumed.nScansPerformed() == run.nScansPerformed());
+    CHECK(resumed.nPointsEvaluated() == run.nPointsEvaluated());
 
     // A new run counts from zero
-    CHECK(newSetupOf(run).nScansPerformed() == 0);
+    CHECK(newSetupOf(run).nPointsEvaluated() == 0);
+}
+
+/******************************************************************************/
+
+TEST_CASE("A parameter scan that has ended does not run again when it is resumed", "[oa][resume]") {
+    // The mark of the end belongs to the run state. A scan that a limit ended goes on with its next point.
+    for(std::string const options : {"d(0,-1,1,4),d(1,-1,1,5)", "s(20)"}) {
+        for(std::size_t const batch : {5, 10}) { // 20 points: in four iterations, or in two
+            CAPTURE(options, batch);
+            OA::GParameterScan run;
+            run.settings().parameter_options = options;
+            run.settings().scan_mode = OA::ScanMode::GRID;
+            run.settings().population_size = batch;
+            auto const cp = runToCheckpoint(run);
+            REQUIRE(run.nEvaluations() == 20);
+
+            OA::GParameterScan resumed;
+            resumed.loadCheckpoint(cp);
+            resumed.settings().checkpoint_interval = 0;
+            resumed.settings().report_interval = 0;
+            resumed.settings().max_iterations = 100;
+            resumed.optimize(resumed.iteration() + 1);
+            CHECK(resumed.nEvaluations() == 20);
+            CHECK(resumed.iteration() == run.iteration());
+
+            // A new run of the same object scans again
+            resumed.optimize();
+            CHECK(resumed.nEvaluations() == 20);
+        }
+
+        CAPTURE(options);
+        OA::GParameterScan cut;
+        cut.settings().parameter_options = options;
+        cut.settings().scan_mode = OA::ScanMode::GRID;
+        cut.settings().population_size = 3; // 12 of the 20 points in the four iterations allowed
+        auto const cp = runToCheckpoint(cut);
+        REQUIRE(cut.nEvaluations() == 12);
+        OA::GParameterScan resumed;
+        resumed.loadCheckpoint(cp);
+        Fs::remove_all(cp.parent_path());
+        resumed.settings().checkpoint_interval = 0;
+        resumed.settings().report_interval = 0;
+        resumed.settings().max_iterations = 100;
+        resumed.optimize(resumed.iteration() + 1);
+        CHECK(resumed.nEvaluations() == 20);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("The setup of a resumed run leaves the order of its population", "[oa][resume]") {
+    // Two integers of few values, so that the population holds the same individual many times. A new run
+    // leaves out start individuals that repeat another; guards against a resumed one that does so
+    auto const values_of = [](OA::GEvolutionaryAlgorithm const &alg) {
+        std::vector<std::vector<std::int32_t>> values;
+        for(auto const &ind : alg) {
+            values.push_back(ind->parameterValues<std::int32_t>());
+        }
+        return values;
+    };
+    for(int run_number = 0; run_number < 5; ++run_number) {
+        OA::GEvolutionaryAlgorithm run;
+        run.settings().population_size = 20;
+        run.settings().n_parents = 2;
+        auto const cp = runToCheckpoint(run, std::make_unique<GFewValues>());
+        OA::GEvolutionaryAlgorithm saved;
+        saved.loadCheckpoint(cp);
+        auto const resumed = resumedSetupOf<OA::GEvolutionaryAlgorithm>(cp);
+        Fs::remove_all(cp.parent_path());
+        CHECK(values_of(resumed) == values_of(saved));
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "The global step size of a new run fits the groups it steers from the start",
+    "[oa][ea]"
+) {
+    // Two double parameters: the start sigma of the first lies below the min_sigma of the second
+    auto const global_sigma = [](bool second_is_adapted) {
+        OA::GEvolutionaryAlgorithm ea;
+        ea.settings().population_size = 8;
+        ea.settings().n_parents = 2;
+        ea.settings().step_control = OA::StepControl::ONE_FIFTH;
+        OA::GAdaptionConfig cfg(GTwoGroups{});
+        cfg.groupDouble(0).gauss({.sigma = 0.02});
+        cfg.groupDouble(1).gauss({.sigma = 0.2, .min_sigma = 0.1});
+        if(not second_is_adapted) {
+            cfg.groupDouble(1).adaptionMode(Gem::Geneva::AdaptionMode::NEVER);
+        }
+        ea.push_back(std::make_unique<GTwoGroups>());
+        return newSetupOf(
+                   ea,
+                   [&cfg](OA::GEvolutionaryAlgorithm &alg) { alg.setAdaptionConfig(cfg); }
+        ).globalSigma();
+    };
+    CHECK(global_sigma(true) == 0.1);   // not the 0.02 that the second group would lift
+    CHECK(global_sigma(false) == 0.02); // a group that is not adapted sets no limit
 }
 
 /******************************************************************************/
@@ -715,4 +966,155 @@ TEST_CASE("The setup builds the run state of a new run and not of a resumed one"
     resumed.settings().max_iterations = 2;
     resumed.optimize();
     CHECK(resumed.fresh_starts == 1);
+}
+
+/******************************************************************************/
+// Every algorithm holds its submission policy as a block of its settings, preset by the kind of
+// algorithm: one that waits for every value (or takes no late results) by the all-values preset, one
+// that may go on without its slowest results and takes them later by the population preset, a scan
+// by the grid preset (a point without a result is a gap). Guards
+// against an algorithm whose policy cannot be set, or whose batches close early and lose results.
+TEST_CASE("Every algorithm holds its submission policy preset by its kind", "[oa][submission]") {
+    using Gem::Courtier::GSubmissionPolicy;
+    CHECK(OA::GEvolutionaryAlgorithm().settings().submission == GSubmissionPolicy::population());
+    CHECK(OA::GSwarmAlgorithm().settings().submission == GSubmissionPolicy::population());
+    CHECK(OA::GParameterScan().settings().submission == GSubmissionPolicy::grid());
+    CHECK(OA::GConjugateGradientDescent().settings().submission == GSubmissionPolicy::allValues());
+    CHECK(OA::GErrorEstimation().settings().submission == GSubmissionPolicy::allValues());
+    CHECK(OA::GNelderMead().settings().submission == GSubmissionPolicy::allValues());
+    CHECK(
+        OA::GGeneralizedSimulatedAnnealing().settings().submission == GSubmissionPolicy::allValues()
+    );
+    CHECK(OA::GStandardPSO2011().settings().submission == GSubmissionPolicy::allValues());
+    CHECK(OA::GSepCmaEvolutionStrategy().settings().submission == GSubmissionPolicy::allValues());
+    CHECK(OA::GAntColonyOptimization().settings().submission == GSubmissionPolicy::allValues());
+
+    OA::GNelderMead nm;
+    nm.settings().submission.min_evaluated_share = 0.5; // without late returns kept
+    CHECK_THROWS_WITH(
+        nm.settings().check(),
+        Catch::Matchers::ContainsSubstring("keep_late_returns")
+    );
+
+    // An algorithm that takes no late result refuses a batch that may close early, also when the
+    // policy keeps late returns (they would never be taken)
+    OA::GStandardPSO2011 pso;
+    pso.settings().submission = GSubmissionPolicy::population();
+    CHECK_THROWS_WITH(
+        pso.settings().check(),
+        Catch::Matchers::ContainsSubstring("takes no late results")
+    );
+    OA::GSepCmaEvolutionStrategy sep;
+    sep.settings().submission = GSubmissionPolicy::population();
+    CHECK_THROWS_WITH(
+        sep.settings().check(),
+        Catch::Matchers::ContainsSubstring("takes no late results")
+    );
+}
+
+/******************************************************************************/
+// The submission policy belongs to the job, not to the checkpoint: how slow and failed evaluations
+// are treated depends on where the job runs. Guards against a resumed run that silently goes on with
+// the policy of the run that wrote the checkpoint.
+TEST_CASE("A resumed run keeps the submission policy of its job", "[oa][resume][submission]") {
+    OA::GNelderMead run;
+    auto const cp = runToCheckpoint(run);
+    OA::GNelderMead resumed;
+    resumed.settings().submission.max_failed_retries = 7;
+    resumed.settings().submission.max_copies = 1;
+    resumed.loadCheckpoint(cp);
+    Fs::remove_all(cp.parent_path());
+    CHECK(resumed.settings().submission.max_failed_retries == 7);
+    CHECK(resumed.settings().submission.max_copies == 1);
+}
+
+/******************************************************************************/
+// An algorithm used without GOptimizer is resumed with loadCheckpoint(path) and optimize(). Guards
+// against a resumed run that counts from 0 again and makes all its iterations a second time, and
+// against a checkpoint of the iteration before the first one.
+TEST_CASE("a checkpoint keeps a file name that is no UTF-8", "[oa][resume]") {
+    // The checkpoint is JSON, which is UTF-8. Guards against a run whose last state cannot be read
+    // because an individual names a file in Latin-1
+    std::string const latin_1 = "M\xfcller.dat";
+    OA::GEvolutionaryAlgorithm run;
+    auto const cp = runToCheckpoint(run, std::make_unique<GNamedData>(latin_1));
+    OA::GEvolutionaryAlgorithm resumed;
+    REQUIRE_NOTHROW(resumed.loadCheckpoint(cp));
+    CHECK(resumed.getBestGlobalIndividual<GNamedData>()->dataFile() == latin_1);
+}
+
+TEST_CASE("optimize() after loadCheckpoint() goes on after its iteration", "[oa][resume]") {
+    auto const check = []<typename oa_type>(std::type_identity<oa_type>) {
+        CAPTURE(oa_type::class_name);
+        oa_type run;
+        auto const cp = runToCheckpoint(run); // iterations 0 to 3
+        auto const job = [&cp](std::uint32_t max_iterations) {
+            auto resumed = std::make_unique<oa_type>();
+            resumed->settings().max_iterations = max_iterations;
+            resumed->settings().max_stall_iterations = 0;
+            resumed->settings().report_interval = 0;
+            resumed->settings().checkpoint_interval = 1000;
+            resumed->settings().checkpoint_directory = cp.parent_path() / "resumed";
+            resumed->loadCheckpoint(cp);
+            return resumed;
+        };
+
+        // Under the limit the run ended by, nothing is left to do, and the checkpoint says so
+        auto const ended = job(4);
+        ended->optimize();
+        CHECK(ended->nEvaluations() == run.nEvaluations());
+        CHECK(ended->iteration() == 4);
+        oa_type reloaded;
+        for(auto const &entry : Fs::directory_iterator(cp.parent_path() / "resumed")) {
+            reloaded.loadCheckpoint(entry.path());
+        }
+        CHECK(reloaded.iteration() == 3);
+
+        // Under a higher one it makes the iterations that are left
+        auto const longer = job(6);
+        longer->optimize();
+        CHECK(longer->startIteration() == 4);
+        CHECK(longer->iteration() == 6);
+
+        // A run told to count from 0 that halts at once writes no checkpoint
+        Fs::remove_all(cp.parent_path() / "resumed");
+        auto const from_0 = job(6);
+        from_0->settings().quality_threshold = 1e9;
+        from_0->optimize(0);
+        CHECK_FALSE(Fs::exists(cp.parent_path() / "resumed"));
+
+        // The run after it is a new one
+        from_0->settings().quality_threshold.reset();
+        from_0->settings().max_iterations = 1;
+        from_0->optimize();
+        CHECK(from_0->startIteration() == 0);
+        CHECK(from_0->iteration() == 1);
+        Fs::remove_all(cp.parent_path());
+    };
+    check(std::type_identity<OA::GEvolutionaryAlgorithm>{});
+    check(std::type_identity<OA::GNelderMead>{});
+    check(std::type_identity<OA::GSwarmAlgorithm>{});
+}
+
+TEST_CASE("CGD goes on from a checkpoint loaded after a run that ended by itself", "[oa][resume]") {
+    // Guards against the end of the earlier run of the object, on a function without a slope, being
+    // taken for that of the run the checkpoint holds.
+    OA::GConjugateGradientDescent interrupted;
+    auto const cp = runToCheckpoint(interrupted); // iterations 0 to 3
+    REQUIRE(interrupted.iteration() == 4);
+
+    OA::GConjugateGradientDescent cgd;
+    cgd.settings().max_iterations = 100;
+    cgd.settings().max_stall_iterations = 0;
+    cgd.settings().report_interval = 0;
+    cgd.push_back(std::make_unique<GNoSlope>());
+    cgd.optimize();
+    REQUIRE(cgd.iteration() == 2);
+
+    cgd.loadCheckpoint(cp);
+    cgd.settings().max_iterations = 6;
+    cgd.optimize();
+    CHECK(cgd.startIteration() == 4);
+    CHECK(cgd.iteration() == 6);
+    CHECK(cgd.nEvaluations() > interrupted.nEvaluations());
 }

@@ -52,7 +52,7 @@
 #include "common/concurrency/GThreadGroup.hpp"
 #include "courtier/GCourtierEnums.hpp"
 #include "courtier/GWireSerializationContext.hpp" // GWirePeerId
-#include "courtier/transport/GIoContext.hpp"
+#include "courtier/transport/GIoThreads.hpp"
 #include "courtier/transport/GPeerI.hpp"         // the interfaces
 #include "courtier/transport/GWebsocketPeer.hpp" // the connection itself
 
@@ -63,7 +63,7 @@ namespace Gem::Courtier::Consumers {
  * The server side of the websocket transport (a GListenerI): the acceptor, the accept loop with its
  * pause after a failed accept, and the threads that move the bytes.
  *
- * Threads. The listener owns an I/O context with nThreads threads of its own; the accept loop and every connection run on strands of it, and
+ * Threads. The listener owns an I/O context with n_threads threads of its own; the accept loop and every connection run on strands of it, and
  * so do the calls of on_peer, on the accept strand (GListenerI::start()). The peers' handlers --
  * the server's sessions -- run on strands of the executor the shell hands to start() (GPeerI.hpp,
  * rule 2). So a session may take any time over a message without its connection, or another,
@@ -78,7 +78,7 @@ namespace Gem::Courtier::Consumers {
  * client that connects from then on is refused, and waits for that a short time of its own (the
  * shell waits for the clients, GPeerI.hpp rule 8). endWork() stops
  * and joins the I/O threads and shuts the I/O context down (GIoContext::shutdown()): pending
- * operations go, and with them the connections that are still open, without onClosed. The listener,
+ * operations go, and with them the connections that are still open, without on_closed. The listener,
  * and its I/O context with it, is destroyed after the shell's context.
  *
  * Loss of a client: with the keep-alive on (a ping interval above 0) a connection whose client is
@@ -146,8 +146,7 @@ private:
     std::size_t n_threads_;                ///< The number of I/O threads
     std::chrono::milliseconds stop_grace_; ///< What stopGrace() answers
 
-    GIoContext io_context_; ///< Where the bytes move: the accept loop and every connection
-    std::optional<boost::asio::executor_work_guard<GIoContext::executor_type>> work_guard_;
+    GIoThreads io_; ///< Where the bytes move: the accept loop and every connection
     /// Serializes the acceptor: the next accept, the close, the retry timer
     boost::asio::strand<GIoContext::executor_type> accept_strand_;
     boost::asio::ip::tcp::acceptor acceptor_;
@@ -158,9 +157,7 @@ private:
     on_peer_type on_peer_; ///< Set by start(), called on the accept strand, dropped by endWork()
     GWirePeerId next_peer_id_ = 1; ///< Accept strand only
 
-    Gem::Common::Concurrency::GThreadGroup threads_; ///< The I/O threads
-    std::atomic<bool> running_{false};               ///< The I/O threads run
-    std::atomic<bool> stopped_{false};               ///< stop() was called
+    std::atomic<bool> stopped_{false}; ///< stop() was called
 };
 
 /******************************************************************************/

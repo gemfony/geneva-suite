@@ -62,13 +62,19 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
     double c_neighborhood = 1.49; ///< The factor of the neighborhood best distances
     double c_global = 1.;         ///< The factor of the global best distances
     double c_velocity = 0.72;     ///< The factor of the velocities
-    /// The fraction of a value range used for the initialization of the velocity, in ]0, 1]
-    double velocity_range_percentage = 0.15;
+    /// The largest component of a velocity, a fraction of the value range, in ]0, 1]
+    double velocity_range_fraction = 0.15;
     UpdateRule update_rule = DEFAULT_UPDATE_RULE; ///< How the parameters are updated
     /// Whether neighborhoods are filled up randomly (true) or with equal values (false)
     bool random_fill_up = true;
     /// The number of stalls as of which the swarm repels instead of attracting (0: never)
     std::uint32_t repulsion_threshold = 0;
+
+    /**
+     * How slow, missing and failed evaluations are treated (the population preset: a batch may
+     * close without its slowest results, which come later)
+     */
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::population();
 
     /**
      * @brief The description of the settings: the base's and this struct's
@@ -115,10 +121,12 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
                     "A constant to be multiplied with the old velocity vector"
                 ),
                 setting(
-                    "velocity_range_percentage",
-                    &S::velocity_range_percentage,
-                    "Sets the velocity-range percentage"
-                ),
+                    "velocity_range_fraction",
+                    &S::velocity_range_fraction,
+                    "The largest component of a particle's velocity, as a fraction of the\n"
+                    "parameter's value range, in ]0, 1] (0.15: 15 %)"
+                )
+                    .formerly("velocity_range_percentage"),
                 setting(
                     "update_rule",
                     &S::update_rule,
@@ -137,7 +145,8 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
                     &S::repulsion_threshold,
                     "The number of stalls as of which the algorithm switches to repulsive mode\n"
                     "Set this to 0 in order to disable this feature"
-                )
+                ),
+                Gem::Common::settingBlock("submission", &S::submission)
             )
         );
     }
@@ -186,10 +195,11 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
  *
  * @par Velocity clamping
  * After the update each velocity component is clamped (pruneVelocity()) so that it stays within a
- * per-dimension cap proportional to that parameter's value range (a configurable percentage,
- * settings_.velocity_range_percentage); if any component overflows, the whole velocity vector is scaled down by
- * the largest overflow ratio, preserving its direction. A frozen (equal-bound) parameter has a zero
- * range and hence a zero velocity cap, which is handled without dividing by the zero range.
+ * per-dimension cap proportional to that parameter's value range (a configurable fraction,
+ * settings_.velocity_range_fraction); if any component overflows, the whole velocity vector is
+ * scaled down by the largest overflow ratio, preserving its direction. A frozen (equal-bound)
+ * parameter has a zero range and hence a zero velocity cap, which is handled without dividing by
+ * the zero range.
  *
  * @par Repulsion (stall escape)
  * With a non-zero repulsion threshold (the setting repulsion_threshold) the swarm flips the move to
@@ -314,15 +324,6 @@ protected:
     // class_name and the single localMembers_() declaration (which carries the neighborhood
     // bookkeeping and the cloneable neighborhood / global bests; see the localMembers_() comment above).
 
-    /**
-     * @brief The swarm reuses late returns: a particle that returns asynchronously is re-attached to its
-     * neighborhood and folded into the next iteration (no age window -- the base default keeps all ages).
-     * @return true (the swarm algorithm reaps late returns)
-     */
-    bool reapsLateReturns() const override {
-        return true;
-    }
-
     /** @brief Resets the settings of this population to what was configured when the optimize()-call was issued */
     void resetToOptimizationStart_() override;
 
@@ -342,7 +343,7 @@ protected:
     /** @brief Triggers an update of all individual's positions */
     virtual void updatePositions();
 
-    /** @brief Fixes an incomplete population */
+    /** @brief Cuts the neighborhoods that late returns have made larger than their nominal size */
     virtual void adjustNeighborhoods();
 
     // name_(), clone_(), getAlgorithmName_(), getAlgorithmMnemonic_()
@@ -360,9 +361,9 @@ protected:
      */
     std::size_t getFirstNIPos(std::size_t neighborhood) const;
     /**
-     * @brief Helper function that returns the id of the last individual of a neighborhood.
+     * @brief The position in the population behind the last individual of a neighborhood.
      */
-    std::size_t getLastNIPos(std::size_t neighborhood) const;
+    std::size_t endOfNeighborhood_(std::size_t neighborhood) const;
 
     /**
      * @brief Triggers an update of an individual's positions.
@@ -392,11 +393,11 @@ protected:
     std::vector<std::size_t> n_neighborhood_members_cnt_ =
         std::vector<std::size_t>(DEFAULT_N_NEIGHBORHOODS, 0);
 
-    std::shared_ptr<Genome::GGenome> global_best_ptr_; ///< The globally best individual
+    std::unique_ptr<Genome::GGenome> global_best_ptr_; ///< The globally best individual
 
     /// The collection of best individuals from each neighborhood
-    std::vector<std::shared_ptr<Genome::GGenome>> neighborhood_bests_cnt_ =
-        std::vector<std::shared_ptr<Genome::GGenome>>(DEFAULT_N_NEIGHBORHOODS);
+    std::vector<std::unique_ptr<Genome::GGenome>> neighborhood_bests_cnt_ =
+        std::vector<std::unique_ptr<Genome::GGenome>>(DEFAULT_N_NEIGHBORHOODS);
     // (Per-particle velocities live on each individual's OA scratch as a POD double block --
     //  key AUX_KEY_SWARM_VELOCITY in GSwarmAlgorithm.cpp -- not in a parallel vector here.)
 
@@ -415,17 +416,43 @@ private:
     void evaluatePopulation_() override;
 
     /**
-     * @brief The evaluations of the next iteration: the whole swarm, each iteration (exact)
-     * @return The population size
+     * @brief A particle whose evaluation failed goes to its own personal best and keeps its velocity and
+     * its neighborhood. A start point has no personal best yet: one that reported an error is drawn
+     * anew while rounds follow; one that did not come back in time (its result may still come as a
+     * late return, and drawing it anew would wait a second time), and any after the last round,
+     * takes a copy of an evaluated particle of its neighborhood. A neighborhood without one takes
+     * copies from the other neighborhoods, and the log warns of it.
      */
-    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
-        return static_cast<std::uint64_t>(this->size());
-    }
+    void repairSlots_(
+        std::span<std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome,
+        bool more_rounds
+    ) override;
+
+    /** @brief Fills the slots of start points with copies (repairSlots_()) */
+    void fillStartPoints_(
+        std::span<std::unique_ptr<Genome::GGenome>> items,
+        const Gem::Courtier::GBatchOutcome &outcome
+    ) const;
+
+    /**
+     * @brief The evaluations of the next iteration (exact)
+     * @return The size of the swarm, in the first iteration without the start individuals that arrived
+     * evaluated
+     */
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
 
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;
     /** @brief The nominal size of the population: neighborhoods times their members @return It */
     [[nodiscard]] std::size_t configuredPopulationSize_() const override;
+    /** @brief The start individuals a new run uses @return Their number and the key that sets it */
+    [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
+        return {
+            .n = this->configuredPopulationSize(),
+            .setting = "neighborhoods.count and neighborhoods.members"
+        };
+    }
 
     /***************************************************************************/
 

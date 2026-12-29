@@ -104,13 +104,11 @@ GMPICalls::GMPICalls(std::shared_ptr<GMPIEnvironment> environment)
   , communicator_(environment_ ? environment_->communicator() : MPI_COMM_NULL)
   , rank_(communicator_ != MPI_COMM_NULL ? environment_->rank() : -1)
   , size_(communicator_ != MPI_COMM_NULL ? environment_->size() : 0) {
-    if(communicator_ == MPI_COMM_NULL) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer()
-            << "No environment, or the environment of a process that takes no part in courtier's "
-            << "protocol" << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        communicator_ != MPI_COMM_NULL,
+        "No environment, or the environment of a process that takes no part in courtier's ",
+        "protocol"
+    );
 }
 
 /******************************************************************************/
@@ -142,12 +140,12 @@ std::optional<GMPIProbed> GMPICalls::probe() {
     }
     int count = 0;
     MPI_Get_count(&status, MPI_CHAR, &count);
-    if(count == MPI_UNDEFINED || count < 0) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "The message from rank " << status.MPI_SOURCE
-                                          << " is longer than INT_MAX bytes" << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        count != MPI_UNDEFINED && count >= 0,
+        "The message from rank ",
+        status.MPI_SOURCE,
+        " is longer than INT_MAX bytes"
+    );
     return GMPIProbed{
         .source = status.MPI_SOURCE,
         .tag = status.MPI_TAG,
@@ -164,16 +162,20 @@ std::optional<GMPIProbed> GMPICalls::probe() {
  * @return The message's bytes
  */
 std::string GMPICalls::receive(const GMPIProbed &probed) {
-    std::string message(probed.size, '\0');
-    MPI_Recv(
-        message.data(),
-        static_cast<int>(probed.size),
-        MPI_CHAR,
-        probed.source,
-        probed.tag,
-        communicator_,
-        MPI_STATUS_IGNORE
-    );
+    // The message is received into the string's storage as it is made, without filling it first
+    std::string message;
+    message.resize_and_overwrite(probed.size, [&](char *bytes, std::size_t size) {
+        MPI_Recv(
+            bytes,
+            static_cast<int>(size),
+            MPI_CHAR,
+            probed.source,
+            probed.tag,
+            communicator_,
+            MPI_STATUS_IGNORE
+        );
+        return size;
+    });
     return message;
 }
 
@@ -189,12 +191,12 @@ std::string GMPICalls::receive(const GMPIProbed &probed) {
  * @throws GException for a message longer than INT_MAX bytes
  */
 GMPIRequest GMPICalls::startSend(int rank, int tag, std::string_view bytes) {
-    if(bytes.size() > static_cast<std::size_t>(INT_MAX)) {
-        throw Gem::Common::GException(
-            Gem::Common::GErrorStreamer() << "A message of " << bytes.size()
-                                          << " bytes is longer than MPI can send at once" << '\n'
-        );
-    }
+    Gem::Common::checkThat(
+        bytes.size() <= static_cast<std::size_t>(INT_MAX),
+        "A message of ",
+        bytes.size(),
+        " bytes is longer than MPI can send at once"
+    );
     MPI_Request request = MPI_REQUEST_NULL;
     MPI_Isend(
         bytes.data(),
