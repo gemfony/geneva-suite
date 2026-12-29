@@ -67,9 +67,11 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 struct AdaptionRateCounts {
     std::size_t automatic_single = 0; ///< FP groups of one value with an automatic rate
     std::size_t automatic_shared = 0; ///< longer FP groups with an automatic rate
-    std::size_t automatic_int = 0;    ///< int32 groups with an automatic rate
-    std::size_t given_fp = 0;         ///< FP groups with a given rate
-    std::size_t bigauss = 0;          ///< active FP groups with a bi-Gauss adaptor
+    std::size_t automatic_by_step =
+        0;                         ///< FP groups with an automatic rate that learn from the steps
+    std::size_t automatic_int = 0; ///< int32 groups with an automatic rate
+    std::size_t given_fp = 0;      ///< FP groups with a given rate
+    std::size_t bigauss = 0;       ///< active FP groups with a bi-Gauss adaptor
 };
 
 /******************************************************************************/
@@ -182,7 +184,56 @@ scaledSelfAdaptionRate(const GAdaptionConfig &cfg, double c, std::uint32_t len) 
     return GAdaptionConfigAccess::scaledSelfAdaptionRate(cfg, c, len);
 }
 
+/**
+ * @brief The automatic self-adaption rate of a Gauss group whose sigma learns from the steps taken
+ * (Genome::adaptGaussGroupByStep()): c/n, n the adapted dimension
+ * @param cfg The configuration
+ * @param c The constant
+ * @return The rate
+ */
+[[nodiscard]] inline double stepLearningRate(const GAdaptionConfig &cfg, double c) {
+    return c / static_cast<double>(std::max<std::size_t>(adaptedDimension(cfg), 1));
+}
+
 namespace Detail {
+/**
+ * @brief Whether the sigma of a floating-point group can learn from the steps taken: the group is
+ * active and has a Gauss adaptor with an automatic rate
+ * @param g The group @return It
+ */
+template <typename T>
+[[nodiscard]] bool hasAutomaticGauss(const GroupSpec<T> &g) {
+    return g.active and g.sigma_sigma_automatic and adapts(g.has_gauss, g.gauss);
+}
+
+/**
+ * @brief Gives the groups of one floating-point channel that have an automatic Gauss rate the rates
+ * of Genome::adaptGaussGroupByStep(), and counts them as such
+ *
+ * @tparam T The channel's parameter type
+ * @param cfg The configuration (for the dimension)
+ * @param groups The channel's group spec vector, after resolveAutomaticRatesOf()
+ * @param c The constant of the rates
+ * @param counts The groups by kind, changed accordingly
+ */
+template <typename T>
+void letLearnFromSteps(
+    const GAdaptionConfig &cfg,
+    std::vector<GroupSpec<T>> &groups,
+    double c,
+    AdaptionRateCounts &counts
+) {
+    const auto n = static_cast<double>(std::max<std::size_t>(adaptedDimension(cfg), 1));
+    const auto rate = static_cast<T>(stepLearningRate(cfg, c));
+    const auto common_rate = static_cast<T>(c / std::sqrt(n));
+    for(GroupSpec<T> &g : groups | std::views::filter(hasAutomaticGauss<T>)) {
+        g.gauss.sigma_sigma = rate;
+        g.gauss.common_rate = common_rate;
+        --(g.len == 1 ? counts.automatic_single : counts.automatic_shared);
+        ++counts.automatic_by_step;
+    }
+}
+
 /**
  * @brief Refuses a start sigma or a max_sigma below an automatic min_sigma, now that the step control has
  * given it its number (GaussSettings::check() could not know it)
@@ -231,6 +282,7 @@ void resolveAutomaticRatesOf(
             }
         };
         set(g.gauss.sigma_sigma, g.has_gauss and g.sigma_sigma_automatic);
+        g.gauss.common_rate = adaption_fp_t<T>(0); // letLearnFromSteps() sets it
         set(g.bigauss.sigma_sigma1, g.has_bigauss and g.sigma_sigma1_automatic);
         set(g.bigauss.sigma_sigma2, g.has_bigauss and g.sigma_sigma2_automatic);
         set(g.bigauss.sigma_delta, g.has_bigauss and g.sigma_delta_automatic);
@@ -328,8 +380,10 @@ void seedBlock(
  * @brief Writes the number of every automatic self-adaption rate (one left OA::AUTOMATIC, or
  * "auto" in a file) into its group; a given rate stays as written. An automatic rate of a
  * floating-point group is the dimension-scaled rate (scaledSelfAdaptionRate()) when
- * @p scaled_c is given (the EA's SELF_ADAPT_SCALED), DEFAULT_SIGMA_SIGMA otherwise; an automatic
- * rate of an int32 group is always DEFAULT_SIGMA_SIGMA. Each adapting algorithm calls it when it
+ * @p scaled_c is given (the EA's SELF_ADAPT_SCALED), DEFAULT_SIGMA_SIGMA otherwise. With
+ * @p scaled_c and at least two active Gauss groups with an automatic rate, the sigmas of these groups
+ * learn from the steps taken (Genome::adaptGaussGroupByStep()), with the rate stepLearningRate(). An
+ * automatic rate of an int32 group is always DEFAULT_SIGMA_SIGMA. Each adapting algorithm calls it when it
  * adopts the configuration; the mark stays, so a later call with another constant is correct. A start
  * sigma below an automatic min_sigma is refused; an algorithm with one global sigma has lowered it before
  * (lowerAutomaticMinSigma()).
@@ -341,14 +395,17 @@ void seedBlock(
 inline AdaptionRateCounts
 resolveAutomaticRates(GAdaptionConfig &cfg, std::optional<double> scaled_c = std::nullopt) {
     AdaptionRateCounts counts;
-    Detail::resolveAutomaticRatesOf(
-        cfg,
-        GAdaptionConfigAccess::doubleGroups(cfg),
-        scaled_c,
-        counts
-    );
-    Detail::resolveAutomaticRatesOf(cfg, GAdaptionConfigAccess::floatGroups(cfg), scaled_c, counts);
+    auto &doubles = GAdaptionConfigAccess::doubleGroups(cfg);
+    auto &floats = GAdaptionConfigAccess::floatGroups(cfg);
+    Detail::resolveAutomaticRatesOf(cfg, doubles, scaled_c, counts);
+    Detail::resolveAutomaticRatesOf(cfg, floats, scaled_c, counts);
     Detail::resolveAutomaticRatesOf(cfg, GAdaptionConfigAccess::int32Groups(cfg), scaled_c, counts);
+    if(scaled_c and std::ranges::count_if(doubles, Detail::hasAutomaticGauss<double>) +
+                            std::ranges::count_if(floats, Detail::hasAutomaticGauss<float>) >
+                        1) {
+        Detail::letLearnFromSteps(cfg, doubles, *scaled_c, counts);
+        Detail::letLearnFromSteps(cfg, floats, *scaled_c, counts);
+    }
     return counts;
 }
 

@@ -185,10 +185,17 @@ struct GSepCmaEvolutionStrategySettings : GOptimizationAlgorithmSettings {
  * \approx\sqrt{n}\,\bigl(1-\tfrac{1}{4n}+\tfrac{1}{21n^{2}}\bigr)\f$ and \f$\mathbf{C}^{-1/2}\f$ is
  * element-wise on the diagonal.
  *
- * Once \f$\sigma\f$ is so small that every sample equals the mean in the precision of the parameters,
- * all steps are 0: \f$\sigma\f$ and the variances go on shrinking, the search stands still, and the run
- * ends by its halt criteria. A parameter without bounds that starts so far from its init range that a
- * step of that width is lost in the rounding of its value stays where it is.
+ * @par Limits of the numbers
+ * Only the standard deviations \f$\sigma\sqrt{c_j}\f$ say where samples fall. After each update
+ * \f$\sigma\f$ and \f$\mathbf{C}\f$ (and \f$\mathbf{p}_c\f$ with them) are scaled so that the largest
+ * \f$c_j\f$ is 1; the distribution stays the same, and neither of the two can overflow while the other
+ * shrinks. No standard deviation falls below the rounding error of its mean value in the type of the
+ * parameter: a coordinate whose samples all equal the mean would never move again, and as a step of 0 in
+ * \f$\mathbf{p}_{\sigma}\f$ it would shrink \f$\sigma\f$ for ever. Hansen's tutorial ends a run in that
+ * state (criterion NoEffectCoord); here a search that has converged goes on in steps of the last digits
+ * until a halt criterion of the run ends it. With @c use_diagonal_cma = @c false there is one width for
+ * all coordinates and no such limit: \f$\sigma\f$ goes on shrinking and the search stands still. A sample
+ * of a parameter without bounds that would lie beyond what its type holds is held shortly before the end.
  *
  * @par Covariance update (rank-1 + optional rank-\f$\mu\f$, diagonal)
  * With the Heaviside stall switch \f$h_{\sigma}\f$ on \f$\lVert\mathbf{p}_{\sigma}\rVert\f$,
@@ -296,7 +303,10 @@ public:
         return settings_;
     }
 
-    /** @brief Retrieves the current global step size (sigma). @return the current sigma */
+    /**
+     * @brief The current global step size sigma: after an update with the diagonal covariance, the
+     * largest standard deviation of a coordinate @return sigma
+     */
     double sigma() const;
 
     /**
@@ -356,6 +366,11 @@ private:
     std::vector<std::size_t> rankPopulation() const;
     /** @brief Performs the mean / sigma / C / path updates from the ranked offspring */
     void updateDistribution(const std::vector<std::size_t> &ranked);
+    /**
+     * @brief Scales sigma and C so that the largest variance is 1, and widens the coordinates that
+     * are too narrow for the precision of their parameters
+     */
+    void rescaleDistribution();
 
     /***************************************************************************/
     // User-facing strategy parameters (configured by the user / factory)
@@ -375,6 +390,8 @@ private:
     std::vector<double> c_diag_;  ///< The diagonal covariance (per-coordinate variance)
     std::vector<double> p_sigma_; ///< The conjugate evolution path (CSA)
     std::vector<double> p_c_;     ///< The anisotropic evolution path (rank-1)
+    /// transient: how far from 0 a sample may lie, infinite with bounds; from the genome in init()
+    std::vector<double> farthest_;
 
     /***************************************************************************/
     // Derived strategy constants, transient: setUpStrategyParameters() computes them from the

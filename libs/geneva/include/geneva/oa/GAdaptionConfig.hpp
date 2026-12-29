@@ -97,9 +97,11 @@ using Gem::Common::AUTOMATIC;
  * - SELF_ADAPT        : classic mutative self-adaptive isotropic Gaussian (σSA). Each group's sigma
  *                       self-adapts log-normally with its rate; an automatic rate is 0.2
  *                       (DEFAULT_SIGMA_SIGMA).
- * - SELF_ADAPT_SCALED : as SELF_ADAPT, but an automatic rate is scaled by the adapted dimension n: a
- *                       shared-σ group gets c/sqrt(2n), a per-coordinate (length-1) group
- *                       c/sqrt(2*sqrt(n)), c = learning_rate_c. This is the textbook τ that a fixed
+ * - SELF_ADAPT_SCALED : as SELF_ADAPT, but an automatic rate is scaled by the adapted dimension n. At
+ *                       least two Gauss groups with an automatic rate learn their sigmas from the
+ *                       steps taken (derandomized), with the rate c/n, c = learning_rate_c.
+ *                       Otherwise a shared-σ group gets c/sqrt(2n), a per-coordinate (length-1)
+ *                       group c/sqrt(2*sqrt(n)). This is the textbook τ that a fixed
  *                       rate lacks; at large n a fixed rate is ~100x too hot and the σ random-walks
  *                       instead of settling. The default of the EA.
  * - ONE_FIFTH         : a single GLOBAL sigma driven by the Rechenberg 1/5 success rule. Per-group
@@ -238,10 +240,17 @@ template <typename adaptor_type>
  * others at their defaults. A sigma is a fraction of the parameter's range (the normalized
  * coordinate, whose interval has width 1), so one number suits every group whatever its bounds. An
  * adaption file (GAdaptionRules) gives the same fields under the same names (keys()).
+ *
+ * A sigma that is to stay as it is gets the sigma_sigma 0. A long sigma_adaption_interval does not do
+ * that where the sigmas of several groups learn from the steps taken (StepControl::SELF_ADAPT_SCALED with
+ * an automatic sigma_sigma): the interval delays the part that follows the length of the steps, while the
+ * random factor all groups share changes sigma in every adaption. That factor also widens or narrows
+ * the step itself, so there min_sigma and max_sigma bound sigma, but not the width of a single step.
  */
 struct GaussSettings {
-    double sigma = 0.025;                  ///< the start sigma, a fraction of the parameter's range
-    GNumberOrAuto sigma_sigma = AUTOMATIC; ///< the self-adaption rate of sigma, or automatic
+    double sigma = 0.1; ///< the start sigma, a fraction of the parameter's range
+    /// the self-adaption rate of sigma (0: sigma stays fixed), or automatic
+    GNumberOrAuto sigma_sigma = AUTOMATIC;
     /**
      * the lower bound of sigma (fraction of the range), or automatic: DEFAULT_MIN_SIGMA, and
      * GLOBAL_MIN_SIGMA under the step controls ONE_FIFTH and CSA
@@ -251,8 +260,11 @@ struct GaussSettings {
     double adaption_probability = 1.0; ///< the probability that a value is changed
     double adaption_probability_rate =
         0.; ///< the self-adaption rate of the adaption probability (0: fixed)
-    std::uint32_t sigma_adaption_interval =
-        DEFAULT_SIGMA_ADAPTION_INTERVAL; ///< sigma adapts at every that many changed values
+    /**
+     * sigma adapts at every that many changed values (0: never); where it learns from the steps taken, a
+     * factor common to all groups changes it in every adaption all the same (see above)
+     */
+    std::uint32_t sigma_adaption_interval = DEFAULT_SIGMA_ADAPTION_INTERVAL;
     AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with probability / never
     double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
     double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
@@ -295,7 +307,11 @@ struct GaussSettings {
         using S = GaussSettings;
         return std::make_tuple(
             setting("sigma", &S::sigma, "The start sigma, a fraction of the parameter's range"),
-            setting("sigma_sigma", &S::sigma_sigma, "The self-adaption rate of sigma, or \"auto\""),
+            setting(
+                "sigma_sigma",
+                &S::sigma_sigma,
+                "The self-adaption rate of sigma (0: sigma stays fixed), or \"auto\""
+            ),
             setting(
                 "min_sigma",
                 &S::min_sigma,
@@ -317,7 +333,10 @@ struct GaussSettings {
             setting(
                 "sigma_adaption_interval",
                 &S::sigma_adaption_interval,
-                "Sigma adapts itself at every that many changed values of the group"
+                "Sigma adapts itself at every that many changed values of the group (0: never).\n"
+                "It does not fix sigma where several groups learn from the steps taken (ea with\n"
+                "SELF_ADAPT_SCALED and an automatic sigma_sigma): a factor common to all groups\n"
+                "changes sigma in every adaption. A sigma_sigma of 0 fixes it"
             )
                 .formerly("adaption_threshold"),
             setting("mode", &S::mode, "ALWAYS, WITH_PROBABILITY or NEVER"),
@@ -365,7 +384,7 @@ struct BiGaussSettings {
     double adaption_probability_rate =
         0.; ///< the self-adaption rate of the adaption probability (0: fixed)
     std::uint32_t sigma_adaption_interval =
-        DEFAULT_SIGMA_ADAPTION_INTERVAL; ///< the sigmas adapt at every that many changed values
+        DEFAULT_SIGMA_ADAPTION_INTERVAL; ///< the widths adapt at every so many changes (0: never)
     AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with probability / never
     double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
     double max_adaption_probability = 1.; ///< the upper bound of the adaption probability
@@ -422,7 +441,8 @@ struct BiGaussSettings {
             setting(
                 "sigma_adaption_interval",
                 &S::sigma_adaption_interval,
-                "The sigmas adapt themselves at every that many changed values of the group"
+                "The sigmas and delta adapt themselves at every that many changed values of the\n"
+                "group (0: never)"
             )
                 .formerly("adaption_threshold"),
             setting("mode", &S::mode, "ALWAYS, WITH_PROBABILITY or NEVER"),
@@ -1031,9 +1051,8 @@ public:
 
     /**
      * @brief Writes the dimension-scaled rate (scaledSelfAdaptionRate()) into every self-adaption rate
-     * of the Gauss and bi-Gauss groups, given or automatic, as given numbers: the rates
-     * SELF_ADAPT_SCALED chooses for automatic ones, for a configuration whose rates were given as
-     * numbers. A no-op when there are no adapted floating-point parameters.
+     * of the Gauss and bi-Gauss groups, given or automatic, as given numbers: the textbook rates of the
+     * log-normal self-adaption. A no-op when there are no adapted floating-point parameters.
      *
      * @param c The constant of the rate (1 by convention)
      */

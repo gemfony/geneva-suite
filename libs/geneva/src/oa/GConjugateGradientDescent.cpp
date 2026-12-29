@@ -41,6 +41,7 @@
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GExpectationChecksT.hpp"
+#include "common/GLogger.hpp"
 #include "common/GParserBuilder.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GPersonalityTraits.hpp"
@@ -216,11 +217,12 @@ void GConjugateGradientDescent::addConfigurationOptions_(Gem::Common::GParserBui
 Fitness GConjugateGradientDescent::cycleLogic_() {
     trials_.clear();
     trials_.setMaxSize(settings_.n_record_best_individuals);
+    at_end_ = false;
     try {
         if(afterFirstIteration()) {
             // Perform a conjugate-gradient step for every starting point. This
             // only makes sense once the difference quotients have been evaluated.
-            this->updateParentIndividuals();
+            at_end_ = not this->updateParentIndividuals();
         }
 
         // Rebuild the difference-quotient children around the (stepped) parents
@@ -346,6 +348,11 @@ void GConjugateGradientDescent::updateChildParameters() {
         if(this->afterFirstIteration() && not population().at(i)->is_due_for_processing()) {
             continue; // unmoved: its children are its evaluated difference quotients
         }
+        // The children keep their own scratch: the memory of the descent stays with the starting point.
+        // The source is a copy without it, so that it is not copied once per child, which would be
+        // quadratic in the number of parameters and take most of the time and memory of an iteration
+        auto const source = population().at(i)->clone();
+        source->scratch().clearScratch();
         auto parm_vec = population().at(i)->internalFpValues(ActivityMode::ADAPTED);
         auto const limits = internalFpLimits(*population().at(i), ActivityMode::ADAPTED);
 
@@ -355,7 +362,7 @@ void GConjugateGradientDescent::updateChildParameters() {
                 const std::size_t child_pos = probePosition_(i, j) + probe;
 
                 // Load the current "parent" into the "child"
-                population().at(child_pos)->load(*population().at(i));
+                fillSlotKeepingScratch_(population().at(child_pos), *source);
 
                 parm_vec[j] = std::clamp(
                     orig_parm_val + probeStep_(orig_parm_val, limits[j], probe),
@@ -433,9 +440,12 @@ GConjugateGradientDescent::probePosition_(std::size_t starting_point, std::size_
  * in place and begins anew with steepest descent in the next iteration. A non-positive or
  * numerically unstable denominator triggers an
  * automatic restart (beta = 0), which keeps the method globally convergent.
+ *
+ * @return Whether a line search evaluated a trial, for any starting point
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel implementing the documented 6-step nonlinear-CG/line-search algorithm per starting point; the steps share loop-carried gradient/direction/scratch state and splitting them would scatter one tightly coupled numeric procedure
-void GConjugateGradientDescent::updateParentIndividuals() {
+bool GConjugateGradientDescent::updateParentIndividuals() {
+    bool tried = false;
     // A conjugate direction loses accuracy after about n steps, so restart to steepest descent every
     // n_fp_parms iterations (the classical periodic restart) to keep the nonlinear CG globally
     // convergent. L-BFGS builds no conjugate directions and keeps its history.
@@ -520,6 +530,7 @@ void GConjugateGradientDescent::updateParentIndividuals() {
             g_dot_d,
             this->lineSearchOptions_(cg_scratch, direction, g_dot_d, limits)
         );
+        tried = tried or lr.n_evaluations > 0;
 
         // 5) Apply the accepted step (the assignment marks the starting point due for evaluation).
         //    A starting point for which no step satisfied Armijo is left in place: it has
@@ -538,6 +549,29 @@ void GConjugateGradientDescent::updateParentIndividuals() {
         std::ranges::copy(direction, prev_direction.begin());
         prev_length = lr.alpha;
     }
+    return tried;
+}
+
+/******************************************************************************/
+/**
+ * @brief Ends the run after an iteration in which no starting point had a direction to descend in.
+ *
+ * Such an iteration evaluates nothing, so the next one would start from the same values and do the same:
+ * also a parameter held at its bound is released only by a new value. No limit on evaluations would end
+ * the run either. While one starting point still searches, the run goes on for all. A line search that
+ * tried steps and accepted none is no end: the next one begins anew, with the steepest descent.
+ *
+ * @return Whether no starting point can go on
+ */
+bool GConjugateGradientDescent::customHalt_() const {
+    if(at_end_ and settings_.emit_termination_reason) {
+        GEM_LOGGER
+            << "No starting point of the conjugate gradient descent can go on: at each, every "
+               "parameter\nhas a slope of 0, a slope that leads out of its range, or no valid "
+               "difference quotient.\n"
+            << GEM_LOGGING;
+    }
+    return at_end_;
 }
 
 /******************************************************************************/
@@ -645,16 +679,19 @@ GLineSearchOptions GConjugateGradientDescent::lineSearchOptions_(
 /******************************************************************************/
 /**
  * @brief Installs the conjugate-gradient / L-BFGS scratch blocks on a central slot's store where they
- * are missing. A new run has them from resetCGState(), but the scratch is cleared when a run ends,
- * so a run resumed from a checkpoint written after the end of a run arrives without them; such a
- * starting point restarts with steepest descent.
+ * are missing or have another size than the settings ask for. A new run has them from resetCGState(),
+ * but the scratch is cleared when a run ends, so a run resumed from a checkpoint written after the end
+ * of a run arrives without them, and one resumed with another lbfgs_memory has blocks for another number
+ * of pairs. Such a starting point restarts with steepest descent.
  *
  * @param cg_scratch The central slot's scratch store the blocks are installed on
  */
 void GConjugateGradientDescent::ensureGradientScratch_(Genome::GAuxiliaryStore &cg_scratch) const {
     if(not cg_scratch.hasAux(AUX_KEY_CGD_PREV_LENGTH) or
        (settings_.direction_rule == DirectionRule::LBFGS and
-        not cg_scratch.hasAux(AUX_KEY_CGD_LBFGS_COUNT))) {
+        (not cg_scratch.hasAux(AUX_KEY_CGD_LBFGS_COUNT) or
+         cg_scratch.metaRecords<double>(AUX_KEY_CGD_LBFGS_S).size() !=
+             settings_.lbfgs_memory * n_fp_parms_))) {
         installGradientScratch_(cg_scratch);
     }
 }
@@ -980,7 +1017,9 @@ void GConjugateGradientDescent::init() {
     // To be performed before any other action
     GOptimizationAlgorithmBase::init();
 
-    trials_.clear(); // of an earlier run of this object
+    // Of an earlier run of this object. A resumed run asks customHalt_() before its first iteration
+    trials_.clear();
+    at_end_ = false;
 
     checkThat(
         this->size() == this->configuredPopulationSize(),

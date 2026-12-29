@@ -355,9 +355,6 @@ private:
 
     /** @brief The options of GHesseError for the settings and the ranges of the centre */
     [[nodiscard]] GHesseErrorOptions hesseOptions_(const Genome::GGenome &centre) const;
-    /** @brief The anchor and the scale of the map from the normalized coordinate to the user's value */
-    static std::pair<std::vector<double>, std::vector<double>>
-    userUnits_(const Genome::GGenome &centre);
     /** @brief Converts an estimate made in the normalized coordinate to the user's units */
     static void toUserUnits_(GHesseErrorResult &estimate, const Genome::GGenome &centre);
     /** @brief Writes the estimate to the log */

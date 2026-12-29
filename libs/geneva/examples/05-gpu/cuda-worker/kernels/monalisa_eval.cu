@@ -48,9 +48,9 @@
 //     same item gives the same value at every launch.
 //
 // The fitness measure is a compile-time constant: the marshaller passes MONALISA_FITNESS_MEASURE
-// (GMonaLisaProblem.hpp, FitnessMeasure: 0 pixel, 1 multi_resolution, 2 ssim, 3 ms_ssim) when the consumer
-// compiles the kernel, so a measure costs nothing in another one. multi_resolution adds to step 4
-// the deviations of the 2x2 and 4x4 block means (the steps of the host's scoreMultiResolution()):
+// (GMonaLisaProblem.hpp, FitnessMeasure: 0 pixel, 1 multi_resolution, 2 ssim, 3 ms_ssim, 4 flip) when
+// the consumer compiles the kernel, so a measure costs nothing in another one. multi_resolution adds
+// to step 4 the deviations of the 2x2 and 4x4 block means (the steps of the host's scoreMultiResolution()):
 // each block lies inside a tile; its sum is formed by shuffles inside a warp (two rows of the
 // tile), the lower half of a 4x4 block through shared memory from the next warp, and its weighted
 // deviation is added to the part of the thread of the block's top left pixel.
@@ -74,8 +74,18 @@
 // rendered; scale 5 adds 1 - SSIM. After each scale the parts of each channel are joined; thread 0
 // combines the 15 sums as the host does (msSsimDissimilarity()).
 //
+// flip (4) replaces step 4 by the FLIP value of each pixel (the steps of the host's scoreFlip(),
+// GMonaLisaFlip.hpp). The tile's region is the tile with a halo of 10 pixels (36 x 36), kept in the
+// ring as for ssim; a region pixel outside the image takes the colour of the nearest border pixel. It
+// holds the opponent colour of the difference between the pixel and the target, both linear. The
+// filters are separable: in two passes (the luminance with its four row filters, then the two
+// chroma channels with three) the sums along the region's rows go into one shared buffer, and each
+// thread sums its pixel's column; then it adds its FLIP value (flipValue()). Thread 0 divides the sum by
+// the number of pixels.
+//
 // Only nvcc's contraction of a multiply and an add into one fused operation in the per-pixel steps,
-// and the device sine and cosine, can make a pixel's value differ from the host's.
+// and the device's sine, cosine, power and cube root (the last two in flip only), can make a pixel's
+// value differ from the host's.
 //
 // problem-constant blob (floats): the marshaller's container table [2, triangles offset, triangles
 // length, background offset, background length] (GGenomeMarshallerT::containerTable()), then
@@ -83,7 +93,9 @@
 // [weight1, weight2, level1((W/2)*(H/2)*3), level2((W/4)*(H/4)*3)] (the target's block means), for
 // ssim by [window weights along one axis(11), per window centre (W-10)*(H-10) and channel the
 // target's mean and variance] (the host's SsimStatistics), for ms_ssim by the same for scale 1 and
-// then per scale 2..5 [the target at that scale(Wj*Hj*3), its window statistics] (MsSsimStatistics).
+// then per scale 2..5 [the target at that scale(Wj*Hj*3), its window statistics] (MsSsimStatistics),
+// for flip by [the filters and matrices(164), per pixel 10 values of the filtered target]
+// (FlipStatistics).
 // scratch (ms_ssim only): per item the rendered image at scales 2..5, one after the other.
 // per-item parameters: the containers of the table, "triangles" with 10 per triangle [cx cy radius
 // a1 a2 a3 r g b alpha] and "background" bg[3].
@@ -93,7 +105,8 @@
 // even number of words), 9 floats per triangle (cx, cy, r^2, x1, y1, x2, y2, x3, y3), then for
 // multi_resolution the lower halves of the tile's 4x4 block sums (COARSE_SCALARS floats), for
 // ssim and ms_ssim the colours of the tile's region (REGION_PIXELS * 3 floats) and the three
-// moments of its rows of one channel (ROW_MOMENTS * 3 floats).
+// moments of its rows of one channel (ROW_MOMENTS * 3 floats), for flip the opponent differences of the
+// tile's region (REGION_PIXELS * 3 floats) and four sums of its rows (ROW_MOMENTS * 4 floats).
 //
 // The CUDA backend launches one block per item of the 256 threads the marshaller asks for
 // (parallelWorkPerItem()) and refuses, before the launch, more shared memory than a block gets. A
@@ -107,7 +120,12 @@
 #define COARSE_SCALARS ((TILE / 4) * (TILE / 4) * 3) // the lower halves of the 4x4 blocks
 #define SSIM_RADIUS    5                             // the half edge of the window of ssim
 #define SSIM_EDGE      (2 * SSIM_RADIUS + 1)
-#define REGION         (TILE + 2 * SSIM_RADIUS) // a tile's window centres and their halo
+#define FLIP_RADIUS    10 // the radius of the largest filter of flip
+#define FLIP_EDGE      (2 * FLIP_RADIUS + 1)
+#define FEATURE_EDGE   19                // the edge of the feature filters of flip
+#define FLIP_CONSTANTS 164               // the scalars of FlipConstants
+#define FLIP_TARGET    10                // the scalars of the target per pixel for flip
+#define REGION         (TILE + 2 * HALO) // a tile's pixels (window centres) and their halo
 #define REGION_PIXELS  (REGION * REGION)
 #define ROW_MOMENTS    (REGION * TILE) // the region's rows, per window column
 #define TRI_SCALARS    9
@@ -116,15 +134,17 @@
 #ifndef MONALISA_FITNESS_MEASURE
 #error "MONALISA_FITNESS_MEASURE is not defined: the marshaller passes it (kernelDefinitions())"
 #endif
-#if MONALISA_FITNESS_MEASURE < 0 || MONALISA_FITNESS_MEASURE > 3
+#if MONALISA_FITNESS_MEASURE < 0 || MONALISA_FITNESS_MEASURE > 4
 #error                                                                                             \
-    "This kernel computes the fitness measures pixel (0), multi_resolution (1), ssim (2) and ms_ssim (3) only"
+    "This kernel computes the fitness measures pixel (0), multi_resolution (1), ssim (2), ms_ssim (3) and flip (4) only"
 #endif
 #define MULTI_RESOLUTION (MONALISA_FITNESS_MEASURE == 1)
 #define SSIM             (MONALISA_FITNESS_MEASURE == 2)
 #define MS_SSIM          (MONALISA_FITNESS_MEASURE == 3)
-#define WINDOWS          (SSIM || MS_SSIM)           // a measure of windows
-#define HALO             (WINDOWS ? SSIM_RADIUS : 0) // the pixels around a tile its list covers
+#define FLIP             (MONALISA_FITNESS_MEASURE == 4)
+#define WINDOWS          (SSIM || MS_SSIM) // a measure of windows
+// The pixels around a tile its list covers
+#define HALO (WINDOWS ? SSIM_RADIUS : FLIP ? FLIP_RADIUS : 0)
 
 __device__ __forceinline__ void circleOf(const float *tri, int W, int H, float *out) {
     const float radius = __fmul_rn(tri[2], (float)(W < H ? W : H));
@@ -219,12 +239,14 @@ __device__ __forceinline__ void colourOf(
 }
 //! [monalisa-colour-of]
 
-#if WINDOWS
+#if WINDOWS || FLIP
 // The slot of the image column x in the ring of the region's columns
 __device__ __forceinline__ int slotOf(int x) {
     return (x + REGION) % REGION;
 }
+#endif
 
+#if WINDOWS
 // The three moments of channel c along the SSIM_EDGE pixels of a row of the region (s_row, its
 // columns in the ring) from the image column x on, with the target's row t_row, into m: with
 // d = v - y, the sums of g d, of (g d) d and of (g d) y, from left to right, each difference,
@@ -339,6 +361,172 @@ __device__ __forceinline__ void addWindows(
         }
         __syncthreads(); // the next channel overwrites s_h
     }
+}
+#endif
+
+#if FLIP
+// The host's FlipConstants, in the order of the blob
+struct FlipConstants {
+    float luminance[FLIP_EDGE], red_green[FLIP_EDGE], blue_yellow1[FLIP_EDGE],
+        blue_yellow2[FLIP_EDGE];
+    float blur[FEATURE_EDGE], edge[FEATURE_EDGE], point[FEATURE_EDGE];
+    float to_xyz[9], to_rgb[9];
+    float share1, share2, knee, steep, flat;
+};
+static_assert(sizeof(FlipConstants) == FLIP_CONSTANTS * sizeof(float), "the blob's layout");
+
+// sum + w * v, the product and the sum rounded on their own
+__device__ __forceinline__ float addProduct(float sum, float w, float v) {
+    return __fadd_rn(sum, __fmul_rn(w, v));
+}
+
+// The product of the 3x3 matrix m and the vector v into out (the host's times())
+__device__ __forceinline__ void times(const float *m, const float *v, float *out) {
+#pragma unroll
+    for(int k = 0; k < 3; ++k) {
+        const float *row = m + 3 * k;
+        out[k] = addProduct(addProduct(__fmul_rn(row[0], v[0]), row[1], v[1]), row[2], v[2]);
+    }
+}
+
+// The linear value of the sRGB value s
+__device__ __forceinline__ float linearOf(float s) {
+    return s <= (float)0.04045 ? s / (float)12.92 : powf((s + (float)0.055) / (float)1.055, 2.4f);
+}
+
+__device__ __forceinline__ float cielabFunction(float t) {
+    return t > (float)(216. / 24389.) ? cbrtf(t) : (float)(841. / 108.) * t + (float)(4. / 29.);
+}
+
+// f(t + dt) - f(t) of the CIELAB function, f = f(t), without cancellation (the host's cielabChange())
+__device__ __forceinline__ float cielabChange(float t, float f, float dt) {
+    const float limit = (float)(216. / 24389.);
+    const float moved = t + dt;
+    if(t <= limit && moved <= limit) {
+        return (float)(841. / 108.) * dt;
+    }
+    const float g = cielabFunction(moved);
+    if(t <= limit || moved <= limit) {
+        return g - f;
+    }
+    return dt / ((g * g + g * f) + f * f);
+}
+
+// | |v + d| - |v| | without cancellation (the host's magnitudeChange())
+__device__ __forceinline__ float magnitudeChange(const float *v, const float *d) {
+    const float mx = v[0] + d[0];
+    const float my = v[1] + d[1];
+    const float sum = sqrtf(v[0] * v[0] + v[1] * v[1]) + sqrtf(mx * mx + my * my);
+    return sum > 0.0f ? fabsf(d[0] * (v[0] + mx) + d[1] * (v[1] + my)) / sum : 0.0f;
+}
+
+// The colour difference Delta E_c from the filtered opponent difference d and the target's values t
+// (the host's flipColourDifference(), see there). Comparisons, not fminf() and fmaxf(), limit the
+// values: those two drop a NaN, which has to reach the fitness
+__device__ __forceinline__ float
+flipColourDifference(const float *d, const float *t, const FlipConstants &c) {
+    float du[3], v[3], dv[3], xyz[3], dxyz[3];
+    times(c.to_rgb, d, du);
+#pragma unroll
+    for(int k = 0; k < 3; ++k) {
+        v[k] = fminf(fmaxf(t[k], 0.0f), 1.0f); // the target: always a number
+        const float change = (t[k] - v[k]) + du[k];
+        dv[k] = change < -v[k] ? -v[k] : (change > 1.0f - v[k] ? 1.0f - v[k] : change);
+    }
+    times(c.to_xyz, v, xyz);
+    times(c.to_xyz, dv, dxyz);
+    const float dfx = cielabChange(xyz[0], t[3], dxyz[0]);
+    const float dfy = cielabChange(xyz[1], t[4], dxyz[1]);
+    const float dfz = cielabChange(xyz[2], t[5], dxyz[2]);
+    const float dl = 116.0f * dfy;
+    const float l = (116.0f * t[4] - 16.0f) + dl;
+    const float da = dl * (5.0f * (t[3] - t[4])) + l * (5.0f * (dfx - dfy));
+    const float db = dl * (2.0f * (t[4] - t[5])) + l * (2.0f * (dfy - dfz));
+    const float e = powf(fabsf(dl) + sqrtf(da * da + db * db), 0.7f);
+    const float above = 0.95f + c.flat * (e - c.knee);
+    return e < c.knee ? c.steep * e : (above > 1.0f ? 1.0f : above);
+}
+
+// The tile (x0, y0) of flip: the opponent differences of its region are in s_img (its columns in the
+// ring), stats holds the target's FLIP_TARGET values per pixel. Pass 0 filters the luminance, pass 1
+// the chroma: the sums along the region's rows into s_h (four per row and column of the tile), then
+// each thread's column (the host's flipRowSums() and flipColumnSums()). Returns the thread's FLIP
+// value (the host's flipValue()), 0 outside the image. Called by every thread of the block (it
+// synchronizes).
+__device__ __forceinline__ float flipOfTile(
+    const float *s_img,
+    float *s_h,
+    const FlipConstants &c,
+    const float *stats,
+    int W,
+    int H,
+    int x0,
+    int y0
+) {
+    const int tid = threadIdx.x;
+    const int tx = tid % TILE;
+    const int ty = tid / TILE;
+    float opponent[3] = {0.0f, 0.0f, 0.0f};
+    float edge[2] = {0.0f, 0.0f}, point[2] = {0.0f, 0.0f};
+    for(int pass = 0; pass < 2; ++pass) {
+        for(int k = tid; k < ROW_MOMENTS; k += TILE_PARTS) {
+            const float *row = s_img + (k / TILE) * REGION * 3;
+            const int first = x0 + k % TILE - FLIP_RADIUS; // the column of the filter's left end
+            const float centre = row[slotOf(first + FLIP_RADIUS) * 3];
+            float s[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+            for(int t = 0; t < FLIP_EDGE; ++t) {
+                const float *v = row + slotOf(first + t) * 3;
+                if(pass == 1) {
+                    s[0] = addProduct(s[0], c.red_green[t], v[1]);
+                    s[1] = addProduct(s[1], c.blue_yellow1[t], v[2]);
+                    s[2] = addProduct(s[2], c.blue_yellow2[t], v[2]);
+                    continue;
+                }
+                s[0] = addProduct(s[0], c.luminance[t], v[0]);
+                if(t > 0 && t <= FEATURE_EDGE) { // the feature filters reach one pixel less
+                    s[1] = addProduct(s[1], c.blur[t - 1], v[0]);
+                    s[2] = addProduct(s[2], c.edge[t - 1], v[0] - centre);
+                    s[3] = addProduct(s[3], c.point[t - 1], v[0] - centre);
+                }
+            }
+            for(int q = 0; q < 4; ++q) {
+                s_h[k * 4 + q] = s[q];
+            }
+        }
+        __syncthreads();
+        const float *column = s_h + (ty * TILE + tx) * 4;
+        const float centre = column[FLIP_RADIUS * TILE * 4 + 1];
+        float blue1 = 0.0f, blue2 = 0.0f;
+        for(int t = 0; t < FLIP_EDGE; ++t) {
+            const float *s = column + t * TILE * 4;
+            if(pass == 1) {
+                opponent[1] = addProduct(opponent[1], c.red_green[t], s[0]);
+                blue1 = addProduct(blue1, c.blue_yellow1[t], s[1]);
+                blue2 = addProduct(blue2, c.blue_yellow2[t], s[2]);
+                continue;
+            }
+            opponent[0] = addProduct(opponent[0], c.luminance[t], s[0]);
+            if(t > 0 && t <= FEATURE_EDGE) {
+                edge[0] = addProduct(edge[0], c.blur[t - 1], s[2]);
+                edge[1] = addProduct(edge[1], c.edge[t - 1], s[1] - centre);
+                point[0] = addProduct(point[0], c.blur[t - 1], s[3]);
+                point[1] = addProduct(point[1], c.point[t - 1], s[1] - centre);
+            }
+        }
+        opponent[2] = addProduct(__fmul_rn(c.share1, blue1), c.share2, blue2);
+        __syncthreads(); // the next pass overwrites s_h
+    }
+    const int x = x0 + tx, y = y0 + ty;
+    if(x >= W || y >= H) {
+        return 0.0f;
+    }
+    const float *t = stats + ((long long)y * W + x) * FLIP_TARGET;
+    const float colour = flipColourDifference(opponent, t, c);
+    if(!(colour > 0.0f)) {
+        return colour; // 0 or NaN, as on the host
+    }
+    const float feature = fmaxf(magnitudeChange(t + 6, edge), magnitudeChange(t + 8, point));
+    return powf(colour, 1.0f - fminf(sqrtf(feature / (float)1.41421356237309504880), 1.0f));
 }
 #endif
 
@@ -523,7 +711,8 @@ __device__ __forceinline__ long long constantBytes(int W, int H) {
     }
     return (2LL + 3LL * W * H +
             (MULTI_RESOLUTION ? 2LL + 3LL * (W / 2) * (H / 2) + 3LL * (W / 4) * (H / 4) : 0LL) +
-            (WINDOWS ? SSIM_EDGE + windows + scales : 0LL)) *
+            (WINDOWS ? SSIM_EDGE + windows + scales : 0LL) +
+            (FLIP ? FLIP_CONSTANTS + (long long)FLIP_TARGET * W * H : 0LL)) *
            (long long)sizeof(float);
 }
 
@@ -533,7 +722,8 @@ __device__ __forceinline__ long long sharedBytes(int NT) {
     return 8LL * sizeof(double) + (long long)(words + words % 2) * 4 +
            (long long)NT * TRI_SCALARS * sizeof(float) +
            (MULTI_RESOLUTION ? COARSE_SCALARS * (long long)sizeof(float) : 0LL) +
-           (WINDOWS ? (REGION_PIXELS + ROW_MOMENTS) * 3 * (long long)sizeof(float) : 0LL);
+           (WINDOWS ? (REGION_PIXELS + ROW_MOMENTS) * 3 * (long long)sizeof(float) : 0LL) +
+           (FLIP ? (REGION_PIXELS * 3 + ROW_MOMENTS * 4) * (long long)sizeof(float) : 0LL);
 }
 
 extern "C" __global__ void evaluate(
@@ -571,6 +761,10 @@ extern "C" __global__ void evaluate(
 #if WINDOWS
     const float *weights = target + (long long)W * H * 3;
     const float *stats = weights + SSIM_EDGE;
+#endif
+#if FLIP
+    const float *flip_blob = target + (long long)W * H * 3;
+    const FlipConstants &flip = *reinterpret_cast<const FlipConstants *>(flip_blob);
 #endif
 #if MS_SSIM
     // A scale 5 without a window, or less device memory than the scales take, is not scored
@@ -612,10 +806,12 @@ extern "C" __global__ void evaluate(
 #if MULTI_RESOLUTION
     float *const s_coarse = s_tri + NT * TRI_SCALARS;
 #endif
+#if WINDOWS || FLIP
+    float *const s_img = s_tri + NT * TRI_SCALARS; // the colours (flip: differences) of the region
+    float *const s_h = s_img + REGION_PIXELS * 3;  // the sums of its rows
+#endif
 #if WINDOWS
-    float *const s_img = s_tri + NT * TRI_SCALARS; // the colours of the tile's region
-    float *const s_h = s_img + REGION_PIXELS * 3;  // the row moments of one channel
-    float gw[SSIM_EDGE];                           // the window's weights along one axis
+    float gw[SSIM_EDGE]; // the window's weights along one axis
     for(int t = 0; t < SSIM_EDGE; ++t) {
         gw[t] = weights[t];
     }
@@ -652,18 +848,37 @@ extern "C" __global__ void evaluate(
             }
             __syncthreads();
 
-#if WINDOWS
+#if WINDOWS || FLIP
             // The region's columns this tile renders: all for the first tile of a row, else the 16
-            // right ones; the 10 left ones are the previous tile's right ones
-            const int first = x0 == 0 ? 0 : 2 * SSIM_RADIUS;
+            // right ones; the 2 * HALO left ones are the previous tile's right ones
+            const int first = x0 == 0 ? 0 : 2 * HALO;
             const int fresh = REGION - first;
             for(int k = tid; k < REGION * fresh; k += TILE_PARTS) {
-                const int x = x0 - SSIM_RADIUS + first + k % fresh;
-                const int y = y0 - SSIM_RADIUS + k / fresh;
+                const int x = x0 - HALO + first + k % fresh;
+                const int y = y0 - HALO + k / fresh;
                 float r = 0.0f, g = 0.0f, b = 0.0f; // outside the image: in no window
+#if FLIP
+                // The border pixel is repeated outside the image; it lies in the region the tile's
+                // list covers
+                const int xi = min(max(x, 0), W - 1);
+                const int yi = min(max(y, 0), H - 1);
+                colourOf(xi, yi, tri_p, bg, words, s_mask, s_tri, r, g, b);
+                const float *t = target + ((long long)yi * W + xi) * 3;
+                const float d[3] = {
+                    linearOf(r) - linearOf(t[0]),
+                    linearOf(g) - linearOf(t[1]),
+                    linearOf(b) - linearOf(t[2])
+                };
+                float xyz[3]; // the opponent colour of the difference (the host's opponentOf())
+                times(flip.to_xyz, d, xyz);
+                r = xyz[1];
+                g = xyz[0] - xyz[1];
+                b = xyz[1] - xyz[2];
+#else
                 if(x >= 0 && x < W && y >= 0 && y < H) {
                     colourOf(x, y, tri_p, bg, words, s_mask, s_tri, r, g, b);
                 }
+#endif
                 float *const px = s_img + (k / fresh * REGION + slotOf(x)) * 3;
                 px[0] = r;
                 px[1] = g;
@@ -672,6 +887,8 @@ extern "C" __global__ void evaluate(
             __syncthreads();
 #if SSIM
             addWindows(s_img, s_h, target, stats, W, H, x0, y0, gw, &part, 0, true);
+#elif FLIP
+            part += flipOfTile(s_img, s_h, flip, flip_blob + FLIP_CONSTANTS, W, H, x0, y0);
 #else
             addWindows(s_img, s_h, target, stats, W, H, x0, y0, gw, parts, 1, false);
             halveTile(s_img, scales, W, H, x0, y0);
@@ -762,7 +979,7 @@ extern "C" __global__ void evaluate(
 #else
     const double sum = joinBlock(part, s_warp);
     if(tid == 0) {
-        fitness[item] = (float)sum;
+        fitness[item] = (float)(FLIP ? sum / ((double)W * H) : sum); // flip: the mean
     }
 #endif
 }

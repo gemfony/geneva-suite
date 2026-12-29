@@ -62,6 +62,7 @@
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
+#include "hap/GRandomDistributionsT.hpp"
 #include "hap/GRandomT.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
@@ -151,7 +152,8 @@ struct ScanAxis {
         }
         if constexpr(std::is_same_v<T, bool>) {
             const double p = ScanMode::AROUND_START == mode ? spread : 0.5;
-            return std::bernoulli_distribution(p)(gr) != (ScanMode::AROUND_START == mode && centre);
+            return Gem::Hap::GBernoulliDistributionT(p)(gr) !=
+                   (ScanMode::AROUND_START == mode && centre);
         }
         else if(ScanMode::RANDOM == mode) {
             if constexpr(std::is_integral_v<T>) {
@@ -167,7 +169,7 @@ struct ScanAxis {
         }
         else {
             const double x =
-                static_cast<double>(centre) + spread * std::normal_distribution<>()(gr);
+                static_cast<double>(centre) + spread * Gem::Hap::GNormalDistributionT<double>()(gr);
             if constexpr(std::is_integral_v<T>) {
                 // Integers far beyond any range are reflected the same way; the limit keeps the
                 // rounding defined

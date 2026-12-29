@@ -54,6 +54,7 @@
 #include "geneva/genome/GGenomeLayout.hpp"
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "hap/GRandomBase.hpp"
+#include "hap/GRandomDistributionsT.hpp"
 #include "hap/GRandomLeasePool.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
@@ -214,8 +215,13 @@ inline std::size_t runAdaptionKernels(
     // A floating-point step is taken in the NORMALIZED internal coordinate (interval width 1), so it
     // is dimensionless (sigma is a fraction of the parameter's range); the physical scale is
     // reapplied by the external transform when the objective reads the value (§2.4)
-    const auto fp_gauss = [&gr](const auto &g, auto &state, auto values) {
-        return adaptGaussGroup(g.gauss, state, values, gr);
+    // The groups whose sigma learns from the steps share one deviate per individual
+    const double common = Gem::Hap::GNormalDistributionT<double>()(gr);
+    const auto fp_gauss = [&gr, common](const auto &g, auto &state, auto values) {
+        using fp_type = decltype(state.sigma);
+        return g.gauss.common_rate > 0
+                 ? adaptGaussGroupByStep(g.gauss, state, values, static_cast<fp_type>(common), gr)
+                 : adaptGaussGroup(g.gauss, state, values, gr);
     };
     const auto fp_bigauss = [&gr](const auto &g, auto &state, auto values) {
         return adaptBiGaussGroup(g.bigauss, state, values, gr);

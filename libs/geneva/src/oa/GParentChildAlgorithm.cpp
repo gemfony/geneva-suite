@@ -46,6 +46,7 @@
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GParentChildPersonalityTraits.hpp"
 #include "geneva/oa/GPopulationTools.hpp"
+#include "hap/GRandomDistributionsT.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -193,7 +194,7 @@ GParentChildAlgorithm::drawOrigins_(double amalgamation_probability) {
         1,
         std::max<std::size_t>(n_parents, 2) - 1
     );
-    std::bernoulli_distribution amalgamation_wanted(amalgamation_probability);
+    Gem::Hap::GBernoulliDistributionT amalgamation_wanted(amalgamation_probability);
 
     std::vector<Origin> origins(population().size() - this->firstMadeChild_());
     for(Origin &origin : origins) {
@@ -693,6 +694,9 @@ void GParentChildAlgorithm::logAutomaticRates_(
         }
     };
     if(scaled_c) {
+        add(stepLearningRate(cfg, *scaled_c),
+            counts.automatic_by_step,
+            "floating-point group(s) whose sigma learns from the steps taken");
         add(scaledSelfAdaptionRate(cfg, *scaled_c, 1),
             counts.automatic_single,
             "floating-point group(s) of one value");

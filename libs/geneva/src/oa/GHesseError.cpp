@@ -489,6 +489,9 @@ public:
             for(std::size_t b = 0; b < held_.size(); ++b) {
                 shift += regression_[a][b] * (t[b] - last_[held_[b]]);
             }
+            if(not std::isfinite(shift)) {
+                return std::nullopt; // the numbers are too large to compute the point
+            }
             x[free_[a]] = c_.ranges.clamp(free_[a], x[free_[a]] + shift);
         }
         for(std::size_t b = 0; b < held_.size(); ++b) {
@@ -522,9 +525,6 @@ private:
      */
     std::optional<bool> newtonStep_(std::vector<double> &x, double &f) const {
         const std::vector<double> g = gradient_(x, f);
-        if(not std::ranges::all_of(g, [](double v) { return std::isfinite(v); })) {
-            return std::nullopt; // a probe without a value
-        }
         std::vector<double> d(free_.size(), 0.);
         double g_dot_d = 0.;
         for(std::size_t a = 0; a < free_.size(); ++a) {
@@ -532,6 +532,9 @@ private:
                 d[a] -= h_free_inv_[a][b] * g[b];
             }
             g_dot_d += g[a] * d[a];
+        }
+        if(not std::isfinite(g_dot_d)) {
+            return std::nullopt; // a probe without a value, or numbers too large for the step
         }
         const double predicted = -0.5 * g_dot_d;
         if(predicted < c_.tolerance) {

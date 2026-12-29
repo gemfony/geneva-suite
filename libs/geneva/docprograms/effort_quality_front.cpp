@@ -46,10 +46,9 @@
  * A front of noisy results is made of the lucky ones: a candidate stands on it because its few
  * sub-runs went well. Therefore every point is evaluated anew, several times, with fresh sub-runs, and
  * the figure shows both: the front as the search found it, and what its points are worth. The full run
- * makes 50 sub-runs per candidate. With them the points above a mean fitness of 1 hold within some
- * ten to twenty percent, few within forty. Towards the high end of the calls the mean depends on the
- * rare sub-run that ends in a local minimum, and a point may be several times worse than it was found:
- * there the front evaluated anew counts.
+ * makes 50 sub-runs per candidate, which make a mean fitness above 1 certain to a few percent. Towards
+ * the high end of the calls the mean depends on the rare sub-run that ends in a local minimum, and a
+ * point may be several times worse than it was found: there the front evaluated anew counts.
  *
  * For comparison the same settings are searched with the single criterion MIN_SOLVER_CALLS, the calls
  * per success for one fitness that was chosen beforehand. It gives one point, drawn as a star.

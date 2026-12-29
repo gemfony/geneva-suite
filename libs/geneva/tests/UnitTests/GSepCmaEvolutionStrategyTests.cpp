@@ -89,6 +89,14 @@ std::uint64_t evaluationsOfFourIterations(std::size_t lambda, std::size_t mu) {
     return cma->nEvaluations();
 }
 
+/** @brief The numbers of a member of an algorithm @param alg It @param name The member @return They */
+std::vector<double> numbersOf(OA::GSepCmaEvolutionStrategy const &alg, std::string const &name) {
+    auto const doc = boost::json::parse(alg.toString(Gem::Common::SerializationMode::JSON));
+    std::vector<double> numbers;
+    Gem::Geneva::Tests::collectNumbers(*Gem::Geneva::Tests::findMember(doc, name), numbers);
+    return numbers;
+}
+
 /** The sphere around (1, ..., 1), or around 0, over five doubles or floats in [-5, 5), started at 3 */
 template <typename T, bool AROUND_ZERO>
 class GSphereAroundT : public Gem::Geneva::Genome::GGenomeT<GSphereAroundT<T, AROUND_ZERO>> {
@@ -250,18 +258,14 @@ TEST_CASE(
         cma->optimize();
         CHECK_FALSE(cma->earlyEnd().has_value());
         CHECK(cma->sigma() == cma->settings().initial_sigma);
-        auto const doc = boost::json::parse(cma->toString(Gem::Common::SerializationMode::JSON));
-        std::vector<double> mean;
-        Gem::Geneva::Tests::collectNumbers(*Gem::Geneva::Tests::findMember(doc, "m_"), mean);
+        auto const mean = numbersOf(*cma, "m_");
         CHECK(mean == std::vector<double>{0., 0.});
     }
     SECTION("the start does not take part in the update") {
         // It has the best value of all, but the mean moves away from it as the offspring say
         auto const cma = fromMinimum(1);
         cma->optimize();
-        auto const doc = boost::json::parse(cma->toString(Gem::Common::SerializationMode::JSON));
-        std::vector<double> mean;
-        Gem::Geneva::Tests::collectNumbers(*Gem::Geneva::Tests::findMember(doc, "m_"), mean);
+        auto const mean = numbersOf(*cma, "m_");
         REQUIRE(mean.size() == 2);
         std::vector<double> expected(2, 0.);
         std::vector<Gem::Geneva::Genome::GGenome const *> offspring;
@@ -417,12 +421,11 @@ public:
 protected:
     [[nodiscard]] std::vector<double> evaluate() const override {
         auto const x = this->template parameterValues<T>();
-        // Near the start: a sample that ran away gets no value
+        // A sample that ran away gets no value. The search widens x1 until it shows beside the last
+        // digit of x0, up to some 1e6; one that runs away passes 1e12.
         double const far = std::abs(static_cast<double>(x[0]));
-        return {
-            far < 1e21 && std::abs(x[1]) < T(1e6) ? far + std::abs(static_cast<double>(x[1]))
-                                                  : std::numeric_limits<double>::infinity()
-        };
+        double const other = std::abs(static_cast<double>(x[1]));
+        return {far < 1e21 && other < 1e12 ? far + other : std::numeric_limits<double>::infinity()};
     }
 };
 
@@ -432,8 +435,8 @@ TEMPLATE_TEST_CASE(
     float,
     double
 ) {
-    // A step of the init range's width is lost in the rounding of the first parameter: every sample has
-    // its start value. Guards against the rounding of the mean being taken for a step of the
+    // A step of the init range's width is lost in the rounding of the first parameter: at first every
+    // sample has its start value. Guards against the rounding of the mean being taken for a step of the
     // distribution, which then grew until the samples were infinite.
     std::mt19937_64 engine(std::random_device{}());
     for(int run = 0; run < 100; ++run) {
@@ -456,6 +459,58 @@ TEMPLATE_TEST_CASE(
 
 /******************************************************************************/
 
+namespace {
+/** A bowl around 0 over one parameter without bounds, started at half the largest value of its type */
+template <typename T>
+class GEndOfTypeT : public Gem::Geneva::Genome::GGenomeT<GEndOfTypeT<T>> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name =
+        std::is_same_v<T, float> ? "SepCmaEndOfTypeFloat" : "SepCmaEndOfTypeDouble";
+    /// The evaluations that could read their parameter
+    static inline std::atomic<std::uint64_t> n_read{0};
+
+    GEndOfTypeT() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<T>(
+             1,
+             Gem::Geneva::Genome::Unbounded{.init_range = {T(-1), T(1)}}
+        ).init(std::numeric_limits<T>::max() / 2);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double const x = this->template parameterValues<T>()[0];
+        ++n_read;
+        return {std::abs(x)};
+    }
+};
+} // namespace
+
+TEMPLATE_TEST_CASE(
+    "GSepCmaEvolutionStrategy: no sample lies beyond the largest value of its type",
+    "[geneva][sepcma]",
+    float,
+    double
+) {
+    // The search crosses half the range of the type, so its steps grow to that size. Guards against a
+    // sample that no longer fits into the type, whose evaluation fails.
+    for(int run = 0; run < 25; ++run) {
+        GEndOfTypeT<TestType>::n_read = 0;
+        OA::GSepCmaEvolutionStrategy cma;
+        cma.settings().max_iterations = 150;
+        cma.settings().max_stall_iterations = 0;
+        cma.settings().report_interval = 0;
+        cma.settings().emit_termination_reason = false;
+        cma.push_back(std::make_unique<GEndOfTypeT<TestType>>());
+        CHECK_NOTHROW(cma.optimize());
+        CHECK(GEndOfTypeT<TestType>::n_read == cma.nEvaluations());
+    }
+}
+
+/******************************************************************************/
+
 TEMPLATE_TEST_CASE(
     "GSepCmaEvolutionStrategy: a run goes on after its samples have become one point",
     "[geneva][sepcma]",
@@ -467,7 +522,7 @@ TEMPLATE_TEST_CASE(
     // Far more iterations than the search needs, without a limit on stalls. Guards against a step width
     // that shrinks below what the parameters' type can tell apart: the rounding of the mean, divided by
     // it, let the variances explode until a sample was infinite, and optimize() ended with that
-    // exception. Now the search stands still.
+    // exception.
     for(int run = 0; run < 3; ++run) {
         OA::GSepCmaEvolutionStrategy cma;
         cma.settings().max_iterations = 3000;
@@ -478,5 +533,70 @@ TEMPLATE_TEST_CASE(
         CHECK_NOTHROW(cma.optimize());
         CHECK(cma.iteration() == 3000);
         CHECK(cma.template getBestGlobalIndividual<TestType>()->rawFitness() < 1e-10);
+    }
+}
+
+/******************************************************************************/
+
+namespace {
+/**
+ * A ravine across the axes over twenty parameters in [-5, 5), started at 3: the value rises a million
+ * times as fast with the sum of the parameters as in every other direction. A diagonal covariance
+ * cannot follow it, so the search creeps on for thousands of iterations.
+ */
+template <typename T>
+class GRavineT : public Gem::Geneva::Genome::GGenomeT<GRavineT<T>> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name =
+        std::is_same_v<T, float> ? "SepCmaRavineFloat" : "SepCmaRavineDouble";
+
+    GRavineT() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<T>(20, Gem::Geneva::Genome::Bounds{T(-5), T(5)}).init(T(3));
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double sum = 0.;
+        double squares = 0.;
+        for(double const x : this->template parameterValues<T>()) {
+            sum += x - 1.;
+            squares += (x - 1.) * (x - 1.);
+        }
+        return {(1e6 * sum * sum) + squares};
+    }
+};
+} // namespace
+
+TEMPLATE_TEST_CASE(
+    "GSepCmaEvolutionStrategy: a search that creeps on for long keeps every coordinate alive",
+    "[geneva][sepcma]",
+    float,
+    double
+) {
+    // Two or three wide coordinates take over such a search and the others narrow down. Guards against
+    // coordinates so narrow that all their samples equal the mean: they let sigma shrink for ever, the
+    // variances of the others grew to make up for it, and after some 9000 iterations one of them was
+    // infinite and optimize() ended with that exception.
+    OA::GSepCmaEvolutionStrategy cma;
+    cma.settings().max_iterations = 10000;
+    cma.settings().max_stall_iterations = 0;
+    cma.settings().report_interval = 0;
+    cma.settings().emit_termination_reason = false;
+    cma.push_back(std::make_unique<GRavineT<TestType>>());
+    CHECK_NOTHROW(cma.optimize());
+    CHECK(cma.iteration() == 10000);
+
+    auto const mean = numbersOf(cma, "m_");
+    auto const variance = numbersOf(cma, "C_");
+    REQUIRE(mean.size() == 20);
+    REQUIRE(variance.size() == 20);
+    CHECK(std::ranges::max(variance) == 1.); // sigma is the largest standard deviation
+    for(std::size_t j = 0; j < mean.size(); ++j) {
+        CAPTURE(j, mean[j], variance[j], cma.sigma());
+        double const rounding = std::numeric_limits<TestType>::epsilon() / 2 * std::abs(mean[j]);
+        CHECK(cma.sigma() * std::sqrt(variance[j]) >= 0.99 * rounding);
     }
 }

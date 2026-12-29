@@ -3730,6 +3730,109 @@ TEST_CASE("A resumed CGD takes the path of an uninterrupted one", "[oa][cgd][res
     }
 }
 
+TEST_CASE("A CGD resumed with another lbfgs_memory begins anew", "[oa][cgd][resume]") {
+    // The checkpoint holds blocks for the number of pairs its run was given. Going on with them would
+    // write behind their end, or keep a history of the wrong length.
+    auto const [before, after] = GENERATE(std::pair{2, 10}, std::pair{10, 2});
+    constexpr std::uint32_t STOP = 8;
+    constexpr std::uint32_t MORE = 5;
+    CAPTURE(before, after);
+    std::filesystem::path const dir =
+        Gem::Common::Testing::processScratchPath("cgd-other-memory-checkpoints");
+    std::filesystem::remove_all(dir);
+    auto const first = descentWith(OA::DirectionRule::LBFGS, STOP);
+    first->settings().lbfgs_memory = static_cast<std::size_t>(before);
+    first->settings().checkpoint_interval = 1000; // the first iteration and the final one
+    first->settings().checkpoint_directory = dir.string();
+    first->push_back(GScaledFunction(true).clone());
+    first->optimize();
+
+    auto const resumed = descentWith(OA::DirectionRule::LBFGS, STOP + MORE);
+    for(auto const &entry : std::filesystem::directory_iterator(dir)) {
+        if(entry.path().filename().string().contains("-final-")) {
+            resumed->loadCheckpoint(entry.path());
+        }
+    }
+    std::filesystem::remove_all(dir);
+    REQUIRE_FALSE(resumed->empty());
+    auto const point = populationOf(*resumed).at(0)->internalFpValues(ActivityMode::ADAPTED);
+    resumed->settings().max_iterations = STOP + MORE;
+    resumed->settings().checkpoint_interval = 0;
+    resumed->settings().lbfgs_memory = static_cast<std::size_t>(after);
+    resumed->optimize(resumed->iteration() + 1);
+
+    // The path of a new descent from the point of the checkpoint, whose first iteration makes no step
+    auto const anew = descentWith(OA::DirectionRule::LBFGS, MORE + 1);
+    anew->settings().lbfgs_memory = static_cast<std::size_t>(after);
+    auto start = GScaledFunction(true).clone();
+    start->setInternalFpValues(point, ActivityMode::ADAPTED);
+    anew->push_back(std::move(start));
+    anew->optimize();
+    CHECK(
+        populationOf(*resumed).at(0)->internalFpValues(ActivityMode::ADAPTED) ==
+        populationOf(*anew).at(0)->internalFpValues(ActivityMode::ADAPTED)
+    );
+}
+
+namespace {
+/** Counts the individuals of a population with data blocks of the algorithm, after every iteration */
+class GScratchCounter final
+  : public Gem::Common::GReflectiveInterfaceT<GScratchCounter, OA::GMonitorBase> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    /** @brief The counter holds the state of a run, no configuration @return An empty list */
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "GScratchCounter";
+
+    GScratchCounter() = default;
+    /** @brief Counts into a given list @param counts What the monitor fills */
+    explicit GScratchCounter(std::vector<std::size_t> &counts)
+      : counts_(&counts) { /* nothing */
+    }
+
+private:
+    /** @brief Counts @param when The stage of the run @param algorithm The algorithm */
+    void
+    observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &algorithm) override {
+        if(when != Gem::Geneva::InfoMode::ITERATION) {
+            return;
+        }
+        constexpr Genome::AuxKey KEYS = 64; // more than any algorithm uses
+        counts_->push_back(
+            static_cast<std::size_t>(std::ranges::count_if(algorithm, [&](auto const &ind) {
+                return std::ranges::any_of(
+                    std::views::iota(Genome::AuxKey{0}, KEYS),
+                    [&](Genome::AuxKey key) { return ind->scratch().hasAux(key); }
+                );
+            }))
+        );
+    }
+
+    std::vector<std::size_t> *counts_ = nullptr; ///< where the counts go
+};
+} // namespace
+
+TEST_CASE("Only the starting points of a CGD carry the memory of the descent", "[oa][cgd]") {
+    // With n parameters there are n children, and the memory is a multiple of n: a copy in each child
+    // would make it quadratic, in the population and in a checkpoint
+    for(auto const method : ALL_DIRECTION_RULES) {
+        CAPTURE(static_cast<int>(method));
+        std::vector<std::size_t> counts;
+        auto const cgd = descentWith(method, 4);
+        cgd->settings().n_starting_points = 2;
+        cgd->settings().report_interval = 1; // a monitor is called on reporting iterations only
+        cgd->registerMonitor(std::make_shared<GScratchCounter>(counts));
+        cgd->push_back(GScaledFunction(false).clone());
+        cgd->optimize();
+        CHECK(counts == std::vector<std::size_t>(4, 2));
+    }
+}
+
 /******************************************************************************/
 
 TEST_CASE("Conjugate gradient descent: every beta formula converges", "[flat][oa]") {
@@ -7574,8 +7677,8 @@ TEST_CASE(
         Catch::Matchers::ContainsSubstring(R"("step_control")")
     );
 
-    load(cgd, R"({ "direction_rule": { "value": "LBFGS" } })");
-    CHECK(cgd.settings().direction_rule == OA::DirectionRule::LBFGS);
+    load(cgd, R"({ "direction_rule": { "value": "CONJUGATE_HS" } })");
+    CHECK(cgd.settings().direction_rule == OA::DirectionRule::CONJUGATE_HS);
     load(ea, R"({ "step_control": { "value": "CSA" } })");
     CHECK(ea.settings().step_control == OA::StepControl::CSA);
     load(ea, R"({ "step_control": { "value": 0 } })"); // a number: the numeric form
@@ -7709,8 +7812,8 @@ TEST_CASE("CGD does not evaluate a starting point it could not move", "[oa][cgd]
     cgd->settings().n_starting_points = STARTING_POINTS;
     // Only the first iteration evaluates: its starting points and their children. Guards against
     // rebuilding the children of an unmoved starting point at the same values and evaluating them
-    // again in every later iteration.
-    CHECK(runRepeatProbe(cgd, 4, /*flat=*/true) == STARTING_POINTS * (N_DIM + 1));
+    // again in every later iteration. The second one finds no direction to descend in: the run ends.
+    CHECK(runRepeatProbe(cgd, 2, /*flat=*/true) == STARTING_POINTS * (N_DIM + 1));
     // The children kept are the difference quotients of their starting point as it stands
     double const h = cgd->settings().finite_step / 1000.;
     for(std::size_t i = 0; i < STARTING_POINTS; ++i) {
@@ -7736,7 +7839,8 @@ TEST_CASE("CGD does not evaluate a starting point it could not move", "[oa][cgd]
     std::filesystem::remove(cp);
     resumed->settings().n_starting_points = STARTING_POINTS;
     std::uint32_t const start = resumed->iteration() + 1;
-    resumed->settings().max_iterations = start + 2; // two iterations
+    resumed->settings().min_iterations = start + 2; // two iterations, although nothing can move
+    resumed->settings().max_iterations = start + 3;
     resumed->settings().max_stall_iterations = 0;
     resumed->settings().report_interval = 0;
     repeat_probe_evaluations = 0;

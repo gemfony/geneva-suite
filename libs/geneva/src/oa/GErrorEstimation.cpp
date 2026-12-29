@@ -59,6 +59,8 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GPopulationTools.hpp"
 
+#include "GUserUnits.hpp"
+
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GErrorEstimation) // NOLINT
 
 namespace Gem::Geneva::OptimizationAlgorithms {
@@ -333,44 +335,15 @@ GHesseErrorOptions GErrorEstimation::hesseOptions_(const Genome::GGenome &centre
     opts.contour_levels = settings_.contour_levels;
     opts.contour_points = settings_.contour_points;
     // A parameter without bounds ends shortly before its value or its coordinate would leave its type
-    constexpr double MOST = 0.9;
-    const auto [anchor, scale] = userUnits_(centre);
     const std::vector<double> x = centre.internalFpValues(ActivityMode::ADAPTED);
-    const std::size_t n_double = centre.countParameters<double>(ActivityMode::ADAPTED);
+    const std::vector<double> farthest = farthestInternalValues(centre);
     for(const auto &limits : internalFpLimits(centre, ActivityMode::ADAPTED)) {
         const std::size_t j = opts.lower.size();
-        const double largest = j < n_double
-                                 ? std::numeric_limits<double>::max()
-                                 : static_cast<double>(std::numeric_limits<float>::max());
-        const double room = (MOST * largest) - std::abs(anchor[j]);
-        const double farthest = std::max(room / std::max(scale[j], 1.), std::abs(x[j]));
-        opts.lower.push_back(std::isinf(limits.lower) ? -farthest : limits.lower);
-        opts.upper.push_back(std::isinf(limits.upper) ? farthest : limits.upper);
+        const double end = std::max(farthest[j], std::abs(x[j]));
+        opts.lower.push_back(std::isinf(limits.lower) ? -end : limits.lower);
+        opts.upper.push_back(std::isinf(limits.upper) ? end : limits.upper);
     }
     return opts;
-}
-
-/******************************************************************************/
-/**
- * @brief The map from the normalized internal coordinate to the user's value, x = anchor + u * scale:
- * read off a copy of an individual at the internal points 0 and 1/4.
- *
- * @param centre The individual
- * @return The anchor and the scale of each active floating-point parameter
- */
-std::pair<std::vector<double>, std::vector<double>>
-GErrorEstimation::userUnits_(const Genome::GGenome &centre) {
-    constexpr double QUARTER = 0.25;
-    const std::size_t n = centre.countFpParameters(ActivityMode::ADAPTED);
-    const auto probe = centre.clone();
-    probe->setInternalFpValues(std::vector<double>(n, 0.), ActivityMode::ADAPTED);
-    std::vector<double> anchor = probe->fpParameterValues(ActivityMode::ADAPTED);
-    probe->setInternalFpValues(std::vector<double>(n, QUARTER), ActivityMode::ADAPTED);
-    std::vector<double> scale = probe->fpParameterValues(ActivityMode::ADAPTED);
-    for(std::size_t j = 0; j < n; ++j) {
-        scale[j] = (scale[j] - anchor[j]) / QUARTER;
-    }
-    return {std::move(anchor), std::move(scale)};
 }
 
 /******************************************************************************/
@@ -473,7 +446,7 @@ Fitness GErrorEstimation::cycleLogic_() {
 /**
  * @brief Converts an estimate made in the normalized internal coordinate to the user's units.
  *
- * The internal coordinate maps to the user's value affinely, x = anchor + u * scale (userUnits_()). The
+ * The internal coordinate maps to the user's value affinely, x = anchor + u * scale (userUnits()). The
  * errors, the covariance, the MINOS bounds and the axes of the ellipse check are multiplied with the
  * scale, a better point and the points of the contours go through the whole map, and the point of the
  * estimate is the centre's own values. The condition number stays
@@ -484,7 +457,7 @@ Fitness GErrorEstimation::cycleLogic_() {
  */
 void GErrorEstimation::toUserUnits_(GHesseErrorResult &estimate, const Genome::GGenome &centre) {
     const std::size_t n = estimate.parameter_errors.size();
-    const auto [at_zero, scale] = userUnits_(centre);
+    const auto [at_zero, scale] = userUnits(centre);
 
     estimate.parameters = centre.fpParameterValues(ActivityMode::ADAPTED);
     for(std::size_t j = 0; j < n; ++j) {

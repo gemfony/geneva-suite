@@ -195,7 +195,7 @@ bool parseCommandLine(
     gpb.registerCLParameter<double>(
         "sigma",
         sigma,
-        0.025,
+        OA::GaussSettings{}.sigma,
         "The width of the gaussian used for the adaption of double values"
     );
 

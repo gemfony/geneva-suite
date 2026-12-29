@@ -205,6 +205,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   flip)` takes the aggregates). The probabilities are spelled out: `adaption_probability`,
   `adaption_probability_rate`, `min_adaption_probability`, `max_adaption_probability`; an adaption
   file has the same keys. A sigma (and a bi-Gauss delta) is a fraction of the parameter's range.
+  The start sigma of `GaussSettings` is 0.1 (it was 0.025), also in the adaption files of
+  `GFunctionIndividual`, `GExternalEvaluatorIndividual`, `GLineFitIndividual` and the project template:
+  measured on test functions with 2 to 40 parameters, the EA reaches the global minimum of a function
+  with many local ones far more often. The start width of int32 groups follows; with about 20 int32
+  parameters of own widths 0.025 did somewhat better. `biGauss()` keeps 0.025. *Migration:* `.sigma = 0.025`,
+  or `"sigma": { "value": 0.025 }`, gives the former width.
   *Migration:* `gauss(s, ss, lo, hi, p)` becomes `gauss({.sigma = s, .sigma_sigma = ss,
   .min_sigma = lo, .max_sigma = hi, .adaption_probability = p})`.
 - **A given self-adaption rate is used; one left out is chosen by the algorithm.** A rate
@@ -215,7 +221,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   used as written by every algorithm that self-adapts per group (EA under `SELF_ADAPT` and
   `SELF_ADAPT_SCALED`, a loaded algorithm, `GStandaloneAdaptor`). An automatic rate gets the
   number used before: the dimension-scaled rate under `SELF_ADAPT_SCALED` (`learning_rate_c` acts on
-  it only), 0.2 otherwise and on int32 groups; the start of a run states it. The derived default
+  it only), 0.2 otherwise and on int32 groups; the start of a run states it. A given rate of 0 keeps the
+  width fixed: a Gauss sigma rose by one unit in the last place with every changed value, so that a
+  float one grew in a long run. Several Gauss groups with an
+  automatic rate no longer use such a number under `SELF_ADAPT_SCALED`: see the next entry. The derived default
   (`OA::defaultAdaptionConfig()`) and the rates of the adaption files shipped with the individuals,
   the quickstart and the examples are automatic, so a program that gives no rate searches as before. Under `ONE_FIFTH` /
   `CSA` a log line counts the given rates the global step width does not use, and a bi-Gauss group,
@@ -224,6 +233,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   overwrote them at every start; the mode is the EA's `step_control`), and
   `applyScaledSelfAdaptionRate(c)` takes the constant. *Migration:* a configuration file written
   earlier keeps its numbers, which now count as given; write `"auto"` for the former behaviour.
+- **The EA learns the step widths of several groups from the steps taken** (a behaviour change, under
+  `SELF_ADAPT_SCALED` with automatic rates and at least two Gauss groups): derandomized self-adaption, as
+  published by Hansen, Arnold and Auger (2015, Algorithm 3). A width changes with the length
+  of the step a child really made, and all groups of a child share one random step factor; before, each
+  width changed at random by itself, and from about 20 parameters with own widths on the search no longer
+  converged. One group for all parameters and given rates search as before. A `learning_rate_c` that is not
+  above 0 is refused. *Migration:* none; for the former rule, `GAdaptionConfig::applyScaledSelfAdaptionRate(c)`
+  with your `learning_rate_c` as `c` (1 by default) writes its rates as given numbers.
 - **OA state removed from the individual.** The per-individual best-known-fitness and
   stall counters are gone (that bookkeeping lives only on the algorithm). The
   adaption-retry limits `max_unsuccessful_adaptions` / `max_retries_until_valid` **moved
@@ -1608,6 +1625,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   1 % of the range of the minimum after a median of 25 to 2576 evaluations; before, it did not arrive
   within 200 (n + 5) evaluations on 7 of them. *Migration*: a first step that made up for the scale
   of a function can go back to the default.
+- **`cgd` builds its search direction with L-BFGS by default** (behaviour change): `direction_rule` is
+  `LBFGS` (Liu and Nocedal 1989), it was `CONJUGATE_PR_PLUS`. Measured on test functions with 2 to 40
+  parameters, it comes closer to the minimum with the same number of evaluations, also with noise, with
+  kinks and for float parameters; the class comment says where a conjugate rule is ahead. The
+  difference-quotient children no longer carry a copy of the descent's memory, which with 2000
+  parameters took 840 MB with L-BFGS and takes 109 MB now, and a run resumed with another
+  `lbfgs_memory` begins its history anew; it wrote behind the end of the old one. *Migration:*
+  `"direction_rule": { "value": "CONJUGATE_PR_PLUS" }` gives the former rule.
 - **The conjugate gradient descent treats bounds as bounds** (behaviour change): a trial step stops at the
   bound of a parameter (it was folded back into the range, to an unrelated point); a parameter that is
   at its bound and would descend out of its range is held for the iteration, so that it does not dictate
@@ -1664,6 +1689,17 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   of two means, whose rounding a small sigma blew up. Runs that ended with an exception (`val is
   infinite`) go on: long ones with float parameters and without a limit on stalls, and those of
   parameters without bounds that start far from their init range.
+- **sep-CMA-ES keeps every coordinate alive in long runs** (behaviour change): a run without a limit on
+  stalls could end with an exception (`val is infinite`) after some thousand iterations, when sigma had
+  shrunk and a variance grown until it overflowed. sigma and the variances are now scaled after each
+  update so that the largest variance is 1, so `sigma()` is the largest standard deviation of a coordinate;
+  and no coordinate becomes narrower than the rounding error of its mean. Without `use_diagonal_cma`, where
+  all coordinates share one width, neither is done. A sample of a parameter without bounds that lies
+  beyond the largest value of its type, whose evaluation failed, is held shortly before that value.
+- **`cgd` ends when no starting point can go on** (behaviour change): on a constant function, on a step of a
+  piecewise constant one or with every parameter at its bound an iteration evaluates nothing, so neither
+  it nor `max_evaluations` ended a run without a limit on iterations or stalls. The run now ends after
+  the first such iteration (not before `min_iterations` and `min_duration`) and logs the reason.
 - **The EA and sep-CMA-ES install the general traits** (source-breaking): their traits classes held
   nothing of their own, so `GEvolutionaryAlgorithm_PersonalityTraits` and
   `GSepCmaEvolutionStrategy_PersonalityTraits` (and their headers) are gone. The evolutionary

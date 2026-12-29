@@ -37,7 +37,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -409,6 +411,11 @@ TEST_CASE("parseJsonFile: a key that stands twice in one object is refused", "[c
         parsed(R"({ "a": [ { "value": 1, "value": 2 } ] })"),
         ContainsSubstring("\"value\" stands twice")
     );
+    // The lines of comments count, those named in texts do not
+    CHECK_THROWS_WITH(
+        parsed("/* one\n two */ {\n// three\n \"a\": \"\\n\",\n \"a\": 2 }"),
+        ContainsSubstring("\"a\" stands twice") && ContainsSubstring("line 5")
+    );
 
     // One name in several objects, in comments and in texts is none twice in one object
     CHECK_NOTHROW(parsed(R"({
@@ -418,6 +425,23 @@ TEST_CASE("parseJsonFile: a key that stands twice in one object is refused", "[c
         "b": { "value": [ { "value": 1 }, { "value": 2 } ] }, // the last "a":
     })"));
     CHECK_NOTHROW(parsed("[1, 2] // a: comment without an end of line"));
+}
+
+// Guards against work on the whole text for each of its keys: in Debug this document would take minutes
+// instead of a fraction of a second, and every algorithm built from a configuration file pays for it
+TEST_CASE("parseJsonFile: the time grows with the size of the file only", "[common][json-io]") {
+    constexpr std::size_t N_OBJECTS = 50'000;
+    std::string text = "[\n";
+    for(std::size_t i = 0; i < N_OBJECTS; ++i) {
+        text += "{ \"comment\": \"a parameter\",\n  \"value\": 1 },\n";
+    }
+    text += "]\n";
+    const auto path = scratchPath("large.json");
+    std::ofstream(path) << text;
+
+    const auto start = std::chrono::steady_clock::now();
+    CHECK(parseJsonFile(path).as_array().size() == N_OBJECTS);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(20));
 }
 
 TEST_CASE(

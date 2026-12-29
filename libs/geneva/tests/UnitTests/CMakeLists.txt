@@ -183,7 +183,7 @@ TARGET_COMPILE_DEFINITIONS(${EXECUTABLENAME} PRIVATE
 # that can turn red only by hanging (a deadlock in a consumer, a pool or a lock) is ended and red at
 # that limit, not after CTest's default of 1500 s. Each limit lies several times above what an entry
 # of the size takes on a loaded host, so that only a hang reaches it: S 120 s, M 300 s, L 600 s,
-# XL 1800 s.
+# XL 1800 s (a multiple of these in a ThreadSanitizer build, GemTestSize.cmake).
 #
 FUNCTION(GENEVA_UNIT_TEST_SIZE _test _size)
 	SET(_limit_S 120)

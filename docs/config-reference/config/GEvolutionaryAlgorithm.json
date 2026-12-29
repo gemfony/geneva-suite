@@ -271,8 +271,11 @@
         "comment": [
             "The step-size control strategy. Options",
             "SELF_ADAPT: per-group sigma self-adaption, an automatic sigma_sigma is 0.2",
-            "SELF_ADAPT_SCALED: as SELF_ADAPT, an automatic sigma_sigma is the",
-            "dimension-scaled tau = c/sqrt(2n) [default]",
+            "SELF_ADAPT_SCALED: per-group sigma self-adaption, scaled with the number n",
+            "of adapted values where sigma_sigma is automatic: several Gauss groups",
+            "learn their sigmas from the steps taken, with the rate c/n, a single",
+            "one has the rate c/sqrt(2n), or c/sqrt(2 sqrt(n)) if it holds one value",
+            "[default]",
             "ONE_FIFTH: Rechenberg 1/5 success rule on a single global sigma",
             "CSA: as ONE_FIFTH, but sigma follows a success rate accumulated over the",
             "iterations (not the path of the mean, as the CSA of sepcma does)",
@@ -291,7 +294,7 @@
     "learning_rate_c": {
         "comment": [
             "The constant c of an automatic sigma_sigma under SELF_ADAPT_SCALED",
-            "(tau = c/sqrt(2n)), a given sigma_sigma does not use it"
+            "(see step_control), greater than 0. A given sigma_sigma does not use it"
         ],
         "default": 1E0,
         "value": 1E0

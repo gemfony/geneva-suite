@@ -1063,7 +1063,8 @@ protected:
     /**
      * @brief As fillSlot_(), but the slot keeps its own scratch and belongs to the running iteration:
      * for an algorithm whose particle stands for itself and goes to an evaluated point it knew before
-     * (its velocity and its place in the swarm stay)
+     * (its velocity and its place in the swarm stay), or whose slots are filled anew from a point that
+     * carries more scratch than they need
      */
     void fillSlotKeepingScratch_(
         std::unique_ptr<Genome::GGenome> &slot,

@@ -38,7 +38,7 @@
  * per-pixel/per-channel deviation from the target through a rational saturation function (the
  * fitness measure PIXEL); the measure MULTI_RESOLUTION adds the deviations of the 2x2 and 4x4 block
  * means, the measure SSIM scores the structural similarity of 11x11 windows instead, MS_SSIM
- * that at the image and four halvings of it (key
+ * that at the image and four halvings of it, FLIP the difference an eye sees between them (key
  * fitness_measure of config/GImageGeneral.json, read in every process with the target).
  *
  * This is a THIN program: the optimization individual (GImageIndividual) AND its evaluation
@@ -190,9 +190,10 @@ int runParityCheck(Gem::Common::GFactoryT<Genome::GGenome> &factory, int n) {
     // pixel such a pixel changes the score by at most 3, on the example's canvas (633 x 577) 2e-5
     // of a score of 150000. With multi_resolution it changes it by up to 3 (1 + w1 + w2) (the
     // weights of the levels, about 4 and 16), with ssim by up to 726 (121 windows, three channels,
-    // each in [0, 2]), so there an item can exceed kRelTol, which kPassFraction allows for.
+    // each in [0, 2]), so there an item can exceed REL_TOL, which PASS_FRACTION allows for. With flip,
+    // a mean over the pixels, it changes the score by some 1e-5 of it.
     constexpr double REL_TOL = 1.0e-4;
-    // At least this fraction of items must land within kRelTol for an overall PASS (the search is
+    // At least this fraction of items must land within REL_TOL for an overall PASS (the search is
     // stochastic, so a fraction, not every item, counts).
     constexpr double PASS_FRACTION = 0.90;
     // Floor for the relative-error denominator, so a near-zero CPU fitness cannot blow the ratio up.
@@ -349,7 +350,9 @@ int main(int argc, char **argv) {
         "wholly inside the image and the three channels;\n"
         "MS_SSIM: instead the multi-scale SSIM (Wang, Simoncelli, Bovik 2003) at the image\n"
         "and four halvings of it (2x2 means), per channel 1 - MS-SSIM, summed (0 to 3);\n"
-        "it needs a target of at least 176 x 176 pixels"
+        "it needs a target of at least 176 x 176 pixels;\n"
+        "FLIP: instead the mean over the pixels of the difference an eye sees when the two images\n"
+        "alternate (Andersson et al. 2020, at 67 pixels per degree), 0 to 1"
     );
     gpb.registerFileParameter<bool>(
         "log_images",

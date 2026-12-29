@@ -36,6 +36,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <numeric>
 #include <optional>
@@ -54,6 +55,8 @@
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/oa/GPopulationTools.hpp"
+
+#include "GUserUnits.hpp"
 
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy) // NOLINT
 
@@ -259,7 +262,8 @@ void GSepCmaEvolutionStrategy::adjustPopulation_() {
 /******************************************************************************/
 /**
  * Does any necessary initialization work before every start of a run: checks that the distribution
- * state -- seeded by initRunState_() or held by the checkpoint of a resumed run -- fits the genome.
+ * state -- seeded by initRunState_() or held by the checkpoint of a resumed run -- fits the genome, and
+ * finds how far the samples can go.
  */
 void GSepCmaEvolutionStrategy::init() {
     GOptimizationAlgorithmT<GSepCmaEvolutionStrategy>::init();
@@ -271,6 +275,7 @@ void GSepCmaEvolutionStrategy::init() {
         " floating point parameters, a mean of ",
         m_.size()
     );
+    farthest_ = farthestInternalValues(*population().at(0));
 }
 
 /******************************************************************************/
@@ -318,12 +323,18 @@ void GSepCmaEvolutionStrategy::sampleOffspring() {
         }
         std::vector<double> x(n_);
         for(std::size_t i = 0; i < n_; ++i) {
-            x[i] = m_[i] + (sigma_ * std::sqrt(c_diag_[i]) * z[i]);
+            // A search that crosses a large part of its type takes steps of that size: a sample
+            // beyond the type is held at its end
+            x[i] = std::clamp(
+                m_[i] + (sigma_ * std::sqrt(c_diag_[i]) * z[i]),
+                -farthest_[i],
+                farthest_[i]
+            );
         }
 
         // Write the sampled values into the individual. A bounded coordinate that overshot its range is
-        // folded back into range by the genome on assignment (no clamping needed here); an unbounded one
-        // roams freely. The assignment marks it due for evaluation.
+        // folded back into range by the genome on assignment (its farthest_ is infinite). The assignment
+        // marks it due for evaluation.
         population().at(k)->setInternalFpValues(x, ActivityMode::ADAPTED);
     }
 }
@@ -447,10 +458,6 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
             }
             c_diag_[j] = ((1. - c_1_ - c_mu_) * c_diag_[j]) +
                          (c_1_ * (p_c_[j] * p_c_[j] + delta_hsig * c_diag_[j])) + (c_mu_ * rank_mu);
-            // Numerical floor so sqrt(C) stays well-defined.
-            if(not(c_diag_[j] > 1.e-300)) {
-                c_diag_[j] = 1.e-300;
-            }
         }
     }
 
@@ -458,6 +465,50 @@ void GSepCmaEvolutionStrategy::updateDistribution(const std::vector<std::size_t>
     if(not std::isfinite(sigma_) || sigma_ <= 0.) {
         sigma_ = settings_.initial_sigma;
     }
+    if(settings_.use_diagonal_cma) {
+        rescaleDistribution();
+    }
+}
+
+/******************************************************************************/
+/**
+ * Scales sigma and C so that the largest variance is 1, and widens each coordinate that has become too
+ * narrow for its parameter.
+ *
+ * Samples depend on the standard deviations sigma * sqrt(c_j) alone. Without the scaling sigma and C
+ * drift apart without limit, their products unchanged, until one of them overflows. The path p_c is
+ * measured in units of sigma and is scaled with it.
+ *
+ * A coordinate narrower than the rounding error of its mean has the mean as every sample. It then adds
+ * nothing to p_sigma, which CSA takes for steps that are too short, so that sigma shrinks for ever; and
+ * without a step of its own it never moves again, whatever the function asks for later. Hansen's
+ * tutorial ends a run in that state (section B.3, NoEffectCoord). Here the coordinate keeps the
+ * rounding error as its standard deviation, half to one unit in the last place: enough to go on.
+ */
+void GSepCmaEvolutionStrategy::rescaleDistribution() {
+    // The coordinates stand in the order of internalFpValues(): the doubles, then the floats
+    const std::size_t n_double =
+        population().front()->countParameters<double>(ActivityMode::ADAPTED);
+    const auto least_width = []<typename T>(T mean) {
+        using limits = std::numeric_limits<T>;
+        return static_cast<double>((std::max)(limits::epsilon() / 2 * std::abs(mean),
+                                              limits::min()));
+    };
+
+    std::vector<double> width(n_);
+    for(std::size_t j = 0; j < n_; ++j) {
+        width[j] =
+            (std::max)(sigma_ * std::sqrt(c_diag_[j]),
+                       j < n_double ? least_width(m_[j]) : least_width(static_cast<float>(m_[j])));
+    }
+
+    const double widest = std::ranges::max(width);
+    for(std::size_t j = 0; j < n_; ++j) {
+        const double ratio = width[j] / widest;
+        c_diag_[j] = (std::max)(ratio * ratio, 1.e-300); // sqrt(C) stays well-defined
+        p_c_[j] *= sigma_ / widest;
+    }
+    sigma_ = widest;
 }
 
 /******************************************************************************/

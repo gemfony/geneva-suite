@@ -205,7 +205,7 @@ the start of its run (`OA::GAdaptionRules`):
 ```json
 {
   "defaults": {
-    "double": { "sigma": { "value": 0.025 }, "sigma_sigma": { "value": "auto" } },
+    "double": { "sigma": { "value": 0.1 }, "sigma_sigma": { "value": "auto" } },
     "int32":  { "adaptor": { "value": "flip" }, "adaption_probability": { "value": 0.1 } },
     "bool":   { "adaption_probability": { "value": 0.05 } }
   },
@@ -248,8 +248,11 @@ cfg.forLabel("position").gauss({.sigma = 0.3, .sigma_sigma = 0.4}); // configure
 The self-adaption rate of a step width (`sigma_sigma`, and `sigma_sigma1`, `sigma_sigma2`,
 `sigma_delta` of `biGauss()`) is given as a number, which every algorithm that self-adapts per group
 uses as written, or left to the algorithm with `OA::AUTOMATIC` (`"auto"` in a file): the EA's default
-step control `SELF_ADAPT_SCALED` then chooses the dimension-scaled rate, every other case 0.2, and the
-start of a run states the value chosen.
+step control `SELF_ADAPT_SCALED` then chooses a rate scaled with the number of parameters, every other
+case 0.2, and the start of a run states the value chosen. Parameters that differ in sensitivity get step
+widths of their own with `.separateGroups()`, or a group for each kind; with automatic rates the EA then
+learns each width from the steps taken. Give such groups a small `min_sigma` (say 1e-9; for floats 1e-7):
+the automatic one, 0.001 of the range, is too wide for a parameter far more sensitive than the others.
 
 `makeAdaptionConfig(genome)` returns a `GAdaptionConfig` sized to the genome's groups; an algorithm
 and `GStandaloneAdaptor` take a copy of it. The config is validated against the genome (`checkConsistency`) when it is adopted, and it must give
@@ -310,7 +313,7 @@ program without it calls it in the first line of `main()`.
 An adapting algorithm (the EA, or a loaded one deriving from `GParentChildAlgorithm`) that has **no**
 adaption configuration from any of the ways above derives one from the genome, `OA::defaultAdaptionConfig(genome)`: a
 Gauss adaptor on every floating-point group, an integer Gauss adaptor on every int32 group and a flip
-adaptor on every bool group, with the library defaults (sigma 0.025 of the range, the flip probability 0.05, the other
+adaptor on every bool group, with the library defaults (sigma 0.1 of the range, the flip probability 0.05, the other
 values those of `GaussSettings` and `FlipSettings`) and automatic self-adaption rates
 (section 3); a group built with `.fixed()` stays fixed.
 It logs at the start of its run that it does so. The same function with numbers of one's own (a
@@ -319,7 +322,7 @@ It logs at the start of its run that it does so. The same function with numbers 
 <!-- compiled: libs/geneva/docprograms/guide/guide_sections.cpp [guide-defaults] -->
 ```cpp
 auto const ea = std::make_shared<OA::GEvolutionaryAlgorithm>();
-ea->setAdaptionConfig(OA::defaultAdaptionConfig(proto, {.sigma = 0.1}));
+ea->setAdaptionConfig(OA::defaultAdaptionConfig(proto, {.sigma = 0.3}));
 go.addAlgorithm(ea);
 ```
 
