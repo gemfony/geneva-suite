@@ -30,7 +30,7 @@
 # The libFuzzer program of the readers of weft's archives (CMakeModules/GemFuzzTest.cmake; a build
 # with GEM_BUILD_FUZZ_TESTS only). corpus/ holds archives of the record it reads, in both formats.
 GEM_ADD_FUZZ_TEST(NAME GWeftDecoderFuzz SOURCE GWeftDecoderFuzz.cpp CORPUS corpus SECONDS 5 SIZE M
-	LIBRARIES ${WEFT_LIBNAME} Boost::json)
+	LIBRARIES ${WEFT_LIBNAME})
 IF(TARGET GWeftDecoderFuzz)
 	# The program checks at its start that the seeds are the archives of the record it reads
 	TARGET_COMPILE_DEFINITIONS(GWeftDecoderFuzz PRIVATE

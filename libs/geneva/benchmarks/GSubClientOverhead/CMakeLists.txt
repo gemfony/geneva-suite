@@ -37,14 +37,14 @@
 # mpi.h is on the compiler's own search path. A client with sub-clients evaluates it in its group
 # through the lead's item processor (GSubClientOverhead.cpp).
 ADD_LIBRARY(GSubClientOverheadIndividual OBJECT GSleepGroupIndividual.cpp)
-TARGET_LINK_LIBRARIES(GSubClientOverheadIndividual PRIVATE ${GENEVA_LIBRARIES})
+TARGET_LINK_LIBRARIES(GSubClientOverheadIndividual PRIVATE ${GENEVA_LIBNAME})
 
 # The cascade lives in courtier's MPI library. The MPI consumer of the submitter and of the leads is
 # Geneva's MPI module, which libgemfony-geneva loads at run time from its own directory: it is built
 # with the benchmark, not linked.
 GEM_ADD_PROGRAM(GSubClientOverhead LIBRARY geneva
 	SOURCES GSubClientOverhead.cpp GSleepGroup.cpp $<TARGET_OBJECTS:GSubClientOverheadIndividual>
-	LIBRARIES ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX
+	LIBRARIES ${COURTIER_MPI_LIBNAME}
 	INSTALL benchmarks/geneva/PerformanceTests/GSubClientOverhead CONFIGS)
 TARGET_INCLUDE_DIRECTORIES(GSubClientOverhead
 	PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../GParallelisationOverhead)

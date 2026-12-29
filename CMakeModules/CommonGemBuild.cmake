@@ -101,29 +101,21 @@ SET (
 		program_options
 )
 
-# Search for the required libraries
+# Search for the required libraries. Boost.Process is no part of GEM_BOOST_LIBS, which the installed
+# package asks for: only common uses it, privately (runExternalCommand).
 MESSAGE("Searching for Boost...\n")
 FIND_PACKAGE(
 		Boost
 		${GEM_MIN_BOOST_VERSION} REQUIRED
-		COMPONENTS ${GEM_BOOST_LIBS}
+		COMPONENTS ${GEM_BOOST_LIBS} process
 )
 MESSAGE("")
-
-# Boost.Process, which only common uses, privately (runExternalCommand). It is found apart from
-# GEM_BOOST_LIBS, as Boost's own BoostConfig.cmake finds a component, so that Boost_LIBRARIES --
-# which Geneva's programs link -- does not carry it and its dependencies (container, context,
-# date_time, exception); an installed Geneva's users need no Boost.Process package.
-GET_FILENAME_COMPONENT(_GEM_BOOST_CMAKEDIR "${Boost_DIR}" DIRECTORY)
-FIND_PACKAGE(boost_process ${Boost_VERSION} EXACT CONFIG REQUIRED HINTS "${_GEM_BOOST_CMAKEDIR}")
 
 IF (GEM_BUILD_TESTS)
 	MESSAGE("Searching for Catch2...\n")
 	FIND_PACKAGE(Catch2 3 REQUIRED)
 	MESSAGE("")
 ENDIF()
-
-INCLUDE_DIRECTORIES(${Boost_INCLUDE_DIRS})
 
 # The MQTT transport (GEM_BUILD_WITH_MQTT_CONSUMER: on|off, declared in the top-level
 # CMakeLists.txt) needs Boost.MQTT5, part of Boost since 1.88 and so of every Boost Geneva accepts. Resolved here into
@@ -166,10 +158,6 @@ SET ( GENEVA_MPI_LIBNAME        "gemfony-geneva-mpi" )
 # The sample individuals live in Gem::Geneva::Individuals under geneva/{include,src}/individuals/ and are
 # packaged next to it (object libraries and loadable modules, libs/geneva/src/CMakeLists.txt),
 # not compiled into gemfony-geneva. There is no separate individuals library.
-
-# This variable contains the library names.
-# The function TARGET_LINK_LIBRARIES() can use either variant.
-SET ( GENEVA_LIBRARIES ${GEM_LIBNAMES} )
 
 ################################################################################
 # Set the installation locations. Programs for users (libs/geneva/apps) go to

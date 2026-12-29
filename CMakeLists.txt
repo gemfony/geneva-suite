@@ -646,17 +646,6 @@ IF(NOT _gem_commit_rc EQUAL 0)
 ENDIF()
 
 ################################################################################
-# Include directories, libraries
-
-INCLUDE_DIRECTORIES (
-	${PROJECT_SOURCE_DIR}/libs/weft/include
-	${PROJECT_SOURCE_DIR}/libs/common/include
-	${PROJECT_SOURCE_DIR}/libs/dietrich/include
-	${PROJECT_SOURCE_DIR}/libs/hap/include
-	${PROJECT_SOURCE_DIR}/libs/courtier/include
-	${PROJECT_SOURCE_DIR}/libs/geneva/include
-)
-
 # Custom target for building all the libraries but no examples nor tests
 ADD_CUSTOM_TARGET( "core"               DEPENDS ${GEM_LIBNAMES}           COMMENT "Building all the Geneva libraries.")
 

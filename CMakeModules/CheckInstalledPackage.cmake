@@ -459,7 +459,7 @@ FUNCTION(gip_lane_pkg_config)
 		# The library and what it builds on, no more and no less
 		gip_ask(_links --libs-only-l gemfony-${_lib})
 		STRING(REGEX MATCHALL "gemfony-[a-z-]+" _links "${_links}")
-		SET(_want ${GEM_LINKS_${_lib}})
+		LIST(TRANSFORM GEM_CLOSURE_${_lib} PREPEND "gemfony-" OUTPUT_VARIABLE _want)
 		LIST(SORT _links)
 		LIST(SORT _want)
 		IF(NOT _links STREQUAL _want)

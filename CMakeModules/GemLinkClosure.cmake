@@ -112,8 +112,9 @@ FUNCTION(gem_check_link_closure test_name)
 		WHILE(_left GREATER 0)
 			LIST(POP_FRONT _queue _item)
 			LIST(LENGTH _queue _left)
-			# A private dependency of a static library reaches its users as $<LINK_ONLY:...>
-			STRING(REGEX REPLACE "^\\$<LINK_ONLY:(.*)>$" "\\1" _item "${_item}")
+			# A private dependency of a static library reaches its users as $<LINK_ONLY:...>; a module
+			# takes the include directories of the library it is written for with $<COMPILE_ONLY:...>
+			STRING(REGEX REPLACE "^\\$<(LINK|COMPILE)_ONLY:(.*)>$" "\\2" _item "${_item}")
 			IF(_item STREQUAL "" OR _item MATCHES "\\$<" OR _item IN_LIST _seen)
 				CONTINUE()
 			ENDIF()

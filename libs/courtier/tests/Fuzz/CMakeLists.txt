@@ -31,4 +31,4 @@
 # (CMakeModules/GemFuzzTest.cmake; a build with GEM_BUILD_FUZZ_TESTS only). corpus/ holds a message
 # of every frame kind in both formats. Courtier's own closure: the test support, courtier.
 GEM_ADD_FUZZ_TEST(NAME GFrameFuzz SOURCE GFrameFuzz.cpp CORPUS corpus SECONDS 5 SIZE M
-	LIBRARIES courtier-test-support ${COURTIER_LIBNAME})
+	LIBRARIES courtier-test-support)

@@ -31,13 +31,14 @@
 #
 # The libraries of the collection are layered (the table in GemLibraries.cmake): a library may include
 # everything it builds on, also transitively, and nothing else of the collection. A file that
-# includes a header of a library outside its layer makes its library, or its program,
-# depend on that library. Every library's include directory is on the global include path of the
-# build, and the shared libraries are linked without -z defs, so such an include shows neither when
-# the file is compiled nor when its library is linked. This driver reads the #include lines of
-# every C++ file under libs/ and fails, naming file and line, if one names a library its file may
-# not use. The same rule holds for a library's code (include/, src/) and for its programs (tests/,
-# examples/, benchmarks/, docprograms/, project-template/, tools/, apps/).
+# includes a header of a library outside its layer makes its library, or its program, depend on that
+# library. The compiler refuses most of these, as a target sees the headers of the libraries it links
+# only. This driver reads the #include lines of every C++ file under libs/ and fails, naming file and
+# line, if one names a library its file may not use. It adds what this build does not compile (MPI, CUDA,
+# another platform, the project template), headers that no source of their own library includes, and
+# files that a program of a library above compiles. The same rule holds for a library's code (include/,
+# src/) and for its programs (tests/, examples/, benchmarks/, docprograms/, project-template/, tools/,
+# apps/).
 #
 # A C++ file in any other directory of a library is reported too, so that a new directory is placed
 # in one of the two groups rather than escaping the check.

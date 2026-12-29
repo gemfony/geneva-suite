@@ -34,7 +34,6 @@
 #
 # From the table follow, for each <library>:
 #   GEM_CLOSURE_<library>   the library and all it builds on, each before the ones it builds on itself
-#   GEM_LINKS_<library>     the targets of these, in the same order: what a program of the library links
 #   <LIBRARY>_LIBNAME       its target, gemfony-<library>
 # and GEM_LIBNAMES, the targets of all libraries in link order.
 #
@@ -79,7 +78,6 @@ FOREACH(_lib IN LISTS GEM_LIBRARIES)
 	LIST(REVERSE GEM_CLOSURE_${_lib})
 	LIST(REMOVE_DUPLICATES GEM_CLOSURE_${_lib})
 	LIST(REVERSE GEM_CLOSURE_${_lib})
-	LIST(TRANSFORM GEM_CLOSURE_${_lib} PREPEND "gemfony-" OUTPUT_VARIABLE GEM_LINKS_${_lib})
 	STRING(TOUPPER ${_lib} _upper)
 	SET(${_upper}_LIBNAME "gemfony-${_lib}")
 	LIST(PREPEND GEM_LIBNAMES "gemfony-${_lib}")

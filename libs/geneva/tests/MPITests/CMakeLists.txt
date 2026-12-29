@@ -35,7 +35,7 @@
 # the cascade and of Geneva's MPI module, loaded at run time, follow the base ranks; then one
 # iteration with groups of two. Five ranks, each in a directory of its own.
 GEM_ADD_PROGRAM(GMPICascadeBaseCommTest LIBRARY geneva INDIVIDUALS GFunctionIndividual
-	LIBRARIES ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX)
+	LIBRARIES ${COURTIER_MPI_LIBNAME})
 ADD_DEPENDENCIES ( GMPICascadeBaseCommTest ${GENEVA_MPI_LIBNAME} )
 SET ( CASCADE_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/cascade-base-comm )
 FILE ( MAKE_DIRECTORY ${CASCADE_WORKDIR} )
@@ -54,7 +54,7 @@ GEM_ADD_MPI_TEST(NAME GMPICascadeBaseCommTest LIBRARY geneva SIZE M TIMEOUT 60
 # module, which libgemfony-geneva loads at run time: the roles show that both find the same
 # environment.
 GEM_ADD_PROGRAM(GMPIBystanderTest LIBRARY geneva INDIVIDUALS GFunctionIndividual
-	LIBRARIES ${COURTIER_MPI_LIBNAME} MPI::MPI_CXX)
+	LIBRARIES ${COURTIER_MPI_LIBNAME})
 ADD_DEPENDENCIES ( GMPIBystanderTest ${GENEVA_MPI_LIBNAME} )
 SET ( BYSTANDER_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/bystander )
 FILE ( MAKE_DIRECTORY ${BYSTANDER_WORKDIR} )
