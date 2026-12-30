@@ -174,6 +174,13 @@ public:
     }
 
     /**
+     * @brief Why the last run ended: the halt of the last algorithm of its chain
+     * (GOptimizationAlgorithmBase::lastHalt()). Each algorithm of getRegisteredAlgorithms() has its own
+     * @return The halt; not set if that algorithm ended early (earlyEnds()) or did not run
+     */
+    [[nodiscard]] const std::optional<OA::Halt> &lastHalt() const;
+
+    /**
      * @brief Allows to add an optimization algorithm to the chain. An algorithm object that carries
      * individuals is refused: the problem is given to GOptimizer (push_back(), a content creator).
      *

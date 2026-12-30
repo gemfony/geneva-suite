@@ -253,6 +253,7 @@ TEST_CASE(
          .best = "archive_",
          .best_value = "fitness",
          .negated = true},
+        {.mnemonic = "cmaes", .positions = "m_"},             // the mean
         {.mnemonic = "cgd", .n_individuals = 1},              // the starting point
         {.mnemonic = "ea", .n_individuals = 2},               // the parents
         {.mnemonic = "gsa", .n_individuals = 4, .stride = 2}, // the current points of the chains

@@ -273,7 +273,7 @@ private:
      * @brief Ends the run before a meta-iteration that would end beyond max_duration
      * @return Whether the run ends
      */
-    bool customHalt_() const override;
+    [[nodiscard]] std::optional<Halt> customHalt_() const override;
 
     /***************************************************************************/
     std::unique_ptr<Gem::Common::Concurrency::GThreadPool>

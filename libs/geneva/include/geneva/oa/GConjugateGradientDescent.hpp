@@ -473,7 +473,7 @@ private:
     /** @brief Triggers fitness calculation of a number of individuals */
     void evaluatePopulation_() override;
     /** @brief Ends the run when no starting point can go on @return Whether that is so */
-    [[nodiscard]] bool customHalt_() const override;
+    [[nodiscard]] std::optional<Halt> customHalt_() const override;
     /** @brief Offers the population and the trials of the line searches to the global archive */
     void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
     /** @brief Offers the population and the trials to the archive of the iteration */

@@ -311,10 +311,17 @@ bool GParameterScan::switchToNextParameterSet() {
  * @brief A custom halt criterion for the optimization, allowing to stop the loop
  * when no items are left to be scanned.
  *
- * @return true if the scan has exhausted all parameter sets and should terminate, false otherwise
+ * @return The reason to halt once the scan has visited all its points
  */
-bool GParameterScan::customHalt_() const {
-    return scan_complete_;
+std::optional<Halt> GParameterScan::customHalt_() const {
+    return scan_complete_ ? std::optional(
+                                Halt{
+                                    .kind = HaltKind::WORK_DONE,
+                                    .name = "scan_complete",
+                                    .reason = "every point of the scan has been evaluated"
+                                }
+                            )
+                          : std::nullopt;
 }
 
 /******************************************************************************/

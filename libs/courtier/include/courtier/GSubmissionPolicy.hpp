@@ -73,7 +73,7 @@ constexpr auto gem_enum_names(OverdueBasis) {
  * @brief What a consumer does with an item whose copies are used up and that is still out
  */
 enum class OnCopiesUsedUp : Gem::Common::ENUMBASETYPE {
-    WAIT = 0,   ///< Keep waiting, with a log line at fixed intervals
+    WAIT = 0,   ///< Keep waiting, with a log line at an interval that doubles
     GIVE_UP = 1 ///< Return with the slot "outstanding, given up"
 };
 
@@ -97,8 +97,9 @@ constexpr auto gem_enum_names(OnCopiesUsedUp) {
  * recent ones (overdue_basis); before the first results there is no estimate and no limit. An
  * overdue item goes to a free client as a copy, one copy after another, at most max_copies; the
  * first result counts. A batch closes when all its items are back, or, below a
- * min_evaluated_share of 1, when its time limit has passed and that share is evaluated; the results
- * that come later are then kept for the submitter (keep_late_returns, required for such a batch).
+ * min_evaluated_share of 1, when that share is evaluated and every item still open has been handed
+ * out and is overdue; the results that come later are then kept for the submitter
+ * (keep_late_returns, required for such a batch).
  *
  * Three presets cover the producers of an optimization (grid() for one that walks a grid and goes
  * on with a gap where an item is given up): allValues() for one that needs every value
@@ -201,9 +202,9 @@ struct GSubmissionPolicy {
     /***************************************************************************/
     /**
      * @brief For a producer that goes on with most of a population (a user such as Geneva's
-     * evolutionary algorithm or swarm): the batch closes when everything is back, or when its time
-     * limit (overdue_factor times the median recent return time) has passed and
-     * min_evaluated_share of it is evaluated. No copies are made; results that come later are kept
+     * evolutionary algorithm or swarm): the batch closes when everything is back, or when
+     * min_evaluated_share of it is evaluated and every item still open is overdue (overdue_factor
+     * times the median recent return time). No copies are made; results that come later are kept
      * for the submitter, whose selection decides about them.
      * @return The preset
      */
@@ -254,7 +255,9 @@ struct GSubmissionPolicy {
                 "The share of a batch that must be evaluated before it may close (1: all), in\n"
                 "]0, 1]; an item that came back with an error does not count. Below 1 a batch "
                 "also\n"
-                "closes when its time limit has passed AND this share is evaluated"
+                "closes when this share is evaluated AND every item still open has been handed "
+                "out\n"
+                "and is overdue"
             )
                 .formerly("min_returned_share"),
             setting(

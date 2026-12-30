@@ -1,6 +1,12 @@
 //------------------------------------------------------------------------------------------------------
 * Version 2.0.0-beta3 (in development)
 
+- New algorithm "cmaes", the CMA evolution strategy with the full covariance matrix: it learns how the
+  parameters depend on each other and solves narrow valleys in any direction, which sepcma cannot
+  follow. For up to 200 parameters; beyond, or where the parameters are independent of each other,
+  take sepcma. In a configuration file of sepcma, mu and use_diagonal_cma stand behind submission
+  now; a checkpoint of sepcma written before does not load. Details: docs/CHANGES-2.0.md, section 7.
+
 //------------------------------------------------------------------------------------------------------
 * Version 2.0.0-beta2 "Isla de los Faisanes" - December 29, 2026
 

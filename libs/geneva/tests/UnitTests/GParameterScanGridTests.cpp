@@ -399,7 +399,7 @@ TEST_CASE("a scan of which no point has a value ends without a result", "[oa][ps
         CHECK_THROWS(go.getBestGlobalIndividual<GPointWithRegion>());
     }
     SECTION("with on_unresolved END_RUN the run ends") {
-        scan->settings().on_unresolved = OA::OnUnresolved::END_RUN;
+        scan->settings().on_unresolved = OA::HaltAction::END_RUN;
         scan->push_back(std::make_unique<GPointWithRegion>());
         CHECK_THROWS_WITH(scan->optimize(), ContainsSubstring("No point of the parameter scan"));
         CHECK(GPointWithRegion::nPoints() == 81);

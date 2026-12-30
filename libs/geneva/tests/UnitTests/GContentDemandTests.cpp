@@ -72,6 +72,7 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeMarshallerT.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/oa/GCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GErrorEstimation.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
@@ -367,6 +368,25 @@ TEST_CASE(
     run.operator()<OA::GConjugateGradientDescent>();
     run.operator()<OA::GNelderMead>();
     run.operator()<OA::GErrorEstimation>();
+}
+
+/******************************************************************************/
+TEST_CASE("cmaes takes the values of points a processor has changed", "[oa][content]") {
+    // It learns from the points it drew, whatever was evaluated for them, and keeps the changed point as its
+    // best. Guards against a refusal, and against a search that a processor leads astray.
+    resetProcessorCalls();
+    auto const cma = quietRun<OA::GCmaEvolutionStrategy>();
+    cma->settings().max_iterations = 100;
+    auto ind = std::make_unique<GContentSphere>();
+    ind->registerPreProcessor(std::make_unique<GHalvingPreProcessor>());
+    cma->push_back(std::move(ind));
+    cma->optimize();
+    CHECK(processorCalls().wrote > 0);
+    CHECK_FALSE(cma->earlyEnd().has_value());
+    auto const best = cma->getBestGlobalIndividual<GContentSphere>();
+    CHECK(best->rawFitness() < 1e-6);
+    auto const x = best->parameterValues<double>();
+    CHECK(best->rawFitness() == (x[0] * x[0]) + (x[1] * x[1]));
 }
 
 /******************************************************************************/

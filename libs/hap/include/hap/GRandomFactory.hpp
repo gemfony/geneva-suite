@@ -45,9 +45,12 @@
 #include <type_traits>
 #include <vector>
 
+#include <sys/types.h> // pid_t
+
 // Geneva headers go here
 #include "common/GChecks.hpp"
 #include "common/GSingletonT.hpp"
+#include "common/GStopwatch.hpp"
 #include "common/concurrency/GMPMCQueueT.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
 #include "hap/GHapEnums.hpp"
@@ -81,6 +84,8 @@ inline const char *cpuEngineName() noexcept {
 }
 
 class GRandomFactory;
+template <RandomSource S>
+class GRandomT;
 
 namespace Detail {
 class GFillBackend;
@@ -189,8 +194,16 @@ private:
  * factory also hands out seeds (getSeed()) to the other sources. One instance exists per process,
  * reached through randomFactory(). The engines (xoshiro256++, on the CPU or, where chosen, numbers from
  * cuRAND) favour throughput over cryptographic strength.
+ *
+ * @par After fork()
+ * A forked process has no producer threads. If they were started before the fork, a request for a
+ * package in the child throws GException; the words left in a package that a proxy held at the fork
+ * can still be drawn there, but they are the ones the parent draws, too. So the child runs another
+ * program with exec(), or uses numbers drawn before the fork. Seeds (getSeed()) are its own.
  */
 class GRandomFactory {
+    friend class GRandomT<RandomSource::QUEUE>; ///< Reports a wait: warnOfMissingPackage()
+
 public:
     /**
      * @brief The default constructor. The single instance is created lazily by
@@ -220,10 +233,11 @@ public:
      * @brief Whether finalize() has run, i.e. the factory is permanently shut down.
      *
      * A finalized factory has closed (terminally) its producer/return buffers and joined its
-     * producer threads, so getNewRandomContainer() will never hand out another container again -- the
-     * distinction a consumer needs to tell a transient "buffer momentarily empty" (retry) apart from a
-     * terminal "no more random numbers will ever come" (stop retrying). Consumers use this to fail
-     * fast instead of spinning forever once the factory is down (e.g. during process teardown).
+     * producer threads. getNewRandomContainer() still hands out the packages left in the buffer;
+     * once these are used up, it returns empty pointers for ever. A consumer that got one thus tells a
+     * transient "buffer momentarily empty" (retry) apart from a terminal "no more random numbers will
+     * ever come" (stop retrying), and fails instead of asking for ever once the factory is down (e.g.
+     * during process teardown).
      *
      * @return true once finalize() has completed; false while the factory is live
      */
@@ -234,10 +248,12 @@ public:
     /**
      * @brief Sets the number of producer threads for this factory.
      *
+     * Once the producers run, the number is compared with those that live, so a request for the same
+     * number replaces producers that have ended with an error.
      * Threads added while the producers run are started at once, and the call returns when each of them
      * has finished its start, as the first getNewRandomContainer() does: without a time limit, with a
      * warning while it waits. If only some of the added threads can be created, those run and are
-     * counted; if none can, the call throws and the count stays as it was.
+     * counted; if none can, the call throws and nothing is changed.
      */
     //! [hap-factory-tuning#1]
     void setNRandomNumberThreads(const std::uint16_t &n_producer_threads);
@@ -247,12 +263,14 @@ public:
      * @brief Retrieves the current number of producer threads.
      *
      * Before the lazy thread start this is the count the first getNewRandomContainer() call
-     * will launch; afterwards it equals the size of the running producer pool.
+     * will launch; afterwards it is the number of producers that live: one that has ended,
+     * with an error or by finalize(), is not counted.
      *
      * @return The number of threads simultaneously producing random number packages
      */
     [[nodiscard]] std::uint16_t nRandomNumberThreads() const noexcept {
-        return n_producer_threads_.load();
+        return threads_started_ ? static_cast<std::uint16_t>(n_living_producers_.load())
+                                : n_producer_threads_.load();
     }
 
     /**
@@ -277,9 +295,11 @@ public:
      * start: a program must not end -- return from main() or call std::exit() -- while another of
      * its threads is still in a call to hap. Every call, the first after its wait included, then
      * waits at most DEFAULT_FACTORY_GET_WAIT milliseconds for a filled container and returns a null
-     * pointer if none came (counted in nGetTimeouts()); callers retry. If none came and no
+     * pointer if none came (counted in nGetTimeouts()); callers retry. A proxy that retries warns
+     * as described above, once per interval for all waits of the process. If none came and no
      * producer thread is left -- each has ended with an error -- the call throws GException with
-     * the reason and the last producer's error, so that no caller waits for ever.
+     * the reason and the last producer's error, so that no caller waits for ever. It also throws
+     * in a process forked from the one that started the producers (see the class).
      *
      * If only k of the n producer threads can be created, the factory runs with those k: the
      * producer count (nRandomNumberThreads()) becomes k, a warning names both numbers, and the
@@ -348,6 +368,12 @@ private:
      */
     void awaitStart(GProducerStart &start);
 
+    /** @brief Whether this process was forked from the one that started the producer threads */
+    [[nodiscard]] bool startedInOtherProcess() const;
+
+    /** @brief Warns, once per interval for the process, that a proxy waits for a package */
+    void warnOfMissingPackage(Gem::Common::GStopwatch const &waiting) const;
+
     /**
      * @brief The production of random number packages takes place here.
      *
@@ -368,7 +394,9 @@ private:
     std::atomic<bool> threads_started_{false};
     std::atomic<std::uint16_t> n_producer_threads_{
         autoProducerThreadCount()
-    }; ///< The number of threads used to produce random numbers (hardware-derived by default)
+    }; ///< The number of producer threads the first request starts (hardware-derived by default)
+    /// The process that started the producers; written once, before threads_started_ is set
+    pid_t start_process_ = 0;
     /**
      * The producer threads that have not ended: counted up before a thread is created, down by the
      * producer when it ends. A draw that times out while it is 0 throws instead of waiting for ever.
@@ -415,6 +443,7 @@ private:
         std::vector<seed_type>(DEFAULT_SEED_VECTOR_SIZE); ///< Holds pre-calculated seeds
     /// The next seed of seed_collection_ to hand out; at the end, a new batch is made first
     std::vector<seed_type>::const_iterator seed_cit_ = seed_collection_.end();
+    pid_t seed_process_ = 0; ///< The process that made the batch (guarded by seeding_mutex_)
 };
 
 /******************************************************************************/
@@ -521,13 +550,13 @@ void failGpuRandomSourceStartsForTests(GpuSourceStartStage stage, bool fail);
 void failProducerThreadCreationsForTests(bool fail, std::size_t n_pass = 0);
 
 /**
- * @brief Sets how long the call that starts producer threads waits before its first warning about a
- * start that has not finished, and how long between the warnings that follow (test hook).
+ * @brief Sets how long a call waits, for the start of producer threads or for a package, before it
+ * warns, and how long the process is then silent about such waits (test hook).
  *
- * The defaults are 10 s and 60 s.
+ * The defaults are 10 s and 60 s. The interval that runs is ended, so that the next wait can warn.
  *
- * @param first The wait before the first warning
- * @param repeat The wait between later warnings
+ * @param first The wait before a warning
+ * @param repeat The time between two warnings of the process
  */
 void setProducerStartWarningPeriodsForTests(
     std::chrono::milliseconds first,

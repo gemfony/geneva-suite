@@ -39,6 +39,7 @@
 // Geneva headers go here
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
+#include "common/GStopwatch.hpp"
 #include "hap/GHapEnums.hpp"
 #include "hap/GRandomBase.hpp"
 #include "hap/GRandomFactory.hpp"
@@ -65,6 +66,8 @@ class GRandomT;
  * factory for refilling, and the proxy takes a full one. A draw costs an array read, and one queue
  * operation per package. The proxy is used by one thread at a time; all synchronization lives in the
  * factory's buffers. A copy takes a package of its own; a moved-from proxy is given a new one.
+ * In a forked process a proxy can be used until its package is empty, with the same words as in the
+ * parent; then a draw throws (see GRandomFactory).
  */
 template <>
 class GRandomT<Gem::Hap::RandomSource::QUEUE> : public Gem::Hap::GRandomBase {
@@ -171,12 +174,12 @@ private:
      *
      * The factory waits at most DEFAULT_FACTORY_GET_WAIT for a package and returns an empty pointer
      * if none came; that is transient, so the call asks again (the factory throws itself when no
-     * producer is left). A finalized factory never delivers again: then the call throws instead of
-     * spinning for ever.
+     * producer is left). A wait that lasts is reported with a warning. A finalized factory never
+     * delivers again: then the call throws instead of spinning for ever.
      */
     void getNewRandomContainer() {
         p_ = grf_->getNewRandomContainer();
-        while(not p_) {
+        for(const Gem::Common::GStopwatch waiting; not p_; p_ = grf_->getNewRandomContainer()) {
             if(grf_->finalized()) {
                 throw Gem::Common::GException(
                     Gem::Common::GErrorStreamer()
@@ -185,7 +188,7 @@ private:
                     << "no further random-number containers will be produced." << '\n'
                 );
             }
-            p_ = grf_->getNewRandomContainer();
+            grf_->warnOfMissingPackage(waiting);
         }
     }
 

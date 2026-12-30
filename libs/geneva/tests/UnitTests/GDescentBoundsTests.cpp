@@ -321,7 +321,7 @@ TEST_CASE("CGD ends when no starting point can go on", "[oa][cgd][bounds]") {
         const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
         cgd.optimize();
         CHECK_FALSE(cgd.earlyEnd().has_value());
-        bool const said = not log->messagesWith({"No starting point"}).empty();
+        bool const said = not log->messagesWith({"no starting point"}).empty();
         CHECK(said == (cgd.iteration() < ITERATIONS));
         return cgd.iteration();
     };

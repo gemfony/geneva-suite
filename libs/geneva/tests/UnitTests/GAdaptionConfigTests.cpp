@@ -28,6 +28,7 @@
  ********************************************************************************/
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
@@ -1050,6 +1051,72 @@ TEST_CASE("an individual that an adaption changed is due for evaluation", "[flat
     }
     CHECK(n_changed > 0);
     CHECK(n_wrong == 0);
+}
+
+/******************************************************************************/
+namespace {
+/** Refuses every candidate */
+class GNever final : public Gem::Common::GReflectiveInterfaceT<GNever, Genome::GConstraint> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "AdaptionTestsNever";
+
+protected:
+    double check_(Genome::GGenome const *) const override {
+        return 2.;
+    }
+};
+} // namespace
+
+GEM_REGISTER_ARCHIVABLE(GNever) // NOLINT
+
+TEST_CASE("each retry after an invalid adaption starts from the parent", "[flat][adaptcfg]") {
+    // Guards against retries that go on from the refused values: their steps add up, and after ten
+    // retries a child lay 3.3 step widths away on average instead of one, with a state adapted eleven times
+    using Kind = GOneGroupIndividual::Kind;
+    GOneGroupIndividual ind(Kind::DOUBLE);
+    ind.addConstraint(GNever());
+    constexpr double SIGMA = 0.01; // no step reaches a bound
+    OA::GAdaptionConfig cfg(ind);
+    cfg.groupDouble(0).gauss({.sigma = SIGMA, .sigma_sigma = 0., .adaption_probability = 1.});
+    cfg.setMaxRetriesUntilValid(10);
+    auto const start = ind.internalFpValues(Gem::Geneva::ActivityMode::ADAPTED);
+    double sq_sum = 0.;
+    constexpr std::size_t N_RUNS = 4000;
+    for(std::size_t run = 0; run < N_RUNS; ++run) {
+        GOneGroupIndividual child = ind;
+        auto scratch = startState(cfg);
+        std::size_t const n = OA::adaptIndividual(child, scratch, cfg);
+        CHECK(n == start.size()); // the adaptions of the last retry alone
+        double const step =
+            (child.internalFpValues(Gem::Geneva::ActivityMode::ADAPTED).at(0) - start.at(0)) /
+            SIGMA;
+        sq_sum += step * step;
+    }
+    // The mean square of a standard normal step is 1, with a standard deviation of 0.022 here
+    CHECK_THAT(sq_sum / N_RUNS, Catch::Matchers::WithinAbs(1., 0.2));
+}
+
+/******************************************************************************/
+TEST_CASE("an integer folded back onto its old value is not adapted", "[flat][adaptcfg]") {
+    // Guards against a step beyond a bound that the fold takes back and that counts as a change: the
+    // child was then evaluated although it equals its parent, every second one with the range [0, 1]
+    using Kind = GOneGroupIndividual::Kind;
+    GOneGroupIndividual ind(Kind::INT32);
+    OA::GAdaptionConfig cfg(ind);
+    cfg.groupInt32(0).flip({.adaption_probability = 1.});
+    ind.setParameterValues<std::int32_t>(std::vector<std::int32_t>(3, 10)); // the upper bound
+    for(std::size_t run = 0; run < 200; ++run) {
+        GOneGroupIndividual child = ind;
+        auto scratch = startState(cfg);
+        CHECK(OA::adaptIndividual(child, scratch, cfg) > 0);
+        CHECK(child.parameterValues<std::int32_t>() != ind.parameterValues<std::int32_t>());
+    }
 }
 
 /******************************************************************************/

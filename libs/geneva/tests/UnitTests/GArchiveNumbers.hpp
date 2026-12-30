@@ -38,9 +38,12 @@
 
 #include <limits>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <boost/json.hpp>
+
+#include "common/GCommonHelperFunctionsT.hpp"
 
 namespace Gem::Geneva::Tests {
 
@@ -83,7 +86,7 @@ inline void collectNumbers(boost::json::value const &v, std::vector<double> &num
         }
     }
     else if(v.is_string()) {
-        numbers.push_back(std::stod(std::string(v.as_string())));
+        numbers.push_back(Gem::Common::parseWhole<double>(std::string_view(v.as_string())).value());
     }
     else if(v.is_null()) {
         numbers.push_back(std::numeric_limits<double>::quiet_NaN());

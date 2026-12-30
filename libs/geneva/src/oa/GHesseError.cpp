@@ -45,6 +45,7 @@
 #include <vector>
 
 #include "common/GChecks.hpp"
+#include "common/GEigenSystem.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
@@ -279,91 +280,6 @@ bool invertMatrix(Matrix const &m, Matrix &inv) {
         }
     }
     return true;
-}
-
-/** @brief The eigenvalues of a symmetric matrix and its eigenvectors */
-struct EigenSystem {
-    std::vector<double> values; ///< The eigenvalues, ascending
-    Matrix vectors;             ///< vectors[a]: the unit eigenvector of values[a]
-};
-
-/**
- * @brief The eigenvalues and eigenvectors of a symmetric matrix by the cyclic Jacobi method (rotations
- * that zero the off-diagonal entries one by one until they vanish; their product holds the
- * eigenvectors in its columns). Original, self-contained implementation.
- *
- * @param m The symmetric matrix (taken by value: it is rotated in place)
- * @return The eigenvalues, ascending, with their eigenvectors
- */
-// NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel: the sweeps of the Jacobi rotations share the rotated matrix and the product of the rotations
-EigenSystem eigenSystem(Matrix m) {
-    const std::size_t n = m.size();
-    Matrix rotations(n, std::vector<double>(n, 0.));
-    for(std::size_t i = 0; i < n; ++i) {
-        rotations[i][i] = 1.;
-    }
-    // The columns p and q of a matrix, rotated by (c, s)
-    const auto rotate_columns = [n](Matrix &a, std::size_t p, std::size_t q, double c, double s) {
-        for(std::size_t k = 0; k < n; ++k) {
-            const double akp = a[k][p];
-            const double akq = a[k][q];
-            a[k][p] = (c * akp) - (s * akq);
-            a[k][q] = (s * akp) + (c * akq);
-        }
-    };
-    for(std::size_t sweep = 0; sweep < 100; ++sweep) {
-        double off = 0.;
-        double total = 0.;
-        // Each entry is small beside its own two diagonal entries too: beside a very large curvature
-        // the rotations of the small ones would otherwise not be made
-        bool small = true;
-        for(std::size_t i = 0; i < n; ++i) {
-            for(std::size_t j = 0; j < n; ++j) {
-                total += m[i][j] * m[i][j];
-                if(i != j) {
-                    off += m[i][j] * m[i][j];
-                    small = small && std::abs(m[i][j]) <= 1e-15 * std::sqrt(std::abs(m[i][i])) *
-                                                              std::sqrt(std::abs(m[j][j]));
-                }
-            }
-        }
-        if(off <= 1e-30 * total && small) {
-            break;
-        }
-        for(std::size_t p = 0; p < n; ++p) {
-            for(std::size_t q = p + 1; q < n; ++q) {
-                if(m[p][q] == 0.) {
-                    continue;
-                }
-                // The rotation that zeroes m[p][q]: tan(2 phi) = 2 m_pq / (m_qq - m_pp)
-                const double theta = (m[q][q] - m[p][p]) / (2. * m[p][q]);
-                const double t =
-                    std::copysign(1., theta) / (std::abs(theta) + std::sqrt((theta * theta) + 1.));
-                const double c = 1. / std::sqrt((t * t) + 1.);
-                const double s = t * c;
-                rotate_columns(m, p, q, c, s);
-                for(std::size_t k = 0; k < n; ++k) {
-                    const double mpk = m[p][k];
-                    const double mqk = m[q][k];
-                    m[p][k] = (c * mpk) - (s * mqk);
-                    m[q][k] = (s * mpk) + (c * mqk);
-                }
-                rotate_columns(rotations, p, q, c, s);
-            }
-        }
-    }
-    std::vector<std::size_t> order(n);
-    std::ranges::iota(order, std::size_t{0});
-    std::ranges::sort(order, [&m](std::size_t a, std::size_t b) { return m[a][a] < m[b][b]; });
-    EigenSystem e;
-    for(const std::size_t a : order) {
-        e.values.push_back(m[a][a]);
-        e.vectors.emplace_back(n);
-        for(std::size_t k = 0; k < n; ++k) {
-            e.vectors.back()[k] = rotations[k][a];
-        }
-    }
-    return e;
 }
 
 /**
@@ -953,7 +869,7 @@ std::optional<Matrix> scaledToUnitDiagonal(Matrix const &hessian) {
  */
 bool judgeHessian(GHesseErrorResult &result, Matrix const &hessian) {
     const std::optional<Matrix> scaled = scaledToUnitDiagonal(hessian);
-    const std::vector<double> lambda = eigenSystem(scaled.value_or(hessian)).values;
+    const std::vector<double> lambda = Gem::Common::eigenSystem(scaled.value_or(hessian)).values;
     const double flat =
         FLAT_FRACTION * (scaled ? 1. : std::max(std::abs(lambda.front()), std::abs(lambda.back())));
     const std::string_view of = scaled ? "eigenvalues, scaled to a unit diagonal," : "eigenvalues";
@@ -982,7 +898,7 @@ bool judgeHessian(GHesseErrorResult &result, Matrix const &hessian) {
         );
         return false;
     }
-    const std::vector<double> own = eigenSystem(hessian).values;
+    const std::vector<double> own = Gem::Common::eigenSystem(hessian).values;
     // Beyond the digits of a double the ratio is not known better than this
     const double smallest =
         std::max(own.front(), std::numeric_limits<double>::epsilon() * own.back());
@@ -1025,7 +941,7 @@ void fillEllipseAxes(GHesseErrorResult &result, Matrix const &hessian, double up
     result.ellipse_from_covariance = result.covariance_valid;
     result.ellipse_axes.assign(n, EllipseAxis{});
     if(result.covariance_valid) {
-        const EigenSystem eigen = eigenSystem(hessian);
+        const Gem::Common::EigenSystem eigen = Gem::Common::eigenSystem(hessian);
         for(std::size_t a = 0; a < n; ++a) {
             const double length = std::sqrt(2. * up / eigen.values[a]);
             for(const double v : eigen.vectors[a]) {

@@ -56,8 +56,9 @@ namespace Gem::Hap {
  * holds an 80&nbsp;KB package, so this is also the difference between a handful of packages and one
  * per object.
  *
- * @c acquire() hands out a free proxy, or constructs a fresh one if none is free -- so it @b never
- * blocks. The returned @c Lease returns the proxy to the pool on destruction. A returned proxy keeps
+ * @c acquire() hands out a free proxy, or constructs a fresh one if none is free -- so it never waits
+ * for another thread to return one. A fresh @c QUEUE proxy takes a package from the factory and may
+ * wait for that, as any draw. The returned @c Lease returns the proxy to the pool on destruction. A returned proxy keeps
  * its (partially consumed) state, so a burst of adaptions amortizes package usage across the O(threads)
  * proxies rather than pulling a new package per candidate.
  *
@@ -115,7 +116,8 @@ public:
     ~GRandomLeasePool() = default;
 
     /**
-     * @brief Leases a proxy: a recycled one if free, otherwise a freshly constructed one (never blocks).
+     * @brief Leases a proxy: a recycled one if free, otherwise a freshly constructed one. Does not
+     * wait for a proxy to be returned.
      * @return A Lease that returns the proxy to the pool when it goes out of scope
      */
     [[nodiscard]] GLease acquire() {

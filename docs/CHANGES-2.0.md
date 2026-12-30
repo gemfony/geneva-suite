@@ -247,6 +247,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   adaption-retry limits `max_unsuccessful_adaptions` / `max_retries_until_valid` **moved
   onto the OA-owned adaption configuration** — the individual's config file no longer
   accepts those keys; set them on the adaption config instead.
+- **Each retry of an adaption that violates a constraint starts from the parent's values.** It went on
+  from the refused values, so the steps of up to eleven attempts added up and a child could lie much
+  further from its parent than the step widths say. Problems whose optimum lies on a constraint gain
+  most, above all with a narrow feasible region.
+- **An integer that a step beyond a bound leaves as it was does not count as adapted.** The adaption
+  tries again, where such a child used to be evaluated although it equalled its parent.
 - **Population-uniform rules are shared.** Optimization direction, evaluation policy,
   sigmoid parameters and the constraint object were hoisted out of every individual into
   a single reference-counted `GProblemPolicy`, so they travel/checkpoint once per
@@ -1052,6 +1058,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   that nothing acts on, and an evaluation runs more than ten times as long as the longest finished
   one, the log says so once per batch and names the setting `overdue_after`. Nothing is given up
   because of it.
+- **A batch ends at once when its last open item comes in after others were given up.** It returned up
+  to half a second later, so a scan, and every algorithm with `overdue_after`, lost that time in each
+  such batch.
+- **A warning says when hanging evaluations have used up the clients.** When items wait for a client
+  while every connected client holds an overdue item, the log says so once per batch: how many
+  clients, for how long, and what helps -- more clients, a stop request, a limit in the evaluation
+  itself, an external program's `evaluation_time_limit`; `overdue_after` does not help there. Nothing
+  is ended because of it.
 - **A retry or a repair does not hold a batch that may close early.** With `min_evaluated_share`
   below 1, an overdue item is given up in every round after the first. The limit comes from the return
   times there are, also when most of the first round reported errors; without any, no further round is
@@ -1696,6 +1710,34 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   EA's and sep-CMA-ES's traits (`isOnParetoFront()`, `setIsNotOnParetoFront()`,
   `resetParetoTag()`), and the parent counter of `GParentChildPersonalityTraits`
   (`getParentCounter()`; `isParent()` stays). Checkpoints written before this change do not load.
+- **New algorithm `cmaes`** (since 2.0.0-beta2): `GCmaEvolutionStrategy`, the CMA evolution strategy with the
+  full covariance matrix after N. Hansen, "The CMA Evolution Strategy: A Tutorial" (arXiv:1604.00772v2), with the
+  treatment of bounds of Hansen et al., IEEE TEC 13(1):180-197, 2009.
+  *Which of the two:* `cmaes` where the parameters depend on each other, up to 200 of them; it needs in the
+  order of n^2 evaluations to learn their dependencies. `sepcma` where they do not, or for more. In a narrow
+  valley askew to the parameters only `cmaes` gets on; early in a run, or with a few dozen iterations in all,
+  `sepcma` is often ahead.
+  *Settings:* `lambda` (0: 4 + floor(3 ln n); where evaluations run in parallel, at least as many as can run at
+  once), `initial_sigma`, and those of every algorithm. `max_iterations` and `max_stall_iterations` are 0 by
+  default, unlike those of the other algorithms: the search learns for long without a better value, needs more
+  iterations the more parameters there are, and ends by itself; `lastHalt()` says why. With expensive
+  evaluations set `max_evaluations` or `max_duration`.
+  `cmaes` and `sepcma` share the new base class `GSearchDistributionAlgorithm`. *Migration for `sepcma`:* none for
+  programs and configuration files, whose keys keep their names (`mu` and `use_diagonal_cma` are written behind
+  `submission` now); a checkpoint written before does not load.
+- **A run says why it ended** (since 2.0.0-beta2; source-breaking for algorithms of one's own):
+  `GOptimizationAlgorithmBase::lastHalt()`, and `GOptimizer::lastHalt()` for the last algorithm of a chain, return
+  a `Halt` (`geneva/oa/GHalt.hpp`): the name of the criterion (`max_duration`), its kind (`HaltKind`: STANDSTILL,
+  LIMIT, GOAL_REACHED, STOPPED, WORK_DONE), its action (`HaltAction`: END_ALGORITHM or END_RUN) and `why()`, the text
+  of the log. It is not set while a run goes on, after an early end (`earlyEnd()`) and in a checkpoint. A program
+  that repeats searches asks for the kind STANDSTILL.
+  *Migration:* `customHalt_()` of an algorithm returns `std::optional<Halt>` instead of a `bool`: an algorithm that
+  can get no further gives the kind STANDSTILL, one that has nothing left to do WORK_DONE. The type `OnUnresolved`
+  is `HaltAction` now; the setting `on_unresolved` and its values stay. In the log the reason stands in the line
+  "Terminating optimization run because ..." instead of below it, and the line "custom halt criterion has
+  triggered" is gone.
+- **The eigenvalues of a symmetric matrix** are a building block of `common`: `Gem::Common::eigenSystem()`
+  (`common/GEigenSystem.hpp`), before private to the parameter-error estimation.
 - **sep-CMA-ES forms the step of its mean from the steps of the samples**, no longer from the difference
   of two means, whose rounding a small sigma blew up. Runs that ended with an exception (`val is
   infinite`) go on: long ones with float parameters and without a limit on stalls, and those of
@@ -3101,6 +3143,19 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   of an interval of 64-bit integers exactly. `stringToDoubleVec("+1,2")` takes a leading plus, as a
   single number does. A draw after one that failed, because no producer of random numbers was left,
   throws again; it crashed.
+- **A draw that waits for random numbers says so.** A `QUEUE` proxy that waits longer than 10 s for a
+  package logs a warning, and again every 60 s, as the call that starts the producer threads does; the
+  process gives one warning per interval, however many threads wait. The wait itself has no limit, as
+  before.
+- **Ended producers of random numbers are replaced on request.** `GRandomFactory::nRandomNumberThreads()`
+  counts, once the producers run, those that live, and `setNRandomNumberThreads()` compares its request
+  with them: asking for the same number again starts new ones for those that ended with an error, for
+  example for want of memory. It started nothing before.
+- **A forked process that draws gets an error.** If the producers ran before a `fork()`, a request for
+  random numbers in the child throws and says what to do (draw before the fork, or `exec()`); the child
+  repeated the numbers of its parent and then waited for ever. A package that a proxy held at the fork
+  can still be used up in the child, with the same numbers as in the parent. `getSeed()`, and with it a
+  new `LOCAL` proxy, gives the child seeds of its own.
 - **The meta-optimizer's process mode reads the recorded best fitness as the recorder wrote it**, through
   `readCsvRow()`: also with a decimal comma in the program's locale, for a value close to 0 such as
   1e-310 (its evaluation failed) and with a comma in a quoted text. A last row cut before its line

@@ -350,13 +350,12 @@ void GParentChildAlgorithm::fixAfterJobSubmission() {
 
     // Retrieve any LATE returns the consumer buffered -- individuals that came back after their batch had
     // already been reconciled (only networked consumers produce these; local consumers return an empty
-    // list). getOldWorkItems() has already applied the universal gate: only CLEAN SUCCESSES survive and
-    // each lineage (submission UUID) appears at most once, de-duplicated against the live population. The
-    // OA personality (parent/child role, traits) rides ON the individual, but a late return arrives
-    // with a wire-stripped scratch and a stale personality, so we re-stamp a fresh concrete personality
-    // below and let the subsequent selection keep each return only if it is competitive -- which makes
-    // this MO-safe without any bespoke "fitness >" comparison. How many late returns are kept is the
-    // consumer's (late_return_capacity_factor).
+    // list). getOldWorkItems() has already applied the universal gate: only CLEAN SUCCESSES survive,
+    // and no submission UUID appears twice. The OA personality (parent/child role, traits) rides ON
+    // the individual, but a late return arrives with a wire-stripped scratch and a stale personality,
+    // so we re-stamp a fresh concrete personality below and let the subsequent selection keep each
+    // return only if it is competitive -- which makes this MO-safe without any bespoke "fitness >"
+    // comparison. How many late returns are kept is the consumer's (late_return_capacity_factor).
     auto old_work_items = this->getOldWorkItems();
 
     // Make it known to remaining old individuals that they are now part of a new iteration
