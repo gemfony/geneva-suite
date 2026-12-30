@@ -1145,7 +1145,7 @@ void GHesseError::computeDiagonalHessian(
         const bool measured = states[j].measured_with.h > 0.;
         const Stencil &st = measured ? states[j].measured_with : stencils[j];
         steps[j] = st.h;
-        result.at_bound[j] = st.sign != 0;
+        result.at_bound[j] = measured && st.sign != 0;
         hessian_diag[j] = states[j].curvature;
         if(not measured && states[j].met_no_value) {
             names += (names.empty() ? "" : ", ") + std::to_string(j);
@@ -1193,9 +1193,8 @@ Matrix GHesseError::computeCovariance(
 ) {
     const std::size_t n = x_min.size();
     const Ranges ranges{.lower = opts.lower, .upper = opts.upper};
-    const auto side = [&](std::size_t k) {
-        return result.at_bound[k] ? stencilOf(ranges, k, x_min[k], steps[k]).sign : 0;
-    };
+    // Also for a parameter without a measurement, whose last step may have room on one side only
+    const auto side = [&](std::size_t k) { return stencilOf(ranges, k, x_min[k], steps[k]).sign; };
 
     std::vector<MixedStencil> pairs;
     for(std::size_t i = 0; i < n; ++i) {

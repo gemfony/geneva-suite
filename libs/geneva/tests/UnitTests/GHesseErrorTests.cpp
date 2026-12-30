@@ -870,6 +870,27 @@ TEST_CASE("GHesseError: a step beyond the measured one marks no bound", "[geneva
 
 /******************************************************************************/
 
+TEST_CASE("GHesseError: a parameter that was never measured is at no bound", "[geneva][hesse]") {
+    // The objective does not depend on the first parameter, whose step grows until it has room on one
+    // side only. Guards against a report that this parameter, in the middle of its range, was measured
+    // one-sided at a bound, and against a pair with it that leaves the range.
+    GHesseErrorOptions opts;
+    opts.full_covariance = true;
+    opts.lower = {0., 0.};
+    opts.upper = {1., 1.};
+    auto const f = [](std::vector<double> const &p) { return 100. * (p[1] - 0.5) * (p[1] - 0.5); };
+    GHesseErrorResult r;
+    REQUIRE_NOTHROW(r = GHesseError::estimate(batchOf(f), {0.4, 0.5}, 0., {1e-3, 1e-3}, opts));
+    REQUIRE(r.at_bound.size() == 2);
+    CHECK_FALSE(r.at_bound[0]);
+    CHECK_FALSE(r.at_bound[1]);
+    CHECK(r.parameter_errors[0] == 0.);
+    CHECK(std::abs(r.parameter_errors[1] - 0.1) < 1e-6);
+    CHECK_FALSE(r.covariance_valid);
+}
+
+/******************************************************************************/
+
 TEST_CASE("GHesseError: a small negative curvature may be noise", "[geneva][hesse]") {
     // A parabola with the error 1 and a ripple of 1e-5 UP, a thousandth of the rise aimed at. At the
     // first step the ripple falls by more than the parabola rises. Guards against the parameter being

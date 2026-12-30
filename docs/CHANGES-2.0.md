@@ -1924,7 +1924,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   neither is a difference that is lost in the rounding of a large function value: the step is changed, the
   last measurement stands, and a parameter or pair that stays without one is named in `problem`. A small
   fall of the objective beside the point, less than a quarter of the rise aimed at, may be noise and
-  enlarges the step as a small rise does.
+  enlarges the step as a small rise does. Only a parameter whose measurement was one-sided is marked as at
+  a bound, not one the objective does not depend on.
   A Hessian that is not positive definite (a saddle, a flat combination such as a + b) gives
   no covariance, with the reason in `problem`; it is judged with a unit diagonal, so that one parameter
   known much better than another is no flat direction, and a parameter without any curvature is named;

@@ -269,10 +269,10 @@ struct GHesseErrorResult {
      */
     std::string problem;
     /**
-     * @brief Per parameter: with the step its curvature was measured with (without a measurement: with
-     * the last one tried) a probe of a central second difference would have left the range, so the
-     * difference was taken one-sided. Its minimum may lie at or beyond the bound, where an error is no
-     * confidence interval.
+     * @brief Per parameter: with the step its curvature was measured with a probe of a central second
+     * difference would have left the range, so the difference was taken one-sided. Its minimum may lie
+     * at or beyond the bound, where an error is no confidence interval. A parameter without a
+     * measurement, one the objective does not depend on for example, is not marked.
      */
     std::vector<bool> at_bound;
     /**
