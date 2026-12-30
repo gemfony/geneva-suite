@@ -171,6 +171,41 @@ protected:
 };
 
 /******************************************************************************/
+/// The number (from 0) of the evaluation of a GBestByNumberSphere that has the best value of all
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
+std::atomic<std::size_t> best_evaluation{0};
+/// How many evaluations of a GBestByNumberSphere there were
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
+std::atomic<std::size_t> n_numbered_evaluations{0};
+/// The value of that evaluation; the others are 0 or more
+constexpr double BEST_BY_NUMBER = -1.;
+
+/** A sphere of which one evaluation, chosen by its number, has a value better than any other */
+class GBestByNumberSphere final : public Genome::GGenomeT<GBestByNumberSphere> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "GBestByNumberSphere";
+
+    GBestByNumberSphere() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(3, Genome::Bounds{-10., 10.}).init(2.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        if(n_numbered_evaluations.fetch_add(1) == best_evaluation.load()) {
+            return {BEST_BY_NUMBER};
+        }
+        double sum = 0.;
+        for(double const x : this->parameterValues<double>()) {
+            sum += x * x;
+        }
+        return {sum};
+    }
+};
+
+/******************************************************************************/
 /** @brief What happens to a return that arrives at the server */
 enum class Fate {
     DELIVER, ///< it reaches the session
@@ -569,6 +604,47 @@ TEST_CASE("a swarm takes a start particle that arrives after its iteration", "[o
         CHECK(network.figure("late_returns_dropped") == 0); // parked and taken
         CHECK(swarm.iteration() == 4);
     }
+}
+
+TEST_CASE("a late result joins a later iteration of its algorithm", "[oa][lostreturn]") {
+    // The return of slot 3 of the first iteration, the only one with the best value of the run, is
+    // kept back until the second iteration: its slot is filled with a copy of another individual. The
+    // run has that value only if the algorithm takes the late individual itself. Guards against a
+    // filter that takes the late result for that of the slot's new content, and loses it.
+    constexpr std::size_t LATE = 3;
+    best_evaluation = LATE; // one client: the n-th evaluation is that of slot n
+    n_numbered_evaluations = 0;
+    auto const script = std::make_shared<GLossScript>();
+    script->hold(LATE, POPULATION);
+    GLossyNetwork const network(script);
+    std::unique_ptr<OA::GOptimizationAlgorithmBase> alg;
+    SECTION("the evolutionary algorithm") {
+        auto ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
+        ea->settings().population_size = POPULATION;
+        ea->settings().n_parents = PARENTS;
+        ea->settings().submission.min_evaluated_share = 0.5;
+        ea->settings().submission.overdue_factor = 50.; // see checkpointingEA()
+        ea->settings().max_iterations = 3;
+        ea->settings().report_interval = 0;
+        alg = std::move(ea);
+    }
+    SECTION("the swarm") {
+        auto swarm = std::make_unique<OA::GSwarmAlgorithm>();
+        swarm->settings().n_neighborhoods = 2;
+        swarm->settings().n_neighborhood_members = POPULATION / 2;
+        swarm->settings().submission.min_evaluated_share = 0.5;
+        swarm->settings().submission.overdue_factor = 50.;
+        swarm->settings().max_iterations = 3;
+        swarm->settings().report_interval = 0;
+        alg = std::move(swarm);
+    }
+    alg->push_back(GBestByNumberSphere().clone());
+    alg->optimize();
+    REQUIRE(script->nReleased() == 1);
+    REQUIRE(network.figure("late_returns_dropped") == 0);
+    const auto best = alg->getBestGlobalIndividual<Genome::GGenome>();
+    CHECK(best->rawFitness(0) == BEST_BY_NUMBER);
+    CHECK(best->assignedIteration() >= 1); // it joined after the iteration it was made in
 }
 
 namespace {

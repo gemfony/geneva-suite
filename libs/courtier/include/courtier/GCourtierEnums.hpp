@@ -372,8 +372,8 @@ using CORRELATION_ID_TYPE = std::uint64_t;
 // The stable, per-item lineage identity of a work item. Minted once, at construction, and
 // carried immutably across every (re-)dispatch and serialized round-trip (fresh only on clone() = a new
 // item). Distinct from the per-dispatch CORRELATION_ID_TYPE above: the correlation id routes a single
-// return to its slot, while the uuid lets a late return be reunited with -- and de-duplicated against -- the
-// live item it belongs to, even after that item has been resubmitted under a new correlation id.
+// return to its slot, while the uuid identifies the object. The clones a networked consumer hands out and
+// retains have ids of their own, so a late return does not carry the uuid of the item that was submitted.
 // 128-bit (process salt + monotonic counter) so ids never collide within or across runs / checkpoint resumes.
 // The salt half has a second use: it names the process that handed an item out, so a networked
 // consumer drops a result whose item another server process handed out.

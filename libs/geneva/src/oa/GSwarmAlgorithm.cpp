@@ -588,9 +588,8 @@ void GSwarmAlgorithm::evaluatePopulation_() {
     // its own neighborhood.
     this->workOnPopulation(0, population().size());
 
-    // Retrieve a vector of old work items. getOldWorkItems() has already applied the universal gate:
-    // only clean successes survive and each lineage (submission UUID) appears at most once, de-duplicated
-    // against the live population.
+    // Retrieve the late returns of earlier iterations. getOldWorkItems() has already applied the universal
+    // gate: only clean successes survive, and no submission UUID appears twice.
     auto old_work_items = this->getOldWorkItems();
 
     // Update the iteration of older individuals (they will keep their old neighborhood id)

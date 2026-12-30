@@ -432,19 +432,21 @@ public:
     /**
      * @brief The stable, per-item lineage id. Minted once at construction, preserved across
      * every (re-)dispatch and serialized round-trip, fresh only on clone(). Unlike the per-dispatch
-     * correlation id (which routes a single return to its slot), this identifies the item, so a late
-     * return can be reunited with -- and de-duplicated against -- the live item it belongs to even
-     * after it has been resubmitted under a new correlation id.
+     * correlation id (which routes a single return to its slot), this identifies the object. A
+     * networked consumer hands out and retains clones, and each has an id of its own: neither a
+     * result nor a late return carries the id of the item that was submitted, so a late return
+     * cannot be matched with that item by it. The first half names the process that made the id;
+     * check-in drops a result whose id names another process.
      * @return This work item's 128-bit lineage id
      */
     [[nodiscard]] SUBMISSION_UUID_TYPE submissionUuid() const noexcept {
         return submission_uuid_.value;
     }
     /**
-     * @brief Overwrites the lineage id. Used only to restore a source's identity onto a stand-in copy:
-     * a plain clone mints a fresh id, but a copy that stands in for an existing item (a consumer's
-     * retained original, a checkpoint restore) must keep the lineage of the item it represents. Not for
-     * general use -- the id is otherwise immutable after construction. In particular, the clone a
+     * @brief Overwrites the lineage id, for a copy that is to stand in for an existing item under its
+     * identity: a plain clone mints a fresh id. No consumer of the library does so, neither for
+     * the clone it hands out nor for the one it retains. Not for general use -- the id is otherwise
+     * immutable after construction. In particular, the clone a
      * consumer hands out must keep the id it got when it was made: its first half names the process
      * that handed it out, and check-in drops a result whose id names another process.
      * @param uuid The lineage id to stamp onto this work item

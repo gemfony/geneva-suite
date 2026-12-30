@@ -2096,10 +2096,10 @@ GOptimizationAlgorithmBase::consumerForSubmission_() {
 /**
  * @brief Drains the consumer's late-return buffer and returns only the late returns that are SAFE TO
  * INTEGRATE. See the header for the full contract; in short this is the single, algorithm-agnostic gate
- * every OA reaps late returns through, applying a VALIDITY filter (clean successes only) and a LINEAGE
- * de-duplication (drop a return whose submission UUID is already live or duplicated within the batch).
+ * every OA reaps late returns through, applying a VALIDITY filter (clean successes only) and an IDENTITY
+ * filter (drop a return whose submission UUID is already live or occurs twice among the returns).
  *
- * @return A vector of integrable (clean, de-duplicated) late-returned individuals the consumer buffered
+ * @return A vector of integrable late-returned individuals the consumer buffered
  */
 std::vector<std::unique_ptr<Genome::GGenome>> GOptimizationAlgorithmBase::getOldWorkItems() const {
     // Take the LATE returns the consumer kept for this run -- results that came back after their
@@ -2147,9 +2147,10 @@ std::vector<std::unique_ptr<Genome::GGenome>> GOptimizationAlgorithmBase::integr
     if(items.empty()) {
         return items;
     }
-    // Pre-load the de-dup set with the UUIDs already represented in the LIVE population, so a late
-    // return whose lineage is still present (a copy of an individual whose other hand-out already
-    // returned) is rejected. retainIntegrableLateReturns() then drops invalid and duplicate returns.
+    // Pre-load the set with the UUIDs of the LIVE population: a return with one of them is rejected. A
+    // late return of courtier's networked consumers has a UUID of its own, not that of the individual
+    // submitted (see the header). retainIntegrableLateReturns() then drops invalid returns and those
+    // whose UUID is in the set.
     auto seen = population_ |
                 std::views::transform([](const auto &p) { return p->submissionUuid(); }) |
                 std::ranges::to<std::set<Gem::Courtier::SUBMISSION_UUID_TYPE>>();
@@ -2159,7 +2160,7 @@ std::vector<std::unique_ptr<Genome::GGenome>> GOptimizationAlgorithmBase::integr
 
 /******************************************************************************/
 /**
- * @brief The pure validity + lineage-dedup filter behind getOldWorkItems(). See the header for the
+ * @brief The pure validity + identity filter behind getOldWorkItems(). See the header for the
  * contract. Static: it needs no consumer, and is tested with items made for the test.
  *
  * @param items The drained late returns to filter (mutated in place)
@@ -2174,8 +2175,8 @@ void GOptimizationAlgorithmBase::retainIntegrableLateReturns(
         return (not x->is_processed()) || x->has_errors();
     });
 
-    // LINEAGE de-dup: drop a return whose UUID is already represented (live population, pre-loaded above)
-    // or that recurs within this batch. set::insert reports false on a duplicate, so the first occurrence
+    // IDENTITY: drop a return whose UUID is in the set (the caller may pre-load the live population's)
+    // or that recurs among these returns. set::insert reports false on a duplicate, so the first occurrence
     // of each UUID is kept and every later one removed.
     std::erase_if(items, [&seen](const auto &x) -> bool {
         return not seen.insert(x->submissionUuid()).second;
