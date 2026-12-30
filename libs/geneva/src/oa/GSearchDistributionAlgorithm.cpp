@@ -178,6 +178,7 @@ void GSearchDistributionAlgorithm::init() {
         m_.size()
     );
     farthest_ = farthestInternalValues(*population().at(0));
+    limits_ = internalFpLimits(*population().at(0), ActivityMode::ADAPTED);
 }
 
 /******************************************************************************/
@@ -279,8 +280,7 @@ bool GSearchDistributionAlgorithm::isDouble_(std::size_t j) const {
 
 /** @brief The value of coordinate j moved to the bound it lies beyond, if any @param j It @param value It */
 double GSearchDistributionAlgorithm::withinBounds_(std::size_t j, double value) const {
-    // The internal range of a bounded parameter is [-0.5, 0.5); the genome takes 0.5 for the last value in it
-    return std::isinf(farthest_[j]) ? std::clamp(value, -0.5, 0.5) : value;
+    return std::clamp(value, limits_[j].lower, limits_[j].upper);
 }
 
 /** @brief A value of coordinate j as the type of its parameter holds it @param j It @param value The value */

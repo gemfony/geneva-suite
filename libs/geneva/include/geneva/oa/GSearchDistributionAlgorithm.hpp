@@ -45,6 +45,7 @@
 // Geneva headers go here
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GSettings.hpp"
+#include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
@@ -235,6 +236,8 @@ protected:
     void updateDistribution(const std::vector<std::size_t> &ranked);
     /** @brief Whether the parameter at position j is a double, else a float @return Whether it is */
     [[nodiscard]] bool isDouble_(std::size_t j) const;
+    /** @brief Whether a slot of the outcome holds a copy instead of the sample whose evaluation failed */
+    [[nodiscard]] bool isFilled_(std::size_t slot) const;
     /** @brief The value of coordinate j moved to the bound it lies beyond, if there is one */
     [[nodiscard]] double withinBounds_(std::size_t j, double value) const;
     /** @brief A value of coordinate j as the type of its parameter holds it @return The value */
@@ -288,9 +291,9 @@ private:
     stepsByRank(const std::vector<std::size_t> &ranked) const;
     /** @brief Updates both evolution paths and the step size with the step of the mean */
     bool updatePaths(const std::vector<double> &y_w);
-    /** @brief Whether a slot of the outcome holds a copy instead of the sample whose evaluation failed */
-    [[nodiscard]] bool isFilled_(std::size_t slot) const;
 
+    /// transient: the bounds of the coordinates, infinite without bounds; from the genome in init()
+    std::vector<Genome::Bounds<double>> limits_;
     /// transient: how far from 0 a sample may lie, infinite with bounds; from the genome in init()
     std::vector<double> farthest_;
 };

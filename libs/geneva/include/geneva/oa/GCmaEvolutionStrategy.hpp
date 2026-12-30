@@ -143,7 +143,7 @@ struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
  * - N. Hansen, A. Ostermeier, "Completely Derandomized Self-Adaptation in Evolution Strategies",
  *   Evolutionary Computation 9(2):159-195, 2001.
  * - N. Hansen, "The CMA Evolution Strategy: A Tutorial", arXiv:1604.00772v2, 2023.
- * - N. Hansen, S. P. N. Niederberger, L. Guzzella, P. Koumoutsakos, "A Method for Handling Uncertainty in
+ * - N. Hansen, A. S. P. Niederberger, L. Guzzella, P. Koumoutsakos, "A Method for Handling Uncertainty in
  *   Evolutionary Optimization with an Application to Feedback Control of Combustion", IEEE Transactions on
  *   Evolutionary Computation 13(1):180-197, 2009, with the author's errata and addenda of 2011 (the bounds).
  */

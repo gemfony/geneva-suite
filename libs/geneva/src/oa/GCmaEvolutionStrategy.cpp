@@ -230,11 +230,12 @@ std::vector<double> GCmaEvolutionStrategy::whiten_(const std::vector<double> &y)
 void GCmaEvolutionStrategy::adaptPenaltyWeights() {
     const auto n = static_cast<double>(n_);
 
-    // The interquartile range of the values, in units of the variance; an invalid candidate has none
+    // The interquartile range of the values, in units of the variance. An invalid candidate has
+    // none, and a copy in the slot of a failed evaluation is no sample
     std::vector<double> values;
     for(std::size_t i = 0; i < lambda_; ++i) {
         const double value = minOnlyTransformedFitness(*population()[i]);
-        if(std::abs(value) < std::numeric_limits<double>::max()) {
+        if(not isFilled_(i) && std::abs(value) < std::numeric_limits<double>::max()) {
             values.push_back(value);
         }
     }
