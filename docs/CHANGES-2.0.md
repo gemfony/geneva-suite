@@ -247,6 +247,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   adaption-retry limits `max_unsuccessful_adaptions` / `max_retries_until_valid` **moved
   onto the OA-owned adaption configuration** — the individual's config file no longer
   accepts those keys; set them on the adaption config instead.
+- **Each retry of an adaption that violates a constraint starts from the parent's values.** It went on
+  from the refused values, so the steps of up to eleven attempts added up and a child could lie much
+  further from its parent than the step widths say. Problems whose optimum lies on a constraint gain
+  most, above all with a narrow feasible region.
+- **An integer that a step beyond a bound leaves as it was does not count as adapted.** The adaption
+  tries again, where such a child used to be evaluated although it equalled its parent.
 - **Population-uniform rules are shared.** Optimization direction, evaluation policy,
   sigmoid parameters and the constraint object were hoisted out of every individual into
   a single reference-counted `GProblemPolicy`, so they travel/checkpoint once per

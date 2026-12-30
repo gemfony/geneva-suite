@@ -38,8 +38,10 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <vector>
 
@@ -185,14 +187,66 @@ inline bool anyGroupAdapts(const GAuxiliaryStore &scratch, const GAdaptionConfig
            any(FLIP, cfg.boolGroups(), AUX_KEY_FLIP_BOOL, flip);
 }
 
+/******************************************************************************/
+/**
+ * @brief The part of runAdaptionKernels() for the int32 values, the fold into their ranges included
+ * @param ind The individual @param scratch Its adaption state @param cfg The configuration
+ * @param gr The source of random numbers
+ * @return The number of values that differ afterwards: a step beyond a bound may be folded back to where
+ * it came from, and is then no change
+ */
+inline std::size_t adaptIntegers(
+    Genome::GGenome &ind,
+    Genome::GAuxiliaryStore &scratch,
+    const GAdaptionConfig &cfg,
+    Gem::Hap::GRandomBase &gr
+) {
+    using namespace Gem::Geneva::Genome;
+    const auto values = writableInternalValues<std::int32_t>(ind);
+    const std::vector<std::int32_t> before(std::from_range, values);
+    // Integers are NOT normalized (normalized-genome architecture §2.7), so the step is still scaled by
+    // the parameter's integer range, taken from the genome's int channel layout (upper-lower
+    // constrained, init span plain)
+    const ChannelLayout<std::int32_t> &layout = ind.layout()->i;
+    std::size_t n = adaptChannel<GaussState<double>>(
+        scratch,
+        cfg.int32Groups(),
+        values,
+        AUX_KEY_GAUSS_INT,
+        [](const auto &g) { return adapts(g.has_gauss, g.gauss); },
+        [&gr, &layout](const auto &g, auto &state, auto vals) {
+            return adaptGaussIntGroup(g.gauss, state, vals, ngScale(layout, g.start), gr);
+        }
+    );
+    n += adaptChannel<FlipState>(
+        scratch,
+        cfg.int32Groups(),
+        values,
+        AUX_KEY_FLIP_INT,
+        [](const auto &g) { return adapts(g.has_flip, g.flip); },
+        [&gr](const auto &g, auto &state, auto vals) {
+            return adaptFlipIntGroup(g.flip, state, vals, gr);
+        }
+    );
+    if(n == 0) {
+        return 0;
+    }
+    ind.foldConstrainedValuesInPlace();
+    return static_cast<std::size_t>(
+        std::ranges::count_if(std::views::zip(before, values), [](auto const &pair) {
+            return std::get<0>(pair) != std::get<1>(pair);
+        })
+    );
+}
+
 } /* namespace Detail */
 
 /******************************************************************************/
 /**
  * @brief Runs the data-oriented adaption kernels over an individual once, driven by the config (the
- * "customAdaptions" half of adapt(), config-injected). Mirrors GGenome::customAdaptions()'s channel
- * order exactly (Gauss double/float, bi-Gauss double/float, int Gauss, int flip, bool flip), then folds
- * constrained values back into range.
+ * "customAdaptions" half of adapt(), config-injected): Gauss and bi-Gauss for double and float, flip for
+ * bool, then Gauss and flip for int32 (Detail::adaptIntegers()). Constrained values are folded back into
+ * range.
  *
  * @param ind The individual whose internal value channels are mutated in place.
  * @param scratch The individual's auxiliary store holding the per-channel adaption-state blocks (updated in place).
@@ -226,22 +280,12 @@ inline std::size_t runAdaptionKernels(
     const auto fp_bigauss = [&gr](const auto &g, auto &state, auto values) {
         return adaptBiGaussGroup(g.bigauss, state, values, gr);
     };
-    // Integers are NOT normalized (§2.7), so the step is still scaled by the parameter's integer
-    // range, taken from the genome's int channel layout (upper-lower constrained, init span plain)
-    const ChannelLayout<std::int32_t> &layout_i = ind.layout()->i;
-    const auto int_gauss = [&gr, &layout_i](const auto &g, auto &state, auto values) {
-        return adaptGaussIntGroup(g.gauss, state, values, ngScale(layout_i, g.start), gr);
-    };
-    const auto int_flip = [&gr](const auto &g, auto &state, auto values) {
-        return adaptFlipIntGroup(g.flip, state, values, gr);
-    };
     const auto bool_flip = [&gr](const auto &g, auto &state, auto values) {
         return adaptFlipBoolGroup(g.flip, state, values, gr);
     };
 
     const auto d = writableInternalValues<double>(ind);
     const auto f = writableInternalValues<float>(ind);
-    const auto i = writableInternalValues<std::int32_t>(ind);
     std::size_t n = 0;
     n += adaptChannel<GaussState<double>>(
         scratch,
@@ -275,15 +319,6 @@ inline std::size_t runAdaptionKernels(
         bigauss,
         fp_bigauss
     );
-    n += adaptChannel<GaussState<double>>(
-        scratch,
-        cfg.int32Groups(),
-        i,
-        AUX_KEY_GAUSS_INT,
-        gauss,
-        int_gauss
-    );
-    n += adaptChannel<FlipState>(scratch, cfg.int32Groups(), i, AUX_KEY_FLIP_INT, flip, int_flip);
     n += adaptChannel<FlipState>(
         scratch,
         cfg.boolGroups(),
@@ -303,8 +338,40 @@ inline std::size_t runAdaptionKernels(
         ind.foldConstrainedValuesInPlace();
     }
 
-    return n;
+    return n + Detail::adaptIntegers(ind, scratch, cfg, gr);
 }
+
+/******************************************************************************/
+namespace Detail {
+/** @brief The values and the adaption state of an individual before its adaption, to start from again */
+class GBeforeAdaption {
+public:
+    /** @brief Keeps a copy of both @param ind The individual @param scratch Its adaption state */
+    GBeforeAdaption(Genome::GGenome &ind, const Genome::GAuxiliaryStore &scratch)
+      : d_(std::from_range, Genome::writableInternalValues<double>(ind))
+      , f_(std::from_range, Genome::writableInternalValues<float>(ind))
+      , i_(std::from_range, Genome::writableInternalValues<std::int32_t>(ind))
+      , b_(std::from_range, Genome::writableInternalValues<bool>(ind)) {
+        scratch_.copyPodsFrom(scratch);
+    }
+
+    /** @brief Puts both back @param ind The individual @param scratch Its adaption state */
+    void restore(Genome::GGenome &ind, Genome::GAuxiliaryStore &scratch) const {
+        std::ranges::copy(d_, Genome::writableInternalValues<double>(ind).begin());
+        std::ranges::copy(f_, Genome::writableInternalValues<float>(ind).begin());
+        std::ranges::copy(i_, Genome::writableInternalValues<std::int32_t>(ind).begin());
+        std::ranges::copy(b_, Genome::writableInternalValues<bool>(ind).begin());
+        scratch.copyPodsFrom(scratch_);
+    }
+
+private:
+    std::vector<double> d_;
+    std::vector<float> f_;
+    std::vector<std::int32_t> i_;
+    std::vector<std::uint8_t> b_;
+    Genome::GAuxiliaryStore scratch_; ///< Its data blocks alone
+};
+} /* namespace Detail */
 
 /******************************************************************************/
 /**
@@ -316,13 +383,13 @@ inline std::size_t runAdaptionKernels(
  * Mirrors GGenome::adapt() exactly: the inner loop retries customAdaptions (here:
  * runAdaptionKernels) until at least one value changed or max_unsuccessful_adaptions is exceeded; the
  * outer loop retries until the individual fulfils its constraints or max_retries_until_valid is
- * exceeded. Marks the individual due for processing iff at least one adaption happened, records the
- * adaption count on the individual, and returns it. The count is that of all sweeps of the call: a sweep
- * whose result violates a constraint has changed the individual, and the next one goes on from there. An
- * individual none of whose groups can be adapted
- * (all fixed, or every adaptor with the mode NEVER or the probability 0) is left as it is, with the
- * count 0. Touches only this individual's values + aux state + its thread-scoped RNG lease, so it
- * composes with the EA's parallel adaptChildren_.
+ * exceeded. Each retry starts again from the values and the adaption state the individual came with, so
+ * that a child lies as far from its parent as the step widths say (resampling: N. Hansen, "The CMA
+ * Evolution Strategy: A Tutorial", arXiv:1604.00772, section B.5). Marks the individual due for
+ * processing iff the last retry changed it, records the count of its adaptions on the individual, and
+ * returns it. An individual none of whose groups can be adapted (all fixed, or every adaptor with the
+ * mode NEVER or the probability 0) is left as it is, with the count 0. Touches only this individual's
+ * values + aux state + its thread-scoped RNG lease, so it composes with the EA's parallel adaptChildren_.
  */
 inline std::size_t adaptIndividual(
     Genome::GGenome &ind,
@@ -348,10 +415,20 @@ inline std::size_t adaptIndividual(
     const std::size_t max_retries = cfg.maxRetriesUntilValid();
 
     std::size_t n_adaption_attempts = 0;
-    std::size_t n_adaptions = 0; // of all sweeps
+    std::size_t n_adaptions = 0; // since the last start from the values the individual came with
     std::size_t n_invalid_adaptions = 0;
 
+    // Without a constraint the first adaption is valid, and nothing has to be kept
+    std::optional<Detail::GBeforeAdaption> before;
+    if(ind.policy()->hasConstraint() && max_retries > 0) {
+        before.emplace(ind, scratch);
+    }
+
     do {
+        if(before && n_invalid_adaptions > 0) {
+            before->restore(ind, scratch);
+            n_adaptions = 0;
+        }
         // Make sure at least one modification is performed (max_unsuccessful 0: without a limit).
         // A self-adapted probability may become 0 meanwhile, which ends every chance of a change
         std::size_t n_of_sweep = 0;
