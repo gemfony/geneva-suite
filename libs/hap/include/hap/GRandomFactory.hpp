@@ -48,6 +48,7 @@
 // Geneva headers go here
 #include "common/GChecks.hpp"
 #include "common/GSingletonT.hpp"
+#include "common/GStopwatch.hpp"
 #include "common/concurrency/GMPMCQueueT.hpp"
 #include "common/concurrency/GThreadGroup.hpp"
 #include "hap/GHapEnums.hpp"
@@ -81,6 +82,8 @@ inline const char *cpuEngineName() noexcept {
 }
 
 class GRandomFactory;
+template <RandomSource S>
+class GRandomT;
 
 namespace Detail {
 class GFillBackend;
@@ -191,6 +194,8 @@ private:
  * cuRAND) favour throughput over cryptographic strength.
  */
 class GRandomFactory {
+    friend class GRandomT<RandomSource::QUEUE>; ///< Reports a wait: warnOfMissingPackage()
+
 public:
     /**
      * @brief The default constructor. The single instance is created lazily by
@@ -277,7 +282,8 @@ public:
      * start: a program must not end -- return from main() or call std::exit() -- while another of
      * its threads is still in a call to hap. Every call, the first after its wait included, then
      * waits at most DEFAULT_FACTORY_GET_WAIT milliseconds for a filled container and returns a null
-     * pointer if none came (counted in nGetTimeouts()); callers retry. If none came and no
+     * pointer if none came (counted in nGetTimeouts()); callers retry. A proxy that retries warns
+     * as described above, once per interval for all waits of the process. If none came and no
      * producer thread is left -- each has ended with an error -- the call throws GException with
      * the reason and the last producer's error, so that no caller waits for ever.
      *
@@ -347,6 +353,9 @@ private:
      * @brief Returns when each producer of a start has finished its start; warns while it waits.
      */
     void awaitStart(GProducerStart &start);
+
+    /** @brief Warns, once per interval for the process, that a proxy waits for a package */
+    void warnOfMissingPackage(Gem::Common::GStopwatch const &waiting) const;
 
     /**
      * @brief The production of random number packages takes place here.
@@ -521,13 +530,13 @@ void failGpuRandomSourceStartsForTests(GpuSourceStartStage stage, bool fail);
 void failProducerThreadCreationsForTests(bool fail, std::size_t n_pass = 0);
 
 /**
- * @brief Sets how long the call that starts producer threads waits before its first warning about a
- * start that has not finished, and how long between the warnings that follow (test hook).
+ * @brief Sets how long a call waits, for the start of producer threads or for a package, before it
+ * warns, and how long the process is then silent about such waits (test hook).
  *
- * The defaults are 10 s and 60 s.
+ * The defaults are 10 s and 60 s. The interval that runs is ended, so that the next wait can warn.
  *
- * @param first The wait before the first warning
- * @param repeat The wait between later warnings
+ * @param first The wait before a warning
+ * @param repeat The time between two warnings of the process
  */
 void setProducerStartWarningPeriodsForTests(
     std::chrono::milliseconds first,

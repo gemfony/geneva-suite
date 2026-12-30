@@ -43,7 +43,7 @@ FOREACH(_case cpu-by-default gpu-off-at-start gpu-off-later gpu-failure gpu-fail
 		gpu-off-after-choice start-awaited-first-draw start-awaited-more-producers exit-after-first-draw
 		start-wait-warning start-wait-first-draw start-wait-others-served gpu-start-throws
 		producer-creation-fails producer-creation-fails-all no-producer-left start-wait-warning-cpu
-		producer-creation-fails-none-left)
+		producer-creation-fails-none-left proxy-wait-warning)
 	GEM_REGISTER_TEST(HapGpuFallbackTests_${_case} LIBRARY hap SIZE S
 		PROPERTIES SKIP_RETURN_CODE 4
 		COMMAND HapGpuFallbackTests "[${_case}]")

@@ -656,6 +656,53 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "Proxies that wait for a package say so once per interval for the whole process",
+    "[proxy-wait-warning]"
+) {
+    // The only producer is held before it delivers its first package: the call that started it waits
+    // for its start, and two proxies wait for a package.
+    setProducerStartWarningPeriodsForTests(std::chrono::milliseconds(0), std::chrono::minutes(1));
+    auto capture = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(capture);
+    randomFactory()->setNRandomNumberThreads(1);
+
+    std::vector<std::jthread> waiting; // declared before the hold: it is let go before the join
+    GStartHold hold(GpuSourceStartStage::START_FINISHED);
+    waiting.emplace_back([] { std::ignore = randomFactory()->getNewRandomContainer(); });
+    REQUIRE(eventually([] { return nFinishedStarts() > 0; }, std::chrono::seconds(10)));
+    for(int i = 0; i < 2; ++i) {
+        waiting.emplace_back([] { GRandomT<RandomSource::QUEUE> const proxy; });
+    }
+
+    // Three threads wait and ask again many times within the minute: one warning
+    const std::uint64_t timeouts_before = randomFactory()->nGetTimeouts();
+    REQUIRE(eventually([timeouts_before] {
+        return randomFactory()->nGetTimeouts() >= timeouts_before + 8;
+    }));
+    CHECK(capture->messagesWith({"producer thread(s)", " s"}).size() == 1);
+
+    // Without an interval the proxies say it at every try, for as long as they wait
+    setProducerStartWarningPeriodsForTests(
+        std::chrono::milliseconds(0),
+        std::chrono::milliseconds(0)
+    );
+    const bool proxies_warned = eventually([&capture] {
+        return capture->messagesWith({"A draw waits for random numbers", "1 producer thread(s)"})
+                   .size() >= 3;
+    });
+    for(auto const &m : capture->messages()) {
+        UNSCOPED_INFO(m);
+    }
+    CHECK(proxies_warned);
+
+    // Nothing was ended by the warnings: once the producer goes on, every draw is served
+    hold.release();
+    waiting.clear();
+    GEM_LOGGER.resetLogTargets();
+    requireRandomWords();
+}
+
+TEST_CASE(
     "Some producer threads cannot be created and the others end: the draw throws",
     "[producer-creation-fails-none-left]"
 ) {

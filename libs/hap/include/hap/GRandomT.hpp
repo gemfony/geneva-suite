@@ -39,6 +39,7 @@
 // Geneva headers go here
 #include "common/GErrorStreamer.hpp"
 #include "common/GExceptions.hpp"
+#include "common/GStopwatch.hpp"
 #include "hap/GHapEnums.hpp"
 #include "hap/GRandomBase.hpp"
 #include "hap/GRandomFactory.hpp"
@@ -171,12 +172,12 @@ private:
      *
      * The factory waits at most DEFAULT_FACTORY_GET_WAIT for a package and returns an empty pointer
      * if none came; that is transient, so the call asks again (the factory throws itself when no
-     * producer is left). A finalized factory never delivers again: then the call throws instead of
-     * spinning for ever.
+     * producer is left). A wait that lasts is reported with a warning. A finalized factory never
+     * delivers again: then the call throws instead of spinning for ever.
      */
     void getNewRandomContainer() {
         p_ = grf_->getNewRandomContainer();
-        while(not p_) {
+        for(const Gem::Common::GStopwatch waiting; not p_; p_ = grf_->getNewRandomContainer()) {
             if(grf_->finalized()) {
                 throw Gem::Common::GException(
                     Gem::Common::GErrorStreamer()
@@ -185,7 +186,7 @@ private:
                     << "no further random-number containers will be produced." << '\n'
                 );
             }
-            p_ = grf_->getNewRandomContainer();
+            grf_->warnOfMissingPackage(waiting);
         }
     }
 

@@ -59,19 +59,47 @@ namespace Gem::Hap {
 
 /******************************************************************************/
 /**
- * How long the call that starts producer threads waits before it warns about a start that has not
- * finished, and between the later warnings, in milliseconds. Constant-initialized; changed only by the
- * test hook setProducerStartWarningPeriodsForTests().
+ * How long a call waits, for the start of producer threads or for a package, before it warns, and how
+ * long the process is then silent about such waits, in milliseconds. Constant-initialized; changed
+ * only by the test hook setProducerStartWarningPeriodsForTests().
  */
 namespace {
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
-constinit std::atomic<std::chrono::milliseconds::rep> g_producer_start_first_warning_ms{
+constinit std::atomic<std::chrono::milliseconds::rep> g_wait_first_warning_ms{
     std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::seconds{10}).count()
 };
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
-constinit std::atomic<std::chrono::milliseconds::rep> g_producer_start_repeat_warning_ms{
+constinit std::atomic<std::chrono::milliseconds::rep> g_wait_repeat_warning_ms{
     std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::seconds{60}).count()
 };
+
+/// Before this time of the steady clock, in milliseconds, no thread warns about a wait
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
+constinit std::atomic<std::chrono::milliseconds::rep> g_next_wait_warning_ms{0};
+
+/**
+ * Warns about a wait that has lasted long enough, unless a thread of this process has warned about one
+ * within the interval. Called again and again while the wait goes on.
+ *
+ * @param waiting Runs since the wait began
+ * @param what What is waited for, and why it may not come
+ */
+void warnOfWait(Gem::Common::GStopwatch const &waiting, std::string const &what) {
+    using std::chrono::milliseconds;
+    const auto now = std::chrono::duration_cast<milliseconds>(
+                         Gem::Common::GStopwatch::clock::now().time_since_epoch()
+    )
+                         .count();
+    auto next = g_next_wait_warning_ms.load();
+    if(waiting.elapsed() >= milliseconds(g_wait_first_warning_ms.load()) && now >= next &&
+       g_next_wait_warning_ms
+           .compare_exchange_strong(next, now + g_wait_repeat_warning_ms.load())) {
+        GEM_LOGGER << "Waiting for " << std::format("{:.3f}", waiting.elapsedSeconds())
+                   << " s:" << '\n'
+                   << what << '\n'
+                   << GEM_WARNING;
+    }
+}
 
 /**
  * The state of the test hook that makes the creation of producer threads fail: whether it is on, and
@@ -404,6 +432,24 @@ std::unique_ptr<GRandomContainer> GRandomFactory::getNewRandomContainer() {
 
 /******************************************************************************/
 /**
+ * @brief Warns, once per interval for the process, that a proxy waits for a package.
+ *
+ * @param waiting Runs since the proxy found no package
+ */
+void GRandomFactory::warnOfMissingPackage(Gem::Common::GStopwatch const &waiting) const {
+    warnOfWait(
+        waiting,
+        std::format(
+            "A draw waits for random numbers, and no package has come.\n"
+            "{} producer thread(s) live. They may still be in their start, or a GPU does not\n"
+            "answer; the draw waits on until one delivers.",
+            nRandomNumberThreads()
+        )
+    );
+}
+
+/******************************************************************************/
+/**
  * @brief Starts producer threads.
  *
  * Must be called with thread_creation_mutex_ held. The caller then waits for their start with
@@ -473,24 +519,26 @@ GRandomFactory::startProducers(std::uint16_t n_new) {
  *
  * The wait has no time limit: a start that never ends cannot be left behind safely. So that a wedged
  * device is seen as such, a warning names how many producers have not finished their start after
- * 10 s, and again every 60 s while the wait goes on.
+ * 10 s, and again every 60 s while the wait goes on (warnOfWait(): one warning per interval for all
+ * waits of the process).
  *
  * @param start The state of the start, as startProducers() returned it
  */
 void GRandomFactory::awaitStart(GProducerStart &start) {
     const Gem::Common::GStopwatch waiting;
-    auto period = std::chrono::milliseconds(g_producer_start_first_warning_ms.load());
-    while(not start.finished.wait_for(period)) {
-        GEM_LOGGER
-            << "The start of " << start.finished.remaining() << " of " << start.n_producers
-            << " producer thread(s) has not finished after "
-            << std::format("{:.3f}", waiting.elapsedSeconds()) << " s:" << '\n'
-            << "each is building its random-number engine (on a GPU: its CUDA context, stream and"
-            << " cuRAND generator) or filling its first container." << '\n'
-            << "The call that starts random-number production waits for them; a GPU that does not"
-            << " answer keeps it waiting." << '\n'
-            << GEM_WARNING;
-        period = std::chrono::milliseconds(g_producer_start_repeat_warning_ms.load());
+    while(not start.finished.wait_for(std::chrono::milliseconds(DEFAULT_FACTORY_GET_WAIT))) {
+        warnOfWait(
+            waiting,
+            std::format(
+                "The start of {} of {} producer thread(s) has not finished:\n"
+                "each is building its random-number engine (on a GPU: its CUDA context, stream and"
+                " cuRAND generator) or filling its first container.\n"
+                "The call that starts random-number production waits for them; a GPU that does not"
+                " answer keeps it waiting.",
+                start.finished.remaining(),
+                start.n_producers
+            )
+        );
     }
 }
 
@@ -699,8 +747,9 @@ void setProducerStartWarningPeriodsForTests(
     std::chrono::milliseconds first,
     std::chrono::milliseconds repeat
 ) {
-    g_producer_start_first_warning_ms.store(first.count());
-    g_producer_start_repeat_warning_ms.store(repeat.count());
+    g_wait_first_warning_ms.store(first.count());
+    g_wait_repeat_warning_ms.store(repeat.count());
+    g_next_wait_warning_ms.store(0);
 }
 
 namespace Detail {
