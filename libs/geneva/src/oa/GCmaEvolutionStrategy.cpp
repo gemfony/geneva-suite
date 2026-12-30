@@ -35,6 +35,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <optional>
 #include <ranges>
 #include <utility>
 #include <vector>
@@ -222,16 +223,13 @@ std::vector<double> GCmaEvolutionStrategy::whiten_(const std::vector<double> &y)
 
 /******************************************************************************/
 /**
- * Adapts the weights of the penalties (Hansen et al. 2009, section IV.B, with points 2 and 3 of the addendum).
- * They are set when the mean lies beyond a bound for the first time, or in the second iteration, to twice the
- * median of the spreads of the values; the weight of a coordinate then grows while its mean lies far outside,
- * and one that is large beside the spreads falls.
+ * Enters the spread of the values of this iteration into the list of the last ones (addendum, eq. 2): their
+ * interquartile range, without penalties, in units of the variance of the samples. An invalid candidate has
+ * no value, and a copy in the slot of a failed evaluation is no sample.
+ *
+ * @return The median of the last spreads; nothing if this iteration has none
  */
-void GCmaEvolutionStrategy::adaptPenaltyWeights() {
-    const auto n = static_cast<double>(n_);
-
-    // The interquartile range of the values, in units of the variance. An invalid candidate has
-    // none, and a copy in the slot of a failed evaluation is no sample
+std::optional<double> GCmaEvolutionStrategy::medianSpread() {
     std::vector<double> values;
     for(std::size_t i = 0; i < lambda_; ++i) {
         const double value = minOnlyTransformedFitness(*population()[i]);
@@ -240,27 +238,42 @@ void GCmaEvolutionStrategy::adaptPenaltyWeights() {
         }
     }
     if(values.empty()) {
-        return;
+        return std::nullopt;
     }
     std::ranges::sort(values);
     double trace = 0.;
     for(std::size_t j = 0; j < n_; ++j) {
         trace += c_[j][j];
     }
+    const auto n = static_cast<double>(n_);
     const double spread =
         (quantile(values, 0.75) - quantile(values, 0.25)) / (sigma_ * sigma_ * trace / n);
     if(not std::isfinite(spread)) {
-        return;
+        return std::nullopt;
     }
     value_spreads_.push_back(spread);
-    const auto n_kept = static_cast<std::size_t>(20. + (3. * n / static_cast<double>(lambda_)));
-    if(value_spreads_.size() > n_kept) {
+    if(value_spreads_.size() >
+       static_cast<std::size_t>(20. + (3. * n / static_cast<double>(lambda_)))) {
         value_spreads_.erase(value_spreads_.begin());
     }
     std::vector<double> spreads = value_spreads_;
     std::ranges::sort(spreads);
-    const double median = quantile(spreads, 0.5);
+    return quantile(spreads, 0.5);
+}
 
+/******************************************************************************/
+/**
+ * Adapts the weights of the penalties (Hansen et al. 2009, section IV.B, with points 2 and 3 of the addendum).
+ * They are set when the mean lies beyond a bound for the first time, or in the second iteration, to twice the
+ * median of the spreads of the values; the weight of a coordinate then grows while its mean lies far outside,
+ * and one that is large beside the spreads falls.
+ */
+void GCmaEvolutionStrategy::adaptPenaltyWeights() {
+    const std::optional<double> median = medianSpread();
+    if(not median) {
+        return;
+    }
+    const auto n = static_cast<double>(n_);
     std::vector<double> outside(n_); // how far the mean lies beyond a bound, in standard deviations
     for(std::size_t j = 0; j < n_; ++j) {
         outside[j] = std::abs(m_[j] - withinBounds_(j, m_[j])) / (sigma_ * std::sqrt(c_[j][j]));
@@ -268,13 +281,13 @@ void GCmaEvolutionStrategy::adaptPenaltyWeights() {
     const bool is_set = std::ranges::any_of(gamma_, [](double g) { return g > 0.; });
     if(std::ranges::any_of(outside, [](double d) { return d > 0.; }) &&
        (not is_set || this->iteration() == 1)) {
-        std::ranges::fill(gamma_, 2. * median);
+        std::ranges::fill(gamma_, 2. * *median);
     }
     const double damping = (std::min)(1., mu_eff_ / (10. * n)) / 2.;
     const double threshold = 3. * (std::max)(1., std::sqrt(n) / mu_eff_);
     for(std::size_t j = 0; j < n_; ++j) {
         gamma_[j] *= std::exp(damping * std::tanh((std::max)(0., outside[j] - threshold) / 3.));
-        if(gamma_[j] > 5. * median) {
+        if(gamma_[j] > 5. * *median) {
             gamma_[j] *= std::exp(damping * -2. / 3.);
         }
     }

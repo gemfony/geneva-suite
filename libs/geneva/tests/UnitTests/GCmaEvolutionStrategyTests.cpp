@@ -110,6 +110,24 @@ struct GCmaEvolutionStrategyTestAccess {
         cma.updateDistribution(cma.rankPopulation());
         return cma.c_;
     }
+    /**
+     * @brief The penalties of the samples @p drawn of @p cma, whose mean lies at @p mean with the step size
+     * 0.04 and the unit matrix
+     */
+    static std::vector<double> penalties(
+        GCmaEvolutionStrategy &cma,
+        std::vector<double> const &mean,
+        std::vector<std::vector<double>> const &drawn
+    ) {
+        cma.settings_.lambda = cma.size();
+        cma.adjustPopulation_();
+        cma.initRunState_();
+        cma.init();
+        cma.m_ = mean;
+        cma.sigma_ = 0.04;
+        cma.drawn_ = drawn;
+        return cma.penalties_();
+    }
 };
 } /* namespace Gem::Geneva::OptimizationAlgorithms */
 
@@ -171,6 +189,30 @@ protected:
 
 private:
     double optimum_; ///< transient: the evaluations of these tests stay in this process
+};
+
+/** A slope down to the corner (-5, ..., -5), up to 100 times as steep in one parameter as in another */
+class GSlopeToCorner : public Gem::Geneva::Genome::GGenomeT<GSlopeToCorner> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "CmaSlopeToCorner";
+
+    GSlopeToCorner() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(N, Gem::Geneva::Genome::Bounds{-5., 5.}).init(3.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const x = this->parameterValues<double>();
+        double sum = 0.;
+        for(std::size_t j = 0; j < N; ++j) {
+            sum +=
+                std::pow(100., static_cast<double>(j) / static_cast<double>(N - 1)) * (x[j] + 5.);
+        }
+        return {sum};
+    }
 };
 
 /** Rosenbrock's function: a curved valley, minimum 0 at (1, ..., 1), started at -1 */
@@ -309,15 +351,51 @@ TEST_CASE("CMA-ES solves a rotated ellipsoid that sep-CMA-ES cannot", "[geneva][
 }
 
 TEST_CASE("CMA-ES finds a narrow optimum beside the bounds", "[geneva][cmaes]") {
-    // Many samples are folded back at a bound, and the steps to them lie across the narrow axes. Guards
-    // against such a step letting sigma grow by orders of magnitude, which threw the search out of the
+    // Many samples lie beyond a bound. The steps to the points evaluated for them lie across the narrow axes. Guards
+    // against such a step entering the update and letting sigma grow by orders of magnitude, which threw the search out of the
     // valley again and again until its numbers overflowed.
-    for(double const optimum : {4.5, 4.99}) {
+    for(double const optimum : {4.5, 4.99, -5.}) {
         CAPTURE(optimum);
         CHECK(bestOfThree(1e-8, [optimum] {
                   return bestOn<OA::GCmaEvolutionStrategy>(GRotatedEllipsoid(optimum), 20000);
               }) < 1e-8);
     }
+}
+
+TEST_CASE("CMA-ES runs into the corner of a slope", "[geneva][cmaes]") {
+    // The mean settles beyond the bounds, and the point on them is evaluated. Without a penalty and with
+    // folded samples the search needs about 6000 evaluations to close in on the corner, so it takes 1200.
+    CHECK(bestOfThree(1e-8, [] {
+              return bestOn<OA::GCmaEvolutionStrategy>(GSlopeToCorner(), 3000);
+          }) < 1e-8);
+}
+
+TEST_CASE("the penalties of CMA-ES follow the spread of the values", "[geneva][cmaes]") {
+    // By hand: the values 1, 2, 4, 9 have the interquartile range 3.5, in units of the variance 0.0016 that
+    // is 2187.5, so the weights are set to 4375; that of the first coordinate, whose mean lies 5 standard
+    // deviations outside, grows by exp(0.036495 tanh(2/3)).
+    auto const penalties_of = [](std::vector<double> const &mean) {
+        OA::GCmaEvolutionStrategy cma;
+        for(double const value : {1., 2., 4., 9.}) {
+            auto p = std::make_unique<GFlatSphereT<2>>();
+            p->setInternalFpValues(std::vector<double>{std::sqrt(value) / 10., 0.});
+            p->process();
+            cma.push_back(std::move(p));
+        }
+        return GCmaEvolutionStrategyTestAccess::penalties(
+            cma,
+            mean,
+            {{0.74, -0.55}, {0.74, 0.}, {0.2, -0.55}, {0.2, 0.}}
+        );
+    };
+    auto const outside = penalties_of({0.7, 0.});
+    REQUIRE(outside.size() == 4);
+    CHECK(std::abs(outside[0] - 134.178) < 1e-2);
+    CHECK(std::abs(outside[1] - 128.709) < 1e-2);
+    CHECK(std::abs(outside[2] - 5.469) < 1e-2);
+    CHECK(outside[3] == 0.); // within the bounds
+    // While the mean lies within the bounds there is no weight yet
+    CHECK(penalties_of({0.4, 0.}) == std::vector<double>(4, 0.));
 }
 
 TEST_CASE("CMA-ES follows the curved valley of Rosenbrock's function", "[geneva][cmaes]") {
@@ -334,16 +412,8 @@ TEST_CASE("CMA-ES learns the inverse Hessian of an ellipsoid", "[geneva][cmaes]"
         auto const cma = quiet<OA::GCmaEvolutionStrategy>(600);
         cma->push_back(GRotatedEllipsoid().clone());
         cma->optimize();
-        auto flat = numbersOf(*cma, "C_");
+        auto const flat = numbersOf(*cma, "C_");
         REQUIRE(flat.size() == N * N);
-        // The mean may lie in a mirror image of the range [-0.5, 0.5), where a coordinate runs backwards
-        auto const mean = numbersOf(*cma, "m_");
-        auto const sign = [&mean](std::size_t j) {
-            return std::fmod(std::abs(std::floor(mean[j] + 0.5)), 2.) == 0. ? 1. : -1.;
-        };
-        for(std::size_t j = 0; j < N * N; ++j) {
-            flat[j] *= sign(j / N) * sign(j % N);
-        }
         std::vector<std::vector<double>> m(N);
         for(std::size_t j = 0; j < N; ++j) { // the rows of C R^T
             auto const row = flat.begin() + static_cast<std::ptrdiff_t>(j * N);
@@ -466,7 +536,8 @@ TEST_CASE(
         {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
         OA::GCmaEvolutionStrategy restored;
         restored.fromString(cma->toString(mode), mode);
-        for(std::string const member : {"C_", "m_", "sigma_", "p_sigma_", "p_c_"}) {
+        for(std::string const member :
+            {"C_", "m_", "sigma_", "p_sigma_", "p_c_", "gamma_", "value_spreads_"}) {
             CAPTURE(member);
             CHECK(numbersOf(restored, member) == numbersOf(*cma, member));
         }

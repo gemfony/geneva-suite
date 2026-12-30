@@ -403,6 +403,7 @@ constexpr std::array STATE_LIMITS{
     StateLimit{.mnemonic = "cmaes", .member = "m_"},
     StateLimit{.mnemonic = "cmaes", .member = "p_sigma_"},
     StateLimit{.mnemonic = "cmaes", .member = "p_c_"},
+    StateLimit{.mnemonic = "cmaes", .member = "gamma_", .lowest = 0.},
     StateLimit{.mnemonic = "spso2011", .member = "velocities_"},
     StateLimit{.mnemonic = "ea", .member = "global_sigma_", .lowest = 0.},
     StateLimit{.mnemonic = "ea", .member = "p_sigma_"},
@@ -1127,6 +1128,15 @@ void runRandom(std::size_t part) {
 
 /******************************************************************************/
 // Three parts of the algorithms, so that CTest runs them at the same time
+TEST_CASE("the numbers of an archive are read down to the smallest double", "[contract]") {
+    // A run on values of this size holds such numbers in its state. Guards against a reader that takes them for
+    // numbers out of range
+    std::vector<double> numbers;
+    collectNumbers(boost::json::parse(R"(["4.9406564584124654e-324", "-1.5", "inf"])"), numbers);
+    double const smallest = std::numeric_limits<double>::denorm_min();
+    CHECK(numbers == std::vector<double>{smallest, -1.5, std::numeric_limits<double>::infinity()});
+}
+
 TEST_CASE("every algorithm keeps its promises on hard problems (part 1)", "[hard-random-1]") {
     runRandom(0);
 }

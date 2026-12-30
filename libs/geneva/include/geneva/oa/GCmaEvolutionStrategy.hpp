@@ -34,6 +34,7 @@
 
 // Standard headers go here
 #include <cstddef>
+#include <optional>
 #include <string_view>
 #include <tuple>
 #include <vector>
@@ -238,6 +239,8 @@ private:
     [[nodiscard]] std::vector<double> whiten_(const std::vector<double> &y) const override;
     /** @brief The penalties of the samples beyond a bound; adapts their weights first */
     [[nodiscard]] std::vector<double> penalties_() override;
+    /** @brief The median of the spreads of the values in the last iterations, this one included */
+    std::optional<double> medianSpread();
     /** @brief Adapts the weights of the penalties to the values and to where the mean lies */
     void adaptPenaltyWeights();
     /** @brief The update takes the samples as they were drawn (see "Bounds" above) @return true */
