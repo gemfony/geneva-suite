@@ -37,7 +37,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -49,6 +49,7 @@
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
+class GHaltCriterion;
 class GOptimizationAlgorithmBase;
 
 /******************************************************************************/
@@ -98,13 +99,19 @@ constexpr auto gem_enum_names(HaltKind) {
 /******************************************************************************/
 /**
  * @brief What a halt criterion gives when it is reached: what is to end, what that says about the search, the
- * name of the criterion, and why() with the numbers of the case
+ * name of the criterion, and why() with the numbers of the case. It is a value of its own beside the criterion:
+ * a criterion of the whole run can halt several algorithms, and each keeps its own halt
  */
 struct Halt {
     HaltAction action = HaltAction::END_ALGORITHM; ///< What ends
     HaltKind kind = HaltKind::LIMIT;               ///< What it says about the search
     std::string name; ///< The name of the criterion; of a setting's limit its key ("max_duration")
     std::string reason; ///< The text of why()
+    /**
+     * The registered criterion it comes from, whose type a program can ask for (dynamic_cast); empty for a
+     * criterion of the settings or of the algorithm
+     */
+    std::shared_ptr<GHaltCriterion const> criterion;
 
     /** @brief Why the run halted, with the numbers of the case, as the log says it @return The text */
     [[nodiscard]] const std::string &why() const noexcept {
@@ -125,11 +132,13 @@ struct RunStatus {
     Fitness best;
     std::size_t position = 0; ///< The position of the running algorithm in the chain (from 0)
     bool has_next = false;    ///< Whether another algorithm follows
+    /// The halt of the algorithm before in the chain; not set for the first one and after an early end
+    std::optional<Halt> previous_halt;
 };
 
 /******************************************************************************/
 /**
- * @brief What a user's halt criterion sees, read only and valid during its call. The algorithm says the rest about
+ * @brief What a halt criterion of a program (GHaltCriterion) sees, read only and valid during its call. The algorithm says the rest about
  * its own search: iteration(), stallCounter(), nEvaluations(), bestGlobalFitness(), settings()
  */
 struct HaltContext {
@@ -137,13 +146,6 @@ struct HaltContext {
     std::chrono::duration<double> elapsed{}; ///< The time since its start, as max_duration counts
     RunStatus run;                           ///< The whole run
 };
-
-/******************************************************************************/
-/**
- * @brief A halt criterion of a user: gives a Halt when it is reached, else nothing. registerHaltCriterion() of an
- * algorithm or of GOptimizer takes it and says when it is asked
- */
-using HaltCriterion = std::function<std::optional<Halt>(HaltContext const &)>;
 
 /******************************************************************************/
 

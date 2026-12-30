@@ -52,7 +52,6 @@
 #include "common/GFactoryT.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GProviderT.hpp"
-#include "common/GStopwatch.hpp"
 #include "geneva/GGenevaInitializer.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizationEnums.hpp"
@@ -260,11 +259,13 @@ public:
     /**
      * @brief Registers a halt criterion for the whole run: every algorithm of the chain asks it, behind its own
      * criteria and by their rules (GOptimizationAlgorithmBase::registerHaltCriterion()). It is the same object in
-     * all of them, so what it keeps goes on through the chain. A halt with the action END_ALGORITHM
-     * hands over to the next algorithm, one with END_RUN ends the run in order, with its result.
-     * @param criterion The criterion; an empty function is refused
+     * all of them and is told once of the start of the run, so a counter in it goes on through the chain. A
+     * halt with the action END_ALGORITHM hands over to the next algorithm, one with END_RUN ends the run in
+     * order, with its result.
+     * @param criterion The criterion; an empty pointer and one made for a type of algorithm (GHaltCriterionT) are
+     * refused
      */
-    void registerHaltCriterion(OA::HaltCriterion criterion);
+    void registerHaltCriterion(const std::shared_ptr<OA::GHaltCriterion> &criterion);
     /** @brief Removes the halt criteria registered here; those of the algorithms stay */
     void resetHaltCriteria();
     /** @brief Whether halt criteria were registered here @return true if there is at least one */
@@ -383,11 +384,10 @@ private:
      * @brief Runs the registered algorithms in sequence, threading the individuals between them.
      */
     void runAlgorithmChain(std::uint32_t first_algorithm_offset);
-    /** @brief Registers with an algorithm the monitors and halt criteria of the run and its place in the chain */
-    void registerRunWith_(
+    /** @brief Gives an algorithm the monitors and halt criteria of the chain and its place in it */
+    void joinChain_(
         OA::GOptimizationAlgorithmBase &alg,
-        std::size_t position,
-        Gem::Common::GStopwatch const &since_start
+        OA::GOptimizationAlgorithmBase::ChainPlace &place
     );
     /** @brief Whether an algorithm that has ended ends the whole run, which the log then says */
     [[nodiscard]] bool endsRun_(OA::GOptimizationAlgorithmBase const &alg) const;
@@ -460,7 +460,7 @@ private:
     // plotter wants). GOptimizer and each algorithm are therefore co-owners for the run's duration.
     std::vector<std::shared_ptr<OA::GMonitorBase>> pluggable_monitors_cnt_;
     /// The halt criteria of the whole run (registerHaltCriterion())
-    std::vector<OA::HaltCriterion> halt_criteria_;
+    std::vector<std::shared_ptr<OA::GHaltCriterion>> halt_criteria_;
     /// How many algorithms of the chain the last run started: all, or those up to a halt with END_RUN
     std::size_t n_algorithms_run_ = 0;
 

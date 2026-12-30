@@ -44,18 +44,23 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <format>
+#include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "common/GHmsDuration.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GTestSupport.hpp"
+#include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
@@ -63,9 +68,14 @@
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GErrorEstimation.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GHalt.hpp"
+#include "geneva/oa/GHaltCriteria.hpp"
+#include "geneva/oa/GHaltCriterion.hpp"
+#include "geneva/oa/GHaltCriterionT.hpp"
 #include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GParameterScan.hpp"
+#include "geneva/oa/GSearchDistributionAlgorithm.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 
 namespace Genome = Gem::Geneva::Genome;
@@ -148,18 +158,109 @@ std::filesystem::path finalCheckpointIn(std::filesystem::path const &directory) 
     return {};
 }
 
+/** Does what a test asks for in a function, which its copies share */
+class GTestCriterion : public OA::GHaltCriterion {
+public:
+    using function_type = std::function<std::optional<OA::Halt>(OA::HaltContext const &)>;
+
+    explicit GTestCriterion(function_type f, std::string name = "mine")
+      : GHaltCriterion(std::move(name), HaltKind::LIMIT)
+      , f_(std::move(f)) {
+    }
+
+private:
+    [[nodiscard]] std::optional<OA::Halt> check_(OA::HaltContext const &now) override {
+        return f_(now);
+    }
+    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
+        return std::make_unique<GTestCriterion>(*this);
+    }
+
+    function_type f_;
+};
+
+/** Forgets that its copies need its own type */
+class GWithoutClone final : public GTestCriterion {
+public:
+    using GTestCriterion::GTestCriterion;
+};
+
+/** Reached after a number of calls, which it counts itself */
+class GCallLimit final : public OA::GHaltCriterion {
+public:
+    explicit GCallLimit(int limit)
+      : GHaltCriterion("calls", HaltKind::LIMIT)
+      , limit_(limit) {
+    }
+    /** @brief The calls since the start of the run @return Their number */
+    [[nodiscard]] int calls() const noexcept {
+        return calls_;
+    }
+    /** @brief The starts it was told of @return Their number */
+    [[nodiscard]] int starts() const noexcept {
+        return starts_;
+    }
+
+private:
+    [[nodiscard]] std::optional<OA::Halt> check_(OA::HaltContext const & /*now*/) override {
+        if(++calls_ < limit_) {
+            return std::nullopt;
+        }
+        return endAlgorithm(std::format("it was asked {} times", calls_));
+    }
+    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
+        return std::make_unique<GCallLimit>(*this);
+    }
+    void startRun_() override {
+        calls_ = 0;
+        ++starts_;
+    }
+
+    int limit_;
+    int calls_ = 0;
+    int starts_ = 0;
+};
+
+/** Made for the algorithms with a search distribution: reached when its width is small */
+class GNarrowSearch final : public OA::GHaltCriterionT<OA::GSearchDistributionAlgorithm> {
+public:
+    explicit GNarrowSearch(double sigma)
+      : GHaltCriterionT("narrow_search", HaltKind::STANDSTILL)
+      , sigma_(sigma) {
+    }
+
+private:
+    [[nodiscard]] std::optional<OA::Halt> checkAlgorithm_(
+        OA::GSearchDistributionAlgorithm const &algorithm,
+        OA::HaltContext const & /*now*/
+    ) override {
+        if(algorithm.sigma() > sigma_) {
+            return std::nullopt;
+        }
+        return endAlgorithm(std::format("sigma is down to {:g}", algorithm.sigma()));
+    }
+    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
+        return std::make_unique<GNarrowSearch>(*this);
+    }
+
+    double sigma_;
+};
+
 /**
  * @brief A criterion that is reached once the running algorithm has done a number of iterations
  * @param iterations The number @param action What it ends @param name Its name @return The criterion
  */
-OA::HaltCriterion
+std::shared_ptr<GTestCriterion>
 afterIterations(std::uint32_t iterations, HaltAction action, std::string const &name) {
-    return [=](OA::HaltContext const &now) -> std::optional<OA::Halt> {
-        if(now.algorithm.iteration() < iterations) {
-            return std::nullopt;
-        }
-        return OA::Halt{.action = action, .name = name, .reason = "the test asks for it."};
-    };
+    return std::make_shared<GTestCriterion>(
+        [=](OA::HaltContext const &now) -> std::optional<OA::Halt> {
+            if(now.algorithm.iteration() < iterations) {
+                return std::nullopt;
+            }
+            return OA::Halt{.action = action, .reason = "the test asks for it"};
+        },
+        name
+    );
 }
 
 /** @brief The halt of a run from one start @param alg The algorithm @param start The problem @return It */
@@ -416,9 +517,9 @@ TEST_CASE("END_RUN counts when a halt breaks off an iteration", "[oa][goptimizer
     go.addAlgorithm(cgd);
     go.addAlgorithm(second);
     go.push_back(std::make_unique<GSphere>());
-    go.registerHaltCriterion([&file](OA::HaltContext const &now) -> std::optional<OA::Halt> {
+    auto const f = [&file](OA::HaltContext const &now) -> std::optional<OA::Halt> {
         if(std::filesystem::exists(file)) {
-            return OA::Halt{.action = HaltAction::END_RUN, .name = "run", .reason = "it ends."};
+            return OA::Halt{.action = HaltAction::END_RUN, .reason = "it ends"};
         }
         if(now.algorithm.iteration() == 1) { // the next iteration breaks off
             Gem::Common::touchTime(file);
@@ -428,7 +529,8 @@ TEST_CASE("END_RUN counts when a halt breaks off an iteration", "[oa][goptimizer
             );
         }
         return std::nullopt;
-    });
+    };
+    go.registerHaltCriterion(std::make_shared<GTestCriterion>(f, "run"));
     go.optimize();
     CHECK(cgd->haltedWithinIteration().has_value());
     CHECK(nameOf(go.lastHalt()) == "run");
@@ -454,17 +556,15 @@ TEST_CASE("a criterion sees the algorithm and the whole run", "[oa][goptimizer][
     auto const first = quiet<OA::GSepCmaEvolutionStrategy>(4);
     auto const second = quiet<OA::GNelderMead>(3);
     std::vector<OA::RunStatus> seen;
-    int n_in_criterion = 0;
-    auto const record = [&seen,
-                         &n_in_criterion,
-                         n = 0](OA::HaltContext const &now) mutable -> std::optional<OA::Halt> {
-        seen.push_back(now.run);
-        n_in_criterion = ++n;
-        CHECK(now.elapsed.count() > 0.);
-        CHECK(now.run.elapsed >= now.elapsed);
-        CHECK(now.run.best.transformed <= now.algorithm.bestGlobalFitness().transformed);
-        return std::nullopt;
-    };
+    auto const record = std::make_shared<GTestCriterion>(
+        [&seen](OA::HaltContext const &now) -> std::optional<OA::Halt> {
+            seen.push_back(now.run);
+            CHECK(now.elapsed.count() > 0.);
+            CHECK(now.run.elapsed >= now.elapsed);
+            CHECK(now.run.best.transformed <= now.algorithm.bestGlobalFitness().transformed);
+            return std::nullopt;
+        }
+    );
     Gem::Geneva::GOptimizer go;
     go.addAlgorithm(first);
     go.addAlgorithm(second);
@@ -473,15 +573,16 @@ TEST_CASE("a criterion sees the algorithm and the whole run", "[oa][goptimizer][
     go.optimize();
 
     REQUIRE(seen.size() == 7);
-    CHECK(n_in_criterion == 7); // one object for all algorithms: what it keeps goes on
     CHECK(seen[3].iterations == 4);
     CHECK(seen[3].evaluations == first->nEvaluations());
     CHECK(seen[3].position == 0);
     CHECK(seen[3].has_next);
+    CHECK_FALSE(seen[3].previous_halt.has_value());
     CHECK(seen[6].iterations == 7);
     CHECK(seen[6].evaluations == first->nEvaluations() + second->nEvaluations());
     CHECK(seen[6].position == 1);
     CHECK_FALSE(seen[6].has_next);
+    CHECK(nameOf(seen[6].previous_halt) == "max_iterations");
     for(std::size_t i = 1; i < seen.size(); ++i) {
         CHECK(seen[i].best.transformed <= seen[i - 1].best.transformed);
     }
@@ -496,6 +597,7 @@ TEST_CASE("a criterion sees the algorithm and the whole run", "[oa][goptimizer][
     CHECK(seen.back().evaluations == second->nEvaluations());
     CHECK(seen.back().position == 0);
     CHECK_FALSE(seen.back().has_next);
+    CHECK_FALSE(seen.back().previous_halt.has_value());
 }
 
 /******************************************************************************/
@@ -505,9 +607,11 @@ TEST_CASE("an exception of a criterion leaves optimize()", "[oa][goptimizer][hal
     Gem::Geneva::GOptimizer go;
     go.addAlgorithm(alg);
     go.push_back(std::make_unique<GSphere>());
-    go.registerHaltCriterion([](OA::HaltContext const &) -> std::optional<OA::Halt> {
-        throw std::runtime_error("the criterion failed");
-    });
+    go.registerHaltCriterion(
+        std::make_shared<GTestCriterion>([](OA::HaltContext const &) -> std::optional<OA::Halt> {
+            throw std::runtime_error("the criterion failed");
+        })
+    );
     CHECK_THROWS_WITH(go.optimize(), ContainsSubstring("the criterion failed"));
     CHECK(alg->empty());
     CHECK_FALSE(alg->hasHaltCriteria());
@@ -526,8 +630,8 @@ TEST_CASE(
     "[oa][goptimizer][halt]"
 ) {
     auto const alg = quiet<OA::GSepCmaEvolutionStrategy>(10);
-    CHECK_THROWS(alg->registerHaltCriterion({}));
-    CHECK_THROWS(Gem::Geneva::GOptimizer().registerHaltCriterion({}));
+    CHECK_THROWS(alg->registerHaltCriterion(nullptr));
+    CHECK_THROWS(Gem::Geneva::GOptimizer().registerHaltCriterion(nullptr));
     CHECK_FALSE(alg->hasHaltCriteria());
     alg->registerHaltCriterion(afterIterations(2, HaltAction::END_ALGORITHM, "mine"));
 
@@ -565,13 +669,16 @@ TEST_CASE("a resumed run has the criteria registered again", "[oa][goptimizer][h
     CAPTURE(is_registered);
     if(is_registered) { // before the load, which leaves it in place
         resumed->registerHaltCriterion(
-            [&seen, used](OA::HaltContext const &now) -> std::optional<OA::Halt> {
-                seen.push_back(now.run);
-                if(now.run.evaluations <= used) {
-                    return std::nullopt;
-                }
-                return OA::Halt{.name = "budget", .reason = "the budget is used up."};
-            }
+            std::make_shared<GTestCriterion>(
+                [&seen, used](OA::HaltContext const &now) -> std::optional<OA::Halt> {
+                    seen.push_back(now.run);
+                    if(now.run.evaluations <= used) {
+                        return std::nullopt;
+                    }
+                    return OA::Halt{.reason = "the budget is used up"};
+                },
+                "budget"
+            )
         );
     }
     resumed->loadCheckpoint(checkpoint);
@@ -587,4 +694,203 @@ TEST_CASE("a resumed run has the criteria registered again", "[oa][goptimizer][h
         CHECK(nameOf(resumed->lastHalt()) == "max_iterations");
         CHECK(resumed->iteration() == 8);
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE("a halt names the type of its criterion", "[oa][goptimizer][halt]") {
+    // One criterion of the run halts both algorithms; each keeps its own halt
+    auto const first = quiet<OA::GSepCmaEvolutionStrategy>(0);
+    auto const second = quiet<OA::GNelderMead>(1);
+    auto const calls = std::make_shared<GCallLimit>(3);
+    Gem::Geneva::GOptimizer go;
+    go.addAlgorithm(first);
+    go.addAlgorithm(second);
+    go.push_back(std::make_unique<GSphere>());
+    go.registerHaltCriterion(calls);
+    go.optimize();
+
+    OA::Halt const halt = first->lastHalt().value_or(OA::Halt{});
+    CHECK(halt.name == "calls");
+    CHECK(halt.kind == HaltKind::LIMIT);
+    CHECK(halt.why() == "it was asked 3 times");
+    CHECK(halt.criterion == calls);
+    CHECK(dynamic_cast<GCallLimit const *>(halt.criterion.get()) != nullptr);
+    CHECK(second->lastHalt().value_or(halt).criterion == nullptr); // a limit of the settings
+}
+
+/******************************************************************************/
+
+TEST_CASE("the counters of a criterion begin with a run", "[oa][goptimizer][halt]") {
+    auto const calls = std::make_shared<GCallLimit>(1000);
+    SECTION("one of the run counts through the chain") {
+        Gem::Geneva::GOptimizer go;
+        go.addAlgorithm(quiet<OA::GSepCmaEvolutionStrategy>(4));
+        go.addAlgorithm(quiet<OA::GNelderMead>(3));
+        go.push_back(std::make_unique<GSphere>());
+        go.registerHaltCriterion(calls);
+        for(int run = 1; run <= 2; ++run) {
+            go.optimize();
+            CHECK(calls->calls() == 7);
+            CHECK(calls->starts() == run);
+        }
+    }
+    SECTION("one of an algorithm with its run, and the minima cost it no iteration") {
+        auto const alg = quiet<OA::GSepCmaEvolutionStrategy>(6);
+        alg->settings().min_iterations = 5;
+        alg->registerHaltCriterion(calls);
+        for(int run = 1; run <= 2; ++run) {
+            haltOf(*alg);
+            alg->resetToOptimizationStart();
+            CHECK(calls->calls() == 6);
+            CHECK(calls->starts() == run);
+        }
+    }
+    SECTION("a copy of the algorithm has criteria of its own") {
+        auto const alg = quiet<OA::GSepCmaEvolutionStrategy>(6);
+        alg->registerHaltCriterion(calls);
+        alg->registerHaltCriterion(
+            OA::allOf({std::make_shared<GCallLimit>(2)}, HaltAction::END_ALGORITHM)
+        );
+        auto const copy = alg->clone<OA::GSepCmaEvolutionStrategy>();
+        CHECK(haltOf(*copy).name == "all_of(calls)");
+        CHECK(calls->calls() == 0);
+
+        alg->registerHaltCriterion(
+            std::make_shared<GWithoutClone>([](OA::HaltContext const &) -> std::optional<OA::Halt> {
+                return std::nullopt;
+            })
+        );
+        CHECK_THROWS_WITH(
+            alg->clone<OA::GSepCmaEvolutionStrategy>(),
+            ContainsSubstring("needs a clone_() of its own")
+        );
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "a criterion made for an algorithm reads it and refuses others",
+    "[oa][goptimizer][halt]"
+) {
+    auto const narrow = std::make_shared<GNarrowSearch>(1e-3);
+    auto const cma = quiet<OA::GSepCmaEvolutionStrategy>(0);
+    cma->registerHaltCriterion(narrow);
+    auto const halt = haltOf(*cma);
+    CHECK(halt.name == "narrow_search");
+    CHECK(cma->sigma() <= 1e-3);
+
+    auto const simplex = quiet<OA::GNelderMead>(1);
+    CHECK_THROWS_WITH(
+        simplex->registerHaltCriterion(narrow),
+        ContainsSubstring("GSearchDistributionAlgorithm, not for nm")
+    );
+    CHECK_FALSE(simplex->hasHaltCriteria());
+    Gem::Geneva::GOptimizer go;
+    CHECK_THROWS_WITH(go.registerHaltCriterion(narrow), ContainsSubstring("not with GOptimizer"));
+
+    // Nor is it let in as a part of a combination
+    auto const both =
+        OA::allOf({std::make_shared<OA::GStallCriterion>(1), narrow}, HaltAction::END_RUN);
+    CHECK_THROWS_WITH(simplex->registerHaltCriterion(both), ContainsSubstring("not for nm"));
+    CHECK_THROWS(go.registerHaltCriterion(both));
+    CHECK_NOTHROW(cma->registerHaltCriterion(both));
+}
+
+/******************************************************************************/
+
+TEST_CASE("the criteria for a stall and a quality", "[oa][halt]") {
+    SECTION("stall") {
+        auto const alg = quiet<OA::GSepCmaEvolutionStrategy>(0);
+        alg->registerHaltCriterion(std::make_shared<OA::GStallCriterion>(4, HaltAction::END_RUN));
+        auto const halt = haltOf(*alg, GPlain());
+        CHECK(halt.name == "stall");
+        CHECK(halt.kind == HaltKind::STANDSTILL);
+        CHECK(halt.action == HaltAction::END_RUN);
+        CHECK(alg->stallCounter() == 4);
+        CHECK_THROWS(OA::GStallCriterion(0));
+    }
+    SECTION("quality") {
+        auto const alg = quiet<OA::GSepCmaEvolutionStrategy>(0);
+        alg->registerHaltCriterion(std::make_shared<OA::GQualityCriterion>(1.));
+        auto const halt = haltOf(*alg);
+        CHECK(halt.name == "quality");
+        CHECK(halt.kind == HaltKind::GOAL_REACHED);
+        CHECK(halt.action == HaltAction::END_ALGORITHM);
+        CHECK(alg->bestGlobalFitness().raw <= 1.);
+        CHECK_THROWS(OA::GQualityCriterion(std::numeric_limits<double>::quiet_NaN()));
+    }
+    SECTION("quality when maximizing") {
+        GSphere start;
+        start.settings().max_mode = Gem::Geneva::MaxMode::MAXIMIZE;
+        auto const alg = quiet<OA::GSepCmaEvolutionStrategy>(0);
+        alg->registerHaltCriterion(std::make_shared<OA::GQualityCriterion>(30.));
+        CHECK(haltOf(*alg, start).name == "quality");
+        CHECK(alg->bestGlobalFitness().raw >= 30.);
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("allOf needs all its parts in the same iteration and asks each one", "[oa][halt]") {
+    auto const calls = std::make_shared<GCallLimit>(3);
+    auto const alg = quiet<OA::GSepCmaEvolutionStrategy>(0);
+    alg->registerHaltCriterion(
+        OA::allOf(
+            {std::make_shared<OA::GStallCriterion>(5, HaltAction::END_ALGORITHM), calls},
+            HaltAction::END_RUN
+        )
+    );
+    auto const halt = haltOf(*alg, GPlain());
+    CHECK(halt.name == "all_of(stall, calls)");
+    CHECK(halt.kind == HaltKind::STANDSTILL);  // of the first part
+    CHECK(halt.action == HaltAction::END_RUN); // of the combination
+    CHECK_THAT(halt.why(), ContainsSubstring("5 iteration(s), and it was asked "));
+    CHECK(alg->stallCounter() == 5);
+    CHECK(
+        calls->calls() == static_cast<int>(alg->iteration())
+    ); // also while the stall was not reached
+    CHECK(calls->starts() == 1);
+
+    CHECK_THROWS(OA::allOf({}, HaltAction::END_RUN));
+    CHECK_THROWS(OA::allOf({calls, nullptr}, HaltAction::END_RUN));
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "criteria registered or removed in a run count from the next one",
+    "[oa][goptimizer][halt]"
+) {
+    // Guards against a list that changes while it is read, or that is cut to an old length at the end
+    auto const first = quiet<OA::GSepCmaEvolutionStrategy>(4);
+    Gem::Geneva::GOptimizer go;
+    go.addAlgorithm(first);
+    go.push_back(std::make_unique<GSphere>());
+    int n_asked = 0;
+    auto const change = std::make_shared<GTestCriterion>(
+        [&go, &n_asked, alg = first.get()](OA::HaltContext const &) -> std::optional<OA::Halt> {
+            if(++n_asked == 2) {
+                alg->resetHaltCriteria();
+                go.resetHaltCriteria();
+                for(int i = 0; i < 100; ++i) {
+                    alg->registerHaltCriterion(
+                        afterIterations(1, HaltAction::END_ALGORITHM, "new")
+                    );
+                }
+            }
+            return std::nullopt;
+        }
+    );
+    first->registerHaltCriterion(change);
+    go.registerHaltCriterion(change);
+    go.optimize();
+    CHECK(nameOf(go.lastHalt()) == "max_iterations");
+    CHECK(n_asked == 8);
+    CHECK(first->hasHaltCriteria()); // the new ones are kept
+    CHECK_FALSE(go.hasHaltCriteria());
+    go.optimize();
+    CHECK(nameOf(go.lastHalt()) == "new");
+    CHECK(n_asked == 8);
 }

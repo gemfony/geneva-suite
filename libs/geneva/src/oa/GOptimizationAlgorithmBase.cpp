@@ -227,7 +227,10 @@ GOptimizationAlgorithmBase::GOptimizationAlgorithmBase(const GOptimizationAlgori
   : Gem::Common::GReflectiveInterfaceBaseT<
         GOptimizationAlgorithmBase,
         Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>>(cp)
-  , halt_criteria_(cp.halt_criteria_) {
+  , halt_criteria_(
+        cp.halt_criteria_ | std::views::transform([](auto const &c) { return c->clone(); }) |
+        std::ranges::to<std::vector<std::shared_ptr<GHaltCriterion>>>()
+    ) {
     // All local data -- including the population and the
     // transient best_iteration_individuals_pq_ -- is copied from the single localMembers_() declaration,
     // the same machinery load_() uses, so this constructor cannot drift from the member list: plain
@@ -778,12 +781,14 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
 
     // A run is a submitter of its own: the consumer keeps return times and late returns per run
     submitter_ = Gem::Courtier::Detail::mintSubmissionUuid();
-    // When the run ends -- also by an exception -- the consumer forgets what it kept for it
-    const Gem::Common::GScopeExitT forget_submitter([this] {
+    // When the run ends -- also by an exception -- the consumer forgets what it kept for it, and the
+    // algorithm lets go of the criteria of the chain
+    const Gem::Common::GScopeExitT leave_run([this] {
         if(const auto consumer =
                Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().consumer()) {
             consumer->forgetSubmitter(submitter_);
         }
+        asked_criteria_.clear();
     });
 
     // Give derived classes the opportunity to perform any other necessary preparatory work.
@@ -796,6 +801,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
 
     // Let the algorithm know that the optimization process hasn't been halted yet.
     halted_ = false; // general halt criterion
+
+    this->takeHaltCriteria_();
 
     // The time limit of the run starts now
     run_time_limit_ = Gem::Common::GTimeLimit{this->settings().max_duration.value};
@@ -1250,9 +1257,12 @@ bool GOptimizationAlgorithmBase::hasMonitors() const {
 /**
  * @brief Registers a halt criterion of the program (see the header)
  */
-void GOptimizationAlgorithmBase::registerHaltCriterion(HaltCriterion criterion) {
-    checkThat(static_cast<bool>(criterion), "Tried to register an empty halt criterion");
-    halt_criteria_.push_back(std::move(criterion));
+void GOptimizationAlgorithmBase::registerHaltCriterion(
+    const std::shared_ptr<GHaltCriterion> &criterion
+) {
+    checkThat(criterion != nullptr, "Tried to register an empty halt criterion");
+    criterion->requireFits(this);
+    halt_criteria_.push_back(criterion);
 }
 
 /******************************************************************************/
@@ -2354,6 +2364,12 @@ void GOptimizationAlgorithmBase::setConfiguredPopulationSize(
 }
 
 /******************************************************************************/
+/** @brief The halt of the algorithm before this one in the chain (see the header) */
+std::optional<Halt> GOptimizationAlgorithmBase::previousHalt_() const {
+    return chain_place_ ? chain_place_->previous_halt : std::nullopt;
+}
+
+/******************************************************************************/
 /**
  * @brief Allows derived classes to reset the stall counter.
  */
@@ -2644,6 +2660,22 @@ bool GOptimizationAlgorithmBase::minimaPassed_() const {
 
 /******************************************************************************/
 /**
+ * Takes the halt criteria a run asks: the registered ones, which are told that a run starts, then those of the
+ * chain, which GOptimizer told when the chain started.
+ */
+void GOptimizationAlgorithmBase::takeHaltCriteria_() {
+    asked_criteria_ = halt_criteria_;
+    for(auto const &criterion : asked_criteria_) {
+        criterion->startRun();
+    }
+    if(chain_place_) {
+        auto const &of_the_chain = chain_place_->criteria;
+        asked_criteria_.insert(asked_criteria_.end(), of_the_chain.begin(), of_the_chain.end());
+    }
+}
+
+/******************************************************************************/
+/**
  * What the registered halt criteria see. The best of the run is that of the archive: it holds the bests a chain
  * handed on, and those a checkpoint brought. It is empty only before anything was evaluated.
  *
@@ -2662,28 +2694,32 @@ HaltContext GOptimizationAlgorithmBase::haltContext_() const {
                       ? best_known_primary_fitness_
                       : best_global_individuals_pq_.best().fitness(),
             .position = chain_place_ ? chain_place_->position : 0,
-            .has_next = chain_place_ && chain_place_->has_next
+            .has_next = chain_place_ && chain_place_->has_next,
+            .previous_halt = this->previousHalt_()
         }
     };
 }
 
 /******************************************************************************/
 /**
- * Asks the registered halt criteria (see the header). Before the minima have passed they are asked only if the
- * algorithm ends anyway: then there is no minimum left to keep.
+ * Asks the registered halt criteria (see the header). They are asked before the minima have passed as well, so that
+ * one with a counter misses no iteration; what they give counts then only if the algorithm ends anyway, when
+ * there is no minimum left to keep.
  */
 std::optional<Halt>
 GOptimizationAlgorithmBase::withRegisteredCriteria_(std::optional<Halt> reached) const {
-    if(halt_criteria_.empty() || not(reached || this->minimaPassed_())) {
+    if(asked_criteria_.empty()) {
         return reached;
     }
+    bool const may_end = reached || this->minimaPassed_();
     HaltContext const now = this->haltContext_();
-    for(auto const &criterion : halt_criteria_) {
+    for(auto const &criterion : asked_criteria_) {
         if(reached && reached->action == HaltAction::END_RUN) {
-            break; // nothing is wider
+            break; // nothing is wider, and the run is over for every criterion
         }
-        std::optional<Halt> own = criterion(now);
-        if(own && (not reached || own->action > reached->action)) {
+        std::optional<Halt> own = criterion->check(now);
+        if(own && may_end && (not reached || own->action > reached->action)) {
+            own->criterion = criterion;
             reached = std::move(own);
         }
     }

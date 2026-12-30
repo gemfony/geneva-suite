@@ -40,7 +40,6 @@
 #include "common/GProviderT.hpp"
 #include "common/GScopeExitT.hpp"
 #include "common/GStopRequest.hpp"
-#include "common/GStopwatch.hpp"
 #include "common/GTypeToStringT.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
@@ -57,7 +56,6 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <ostream>
@@ -190,12 +188,10 @@ bool GOptimizer::hasMonitors() const {
 /**
  * @brief Registers a halt criterion for the whole run (see the header).
  */
-void GOptimizer::registerHaltCriterion(OA::HaltCriterion criterion) {
-    Gem::Common::checkThat(
-        static_cast<bool>(criterion),
-        "Tried to register an empty halt criterion"
-    );
-    halt_criteria_.push_back(std::move(criterion));
+void GOptimizer::registerHaltCriterion(const std::shared_ptr<OA::GHaltCriterion> &criterion) {
+    Gem::Common::checkThat(criterion != nullptr, "Tried to register an empty halt criterion");
+    criterion->requireFits(nullptr);
+    halt_criteria_.push_back(criterion);
 }
 
 /******************************************************************************/
@@ -801,31 +797,21 @@ void GOptimizer::fillPopulationFromContentCreator() {
 
 /******************************************************************************/
 /**
- * @brief Registers with an algorithm what the run brings to it: the monitors and the halt criteria of this object,
- * and the algorithm's place in the chain.
+ * @brief Gives an algorithm what the chain brings to it: the monitors, the halt criteria and its place.
  *
  * @param alg The algorithm that runs next
- * @param position Its position in the chain
- * @param since_start The time since the start of the chain
+ * @param place Its place; whether another algorithm follows is filled in here
  */
-void GOptimizer::registerRunWith_(
+void GOptimizer::joinChain_(
     OA::GOptimizationAlgorithmBase &alg,
-    std::size_t position,
-    Gem::Common::GStopwatch const &since_start
+    OA::GOptimizationAlgorithmBase::ChainPlace &place
 ) {
     for(auto const &pm_ptr : pluggable_monitors_cnt_) {
         alg.registerMonitor(pm_ptr);
     }
-    // By reference: what a criterion keeps goes on through the chain
-    for(auto const &criterion : halt_criteria_) {
-        alg.registerHaltCriterion(std::cref(criterion));
-    }
-    n_algorithms_run_ = position + 1;
-    alg.chain_place_ = {
-        .since_start = since_start,
-        .position = position,
-        .has_next = n_algorithms_run_ < algorithms_cnt_.size()
-    };
+    n_algorithms_run_ = place.position + 1;
+    place.has_next = n_algorithms_run_ < algorithms_cnt_.size();
+    alg.chain_place_ = place;
 }
 
 /******************************************************************************/
@@ -875,7 +861,11 @@ bool GOptimizer::endsRun_(OA::GOptimizationAlgorithmBase const &alg) const {
 void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
     total_iterations_ = 0;
     std::uint64_t total_evaluations = 0;
-    Gem::Common::GStopwatch const since_start;
+    // What the chain brings to each algorithm; it measures the time of the run from here
+    OA::GOptimizationAlgorithmBase::ChainPlace place{.since_start = {}, .criteria = halt_criteria_};
+    for(auto const &criterion : place.criteria) {
+        criterion->startRun();
+    }
     early_ends_.clear();
     for(auto const &[alg_index, alg_ptr] : Gem::Common::enumerate(algorithms_cnt_)) {
         // Every algorithm submits through the one process consumer (registered in GConsumerRegistry
@@ -883,20 +873,19 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
         // first use.
 
         // On every way out, an exception included, the algorithm gives its individuals back and keeps
-        // the monitors and halt criteria the program registered with it, not those added here; of the
-        // chain it keeps nothing, so that a later run of it alone is a whole run
+        // the monitors the program registered with it, not those added here; of the chain it keeps
+        // nothing, so that a later run of it alone is a whole run
         auto own_monitors = alg_ptr->pluggable_monitors_cnt_;
-        auto const n_own_criteria = alg_ptr->halt_criteria_.size();
-        Gem::Common::GScopeExitT const leave_algorithm([&alg_ptr, &own_monitors, n_own_criteria] {
+        Gem::Common::GScopeExitT const leave_algorithm([&alg_ptr, &own_monitors] {
             alg_ptr->clear();
             alg_ptr->pluggable_monitors_cnt_ = std::move(own_monitors);
-            alg_ptr->halt_criteria_.resize(n_own_criteria);
             alg_ptr->chain_place_.reset();
             alg_ptr->setChainOffset(0);
             alg_ptr->chain_evaluations_ = 0;
         });
 
-        this->registerRunWith_(*alg_ptr, static_cast<std::size_t>(alg_index), since_start);
+        place.position = static_cast<std::size_t>(alg_index);
+        this->joinChain_(*alg_ptr, place);
 
         // Add copies of the individuals to the algorithm; ours stay for the case that it
         // evaluates nothing
@@ -951,6 +940,7 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
         if(this->endsRun_(*alg_ptr)) {
             break;
         }
+        place.previous_halt = alg_ptr->lastHalt();
     }
     n_left_by_run_ = seeds_.size();
 }

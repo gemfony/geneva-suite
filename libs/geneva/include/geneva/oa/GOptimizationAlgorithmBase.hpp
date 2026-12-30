@@ -77,6 +77,7 @@
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
 #include "geneva/interface/GOptimizerIT.hpp"
 #include "geneva/oa/GHalt.hpp"
+#include "geneva/oa/GHaltCriterion.hpp"
 #include "geneva/oa/GMonitorBase.hpp" // the pluggable-monitor CRTP root (extracted from this header)
 
 namespace Gem::Geneva {
@@ -768,18 +769,21 @@ public:
     [[nodiscard]] bool hasMonitors() const;
 
     /**
-     * @brief Registers a halt criterion of the program. It is asked in the thread of optimize(), after every
-     * iteration (and before the first one of a resumed run) once min_iterations and min_duration have passed, and
-     * whenever a criterion of the settings or of the algorithm ends the algorithm. Those come first, then the
-     * registered ones in their order, then those of GOptimizer. The halt with the widest action counts, among
-     * equal ones the first: END_RUN of a registered criterion is not hidden by a limit reached in the same
-     * iteration. An exception of a criterion leaves optimize(), as one of a monitor does.
+     * @brief Registers a halt criterion of the program (GHaltCriterion). It is asked in the thread of optimize()
+     * after every iteration, and before the first one of a resumed run; what it gives counts once min_iterations and
+     * min_duration have passed, or if another criterion ends the algorithm. The criteria of the settings and of the
+     * algorithm come first, then the registered ones in their order, then those of GOptimizer. The halt with the
+     * widest action counts, among equal ones the first: END_RUN of a registered criterion is not hidden by
+     * a limit reached in the same iteration. An exception of a criterion leaves optimize(), as one of a monitor does.
      *
-     * A checkpoint does not hold the criteria: a program that resumes a run registers them again. A copy of the
-     * algorithm has copies of them.
-     * @param criterion The criterion; an empty function is refused
+     * The object is shared, and a program can read from it after optimize() has returned. A run asks the criteria that
+     * are registered when it starts; one registered or removed while it goes on counts from the next run on.
+     * A checkpoint does not hold the criteria: a program that resumes a run registers them again. A copy of
+     * the algorithm gets clones of them; load() leaves them as they are.
+     * @param criterion The criterion; an empty pointer and one made for another algorithm (GHaltCriterionT) are
+     * refused
      */
-    void registerHaltCriterion(HaltCriterion criterion);
+    void registerHaltCriterion(const std::shared_ptr<GHaltCriterion> &criterion);
     /** @brief Removes the registered halt criteria; those of the settings stay */
     void resetHaltCriteria();
     /** @brief Whether halt criteria were registered @return true if there is at least one */
@@ -1298,6 +1302,13 @@ protected:
      */
     virtual void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals);
 
+    /**
+     * @brief The halt of the algorithm that ran before this one in the chain, for an algorithm whose search depends
+     * on how the last one ended (a criterion reads it from RunStatus::previous_halt)
+     * @return The halt; not set for the first algorithm, for one that runs alone and after an early end
+     */
+    [[nodiscard]] std::optional<Halt> previousHalt_() const;
+
     /** @brief Allows derived classes to reset the stall counter. */
     void resetStallCounter();
 
@@ -1618,6 +1629,9 @@ private:
     /** @brief Whether min_iterations and min_duration have passed @return true if they have */
     [[nodiscard]] bool minimaPassed_() const;
 
+    /** @brief Takes the halt criteria the run that starts asks (asked_criteria_) */
+    void takeHaltCriteria_();
+
     /** @brief What the registered halt criteria see now @return It */
     [[nodiscard]] HaltContext haltContext_() const;
 
@@ -1736,13 +1750,23 @@ private:
      * taken from a checkpoint: the monitors belong to the job (jobSettings_()).
      */
     std::vector<std::shared_ptr<GMonitorBase>> pluggable_monitors_cnt_;
-    /// transient: the registered halt criteria; functions, which belong to the job (registerHaltCriterion())
-    std::vector<HaltCriterion> halt_criteria_;
-    /** @brief The place of a running algorithm in a chain */
+    /**
+     * transient: the registered halt criteria. They belong to the job, not to a checkpoint
+     * (registerHaltCriterion())
+     */
+    std::vector<std::shared_ptr<GHaltCriterion>> halt_criteria_;
+    /**
+     * transient: the criteria the running algorithm asks, taken at the start of the run: the registered ones,
+     * then those of the chain. A list of its own, so that a registration or removal meanwhile cannot disturb it
+     */
+    std::vector<std::shared_ptr<GHaltCriterion>> asked_criteria_;
+    /** @brief The place of a running algorithm in a chain, and what the chain brings to it */
     struct ChainPlace {
         Gem::Common::GStopwatch since_start; ///< Runs since the start of the chain
-        std::size_t position = 0;            ///< The position of the algorithm (from 0)
-        bool has_next = false;               ///< Whether another algorithm follows
+        std::vector<std::shared_ptr<GHaltCriterion>> criteria; ///< The halt criteria of the chain
+        std::size_t position = 0;          ///< The position of the algorithm (from 0)
+        bool has_next = false;             ///< Whether another algorithm follows
+        std::optional<Halt> previous_halt; ///< The halt of the algorithm before, if it has one
     };
     /// transient: set by GOptimizer while its chain runs the algorithm; not set: it runs alone
     std::optional<ChainPlace> chain_place_;

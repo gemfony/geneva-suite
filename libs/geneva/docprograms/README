@@ -130,11 +130,12 @@ own_backend           An evaluation backend of one's own for the batch consumer:
                       name, names it in config/GBatchConsumer.json and runs a
                       short evolutionary algorithm through it. Writes no figure.
 
-own_halt_criteria     Two halt criteria of a program's own on a chain of three
-                      algorithms: a budget of evaluations for the whole run,
-                      which ends it, and one that ends the coarse search when it
-                      stands still at a good value, so that the fine search goes
-                      on. Prints why each algorithm ended. Writes no figure; the
+own_halt_criteria     Halt criteria of a program on a chain of three algorithms:
+                      a class of its own, a budget of evaluations that ends the
+                      whole run, and two ready-made ones, combined with allOf(),
+                      that end the coarse search when it stands still at a good
+                      value, so that the fine search goes on. Prints why each
+                      algorithm ended. Writes no figure; the
                       search is stochastic (Invariant 18).
 
 The guide's code
