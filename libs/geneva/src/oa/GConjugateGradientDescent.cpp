@@ -141,8 +141,8 @@ constexpr double SMALLEST_STEP = 1.e-12;
 constexpr double LARGEST_STEP = 1.;
 constexpr double LARGEST_STEP_UNBOUNDED = 1.e15;
 
-// What is kept as the gradient of a held parameter, whose direction is kept as 0
-constexpr double HELD_GRADIENT = 1.;
+// What is kept as the gradient of a held parameter. That of a free one is finite
+constexpr double HELD_GRADIENT = std::numeric_limits<double>::infinity();
 
 /******************************************************************************/
 /**
@@ -603,7 +603,8 @@ std::optional<Halt> GConjugateGradientDescent::customHalt_() const {
  *
  * What is kept of the step before is only of use among the same free parameters: when the set of held
  * ones changed, the descent begins anew, as after a search without a step. A held parameter is kept
- * with the direction 0 and the gradient HELD_GRADIENT, a pair no free parameter has.
+ * with the gradient HELD_GRADIENT. Its direction, 0, does not tell it from a free one: the direction is 0
+ * also where a free parameter is at its bound and the descent of all together would lead it out.
  *
  * @param cg_scratch The memory of the step before. Its gradient becomes 0 for the held parameters, its
  * length 0 if the set changed @param x The starting point @param limits The limits of its parameters
@@ -618,18 +619,18 @@ std::vector<bool> GConjugateGradientDescent::holdParameters_(
 ) {
     std::span<double> const prev_gradient =
         cg_scratch.metaRecords<double>(AUX_KEY_CGD_PREV_GRADIENT);
-    std::span<double> const prev_direction =
-        cg_scratch.metaRecords<double>(AUX_KEY_CGD_PREV_DIRECTION);
     std::vector<bool> held(x.size(), false);
     for(std::size_t j = 0; j < x.size(); j++) {
         held[j] = std::isnan(gradient[j]) or leadsOut(x[j], limits[j], -gradient[j]);
-        const bool was_held = prev_direction[j] == 0. and prev_gradient[j] != 0.;
+        const bool was_held = prev_gradient[j] == HELD_GRADIENT;
         if(held[j] != was_held) {
             cg_scratch.metaScalar<double>(AUX_KEY_CGD_PREV_LENGTH) = 0.;
         }
+        if(was_held) {
+            prev_gradient[j] = 0.;
+        }
         if(held[j]) {
             gradient[j] = 0.;
-            prev_gradient[j] = 0.;
         }
     }
     return held;
