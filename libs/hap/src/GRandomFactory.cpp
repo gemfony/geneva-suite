@@ -55,23 +55,53 @@
 #include <utility>
 #include <vector>
 
+#include <unistd.h> // getpid()
+
 namespace Gem::Hap {
 
 /******************************************************************************/
 /**
- * How long the call that starts producer threads waits before it warns about a start that has not
- * finished, and between the later warnings, in milliseconds. Constant-initialized; changed only by the
- * test hook setProducerStartWarningPeriodsForTests().
+ * How long a call waits, for the start of producer threads or for a package, before it warns, and how
+ * long the process is then silent about such waits, in milliseconds. Constant-initialized; changed
+ * only by the test hook setProducerStartWarningPeriodsForTests().
  */
 namespace {
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
-constinit std::atomic<std::chrono::milliseconds::rep> g_producer_start_first_warning_ms{
+constinit std::atomic<std::chrono::milliseconds::rep> g_wait_first_warning_ms{
     std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::seconds{10}).count()
 };
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
-constinit std::atomic<std::chrono::milliseconds::rep> g_producer_start_repeat_warning_ms{
+constinit std::atomic<std::chrono::milliseconds::rep> g_wait_repeat_warning_ms{
     std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::seconds{60}).count()
 };
+
+/// Before this time of the steady clock, in milliseconds, no thread warns about a wait
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
+constinit std::atomic<std::chrono::milliseconds::rep> g_next_wait_warning_ms{0};
+
+/**
+ * Warns about a wait that has lasted long enough, unless a thread of this process has warned about one
+ * within the interval. Called again and again while the wait goes on.
+ *
+ * @param waiting Runs since the wait began
+ * @param what What is waited for, and why it may not come
+ */
+void warnOfWait(Gem::Common::GStopwatch const &waiting, std::string const &what) {
+    using std::chrono::milliseconds;
+    const auto now = std::chrono::duration_cast<milliseconds>(
+                         Gem::Common::GStopwatch::clock::now().time_since_epoch()
+    )
+                         .count();
+    auto next = g_next_wait_warning_ms.load();
+    if(waiting.elapsed() >= milliseconds(g_wait_first_warning_ms.load()) && now >= next &&
+       g_next_wait_warning_ms
+           .compare_exchange_strong(next, now + g_wait_repeat_warning_ms.load())) {
+        GEM_LOGGER << "Waiting for " << std::format("{:.3f}", waiting.elapsedSeconds())
+                   << " s:" << '\n'
+                   << what << '\n'
+                   << GEM_WARNING;
+    }
+}
 
 /**
  * The state of the test hook that makes the creation of producer threads fail: whether it is on, and
@@ -228,7 +258,8 @@ seed_type GRandomFactory::getSeed() {
     // the very same values into seed_collection_ on every refill, so the seeds handed out
     // would repeat with a period of seed_collection_.size() -- two RNGs seeded that far
     // apart would produce identical streams.
-    if(seed_cit_ == seed_collection_.end()) {
+    // A process forked from this one has a copy of the batch, and so makes one of its own.
+    if(seed_cit_ == seed_collection_.end() || seed_process_ != ::getpid()) {
         std::array<std::random_device::result_type, SEED_SEQ_ENTROPY_WORDS> entropy{};
         for(auto &entropy_word : entropy) {
             entropy_word = nondet_rng_();
@@ -244,6 +275,7 @@ seed_type GRandomFactory::getSeed() {
             seed_collection_[i] = static_cast<seed_type>(seed);
         }
         seed_cit_ = seed_collection_.begin();
+        seed_process_ = ::getpid();
     }
 
     seed_type const result = *seed_cit_;
@@ -269,8 +301,9 @@ void GRandomFactory::returnUsedPackage(std::unique_ptr<GRandomContainer> &&p) {
         p != nullptr,
         "GRandomFactory::returnUsedPackage(): the package handed back is empty"
     );
-    // We try to add the item to the p_ret_bfr_ queue.
-    if(not p_ret_bfr_.try_push(std::move(p))) {
+    // We try to add the item to the p_ret_bfr_ queue. In a forked process its lock may be held for
+    // ever, by a producer that was not taken along.
+    if(startedInOtherProcess() || not p_ret_bfr_.try_push(std::move(p))) {
         p.reset();
     }
 }
@@ -281,9 +314,10 @@ void GRandomFactory::returnUsedPackage(std::unique_ptr<GRandomContainer> &&p) {
  *
  * A request for 0 threads auto-sizes the pool to the hardware
  * (autoProducerThreadCount()). While producer threads are already running only
- * an increase is possible: the missing threads are started on the spot -- the call
- * returns when they have finished their start (see awaitStart()) -- and the
- * stored count is updated; a requested decrease is ignored with a warning.
+ * an increase over those that live is possible: the missing threads are started on the
+ * spot, also in place of producers that have ended with an error, and the call returns
+ * when they have finished their start (see awaitStart()); a requested decrease is
+ * ignored with a warning. After finalize() nothing is started.
  * Before the first start (threads are launched lazily on the first
  * getNewRandomContainer() call) the count is simply stored.
  *
@@ -297,10 +331,10 @@ void GRandomFactory::setNRandomNumberThreads(const std::uint16_t &n_producer_thr
     // A request of 0 means "auto-size to the hardware" (not an error) -- see autoProducerThreadCount().
     const std::uint16_t n_producer_threads_local =
         (0 == n_producer_threads) ? autoProducerThreadCount() : n_producer_threads;
-    const std::uint16_t n_current = n_producer_threads_.load();
 
-    if(threads_started_) {
-        if(n_producer_threads_local < n_current) { // Running threads cannot be removed
+    if(threads_started_ && not finalized_) {
+        const std::uint16_t n_current = nRandomNumberThreads(); // those that live
+        if(n_producer_threads_local < n_current) {              // Running threads cannot be removed
             GEM_LOGGER << "Attempt to decrease the number of producer threads from " << n_current
                        << " to " << n_producer_threads_local << '\n'
                        << "while threads were already running. The number of threads will remain "
@@ -315,12 +349,9 @@ void GRandomFactory::setNRandomNumberThreads(const std::uint16_t &n_producer_thr
         // thread_creation_mutex_, which only another setNRandomNumberThreads() takes once the producers run:
         // a draw does not wait here.
         if(n_producer_threads_local > n_current) {
-            const auto start =
-                startProducers(static_cast<std::uint16_t>(n_producer_threads_local - n_current));
-            // Only the producers that could be started run and are counted
-            const auto n_running = static_cast<std::uint16_t>(n_current + start->n_producers);
-            n_producer_threads_ = n_running;
-            awaitStart(*start);
+            awaitStart(
+                *startProducers(static_cast<std::uint16_t>(n_producer_threads_local - n_current))
+            );
         }
         return;
     }
@@ -344,7 +375,8 @@ void GRandomFactory::setNRandomNumberThreads(const std::uint16_t &n_producer_thr
  * @return A unique_ptr to a filled container, or a null pointer if none came within
  *   DEFAULT_FACTORY_GET_WAIT milliseconds
  * @throws GException if none came and no producer thread is left (each has ended with an error),
- *   so that a caller does not wait for ever
+ *   so that a caller does not wait for ever, or if this process was forked from the one that
+ *   started the producers
  */
 std::unique_ptr<GRandomContainer> GRandomFactory::getNewRandomContainer() {
     // Start the producer threads upon first access to this function
@@ -358,9 +390,9 @@ std::unique_ptr<GRandomContainer> GRandomFactory::getNewRandomContainer() {
                 // never started, and a later draw tries again. Otherwise the factory runs with the
                 // producers it got, and the start counts as done.
                 start = startProducers(n_producer_threads_.load());
-                n_producer_threads_ = start->n_producers;
                 //---------------------------------------------------------
 
+                start_process_ = ::getpid();
                 threads_started_.store(true);
             }
         }
@@ -368,6 +400,15 @@ std::unique_ptr<GRandomContainer> GRandomFactory::getNewRandomContainer() {
             awaitStart(*start);
         }
     }
+
+    // One system call per package, not per number; before any lock, which a forked process may have
+    // inherited locked
+    Gem::Common::checkThat(
+        not startedInOtherProcess(),
+        "This process was forked from the one that started the random-number factory. It has no\n",
+        "producer threads, and the packages it inherited would repeat the numbers of its parent.\n",
+        "Draw what it needs before the fork, or let it start a program with exec()."
+    );
 
     std::unique_ptr<GRandomContainer> p; // empty
     if(auto popped = p_fresh_bfr_.pop_wait(std::chrono::milliseconds(DEFAULT_FACTORY_GET_WAIT))) {
@@ -400,6 +441,34 @@ std::unique_ptr<GRandomContainer> GRandomFactory::getNewRandomContainer() {
     }
 
     return p;
+}
+
+/******************************************************************************/
+/**
+ * @brief Whether this process was forked from the one that started the producer threads.
+ *
+ * @return true if the producers were started, but in another process
+ */
+bool GRandomFactory::startedInOtherProcess() const {
+    return threads_started_.load() && start_process_ != ::getpid();
+}
+
+/******************************************************************************/
+/**
+ * @brief Warns, once per interval for the process, that a proxy waits for a package.
+ *
+ * @param waiting Runs since the proxy found no package
+ */
+void GRandomFactory::warnOfMissingPackage(Gem::Common::GStopwatch const &waiting) const {
+    warnOfWait(
+        waiting,
+        std::format(
+            "A draw waits for random numbers, and no package has come.\n"
+            "{} producer thread(s) live. They may still be in their start, or a GPU does not\n"
+            "answer; the draw waits on until one delivers.",
+            nRandomNumberThreads()
+        )
+    );
 }
 
 /******************************************************************************/
@@ -473,24 +542,26 @@ GRandomFactory::startProducers(std::uint16_t n_new) {
  *
  * The wait has no time limit: a start that never ends cannot be left behind safely. So that a wedged
  * device is seen as such, a warning names how many producers have not finished their start after
- * 10 s, and again every 60 s while the wait goes on.
+ * 10 s, and again every 60 s while the wait goes on (warnOfWait(): one warning per interval for all
+ * waits of the process).
  *
  * @param start The state of the start, as startProducers() returned it
  */
 void GRandomFactory::awaitStart(GProducerStart &start) {
     const Gem::Common::GStopwatch waiting;
-    auto period = std::chrono::milliseconds(g_producer_start_first_warning_ms.load());
-    while(not start.finished.wait_for(period)) {
-        GEM_LOGGER
-            << "The start of " << start.finished.remaining() << " of " << start.n_producers
-            << " producer thread(s) has not finished after "
-            << std::format("{:.3f}", waiting.elapsedSeconds()) << " s:" << '\n'
-            << "each is building its random-number engine (on a GPU: its CUDA context, stream and"
-            << " cuRAND generator) or filling its first container." << '\n'
-            << "The call that starts random-number production waits for them; a GPU that does not"
-            << " answer keeps it waiting." << '\n'
-            << GEM_WARNING;
-        period = std::chrono::milliseconds(g_producer_start_repeat_warning_ms.load());
+    while(not start.finished.wait_for(std::chrono::milliseconds(DEFAULT_FACTORY_GET_WAIT))) {
+        warnOfWait(
+            waiting,
+            std::format(
+                "The start of {} of {} producer thread(s) has not finished:\n"
+                "each is building its random-number engine (on a GPU: its CUDA context, stream and"
+                " cuRAND generator) or filling its first container.\n"
+                "The call that starts random-number production waits for them; a GPU that does not"
+                " answer keeps it waiting.",
+                start.finished.remaining(),
+                start.n_producers
+            )
+        );
     }
 }
 
@@ -699,8 +770,9 @@ void setProducerStartWarningPeriodsForTests(
     std::chrono::milliseconds first,
     std::chrono::milliseconds repeat
 ) {
-    g_producer_start_first_warning_ms.store(first.count());
-    g_producer_start_repeat_warning_ms.store(repeat.count());
+    g_wait_first_warning_ms.store(first.count());
+    g_wait_repeat_warning_ms.store(repeat.count());
+    g_next_wait_warning_ms.store(0);
 }
 
 namespace Detail {

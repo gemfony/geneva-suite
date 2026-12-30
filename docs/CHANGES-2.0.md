@@ -3134,6 +3134,19 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   of an interval of 64-bit integers exactly. `stringToDoubleVec("+1,2")` takes a leading plus, as a
   single number does. A draw after one that failed, because no producer of random numbers was left,
   throws again; it crashed.
+- **A draw that waits for random numbers says so.** A `QUEUE` proxy that waits longer than 10 s for a
+  package logs a warning, and again every 60 s, as the call that starts the producer threads does; the
+  process gives one warning per interval, however many threads wait. The wait itself has no limit, as
+  before.
+- **Ended producers of random numbers are replaced on request.** `GRandomFactory::nRandomNumberThreads()`
+  counts, once the producers run, those that live, and `setNRandomNumberThreads()` compares its request
+  with them: asking for the same number again starts new ones for those that ended with an error, for
+  example for want of memory. It started nothing before.
+- **A forked process that draws gets an error.** If the producers ran before a `fork()`, a request for
+  random numbers in the child throws and says what to do (draw before the fork, or `exec()`); the child
+  repeated the numbers of its parent and then waited for ever. A package that a proxy held at the fork
+  can still be used up in the child, with the same numbers as in the parent. `getSeed()`, and with it a
+  new `LOCAL` proxy, gives the child seeds of its own.
 - **The meta-optimizer's process mode reads the recorded best fitness as the recorder wrote it**, through
   `readCsvRow()`: also with a decimal comma in the program's locale, for a value close to 0 such as
   1e-310 (its evaluation failed) and with a comma in a quoted text. A last row cut before its line
