@@ -1989,6 +1989,42 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+// Under a stated time every item that is open when the batch closes is given up, whether the items
+// went out together or one after the other. Guards against two items in the same situation of which
+// one is "given up" and the other "outstanding".
+TEST_CASE(
+    "courtier(timeout): a stated time gives up every item still open at an early close",
+    "[courtier][timeout][close][giveup]"
+) {
+    const auto apart = GENERATE(0ms, 150ms);
+    INFO("the open items went out " << apart.count() << " ms apart");
+    GSimNetConsumer consumer;
+    auto policy = Courtier::GSubmissionPolicy::population();
+    policy.min_evaluated_share = 0.5;
+    policy.overdue_after = Gem::Common::GHmsDuration{500ms};
+    auto batch = makeBatch(4);
+    std::atomic<bool> done{false};
+    Courtier::GBatchOutcome outcome;
+    auto submitter = submitBatch(consumer, batch, policy, done, outcome);
+    const GStopAtEndT stop_at_end(consumer);
+    for(std::size_t i = 0; i < 2; ++i) {
+        auto p = checkoutWithin(consumer);
+        REQUIRE(p);
+        evaluateAndCheckIn(consumer, std::move(p));
+    }
+    const auto first = checkoutWithin(consumer);
+    REQUIRE(first);
+    std::this_thread::sleep_for(apart);
+    const auto second = checkoutWithin(consumer);
+    REQUIRE(second);
+    REQUIRE(eventually([&] { return done.load(); }, 10s));
+    submitter.join();
+    CHECK(outcome.count(Courtier::SlotState::EVALUATED) == 2);
+    CHECK(outcome.count(Courtier::SlotState::GIVEN_UP) == 2);
+    CHECK(consumer.givenUpCount() == 2);
+}
+
+/******************************************************************************/
 // The first results of a batch are its fastest: the return times are an estimate only once the
 // submitter has completed a batch, or half of its largest batch has come back (two at least). The
 // window holds at least the largest batch. Guards against a limit taken from the fastest item,

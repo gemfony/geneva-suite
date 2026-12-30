@@ -142,7 +142,8 @@ namespace Gem::Courtier {
  *    (an item that reported an error does not count) and every item still open has been handed
  *    out and is overdue, each counted from its own hand-out;
  *    never on the share alone, and never while an item waits for its first client. Its open slots
- *    are left DO_PROCESS (outstanding) for the submitter.
+ *    are left DO_PROCESS (outstanding) for the submitter; where the user stated a time
+ *    (overdue_after), they are given up.
  * A waiting batch writes one line about its wait at a time (waitLine_locked()): once an open item
  * is overdue, or, without an estimate, after FIRST_LINE_WITHOUT_LIMIT; then at an interval that
  * doubles, so that a long wait writes few lines, each with what it waits for and since when. One of
@@ -983,6 +984,11 @@ protected:
                                                   ? allOpenOverdueAt_locked(b, *limit)
                                                   : std::nullopt;
                     if(closes_locked(b, now, all_overdue_at)) {
+                        if(b.policy.overdue_after) {
+                            // Every open item is overdue: a stated time gives them all up
+                            n_given_up_ += b.target - b.done - b.given_up;
+                            b.gave_up.assign(b.items.size(), true);
+                        }
                         break;
                     }
                     const SweepResult sweep = overdueSweep_locked(b, now, *limit, all_overdue_at);
