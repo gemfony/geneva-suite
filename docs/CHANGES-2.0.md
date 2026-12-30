@@ -1718,9 +1718,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   valley askew to the parameters only `cmaes` gets on; early in a run, or with a few dozen iterations in all,
   `sepcma` is often ahead.
   *Settings:* `lambda` (0: 4 + floor(3 ln n); where evaluations run in parallel, at least as many as can run at
-  once), `initial_sigma`, and those of every algorithm. `max_stall_iterations` is 0 by default, unlike that of the
-  other algorithms: the search learns for long without a better value, and it ends by itself.
-  `lastHalt()` says why.
+  once), `initial_sigma`, and those of every algorithm. `max_iterations` and `max_stall_iterations` are 0 by
+  default, unlike those of the other algorithms: the search learns for long without a better value, needs more
+  iterations the more parameters there are, and ends by itself; `lastHalt()` says why. With expensive
+  evaluations set `max_evaluations` or `max_duration`.
   `cmaes` and `sepcma` share the new base class `GSearchDistributionAlgorithm`. *Migration for `sepcma`:* none for
   programs and configuration files, whose keys keep their names (`mu` and `use_diagonal_cma` are written behind
   `submission` now); a checkpoint written before does not load.

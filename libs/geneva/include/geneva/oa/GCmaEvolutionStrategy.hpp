@@ -55,10 +55,13 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  */
 struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
     /**
-     * @brief The defaults. There is no limit on iterations without improvement: the search learns for longer
-     * than the 20 of the other algorithms without a better value, and it ends by itself (customHalt_())
+     * @brief The defaults. There is no limit on the iterations, neither on all of them nor on those without
+     * improvement: the search learns for longer than the 20 of the other algorithms without a better value,
+     * the iterations it needs grow with the number of parameters (thousands for 40), and it ends by itself
+     * (customHalt_()). Where evaluations are expensive, set max_evaluations or max_duration
      */
     GCmaEvolutionStrategySettings() {
+        max_iterations = 0;
         max_stall_iterations = 0;
     }
 

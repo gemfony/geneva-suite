@@ -856,8 +856,9 @@ TEST_CASE("CMA-ES moves doubles and floats and leaves integers alone", "[geneva]
 /******************************************************************************/
 
 TEST_CASE("CMA-ES solves a hard problem with its shipped settings", "[geneva][cmaes]") {
-    // The matrix is learned over many iterations without a better value. Guards against a limit on such
-    // iterations that ends the run before it is learned.
+    // The matrix is learned over many iterations, also without a better value. Guards against a limit on the
+    // iterations that ends the run before it is learned: the search ends by itself.
+    CHECK(OA::GCmaEvolutionStrategySettings().max_iterations == 0);
     CHECK(OA::GCmaEvolutionStrategySettings().max_stall_iterations == 0);
     CHECK(bestOfThree(1e-8, [] {
               OA::GCmaEvolutionStrategy cma;
@@ -865,6 +866,8 @@ TEST_CASE("CMA-ES solves a hard problem with its shipped settings", "[geneva][cm
               cma.settings().emit_termination_reason = false;
               cma.push_back(GRotatedEllipsoid().clone());
               cma.optimize();
+              REQUIRE(cma.lastHalt().has_value());
+              CHECK(cma.lastHalt()->kind == OA::HaltKind::STANDSTILL);
               return cma.bestGlobalFitness().raw;
           }) < 1e-8);
 }
