@@ -431,6 +431,7 @@ private:
             Gem::Common::makeMember("iteration_", self.iteration_),
             Gem::Common::makeMember("start_iteration_", self.start_iteration_),
             Gem::Common::makeMember("chain_offset_", self.chain_offset_),
+            Gem::Common::makeMember("chain_evaluations_", self.chain_evaluations_),
             Gem::Common::makeMember("n_evaluations_", self.n_evaluations_),
             Gem::Common::makeMember(
                 "best_global_individuals_pq_",
@@ -765,6 +766,24 @@ public:
      * @brief Allows to check whether pluggable optimization monitors were registered.
      */
     [[nodiscard]] bool hasMonitors() const;
+
+    /**
+     * @brief Registers a halt criterion of the program. It is asked in the thread of optimize(), after every
+     * iteration (and before the first one of a resumed run) once min_iterations and min_duration have passed, and
+     * whenever a criterion of the settings or of the algorithm ends the algorithm. Those come first, then the
+     * registered ones in their order, then those of GOptimizer. The halt with the widest action counts, among
+     * equal ones the first: END_RUN of a registered criterion is not hidden by a limit reached in the same
+     * iteration. An exception of a criterion leaves optimize(), as one of a monitor does.
+     *
+     * A checkpoint does not hold the criteria: a program that resumes a run registers them again. A copy of the
+     * algorithm has copies of them.
+     * @param criterion The criterion; an empty function is refused
+     */
+    void registerHaltCriterion(HaltCriterion criterion);
+    /** @brief Removes the registered halt criteria; those of the settings stay */
+    void resetHaltCriteria();
+    /** @brief Whether halt criteria were registered @return true if there is at least one */
+    [[nodiscard]] bool hasHaltCriteria() const;
 
     /**
      * @brief The configured size of the population: the size the settings of the algorithm ask
@@ -1590,8 +1609,24 @@ private:
      */
     [[nodiscard]] virtual std::optional<Halt> customHalt_() const;
 
-    /** @brief The first halt criterion that has been reached @return The reason; not set: none */
+    /**
+     * @brief The first halt criterion of the settings or the algorithm that has been reached
+     * @return The reason; not set: none
+     */
     [[nodiscard]] std::optional<Halt> halt() const;
+
+    /** @brief Whether min_iterations and min_duration have passed @return true if they have */
+    [[nodiscard]] bool minimaPassed_() const;
+
+    /** @brief What the registered halt criteria see now @return It */
+    [[nodiscard]] HaltContext haltContext_() const;
+
+    /**
+     * @brief Asks the registered halt criteria as well (registerHaltCriterion())
+     * @param reached The halt of the settings' or the algorithm's criteria, if one was reached
+     * @return The halt with the widest action, among equal ones the first; not set: the run goes on
+     */
+    [[nodiscard]] std::optional<Halt> withRegisteredCriteria_(std::optional<Halt> reached) const;
 
     /** @brief Asks the halt criteria, notes the reason and logs it if the settings ask for it */
     void haltIfReached_();
@@ -1646,8 +1681,9 @@ private:
     std::uint32_t iteration_ = 0; ///< The current iteration
     /// The iteration this run starts with: above 0 where it goes on from a checkpoint (startIteration())
     std::uint32_t start_iteration_ = DEFAULT_OFFSET;
-    std::uint32_t chain_offset_ = 0;  ///< The iterations of a chain before it (chainOffset())
-    std::uint64_t n_evaluations_ = 0; ///< The evaluations this run has requested so far
+    std::uint32_t chain_offset_ = 0;      ///< The iterations of a chain before it (chainOffset())
+    std::uint64_t chain_evaluations_ = 0; ///< The evaluations of a chain before it
+    std::uint64_t n_evaluations_ = 0;     ///< The evaluations this run has requested so far
 
     /**
      * A priority queue with the best individuals found so far; a run sizes it to the setting
@@ -1700,6 +1736,16 @@ private:
      * taken from a checkpoint: the monitors belong to the job (jobSettings_()).
      */
     std::vector<std::shared_ptr<GMonitorBase>> pluggable_monitors_cnt_;
+    /// transient: the registered halt criteria; functions, which belong to the job (registerHaltCriterion())
+    std::vector<HaltCriterion> halt_criteria_;
+    /** @brief The place of a running algorithm in a chain */
+    struct ChainPlace {
+        Gem::Common::GStopwatch since_start; ///< Runs since the start of the chain
+        std::size_t position = 0;            ///< The position of the algorithm (from 0)
+        bool has_next = false;               ///< Whether another algorithm follows
+    };
+    /// transient: set by GOptimizer while its chain runs the algorithm; not set: it runs alone
+    std::optional<ChainPlace> chain_place_;
 
     /**
      * @brief Submits the contiguous sub-range [start, end) of @p work_items through the one process-wide

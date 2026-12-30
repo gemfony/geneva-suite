@@ -261,8 +261,8 @@ ENTRIES = {
                     "GEM_MODULE_MANIFEST_SYMBOL", "CONFIG_REFERENCE_ENV", "CONFIG_BASE_DIR_ENV"),
     "Gem::Common::GSettingT": None, "Gem::Common::GReflectiveInterfaceAccess": None,
     OA: ("makeAdaptionConfig", "defaultAdaptionConfig", "AUTOMATIC", "StepControl", "SortingMode",
-         "ParentChoice", "UpdateRule", "HaltAction", "HaltKind"),
-    f"{OA}::Halt": None,
+         "ParentChoice", "UpdateRule", "HaltAction", "HaltKind", "HaltCriterion"),
+    f"{OA}::Halt": None, f"{OA}::HaltContext": None, f"{OA}::RunStatus": None,
     f"{OA}::GOptimizationAlgorithmBase": None, f"{OA}::GOptimizationAlgorithmSettings": None,
     f"{OA}::GParentChildSettings": None, f"{OA}::GAdaptionConfig": None,
     f"{OA}::GaussSettings": None, f"{OA}::BiGaussSettings": None, f"{OA}::FlipSettings": None,
@@ -302,7 +302,8 @@ ROLES = {
     **{f"{OA}::{c}": PROGRAM for c in ("GOptimizationAlgorithmSettings", "GParentChildSettings",
                                        "GAdaptionConfig", "GaussSettings", "BiGaussSettings",
                                        "FlipSettings", "GAdaptionRules", "GGroupConfigHandleT",
-                                       "GGroupSelectionHandle", "GStandaloneAdaptor", "Halt", *ALGORITHMS,
+                                       "GGroupSelectionHandle", "GStandaloneAdaptor", "Halt", "HaltContext",
+                                       "RunStatus", *ALGORITHMS,
                                        *(f"{a}Settings" for a in ALGORITHMS))},
     f"{OA}::GOptimizationAlgorithmBase": ALGORITHMIST,
     **{f"{OA}::GMonitorBase": MONITOR, **{f"{GENEVA}::{m}": MONITOR for m in MONITORS}},
@@ -314,7 +315,8 @@ ROLES = {
                     "CONFIG_BASE_DIR_ENV": PROGRAM},
     OA: {"makeAdaptionConfig": PROGRAM, "defaultAdaptionConfig": PROGRAM, "StepControl": PROGRAM,
          "SortingMode": PROGRAM, "ParentChoice": PROGRAM, "UpdateRule": PROGRAM,
-         "AUTOMATIC": PROGRAM, "HaltAction": PROGRAM, "HaltKind": PROGRAM},
+         "AUTOMATIC": PROGRAM, "HaltAction": PROGRAM, "HaltKind": PROGRAM,
+         "HaltCriterion": PROGRAM},
 }
 THIS_ROOT = f"{GENOME}::GGenomeT"
 

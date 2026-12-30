@@ -359,6 +359,9 @@ GEM_FAILED_EVALUATION(ea-stop-child "--algorithm=ea-stop-child"
 # An algorithm of a chain that ends early is recorded in GOptimizer's result and final report
 GEM_FAILED_EVALUATION(chain "--algorithm=chain"
 	"algorithm(s) of its chain ended early;the result records the early end of cgd")
+# A stop request ends the chain, not only the algorithm that runs
+GEM_FAILED_EVALUATION(chain-stop "--algorithm=chain-stop"
+	"algorithm(s) behind it do not run;the stop request ended the run with its result")
 # A probe of the error estimation without a result ends it early, without an estimate
 GEM_FAILED_EVALUATION(errors-probe-fails "--algorithm=errors-probe-fails"
 	"ends early in iteration 0;the estimate is not made;The run completed after one failed evaluation")

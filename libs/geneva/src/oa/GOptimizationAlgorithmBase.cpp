@@ -226,7 +226,8 @@ void GOptimizationAlgorithmBase::checkSettings() const {
 GOptimizationAlgorithmBase::GOptimizationAlgorithmBase(const GOptimizationAlgorithmBase &cp)
   : Gem::Common::GReflectiveInterfaceBaseT<
         GOptimizationAlgorithmBase,
-        Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>>(cp) {
+        Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>>(cp)
+  , halt_criteria_(cp.halt_criteria_) {
     // All local data -- including the population and the
     // transient best_iteration_individuals_pq_ -- is copied from the single localMembers_() declaration,
     // the same machinery load_() uses, so this constructor cannot drift from the member list: plain
@@ -851,6 +852,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
         catch(GAlgorithmEndsEarly const &ends) {
             if(ends.stopped) {
                 iteration_dropped = this->haltMidIteration_(before_iteration, broken_off);
+                last_halt_ = this->withRegisteredCriteria_(std::exchange(last_halt_, {}));
                 break;
             }
             this->endRunIfAsked_(ends.reason);
@@ -1242,6 +1244,27 @@ void GOptimizationAlgorithmBase::resetMonitors() {
  */
 bool GOptimizationAlgorithmBase::hasMonitors() const {
     return not pluggable_monitors_cnt_.empty();
+}
+
+/******************************************************************************/
+/**
+ * @brief Registers a halt criterion of the program (see the header)
+ */
+void GOptimizationAlgorithmBase::registerHaltCriterion(HaltCriterion criterion) {
+    checkThat(static_cast<bool>(criterion), "Tried to register an empty halt criterion");
+    halt_criteria_.push_back(std::move(criterion));
+}
+
+/******************************************************************************/
+/** @brief Removes the registered halt criteria */
+void GOptimizationAlgorithmBase::resetHaltCriteria() {
+    halt_criteria_.clear();
+}
+
+/******************************************************************************/
+/** @brief Whether halt criteria were registered @return true if there is at least one */
+bool GOptimizationAlgorithmBase::hasHaltCriteria() const {
+    return not halt_criteria_.empty();
 }
 
 /******************************************************************************/
@@ -2598,12 +2621,73 @@ std::optional<Halt> GOptimizationAlgorithmBase::waitEndHalt_() const {
  */
 void GOptimizationAlgorithmBase::haltIfReached_() {
     bool const is_logged = this->settings().emit_termination_reason;
-    last_halt_ = halt();
+    last_halt_ = this->withRegisteredCriteria_(halt());
     halted_ = last_halt_.has_value();
     if(is_logged && last_halt_) {
         GEM_LOGGER << "Terminating optimization run because " << last_halt_->why() << '\n'
                    << GEM_LOGGING;
     }
+}
+
+/******************************************************************************/
+/**
+ * Whether the minima of the run have passed. iteration_ is incremented before the halt criteria are asked, so
+ * after the N-th cycle it is N: the minimum passes at exactly min_iterations cycles, as the maximum ends the run
+ * at exactly max_iterations.
+ *
+ * @return true if they have
+ */
+bool GOptimizationAlgorithmBase::minimaPassed_() const {
+    return iteration_ >= this->settings().min_iterations &&
+           run_time_limit_.elapsed() > this->settings().min_duration.value;
+}
+
+/******************************************************************************/
+/**
+ * What the registered halt criteria see. The best of the run is that of the archive: it holds the bests a chain
+ * handed on, and those a checkpoint brought. It is empty only before anything was evaluated.
+ *
+ * @return The context, valid as long as this algorithm
+ */
+HaltContext GOptimizationAlgorithmBase::haltContext_() const {
+    std::chrono::duration<double> const elapsed = run_time_limit_.elapsed();
+    return HaltContext{
+        .algorithm = *this,
+        .elapsed = elapsed,
+        .run = {
+            .iterations = chain_offset_ + iteration_,
+            .evaluations = chain_evaluations_ + n_evaluations_,
+            .elapsed = chain_place_ ? chain_place_->since_start.elapsed() : elapsed,
+            .best = best_global_individuals_pq_.empty()
+                      ? best_known_primary_fitness_
+                      : best_global_individuals_pq_.best().fitness(),
+            .position = chain_place_ ? chain_place_->position : 0,
+            .has_next = chain_place_ && chain_place_->has_next
+        }
+    };
+}
+
+/******************************************************************************/
+/**
+ * Asks the registered halt criteria (see the header). Before the minima have passed they are asked only if the
+ * algorithm ends anyway: then there is no minimum left to keep.
+ */
+std::optional<Halt>
+GOptimizationAlgorithmBase::withRegisteredCriteria_(std::optional<Halt> reached) const {
+    if(halt_criteria_.empty() || not(reached || this->minimaPassed_())) {
+        return reached;
+    }
+    HaltContext const now = this->haltContext_();
+    for(auto const &criterion : halt_criteria_) {
+        if(reached && reached->action == HaltAction::END_RUN) {
+            break; // nothing is wider
+        }
+        std::optional<Halt> own = criterion(now);
+        if(own && (not reached || own->action > reached->action)) {
+            reached = std::move(own);
+        }
+    }
+    return reached;
 }
 
 /******************************************************************************/
@@ -2627,10 +2711,8 @@ std::optional<Halt> GOptimizationAlgorithmBase::halt() const {
         return ends;
     }
 
-    // No other criterion has an effect before the minima have passed. iteration_ is incremented
-    // before halt() is asked, so after the N-th cycle it is N: the minimum passes at exactly
-    // min_iterations cycles, as the maximum ends the run at exactly max_iterations.
-    if(iteration_ < s.min_iterations or run_time_limit_.elapsed() <= s.min_duration.value) {
+    // No other criterion has an effect before the minima have passed
+    if(not this->minimaPassed_()) {
         return std::nullopt;
     }
 

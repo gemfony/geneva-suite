@@ -29,19 +29,24 @@
 
 /**
  * Tests of the halt of an algorithm's run: every built-in criterion gives a Halt with its name, its kind and its
- * text, a chain keeps one for each algorithm, and a run resumed from a checkpoint has one of its own. A stop
- * request holds for the whole process, so its case is in GFailedEvaluationExerciser.cpp.
+ * text, a chain keeps one for each algorithm, and a run resumed from a checkpoint has one of its own. The
+ * criteria a program registers, with an algorithm or with GOptimizer: what they see, when they are asked, and
+ * what their two actions end. A stop request holds for the whole process, so its cases are in
+ * GFailedEvaluationExerciser.cpp.
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -131,6 +136,30 @@ std::shared_ptr<algorithm_type> quiet(std::uint32_t iterations) {
 /** @brief The name of a halt, empty if there is none @param halt It @return The name */
 std::string nameOf(std::optional<OA::Halt> const &halt) {
     return halt ? halt->name : "";
+}
+
+/** @brief The final checkpoint in a directory @param directory It @return Its path, empty if there is none */
+std::filesystem::path finalCheckpointIn(std::filesystem::path const &directory) {
+    for(auto const &entry : std::filesystem::directory_iterator(directory)) {
+        if(entry.path().filename().string().contains("-final-")) {
+            return entry.path();
+        }
+    }
+    return {};
+}
+
+/**
+ * @brief A criterion that is reached once the running algorithm has done a number of iterations
+ * @param iterations The number @param action What it ends @param name Its name @return The criterion
+ */
+OA::HaltCriterion
+afterIterations(std::uint32_t iterations, HaltAction action, std::string const &name) {
+    return [=](OA::HaltContext const &now) -> std::optional<OA::Halt> {
+        if(now.algorithm.iteration() < iterations) {
+            return std::nullopt;
+        }
+        return OA::Halt{.action = action, .name = name, .reason = "the test asks for it."};
+    };
 }
 
 /** @brief The halt of a run from one start @param alg The algorithm @param start The problem @return It */
@@ -258,12 +287,7 @@ TEST_CASE("the halt belongs to the last run and to its end", "[oa][halt]") {
         first->settings().checkpoint_interval = 1000;
         first->settings().checkpoint_directory = scratch.path();
         haltOf(*first);
-        std::filesystem::path checkpoint;
-        for(auto const &entry : std::filesystem::directory_iterator(scratch.path())) {
-            if(entry.path().filename().string().contains("-final-")) {
-                checkpoint = entry.path();
-            }
-        }
+        auto const checkpoint = finalCheckpointIn(scratch.path());
         REQUIRE_FALSE(checkpoint.empty());
 
         auto const resumed = quiet<OA::GSepCmaEvolutionStrategy>(5);
@@ -295,4 +319,272 @@ TEST_CASE("every algorithm of a chain keeps its halt", "[oa][goptimizer][halt]")
     CHECK(nameOf(simplex->lastHalt()) == "max_iterations");
     CHECK(simplex->iteration() == 7);
     CHECK(nameOf(go.lastHalt()) == "errors_estimated");
+}
+
+/******************************************************************************/
+
+TEST_CASE("a registered criterion ends the algorithm or the run", "[oa][goptimizer][halt]") {
+    // Guards against an END_RUN that ends one algorithm only, and against a result or a halt read from an
+    // algorithm that did not run
+    bool const with_run = GENERATE(false, true);
+    auto const action = GENERATE(HaltAction::END_ALGORITHM, HaltAction::END_RUN);
+    CAPTURE(with_run, action);
+    auto const first = quiet<OA::GSepCmaEvolutionStrategy>(20);
+    auto const second = quiet<OA::GNelderMead>(20);
+    Gem::Geneva::GOptimizer go;
+    go.addAlgorithm(first);
+    go.addAlgorithm(second);
+    go.push_back(std::make_unique<GSphere>());
+    if(with_run) {
+        go.registerHaltCriterion(afterIterations(3, action, "mine"));
+    }
+    else {
+        first->registerHaltCriterion(afterIterations(3, action, "mine"));
+    }
+    go.optimize();
+
+    CHECK(nameOf(first->lastHalt()) == "mine");
+    CHECK(first->iteration() == 3);
+    CHECK(first->hasHaltCriteria() != with_run); // it keeps its own ones, not those of the run
+    if(action == HaltAction::END_RUN) {
+        CHECK(second->nEvaluations() == 0);
+        CHECK_FALSE(second->lastHalt().has_value());
+        CHECK(nameOf(go.lastHalt()) == "mine");
+        CHECK(go.iteration() == 3);
+    }
+    else {
+        CHECK(second->iteration() == (with_run ? 3 : 20));
+        CHECK(nameOf(go.lastHalt()) == (with_run ? "mine" : "max_iterations"));
+    }
+    CHECK(go.getBestGlobalIndividual<GSphere>()->rawFitness(0) <= first->bestGlobalFitness().raw);
+}
+
+/******************************************************************************/
+
+TEST_CASE("the widest action of the halts reached together counts", "[oa][goptimizer][halt]") {
+    // Guards against a limit of the settings that hides the END_RUN of a registered criterion
+    auto const first = quiet<OA::GSepCmaEvolutionStrategy>(3);
+    auto const second = quiet<OA::GNelderMead>(3);
+    Gem::Geneva::GOptimizer go;
+    go.addAlgorithm(first);
+    go.addAlgorithm(second);
+    go.push_back(std::make_unique<GSphere>());
+
+    SECTION("END_RUN over a limit of the settings") {
+        go.registerHaltCriterion(afterIterations(3, HaltAction::END_RUN, "run"));
+        go.optimize();
+        CHECK(nameOf(first->lastHalt()) == "run");
+        CHECK(second->nEvaluations() == 0);
+    }
+    SECTION("the limit of the settings over a registered END_ALGORITHM") {
+        go.registerHaltCriterion(afterIterations(3, HaltAction::END_ALGORITHM, "algorithm"));
+        go.optimize();
+        CHECK(nameOf(first->lastHalt()) == "max_iterations");
+        CHECK(nameOf(second->lastHalt()) == "max_iterations");
+    }
+    SECTION("END_RUN of the run over END_ALGORITHM of the algorithm") {
+        first->registerHaltCriterion(afterIterations(2, HaltAction::END_ALGORITHM, "algorithm"));
+        go.registerHaltCriterion(afterIterations(2, HaltAction::END_RUN, "run"));
+        go.registerHaltCriterion(afterIterations(2, HaltAction::END_RUN, "late"));
+        go.optimize();
+        CHECK(nameOf(first->lastHalt()) == "run");
+        CHECK(second->nEvaluations() == 0);
+    }
+    SECTION("of equal ones the first: the algorithm's before those of the run") {
+        go.registerHaltCriterion(afterIterations(2, HaltAction::END_ALGORITHM, "run"));
+        first->registerHaltCriterion(afterIterations(2, HaltAction::END_ALGORITHM, "algorithm"));
+        go.optimize();
+        CHECK(nameOf(first->lastHalt()) == "algorithm");
+        CHECK(nameOf(second->lastHalt()) == "run");
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("END_RUN counts when a halt breaks off an iteration", "[oa][goptimizer][halt]") {
+    // The termination file ends the wait of an algorithm that needs every value, within the iteration
+    bool const with_checkpoints = GENERATE(false, true);
+    CAPTURE(with_checkpoints);
+    Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-within");
+    auto const file = scratch.path() / "stop";
+    auto const cgd = quiet<OA::GConjugateGradientDescent>(0);
+    cgd->settings().termination_file = file;
+    cgd->settings().checkpoint_interval = with_checkpoints ? 1000 : 0;
+    cgd->settings().checkpoint_directory = scratch.path();
+    auto const second = quiet<OA::GNelderMead>(3);
+    Gem::Geneva::GOptimizer go;
+    go.addAlgorithm(cgd);
+    go.addAlgorithm(second);
+    go.push_back(std::make_unique<GSphere>());
+    go.registerHaltCriterion([&file](OA::HaltContext const &now) -> std::optional<OA::Halt> {
+        if(std::filesystem::exists(file)) {
+            return OA::Halt{.action = HaltAction::END_RUN, .name = "run", .reason = "it ends."};
+        }
+        if(now.algorithm.iteration() == 1) { // the next iteration breaks off
+            Gem::Common::touchTime(file);
+            std::filesystem::last_write_time(
+                file,
+                std::filesystem::file_time_type::clock::now() + std::chrono::hours(1)
+            );
+        }
+        return std::nullopt;
+    });
+    go.optimize();
+    CHECK(cgd->haltedWithinIteration().has_value());
+    CHECK(nameOf(go.lastHalt()) == "run");
+    CHECK(second->nEvaluations() == 0);
+    CHECK(go.getBestGlobalIndividual<GSphere>()->is_processed());
+}
+
+/******************************************************************************/
+
+TEST_CASE("a registered criterion waits for the minima", "[oa][halt]") {
+    auto const alg = quiet<OA::GSepCmaEvolutionStrategy>(0);
+    alg->settings().min_iterations = 5;
+    alg->registerHaltCriterion(afterIterations(1, HaltAction::END_RUN, "mine"));
+    CHECK(haltOf(*alg).name == "mine");
+    CHECK(alg->iteration() == 5);
+}
+
+/******************************************************************************/
+
+TEST_CASE("a criterion sees the algorithm and the whole run", "[oa][goptimizer][halt]") {
+    // Guards against totals that start anew with every algorithm, and against a best that is worse than the one
+    // an earlier algorithm found
+    auto const first = quiet<OA::GSepCmaEvolutionStrategy>(4);
+    auto const second = quiet<OA::GNelderMead>(3);
+    std::vector<OA::RunStatus> seen;
+    int n_in_criterion = 0;
+    auto const record = [&seen,
+                         &n_in_criterion,
+                         n = 0](OA::HaltContext const &now) mutable -> std::optional<OA::Halt> {
+        seen.push_back(now.run);
+        n_in_criterion = ++n;
+        CHECK(now.elapsed.count() > 0.);
+        CHECK(now.run.elapsed >= now.elapsed);
+        CHECK(now.run.best.transformed <= now.algorithm.bestGlobalFitness().transformed);
+        return std::nullopt;
+    };
+    Gem::Geneva::GOptimizer go;
+    go.addAlgorithm(first);
+    go.addAlgorithm(second);
+    go.push_back(std::make_unique<GSphere>());
+    go.registerHaltCriterion(record);
+    go.optimize();
+
+    REQUIRE(seen.size() == 7);
+    CHECK(n_in_criterion == 7); // one object for all algorithms: what it keeps goes on
+    CHECK(seen[3].iterations == 4);
+    CHECK(seen[3].evaluations == first->nEvaluations());
+    CHECK(seen[3].position == 0);
+    CHECK(seen[3].has_next);
+    CHECK(seen[6].iterations == 7);
+    CHECK(seen[6].evaluations == first->nEvaluations() + second->nEvaluations());
+    CHECK(seen[6].position == 1);
+    CHECK_FALSE(seen[6].has_next);
+    for(std::size_t i = 1; i < seen.size(); ++i) {
+        CHECK(seen[i].best.transformed <= seen[i - 1].best.transformed);
+    }
+
+    // The same algorithm by itself is a run of its own
+    seen.clear();
+    second->resetToOptimizationStart();
+    second->registerHaltCriterion(record);
+    haltOf(*second);
+    REQUIRE(seen.size() == 3);
+    CHECK(seen.back().iterations == 3);
+    CHECK(seen.back().evaluations == second->nEvaluations());
+    CHECK(seen.back().position == 0);
+    CHECK_FALSE(seen.back().has_next);
+}
+
+/******************************************************************************/
+
+TEST_CASE("an exception of a criterion leaves optimize()", "[oa][goptimizer][halt]") {
+    auto const alg = quiet<OA::GSepCmaEvolutionStrategy>(3);
+    Gem::Geneva::GOptimizer go;
+    go.addAlgorithm(alg);
+    go.push_back(std::make_unique<GSphere>());
+    go.registerHaltCriterion([](OA::HaltContext const &) -> std::optional<OA::Halt> {
+        throw std::runtime_error("the criterion failed");
+    });
+    CHECK_THROWS_WITH(go.optimize(), ContainsSubstring("the criterion failed"));
+    CHECK(alg->empty());
+    CHECK_FALSE(alg->hasHaltCriteria());
+
+    CHECK(go.hasHaltCriteria());
+    go.resetHaltCriteria();
+    CHECK_FALSE(go.hasHaltCriteria());
+    go.optimize(); // the run after it is a normal one
+    CHECK(nameOf(go.lastHalt()) == "max_iterations");
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "halt criteria are registered and removed and copied with their algorithm",
+    "[oa][goptimizer][halt]"
+) {
+    auto const alg = quiet<OA::GSepCmaEvolutionStrategy>(10);
+    CHECK_THROWS(alg->registerHaltCriterion({}));
+    CHECK_THROWS(Gem::Geneva::GOptimizer().registerHaltCriterion({}));
+    CHECK_FALSE(alg->hasHaltCriteria());
+    alg->registerHaltCriterion(afterIterations(2, HaltAction::END_ALGORITHM, "mine"));
+
+    auto const copy = alg->clone<OA::GSepCmaEvolutionStrategy>();
+    CHECK(haltOf(*copy).name == "mine");
+    alg->resetHaltCriteria();
+    CHECK_FALSE(alg->hasHaltCriteria());
+    CHECK(haltOf(*alg).name == "max_iterations");
+}
+
+/******************************************************************************/
+
+TEST_CASE("a resumed run has the criteria registered again", "[oa][goptimizer][halt]") {
+    // The checkpoint comes from the second algorithm of a chain: a budget counts what the first one used
+    Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-resumed-criteria");
+    auto const first = quiet<OA::GNelderMead>(5);
+    auto const second = quiet<OA::GSepCmaEvolutionStrategy>(5);
+    second->settings().checkpoint_interval = 1000;
+    second->settings().checkpoint_directory = scratch.path();
+    {
+        Gem::Geneva::GOptimizer go;
+        go.addAlgorithm(first);
+        go.addAlgorithm(second);
+        go.push_back(std::make_unique<GSphere>());
+        go.registerHaltCriterion(afterIterations(1000, HaltAction::END_RUN, "never"));
+        go.optimize();
+    }
+    auto const used = first->nEvaluations() + second->nEvaluations();
+    auto const checkpoint = finalCheckpointIn(scratch.path());
+    REQUIRE_FALSE(checkpoint.empty());
+
+    auto const resumed = quiet<OA::GSepCmaEvolutionStrategy>(8);
+    std::vector<OA::RunStatus> seen;
+    bool const is_registered = GENERATE(false, true);
+    CAPTURE(is_registered);
+    if(is_registered) { // before the load, which leaves it in place
+        resumed->registerHaltCriterion(
+            [&seen, used](OA::HaltContext const &now) -> std::optional<OA::Halt> {
+                seen.push_back(now.run);
+                if(now.run.evaluations <= used) {
+                    return std::nullopt;
+                }
+                return OA::Halt{.name = "budget", .reason = "the budget is used up."};
+            }
+        );
+    }
+    resumed->loadCheckpoint(checkpoint);
+    resumed->optimize();
+    if(is_registered) {
+        CHECK(nameOf(resumed->lastHalt()) == "budget");
+        REQUIRE(seen.size() == 2); // before its first iteration and after it
+        CHECK(seen.front().evaluations == used);
+        CHECK(seen.front().iterations >= 10);
+        CHECK(resumed->iteration() == 6);
+    }
+    else {
+        CHECK(nameOf(resumed->lastHalt()) == "max_iterations");
+        CHECK(resumed->iteration() == 8);
+    }
 }

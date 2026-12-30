@@ -103,6 +103,10 @@ GEM_REGISTER_TEST(geneva_own_backend LIBRARY geneva KIND docprogram SIZE S
 	WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/own_backend)
 INSTALL ( FILES own_backend_adaption.json DESTINATION ${INSTALL_PREFIX_DATA}/docprograms/geneva )
 
+# Halt criteria of a program's own, for the manual's section on them: no figure, no file.
+GEM_ADD_PROGRAM(geneva_own_halt_criteria LIBRARY geneva SOURCES own_halt_criteria.cpp INSTALL docprograms/geneva)
+GEM_REGISTER_TEST(geneva_own_halt_criteria LIBRARY geneva KIND docprogram SIZE S)
+
 # The code blocks of docs/writing-optimization-problems.md, built and run
 ADD_SUBDIRECTORY ( guide )
 

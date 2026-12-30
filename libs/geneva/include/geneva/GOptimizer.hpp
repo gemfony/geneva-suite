@@ -52,6 +52,7 @@
 #include "common/GFactoryT.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GProviderT.hpp"
+#include "common/GStopwatch.hpp"
 #include "geneva/GGenevaInitializer.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizationEnums.hpp"
@@ -174,9 +175,10 @@ public:
     }
 
     /**
-     * @brief Why the last run ended: the halt of the last algorithm of its chain
-     * (GOptimizationAlgorithmBase::lastHalt()). Each algorithm of getRegisteredAlgorithms() has its own
-     * @return The halt; not set if that algorithm ended early (earlyEnds()) or did not run
+     * @brief Why the last run ended: the halt of the last algorithm that ran
+     * (GOptimizationAlgorithmBase::lastHalt()); after one with the action END_RUN the algorithms behind it
+     * did not run. Each algorithm of getRegisteredAlgorithms() has its own
+     * @return The halt; not set if that algorithm ended early (earlyEnds())
      */
     [[nodiscard]] const std::optional<OA::Halt> &lastHalt() const;
 
@@ -256,6 +258,19 @@ public:
     [[nodiscard]] bool hasMonitors() const;
 
     /**
+     * @brief Registers a halt criterion for the whole run: every algorithm of the chain asks it, behind its own
+     * criteria and by their rules (GOptimizationAlgorithmBase::registerHaltCriterion()). It is the same object in
+     * all of them, so what it keeps goes on through the chain. A halt with the action END_ALGORITHM
+     * hands over to the next algorithm, one with END_RUN ends the run in order, with its result.
+     * @param criterion The criterion; an empty function is refused
+     */
+    void registerHaltCriterion(OA::HaltCriterion criterion);
+    /** @brief Removes the halt criteria registered here; those of the algorithms stay */
+    void resetHaltCriteria();
+    /** @brief Whether halt criteria were registered here @return true if there is at least one */
+    [[nodiscard]] bool hasHaltCriteria() const;
+
+    /**
      * @brief Retrieves the algorithms that were registered with this class: the objects themselves,
      * for reading their results after optimize() has returned (see addAlgorithm()).
      */
@@ -298,11 +313,11 @@ private:
     [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>>
     getBestGlobalIndividuals_() const final;
     /**
-     * @brief Retrieves the best individual of the last iteration of the chain's last algorithm.
+     * @brief Retrieves the best individual of the last iteration of the last algorithm that ran.
      */
     [[nodiscard]] std::unique_ptr<Genome::GGenome> getBestIterationIndividual_() const final;
     /**
-     * @brief Retrieves the best individuals of the last iteration of the chain's last algorithm.
+     * @brief Retrieves the best individuals of the last iteration of the last algorithm that ran.
      */
     [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>>
     getBestIterationIndividuals_() const final;
@@ -368,6 +383,14 @@ private:
      * @brief Runs the registered algorithms in sequence, threading the individuals between them.
      */
     void runAlgorithmChain(std::uint32_t first_algorithm_offset);
+    /** @brief Registers with an algorithm the monitors and halt criteria of the run and its place in the chain */
+    void registerRunWith_(
+        OA::GOptimizationAlgorithmBase &alg,
+        std::size_t position,
+        Gem::Common::GStopwatch const &since_start
+    );
+    /** @brief Whether an algorithm that has ended ends the whole run, which the log then says */
+    [[nodiscard]] bool endsRun_(OA::GOptimizationAlgorithmBase const &alg) const;
     /**
      * @brief Makes what an ended algorithm of the chain hands on the individuals of the run, and
      * records an early end
@@ -377,9 +400,9 @@ private:
         std::size_t position,
         bool stopped_unevaluated
     );
-    /** @brief The bests of the whole run, best first, from the archive of the chain's last algorithm */
+    /** @brief The bests of the whole run, best first, from the archive of the last algorithm that ran */
     [[nodiscard]] std::vector<std::unique_ptr<Genome::GGenome>> bestsOfRun_() const;
-    /** @brief The last algorithm of the chain; throws if the chain has not run */
+    /** @brief The last algorithm of the chain that ran; throws if none has */
     [[nodiscard]] OA::GOptimizationAlgorithmBase const &lastAlgorithm_() const;
 
     /** @brief Refuses an algorithm object that carries individuals (they belong to GOptimizer) */
@@ -436,6 +459,10 @@ private:
     // clone of it, so a monitor accumulates across the whole chain (which is what a progress
     // plotter wants). GOptimizer and each algorithm are therefore co-owners for the run's duration.
     std::vector<std::shared_ptr<OA::GMonitorBase>> pluggable_monitors_cnt_;
+    /// The halt criteria of the whole run (registerHaltCriterion())
+    std::vector<OA::HaltCriterion> halt_criteria_;
+    /// How many algorithms of the chain the last run started: all, or those up to a halt with END_RUN
+    std::size_t n_algorithms_run_ = 0;
 
     //---------------------------------------------------------------------------
     /** @brief Whether the chain of -a or the key optimization_algorithms was taken (at the first optimize()) */

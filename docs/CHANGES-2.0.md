@@ -1736,6 +1736,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   is `HaltAction` now; the setting `on_unresolved` and its values stay. In the log the reason stands in the line
   "Terminating optimization run because ..." instead of below it, and the line "custom halt criterion has
   triggered" is gone.
+- **Halt criteria of one's own** (since 2.0.0-beta2): `registerHaltCriterion()` of an algorithm, or of
+  `GOptimizer` for every algorithm of the chain, takes a function that sees a `HaltContext` (the algorithm and the
+  whole run so far) and returns a `Halt` when it is reached. Its action END_ALGORITHM hands over to the next
+  algorithm, END_RUN ends the run with its result, also when a limit of the settings is reached in the same
+  iteration. A checkpoint does not hold the criteria; a program that resumes a run registers them again.
+  *Behaviour change:* a stop request ends the chain; before, each later algorithm still started and halted after
+  at most one iteration. `GOptimizer::lastHalt()` and the results come from the last algorithm that ran.
+  `chainOffset()` of an algorithm is 0 again after the run of its chain. Checkpoints written before do not load.
 - **The eigenvalues of a symmetric matrix** are a building block of `common`: `Gem::Common::eigenSystem()`
   (`common/GEigenSystem.hpp`), before private to the parameter-error estimation.
 - **sep-CMA-ES forms the step of its mean from the steps of the samples**, no longer from the difference

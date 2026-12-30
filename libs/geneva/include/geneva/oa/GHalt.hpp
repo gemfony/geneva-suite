@@ -34,20 +34,29 @@
 
 // Standard headers go here
 #include <array>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 
 // Geneva headers go here
 #include "common/GCommonEnums.hpp"
+#include "geneva/interface/GRateableI.hpp" // Fitness
 
 namespace Gem::Geneva::OptimizationAlgorithms {
+
+class GOptimizationAlgorithmBase;
 
 /******************************************************************************/
 /**
  * @brief What ends: the action of a halt criterion (Halt), and what the setting on_unresolved asks for when an
  * algorithm cannot go on with a submission, because one that needs every value has a slot without a result
- * after its retries and copies, or because nothing of a submission could be evaluated at all
+ * after its retries and copies, or because nothing of a submission could be evaluated at all. The values rise
+ * with what ends: of several halts the one with the larger action counts
  */
 enum class HaltAction : Gem::Common::ENUMBASETYPE {
     END_ALGORITHM = 0, ///< The algorithm ends and hands its best on (to the next of a chain)
@@ -102,6 +111,39 @@ struct Halt {
         return reason;
     }
 };
+
+/******************************************************************************/
+/** @brief The whole run so far, through all algorithms of a chain; an algorithm that runs alone is the whole run */
+struct RunStatus {
+    std::uint32_t iterations = 0;            ///< The iterations that ran
+    std::uint64_t evaluations = 0;           ///< The evaluations requested
+    std::chrono::duration<double> elapsed{}; ///< The time since the start of this job's run
+    /**
+     * The fitness of the best individual of the run, which getBestGlobalIndividual() would return if the run
+     * ended now; it may have been given to the run evaluated
+     */
+    Fitness best;
+    std::size_t position = 0; ///< The position of the running algorithm in the chain (from 0)
+    bool has_next = false;    ///< Whether another algorithm follows
+};
+
+/******************************************************************************/
+/**
+ * @brief What a user's halt criterion sees, read only and valid during its call. The algorithm says the rest about
+ * its own search: iteration(), stallCounter(), nEvaluations(), bestGlobalFitness(), settings()
+ */
+struct HaltContext {
+    GOptimizationAlgorithmBase const &algorithm; ///< The algorithm that runs
+    std::chrono::duration<double> elapsed{}; ///< The time since its start, as max_duration counts
+    RunStatus run;                           ///< The whole run
+};
+
+/******************************************************************************/
+/**
+ * @brief A halt criterion of a user: gives a Halt when it is reached, else nothing. registerHaltCriterion() of an
+ * algorithm or of GOptimizer takes it and says when it is asked
+ */
+using HaltCriterion = std::function<std::optional<Halt>(HaltContext const &)>;
 
 /******************************************************************************/
 
