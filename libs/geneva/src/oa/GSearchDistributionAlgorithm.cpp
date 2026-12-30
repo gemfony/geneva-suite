@@ -99,6 +99,7 @@ void GSearchDistributionAlgorithm::resetToOptimizationStart_() {
     m_.clear();
     p_sigma_.clear();
     p_c_.clear();
+    drawn_.clear();
     weights_.clear();
     mu_eff_ = c_sigma_ = d_sigma_ = c_c_ = c_1_ = c_mu_ = chi_n_ = 0.;
 
@@ -204,6 +205,7 @@ void GSearchDistributionAlgorithm::initRunState_() {
 void GSearchDistributionAlgorithm::sampleOffspring() {
     // The first iteration left the start individual behind the offspring
     population().resize(lambda_);
+    drawn_.resize(lambda_);
 
     Gem::Hap::GNormalDistributionT<double> norm(0., 1.);
     std::vector<double> z(n_, 0.);
@@ -224,6 +226,9 @@ void GSearchDistributionAlgorithm::sampleOffspring() {
         // folded back into range by the genome on assignment (its farthest_ is infinite). The assignment
         // marks it due for evaluation.
         population().at(k)->setInternalFpValues(x, ActivityMode::ADAPTED);
+        if(learnsFromDraws_()) {
+            drawn_[k] = std::move(x);
+        }
     }
 }
 
@@ -267,6 +272,11 @@ bool GSearchDistributionAlgorithm::isDouble_(std::size_t j) const {
     return j < population().front()->countParameters<double>(ActivityMode::ADAPTED);
 }
 
+/** @brief A value of coordinate j as the type of its parameter holds it @param j It @param value The value */
+double GSearchDistributionAlgorithm::asStored_(std::size_t j, double value) const {
+    return isDouble_(j) ? value : static_cast<double>(static_cast<float>(value));
+}
+
 /******************************************************************************/
 /**
  * Returns the indices of the lambda offspring sorted best-first for selection. The copy of another
@@ -299,7 +309,9 @@ GSearchDistributionAlgorithm::stepsByRank(const std::vector<std::size_t> &ranked
     );
     std::vector<std::vector<double>> steps((std::min)(weights_.size(), n_samples));
     for(std::size_t i = 0; i < steps.size(); ++i) {
-        steps[i] = population().at(ranked[i])->internalFpValues(ActivityMode::ADAPTED);
+        steps[i] = learnsFromDraws_()
+                     ? drawn_.at(ranked[i])
+                     : population().at(ranked[i])->internalFpValues(ActivityMode::ADAPTED);
         for(std::size_t j = 0; j < n_; ++j) {
             steps[i][j] = (steps[i][j] - m_[j]) / sigma_;
         }

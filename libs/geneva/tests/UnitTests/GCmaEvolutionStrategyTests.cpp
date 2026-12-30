@@ -102,6 +102,9 @@ struct GCmaEvolutionStrategyTestAccess {
         cma.initRunState_();
         cma.init();
         cma.m_.assign(cma.n_, 0.5);
+        for(auto const &p : cma.population()) {
+            cma.drawn_.push_back(p->internalFpValues());
+        }
         cma.outcome_.slots.resize(cma.size());
         cma.outcome_.slots.at(failed).filled = true;
         cma.updateDistribution(cma.rankPopulation());
@@ -138,13 +141,15 @@ double curvature(std::size_t i) {
     return std::pow(CONDITION, static_cast<double>(i) / static_cast<double>(N - 1));
 }
 
-/** An ellipsoid around (1, ..., 1) whose axes are parallel to no coordinate, started at 3 */
+/** An ellipsoid around (optimum, ..., optimum) whose axes are parallel to no coordinate, started at 3 */
 class GRotatedEllipsoid : public Gem::Geneva::Genome::GGenomeT<GRotatedEllipsoid> {
 public:
     static constexpr bool genome_only = true;
     static constexpr std::string_view class_name = "CmaRotatedEllipsoid";
 
-    GRotatedEllipsoid() {
+    /** @param optimum Every parameter of the minimum, within [-5, 5) */
+    explicit GRotatedEllipsoid(double optimum = 1.)
+      : optimum_(optimum) {
         Gem::Geneva::Genome::GGenomeBuilder b;
         b.add<double>(N, Gem::Geneva::Genome::Bounds{-5., 5.}).init(3.);
         this->setGenome(b.build());
@@ -154,7 +159,7 @@ protected:
     [[nodiscard]] std::vector<double> evaluate() const override {
         auto x = this->parameterValues<double>();
         for(double &v : x) {
-            v -= 1.;
+            v -= optimum_;
         }
         x = mirrored(std::move(x));
         double sum = 0.;
@@ -163,6 +168,9 @@ protected:
         }
         return {sum};
     }
+
+private:
+    double optimum_; ///< transient: the evaluations of these tests stay in this process
 };
 
 /** Rosenbrock's function: a curved valley, minimum 0 at (1, ..., 1), started at -1 */
@@ -300,6 +308,18 @@ TEST_CASE("CMA-ES solves a rotated ellipsoid that sep-CMA-ES cannot", "[geneva][
     }
 }
 
+TEST_CASE("CMA-ES finds a narrow optimum beside the bounds", "[geneva][cmaes]") {
+    // Many samples are folded back at a bound, and the steps to them lie across the narrow axes. Guards
+    // against such a step letting sigma grow by orders of magnitude, which threw the search out of the
+    // valley again and again until its numbers overflowed.
+    for(double const optimum : {4.5, 4.99}) {
+        CAPTURE(optimum);
+        CHECK(bestOfThree(1e-8, [optimum] {
+                  return bestOn<OA::GCmaEvolutionStrategy>(GRotatedEllipsoid(optimum), 20000);
+              }) < 1e-8);
+    }
+}
+
 TEST_CASE("CMA-ES follows the curved valley of Rosenbrock's function", "[geneva][cmaes]") {
     // The local minimum near (-1, 1, ..., 1) has a value of about 4: one run in several ends there
     CHECK(bestOfThree(1e-8, [] {
@@ -314,8 +334,16 @@ TEST_CASE("CMA-ES learns the inverse Hessian of an ellipsoid", "[geneva][cmaes]"
         auto const cma = quiet<OA::GCmaEvolutionStrategy>(600);
         cma->push_back(GRotatedEllipsoid().clone());
         cma->optimize();
-        auto const flat = numbersOf(*cma, "C_");
+        auto flat = numbersOf(*cma, "C_");
         REQUIRE(flat.size() == N * N);
+        // The mean may lie in a mirror image of the range [-0.5, 0.5), where a coordinate runs backwards
+        auto const mean = numbersOf(*cma, "m_");
+        auto const sign = [&mean](std::size_t j) {
+            return std::fmod(std::abs(std::floor(mean[j] + 0.5)), 2.) == 0. ? 1. : -1.;
+        };
+        for(std::size_t j = 0; j < N * N; ++j) {
+            flat[j] *= sign(j / N) * sign(j % N);
+        }
         std::vector<std::vector<double>> m(N);
         for(std::size_t j = 0; j < N; ++j) { // the rows of C R^T
             auto const row = flat.begin() + static_cast<std::ptrdiff_t>(j * N);

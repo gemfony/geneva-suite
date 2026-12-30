@@ -125,7 +125,15 @@ struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
  * min_iterations keeps the run going and rounding then makes an eigenvalue of \f$\mathbf{C}\f$ negative or 0,
  * the algorithm ends early.
  *
- * The start individual and the bounds of parameters are treated as in GSepCmaEvolutionStrategy.
+ * @par Bounds
+ * A sample beyond a bound is evaluated where the bound folds it back into the range, but the update takes it as
+ * it was drawn (section B.5 of the tutorial: "the repaired solution is disregarded afterwards"). The strategy so
+ * searches the function f(fold(x)), which has no bounds and the same values, and its samples stay those of
+ * its distribution. The folded points would not be: across a narrow axis of \f$\mathbf{C}\f$ the step to
+ * one may be thousands of its widths long, and \f$\sigma\f$ would grow by orders of magnitude. The mean may
+ * thus lie beyond a bound. For the same reason no pre- or post-processor may change the individuals.
+ *
+ * The start individual is treated as in GSepCmaEvolutionStrategy.
  * Parameters of other types than double and float stay as they are.
  *
  * With several fitness criteria the first one alone is used (a warning says so).
@@ -224,6 +232,14 @@ private:
     [[nodiscard]] std::vector<double> spread_(const std::vector<double> &z) const override;
     /** @brief B D^-1 B^T y @return A vector as long as the draw the step comes from */
     [[nodiscard]] std::vector<double> whiten_(const std::vector<double> &y) const override;
+    /** @brief The update takes the samples as they were drawn (see "Bounds" above) @return true */
+    [[nodiscard]] bool learnsFromDraws_() const override {
+        return true;
+    }
+    /** @brief A sample stands for the point that was drawn, so nothing may change it @return true */
+    [[nodiscard]] bool demandsUnchangedItems_() const override {
+        return true;
+    }
     /** @brief The rank-one and rank-mu update of the matrix */
     void learnCovariance_(const std::vector<std::vector<double>> &steps, double delta_h) override;
 

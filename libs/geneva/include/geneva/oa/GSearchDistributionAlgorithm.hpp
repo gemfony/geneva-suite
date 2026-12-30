@@ -188,6 +188,13 @@ protected:
     /** @brief The inverse of spread_() but for a rotation, C^(-1/2) y @param y A step @return It */
     [[nodiscard]] virtual std::vector<double> whiten_(const std::vector<double> &y) const = 0;
     /**
+     * @brief Whether the update takes the samples as they were drawn, also beyond a bound, instead of the
+     * values the individuals hold, which a bound folds back into the range @return Whether it does
+     */
+    [[nodiscard]] virtual bool learnsFromDraws_() const {
+        return false;
+    }
+    /**
      * @brief Updates C from the steps of an iteration and the path p_c_, which has taken its own
      * @param steps The steps (x - m) / sigma by rank, one for each weight; fewer if evaluations failed
      * @param delta_h What makes up for the variance a stalled path does not add (0 if it is not stalled)
@@ -221,6 +228,8 @@ protected:
     void updateDistribution(const std::vector<std::size_t> &ranked);
     /** @brief Whether the parameter at position j is a double, else a float @return Whether it is */
     [[nodiscard]] bool isDouble_(std::size_t j) const;
+    /** @brief A value of coordinate j as the type of its parameter holds it @return The value */
+    [[nodiscard]] double asStored_(std::size_t j, double value) const;
 
     /***************************************************************************/
     // The distribution, initialized at the start of a run, evolves each cycle
@@ -249,6 +258,8 @@ protected:
 
     /// transient: the outcome of the iteration's submission, which says whose slots were filled
     Gem::Courtier::GBatchOutcome outcome_;
+    /// transient: the samples of the iteration as they were drawn, by slot (only with learnsFromDraws_())
+    std::vector<std::vector<double>> drawn_;
 
 private:
     /***************************************************************************/

@@ -260,8 +260,7 @@ void GCmaEvolutionStrategy::learnCovariance_(
  * @return Whether it does
  */
 bool GCmaEvolutionStrategy::movesMean(std::size_t j, double step) const {
-    return isDouble_(j) ? m_[j] + step != m_[j]
-                        : static_cast<float>(m_[j] + step) != static_cast<float>(m_[j]);
+    return asStored_(j, m_[j] + step) != asStored_(j, m_[j]);
 }
 
 /******************************************************************************/
