@@ -1153,7 +1153,7 @@ TEST_CASE("geneva's enums: each name is the spelling of its value", "[geneva][na
     checkEnumNamesAreSpellings<OA::CoolingSchedule>();
     checkEnumNamesAreSpellings<OA::MinosStatus>();
     checkEnumNamesAreSpellings<OA::EllipseEndStatus>();
-    checkEnumNamesAreSpellings<OA::OnUnresolved>();
+    checkEnumNamesAreSpellings<OA::HaltAction>();
     checkEnumNamesAreSpellings<OA::ScanMode>();
 }
 

@@ -181,9 +181,10 @@ struct GCmaEvolutionStrategyTestAccess {
         }
         return u;
     }
-    /** Why @p cma ended, or cannot go on; empty if it can */
+    /** The name of the criterion by which @p cma cannot go on; empty if it can */
     static std::string whyItEnds(GCmaEvolutionStrategy const &cma) {
-        return std::string(cma.whySearchEnds().value_or(""));
+        auto const halt = cma.customHalt_();
+        return halt ? halt->name : "";
     }
     /** The same with the matrix @p c */
     static std::string
@@ -931,22 +932,14 @@ TEST_CASE("CMA-ES tells the reasons to end a search apart", "[geneva][cmaes]") {
         };
     std::vector<std::vector<double>> const unit{{1., 0.}, {0., 1.}};
     CHECK(end(1e-12, unit, 0).empty());
-    CHECK(end(1e-17, unit, 0) == "its steps have become too small to change a parameter");
-    CHECK(
-        end(1e-15, unit, 0) == "it has converged to 1e-12 of its initial width"
-    ); // 0.2 of it still moves the mean
+    CHECK(end(1e-17, unit, 0) == "no_effect_coord");
+    CHECK(end(1e-15, unit, 0) == "tol_x"); // 0.2 of it still moves the mean
     // Widths of 1 along (1, 1) and 1e-6 along (1, -1): the second one is looked at in every other iteration
     double const c = (1. - 1e-12) / 2.;
     std::vector<std::vector<double>> const narrow{{(1. + 1e-12) / 2., c}, {c, (1. + 1e-12) / 2.}};
-    CHECK(
-        end(1e-11, narrow, 0) ==
-        "its steps along one axis have become too small to change a parameter"
-    );
+    CHECK(end(1e-11, narrow, 0) == "no_effect_axis");
     CHECK(end(1e-11, narrow, 1).empty());
-    CHECK(
-        end(0.3, {{1., 0.}, {0., 1e-15}}, 0) ==
-        "the condition number of the covariance matrix exceeds 1e14"
-    );
+    CHECK(end(0.3, {{1., 0.}, {0., 1e-15}}, 0) == "condition_cov");
 }
 
 TEST_CASE("CMA-ES keeps its distribution usable far beyond convergence", "[geneva][cmaes]") {
@@ -984,10 +977,7 @@ TEST_CASE("a search of CMA-ES in pure noise ends as stagnating", "[geneva][cmaes
     cma->optimize();
     CHECK(cma->iteration() >= 130);
     CHECK(cma->iteration() < 20000);
-    CHECK(
-        GCmaEvolutionStrategyTestAccess::whyItEnds(*cma) ==
-        "the values have become no better over many iterations"
-    );
+    CHECK(GCmaEvolutionStrategyTestAccess::whyItEnds(*cma) == "stagnation");
 }
 
 TEST_CASE("CMA-ES keeps its result where a minimum keeps the run going", "[geneva][cmaes]") {
@@ -999,7 +989,7 @@ TEST_CASE("CMA-ES keeps its result where a minimum keeps the run going", "[genev
             auto const cma = quiet<OA::GCmaEvolutionStrategy>(0);
             cma->settings().lambda = lambda;
             cma->settings().min_iterations = 400;
-            cma->settings().on_unresolved = OA::OnUnresolved::END_RUN;
+            cma->settings().on_unresolved = OA::HaltAction::END_RUN;
             cma->push_back(std::make_unique<GSmallEllipsoid>(optimum));
             REQUIRE_NOTHROW(cma->optimize());
             CHECK_FALSE(cma->earlyEnd().has_value());

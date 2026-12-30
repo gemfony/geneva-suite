@@ -34,9 +34,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <limits>
 #include <optional>
 #include <ranges>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -72,6 +74,15 @@ bool stagnates(std::vector<double> const &values) {
     std::ranges::sort(first);
     std::ranges::sort(last);
     return quantile(last, 0.5) >= quantile(first, 0.5);
+}
+
+/** @brief The halt of a search that can get no further @param name The criterion @param why Its text @return It */
+Halt standstill(std::string_view name, std::string_view why) {
+    return {
+        .kind = HaltKind::STANDSTILL,
+        .name = std::string(name),
+        .reason = std::format("the CMA evolution strategy cannot go on: {}.", why)
+    };
 }
 } // namespace
 
@@ -225,7 +236,7 @@ bool GCmaEvolutionStrategy::decompose() {
 /******************************************************************************/
 /**
  * Goes back to the matrix that was decomposed last, B D^2 B^T: beyond the digits of a double the updates of a
- * very narrow matrix make an eigenvalue negative or 0. whySearchEnds() has a reason by then, but the minimum
+ * very narrow matrix make an eigenvalue negative or 0. customHalt_() has a reason by then, but the minimum
  * number of iterations or the minimum duration may keep the run going.
  */
 void GCmaEvolutionStrategy::restoreMatrix() {
@@ -291,7 +302,7 @@ std::optional<double> GCmaEvolutionStrategy::medianSpread() {
         return std::nullopt;
     }
     std::ranges::sort(values);
-    // The histories whySearchEnds() looks at: the last fifth of the iterations, within limits
+    // The histories customHalt_() looks at: the last fifth of the iterations, within limits
     best_values_.push_back(values.front());
     median_values_.push_back(quantile(values, 0.5));
     const std::size_t window =
@@ -383,6 +394,27 @@ std::vector<double> GCmaEvolutionStrategy::penalties_() {
 
 /******************************************************************************/
 /**
+ * Decomposes the matrix, or goes back to the last one that was positive definite, and keeps sigma above the
+ * rounding of the mean.
+ */
+void GCmaEvolutionStrategy::renewAxes() {
+    if(not decompose()) {
+        restoreMatrix();
+    }
+    n_updates_ = 0;
+    // The largest variance is 1. A sigma below the rounding of the mean would leave every sample at the mean;
+    // as steps of 0 they let sigma shrink for ever
+    double least = 0.;
+    for(std::size_t j = 0; j < n_; ++j) {
+        least = (std::max)(least, leastWidth_(j));
+    }
+    if(sigma_ < least) {
+        setStepSize_(least);
+    }
+}
+
+/******************************************************************************/
+/**
  * The rank-one and rank-mu update of the matrix with positive and negative weights (eq. 46, 47), and its
  * decomposition when it is due. Every entry is computed once and written to both of its places.
  *
@@ -424,19 +456,7 @@ void GCmaEvolutionStrategy::learnCovariance_(
     }
 
     if(++n_updates_ >= decomposition_interval_) {
-        if(not decompose()) {
-            restoreMatrix();
-        }
-        n_updates_ = 0;
-        // The largest variance is 1. A sigma below the rounding of the mean would leave every sample at the mean;
-        // as steps of 0 they let sigma shrink for ever
-        double least = 0.;
-        for(std::size_t j = 0; j < n_; ++j) {
-            least = (std::max)(least, leastWidth_(j));
-        }
-        if(sigma_ < least) {
-            setStepSize_(least);
-        }
+        renewAxes();
     }
 }
 
@@ -483,7 +503,7 @@ std::size_t GCmaEvolutionStrategy::nStagnationValues() const {
  *
  * @return The reason; not set while the search can go on
  */
-std::optional<std::string_view> GCmaEvolutionStrategy::whySearchEnds() const {
+std::optional<Halt> GCmaEvolutionStrategy::customHalt_() const {
     constexpr double MAX_AXIS_RATIO = 1e7; // the root of the condition number
     constexpr double LEAST_WIDTH = 1e-12;  // in units of the initial one
     const auto coordinates = std::views::iota(std::size_t{0}, n_);
@@ -491,21 +511,30 @@ std::optional<std::string_view> GCmaEvolutionStrategy::whySearchEnds() const {
     if(std::ranges::any_of(coordinates, [this](std::size_t j) {
            return not movesMean(j, 0.2 * sigma_ * std::sqrt(c_[j][j]));
        })) {
-        return "its steps have become too small to change a parameter";
+        return standstill(
+            "no_effect_coord",
+            "its steps have become too small to change a parameter"
+        );
     }
     if(std::ranges::none_of(coordinates, [this, a](std::size_t j) {
            return movesMean(j, 0.1 * sigma_ * widths_[a] * axes_[a][j]);
        })) {
-        return "its steps along one axis have become too small to change a parameter";
+        return standstill(
+            "no_effect_axis",
+            "its steps along one axis have become too small to change a parameter"
+        );
     }
     const double least = LEAST_WIDTH * settings_.initial_sigma;
     if(std::ranges::all_of(coordinates, [this, least](std::size_t j) {
            return sigma_ * std::sqrt(c_[j][j]) < least && sigma_ * std::abs(p_c_[j]) < least;
        })) {
-        return "it has converged to 1e-12 of its initial width";
+        return standstill("tol_x", "it has converged to 1e-12 of its initial width");
     }
     if(widths_.back() > MAX_AXIS_RATIO * widths_.front()) {
-        return "the condition number of the covariance matrix exceeds 1e14";
+        return standstill(
+            "condition_cov",
+            "the condition number of the covariance matrix exceeds 1e14"
+        );
     }
     const std::size_t n_compared = nComparedValues();
     if(best_values_.size() >= n_compared &&
@@ -513,27 +542,16 @@ std::optional<std::string_view> GCmaEvolutionStrategy::whySearchEnds() const {
            best_values_ | std::views::reverse | std::views::take(n_compared),
            [this](double v) { return v == best_values_.back(); }
        )) {
-        return "the best values of the last iterations are all the same";
+        return standstill(
+            "equal_fun_values",
+            "the best values of the last iterations are all the same"
+        );
     }
     if(best_values_.size() >= nStagnationValues() && stagnates(best_values_) &&
        stagnates(median_values_)) {
-        return "the values have become no better over many iterations";
+        return standstill("stagnation", "the values have become no better over many iterations");
     }
     return std::nullopt;
-}
-
-/******************************************************************************/
-/**
- * Whether the search cannot go on, and the reason in the log.
- *
- * @return Whether it cannot
- */
-bool GCmaEvolutionStrategy::customHalt_() const {
-    const std::optional<std::string_view> why = whySearchEnds();
-    if(why && settings_.emit_termination_reason) {
-        GEM_LOGGER << "The CMA evolution strategy cannot go on: " << *why << ".\n" << GEM_LOGGING;
-    }
-    return why.has_value();
 }
 
 /******************************************************************************/

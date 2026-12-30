@@ -76,6 +76,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
 #include "geneva/interface/GOptimizerIT.hpp"
+#include "geneva/oa/GHalt.hpp"
 #include "geneva/oa/GMonitorBase.hpp" // the pluggable-monitor CRTP root (extracted from this header)
 
 namespace Gem::Geneva {
@@ -101,24 +102,6 @@ using Gem::Common::operator>>;
 
 // Forward declaration
 class GAdaptionConfig;
-
-/******************************************************************************/
-/**
- * @brief What happens when an algorithm cannot go on with a submission: one that needs every value
- * has a slot without a result after its retries and copies, or nothing of a submission could be
- * evaluated at all
- */
-enum class OnUnresolved : Gem::Common::ENUMBASETYPE {
-    END_ALGORITHM = 0, ///< The algorithm ends early and hands its best on (to the next of a chain)
-    END_RUN = 1        ///< The run ends: optimize() throws with what was observed
-};
-
-/** @brief The names of the actions, as a configuration file holds them */
-constexpr auto gem_enum_names(OnUnresolved) {
-    return std::to_array<std::pair<OnUnresolved, std::string_view>>(
-        {{OnUnresolved::END_ALGORITHM, "END_ALGORITHM"}, {OnUnresolved::END_RUN, "END_RUN"}}
-    );
-}
 
 /******************************************************************************/
 /**
@@ -196,8 +179,8 @@ struct GOptimizationAlgorithmSettings {
     Gem::Common::GHmsDuration min_duration{};
     /// Whether the reason for the end of a run is emitted
     bool emit_termination_reason = true;
-    /// What happens when the algorithm cannot go on with a submission (OnUnresolved)
-    OnUnresolved on_unresolved = OnUnresolved::END_ALGORITHM;
+    /// What happens when the algorithm cannot go on with a submission (HaltAction)
+    HaltAction on_unresolved = HaltAction::END_ALGORITHM;
 
     /**
      * @brief The description of the settings (the keys of the configuration file)
@@ -719,6 +702,16 @@ public:
      * @brief Checks whether the optimization process has been halted.
      */
     [[nodiscard]] bool halted() const;
+
+    /**
+     * @brief The criterion that halted the last run of this algorithm, in the words of the log. It is not part
+     * of a checkpoint: a run resumed from one has a reason of its own at its end.
+     * @return The reason; not set before the first run, while a run goes on, and if the run ended early
+     * (earlyEnd())
+     */
+    [[nodiscard]] const std::optional<Halt> &lastHalt() const noexcept {
+        return last_halt_;
+    }
 
     /**
      * @brief Why the last run of this algorithm ended early -- a submission, in an iteration or in
@@ -1360,6 +1353,7 @@ private:
      * consumer keeps return times and late returns per submitter
      */
     Gem::Courtier::SUBMISSION_UUID_TYPE submitter_{0, 0};
+    std::optional<Halt> last_halt_; ///< transient: why this run halted (lastHalt())
     /// transient: why this run ended early (endedEarly(), earlyEnd()); not set: it did not
     std::optional<std::string> early_end_;
     /**
@@ -1570,38 +1564,31 @@ private:
      */
     void updateStallCounter(const Fitness &best_eval);
 
-    /**
-     * @brief Says why the run ends, if the settings ask for it, when a halt criterion has triggered.
-     */
-    template <typename... reason_type>
-    bool reached_(bool condition, const reason_type &...reason) const;
+    /** @brief The reason to halt if the quality has reached the setting quality_threshold */
+    [[nodiscard]] std::optional<Halt> qualityHalt() const;
+
+    /** @brief The reason to halt if the run has stalled for max_stall_iterations iterations (0: never) */
+    [[nodiscard]] std::optional<Halt> stallHalt() const;
+
+    /** @brief The reason to halt if the next iteration could exceed the maximum number of evaluations */
+    [[nodiscard]] std::optional<Halt> evaluationHalt() const;
+
+    /** @brief The reason to halt if what ends the wait for a submission as well has happened (waitEnd_()) */
+    [[nodiscard]] std::optional<Halt> waitEndHalt_() const;
 
     /**
-     * @brief This function returns true once the quality has passed a given threshold.
+     * @brief A halt criterion of the algorithm's own, asked after every iteration behind those of the
+     * settings. An algorithm that finds that its search cannot get any further gives a
+     * halt of the kind STANDSTILL, one that has nothing left to do one of the kind WORK_DONE
+     * @return The reason; not set (the default) if the run goes on
      */
-    [[nodiscard]] bool qualityHalt() const;
+    [[nodiscard]] virtual std::optional<Halt> customHalt_() const;
 
-    /**
-     * @brief This function returns true once a given number of stalls has been exceeded in a row
-     * (never with max_stall_iterations 0).
-     */
-    [[nodiscard]] bool stallHalt() const;
+    /** @brief The first halt criterion that has been reached @return The reason; not set: none */
+    [[nodiscard]] std::optional<Halt> halt() const;
 
-    /**
-     * @brief This function returns true when the next iteration could exceed the maximum number of
-     * evaluations.
-     */
-    [[nodiscard]] bool evaluationHalt() const;
-
-    /**
-     * @brief Custom setting of halt criteria.
-     */
-    virtual bool customHalt_() const;
-
-    /**
-     * @brief This function checks whether a halt criterion has been reached.
-     */
-    [[nodiscard]] bool halt() const;
+    /** @brief Asks the halt criteria, notes the reason and logs it if the settings ask for it */
+    void haltIfReached_();
 
     /**
      * @brief Check whether a limit on the number of evaluations has been set.

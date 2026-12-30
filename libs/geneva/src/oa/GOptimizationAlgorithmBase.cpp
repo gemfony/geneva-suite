@@ -681,6 +681,12 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // A setting changed through settings() since the last check is checked now
     this->checkSettings();
 
+    // What is known about the end of a run is that of an earlier one until now: a monitor at INIT sees none
+    early_end_.reset();
+    last_halt_.reset();
+    evaluated_anything_ = false;
+    halted_within_.reset();
+
     // The archives hold as many individuals as the settings say
     best_global_individuals_pq_.setMaxSize(this->settings().n_record_best_individuals);
     best_iteration_individuals_pq_.setMaxSize(this->settings().n_record_best_individuals);
@@ -771,9 +777,6 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
 
     // A run is a submitter of its own: the consumer keeps return times and late returns per run
     submitter_ = Gem::Courtier::Detail::mintSubmissionUuid();
-    early_end_.reset();
-    evaluated_anything_ = false;
-    halted_within_.reset();
     // When the run ends -- also by an exception -- the consumer forgets what it kept for it
     const Gem::Common::GScopeExitT forget_submitter([this] {
         if(const auto consumer =
@@ -811,7 +814,9 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // A run resumed from a checkpoint goes on only while its halt criteria allow it: one resumed
     // from the final checkpoint of a run that has ended, under the limits it ended by, does no
     // further iteration
-    halted_ = continues_run_ && halt();
+    if(continues_run_) {
+        haltIfReached_();
+    }
 
     //! [geneva.oa.cycle]
     while(not halted_) {
@@ -910,7 +915,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
         iteration_++;
 
         // Ask the halt criteria whether to go on
-        halted_ = halt();
+        haltIfReached_();
     }
 
     // Write the final checkpoint. halted_ is set at the end of the loop body, AFTER the
@@ -1851,6 +1856,7 @@ bool GOptimizationAlgorithmBase::haltMidIteration_(
     std::vector<std::unique_ptr<Genome::GGenome>> &broken_off
 ) {
     halted_ = true; // the final checkpoint, if any, is written as such
+    last_halt_ = waitEndHalt_();
     if(before_iteration) {
         GEM_LOGGER << "A halt criterion ended the wait while iteration " << iteration_
                    << " of the algorithm " << this->algorithmMnemonic()
@@ -1886,7 +1892,7 @@ bool GOptimizationAlgorithmBase::haltMidIteration_(
  * @throws Gem::Common::GException with @p reason under END_RUN
  */
 void GOptimizationAlgorithmBase::endRunIfAsked_(const std::string &reason) const {
-    if(this->settings().on_unresolved == OnUnresolved::END_RUN) {
+    if(this->settings().on_unresolved == HaltAction::END_RUN) {
         throw Gem::Common::GException(
             Gem::Common::GErrorStreamer()
             << "The run ends (on_unresolved END_RUN): the algorithm " << this->algorithmMnemonic()
@@ -2411,50 +2417,37 @@ void GOptimizationAlgorithmBase::updateStallCounter(const Fitness &best_eval) {
 
 /******************************************************************************/
 /**
- * Says why the run ends, if the settings ask for it, when a halt criterion has triggered.
- *
- * @tparam reason_type The types of the parts of the reason
- * @param condition Whether the criterion has triggered
- * @param reason The parts of the reason, written behind "Terminating optimization run because"
- * @return The condition
- */
-template <typename... reason_type>
-bool GOptimizationAlgorithmBase::reached_(bool condition, const reason_type &...reason) const {
-    if(condition and this->settings().emit_termination_reason) {
-        ((GEM_LOGGER << "Terminating optimization run because") << ... << reason) << '\n'
-                                                                                  << GEM_LOGGING;
-    }
-    return condition;
-}
-
-/******************************************************************************/
-/**
  * This function returns true once the best quality found reaches a given threshold: it is equal to
  * the threshold or better (below it when minimizing, above it when maximizing), so a threshold set to
  * a known optimum can be reached. This function uses user-visible (i.e. untransformed) fitness
  * values, as a quality threshold will usually be set using a true "physical" value.
  *
- * @return A boolean indicating whether the best quality found has reached the threshold
+ * @return The reason to halt; not set if the threshold is not reached
  */
-bool GOptimizationAlgorithmBase::qualityHalt() const {
+std::optional<Halt> GOptimizationAlgorithmBase::qualityHalt() const {
     // Without a threshold there is nothing to reach
     const std::optional<double> threshold = this->settings().quality_threshold;
     if(not threshold) {
-        return false;
+        return std::nullopt;
     }
     // We assume the same MaxMode for all individuals
     const auto m = population_.at(0)->settings().max_mode;
     // The raw fitness, so that a user does not have to state a "transformed" threshold
     const double best = best_known_primary_fitness_.raw;
-    return this->reached_(
-        isBetterOrEqual(best, *threshold, m),
-        "\nquality threshold ",
-        *threshold,
-        " has been reached.\nBest untransformed quality found was ",
-        best,
-        "\nwith termination in iteration ",
-        iteration_
-    );
+    if(not isBetterOrEqual(best, *threshold, m)) {
+        return std::nullopt;
+    }
+    return Halt{
+        .kind = HaltKind::GOAL_REACHED,
+        .name = "quality_threshold",
+        .reason = std::format(
+            "quality threshold {:g} has been reached.\nBest untransformed quality found was {:g}\n"
+            "with termination in iteration {}",
+            *threshold,
+            best,
+            iteration_
+        )
+    };
 }
 
 /******************************************************************************/
@@ -2462,16 +2455,22 @@ bool GOptimizationAlgorithmBase::qualityHalt() const {
  * This function returns true once a given number of stalls has been exceeded in a row (never with
  * the setting max_stall_iterations 0)
  *
- * @return A boolean indicating whether the optimization has stalled too often in a row
+ * @return The reason to halt; not set if the run has not stalled so often
  */
-bool GOptimizationAlgorithmBase::stallHalt() const {
+std::optional<Halt> GOptimizationAlgorithmBase::stallHalt() const {
     const auto max_stalls = this->settings().max_stall_iterations;
-    return this->reached_(
-        max_stalls != 0 && stall_counter_ >= max_stalls,
-        "\nmaximum number of stalls ",
-        max_stalls,
-        " has been exceeded.\nThis is considered to be a criterion for convergence."
-    );
+    if(max_stalls == 0 || stall_counter_ < max_stalls) {
+        return std::nullopt;
+    }
+    return Halt{
+        .kind = HaltKind::STANDSTILL,
+        .name = "max_stall_iterations",
+        .reason = std::format(
+            "maximum number of stalls {} has been exceeded.\n"
+            "This is considered to be a criterion for convergence.",
+            max_stalls
+        )
+    };
 }
 
 /******************************************************************************/
@@ -2480,23 +2479,29 @@ bool GOptimizationAlgorithmBase::stallHalt() const {
  * evaluations: the look-ahead of that limit, so the run ends after the current iteration instead of
  * in the middle of the next one.
  *
- * @return A boolean indicating whether the next iteration could exceed the maximum number of
- * evaluations
+ * @return The reason to halt; not set without such a limit, or while the next iteration fits
  */
-bool GOptimizationAlgorithmBase::evaluationHalt() const {
+std::optional<Halt> GOptimizationAlgorithmBase::evaluationHalt() const {
+    if(not maxEvaluationsHaltSet()) {
+        return std::nullopt;
+    }
     std::uint64_t const next = announcedEvaluations_(false);
     const std::uint64_t limit = this->settings().max_evaluations;
-    return this->reached_(
-        // The minima of the run (min_iterations, min_duration) may have carried it past the limit
-        n_evaluations_ > limit || next > limit - n_evaluations_,
-        " the next iteration's ",
-        next,
-        " evaluations\nwould exceed the limit of ",
-        limit,
-        " evaluations (",
-        n_evaluations_,
-        " used)."
-    );
+    // The minima of the run (min_iterations, min_duration) may have carried it past the limit
+    if(n_evaluations_ <= limit && next <= limit - n_evaluations_) {
+        return std::nullopt;
+    }
+    return Halt{
+        .kind = HaltKind::LIMIT,
+        .name = "max_evaluations",
+        .reason = std::format(
+            "the next iteration's {} evaluations\nwould exceed the limit of {} evaluations ({} "
+            "used).",
+            next,
+            limit,
+            n_evaluations_
+        )
+    };
 }
 
 /******************************************************************************/
@@ -2539,8 +2544,65 @@ std::uint64_t GOptimizationAlgorithmBase::announcedEvaluations_(bool first_of_jo
  *
  * @return A boolean indicating whether a custom halt criterion has been reached
  */
-bool GOptimizationAlgorithmBase::customHalt_() const {
-    return false;
+std::optional<Halt> GOptimizationAlgorithmBase::customHalt_() const {
+    return std::nullopt;
+}
+
+/******************************************************************************/
+/**
+ * What ends a run and the wait for its submissions alike: a stop request, the termination file (modified
+ * after the start of the run; a file that does not exist was not) and the end of max_duration.
+ *
+ * @return The reason; not set if none of them has happened
+ */
+std::optional<Halt> GOptimizationAlgorithmBase::waitEndHalt_() const {
+    const auto &s = this->settings();
+    Gem::Common::WaitEnd run_end;
+    run_end.termination_file = s.termination_file;
+    run_end.since = file_start_time_;
+    if(s.max_duration.value.count() != 0) {
+        run_end.deadline = run_time_limit_.deadline();
+    }
+    switch(run_end.cause()) {
+    case Gem::Common::WaitEndCause::STOP_REQUEST:
+        return Halt{
+            .action = HaltAction::END_RUN,
+            .kind = HaltKind::STOPPED,
+            .name = "stop_request",
+            .reason = "a stop was requested"
+        };
+    case Gem::Common::WaitEndCause::TERMINATION_FILE:
+        return Halt{
+            .kind = HaltKind::STOPPED,
+            .name = "termination_file",
+            .reason = s.termination_file.value_or(std::filesystem::path()).string() +
+                      " was modified after the start of the optimization"
+        };
+    case Gem::Common::WaitEndCause::DEADLINE:
+        return Halt{
+            .kind = HaltKind::LIMIT,
+            .name = "max_duration",
+            .reason = "maximum time frame has been exceeded."
+        };
+    case Gem::Common::WaitEndCause::NONE:
+        break;
+    }
+    return std::nullopt;
+}
+
+/******************************************************************************/
+/**
+ * Asks the halt criteria after an iteration (and before the first one of a resumed run): the run ends if one
+ * has been reached, which lastHalt() names and the log, if the settings ask for it.
+ */
+void GOptimizationAlgorithmBase::haltIfReached_() {
+    bool const is_logged = this->settings().emit_termination_reason;
+    last_halt_ = halt();
+    halted_ = last_halt_.has_value();
+    if(is_logged && last_halt_) {
+        GEM_LOGGER << "Terminating optimization run because " << last_halt_->why() << '\n'
+                   << GEM_LOGGING;
+    }
 }
 
 /******************************************************************************/
@@ -2552,48 +2614,37 @@ bool GOptimizationAlgorithmBase::customHalt_() const {
  * time limit are asked as the wait end of the run (Gem::Common::WaitEnd), as the wait for a
  * submission asks them.
  *
- * @return A boolean indicating whether a halt criterion has been reached
+ * @return The first criterion that has been reached; not set if the run goes on
  */
-bool GOptimizationAlgorithmBase::halt() const {
+std::optional<Halt> GOptimizationAlgorithmBase::halt() const {
     const auto &s = this->settings();
 
     // The criteria the user triggers override all others
-    Gem::Common::WaitEnd run_end;
-    run_end.termination_file = s.termination_file;
-    run_end.since = file_start_time_;
-    if(s.max_duration.value.count() != 0) {
-        run_end.deadline = run_time_limit_.deadline();
-    }
-    const Gem::Common::WaitEndCause cause = run_end.cause();
-    if(this->reached_(cause == Gem::Common::WaitEndCause::STOP_REQUEST, " a stop was requested") or
-       this->reached_(
-           cause == Gem::Common::WaitEndCause::TERMINATION_FILE,
-           '\n',
-           s.termination_file.value_or(std::filesystem::path()),
-           " was modified after the start of the optimization"
-       )) {
-        return true;
+    std::optional<Halt> ends = waitEndHalt_();
+    bool const is_late = ends && ends->kind == HaltKind::LIMIT;
+    if(ends && not is_late) {
+        return ends;
     }
 
     // No other criterion has an effect before the minima have passed. iteration_ is incremented
     // before halt() is asked, so after the N-th cycle it is N: the minimum passes at exactly
     // min_iterations cycles, as the maximum ends the run at exactly max_iterations.
     if(iteration_ < s.min_iterations or run_time_limit_.elapsed() <= s.min_duration.value) {
-        return false;
+        return std::nullopt;
     }
 
-    return this->reached_(
-               s.max_iterations != 0 and iteration_ >= s.max_iterations,
-               "\niteration threshold ",
-               s.max_iterations,
-               " has been exceeded."
-           ) or
-           (maxEvaluationsHaltSet() and evaluationHalt()) or stallHalt() or
-           this->reached_(
-               cause == Gem::Common::WaitEndCause::DEADLINE,
-               " maximum time frame has been exceeded."
-           ) or
-           qualityHalt() or this->reached_(customHalt_(), " custom halt criterion has triggered.");
+    if(s.max_iterations != 0 and iteration_ >= s.max_iterations) {
+        return Halt{
+            .kind = HaltKind::LIMIT,
+            .name = "max_iterations",
+            .reason = std::format("iteration threshold {} has been exceeded.", s.max_iterations)
+        };
+    }
+    return evaluationHalt()
+        .or_else([this] { return stallHalt(); })
+        .or_else([&ends] { return std::move(ends); })
+        .or_else([this] { return qualityHalt(); })
+        .or_else([this] { return customHalt_(); });
 }
 
 /******************************************************************************/

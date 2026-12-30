@@ -8437,7 +8437,7 @@ TEST_CASE("A run says in full why it ended", "[flat][oa]") {
     auto const [quality, best] = run([](auto &s) { s.quality_threshold = 1.e10; });
     REQUIRE(quality.size() == 1);
     CHECK(quality.front().contains(
-        "Terminating optimization run because\nquality threshold 1e+10 has been reached.\n"
+        "Terminating optimization run because quality threshold 1e+10 has been reached.\n"
         "Best untransformed quality found was " +
         best + "\n"
     ));
@@ -8445,7 +8445,7 @@ TEST_CASE("A run says in full why it ended", "[flat][oa]") {
     auto const stalls = run([](auto &s) { s.max_stall_iterations = 2; }).first;
     REQUIRE(stalls.size() == 1);
     CHECK(stalls.front().contains(
-        "Terminating optimization run because\nmaximum number of stalls 2 has been exceeded.\n"
+        "Terminating optimization run because maximum number of stalls 2 has been exceeded.\n"
         "This is considered to be a criterion for convergence.\n"
     ));
 

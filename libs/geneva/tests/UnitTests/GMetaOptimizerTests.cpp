@@ -1064,6 +1064,7 @@ TEST_CASE(
     // again, which ends beyond 2 s by the look-ahead's estimate, so the run ends after the first.
     // Without the look-ahead the second (0.8 s) and the third (1.6 s) would run.
     CHECK(meta->iteration() == 1);
+    CHECK(meta->lastHalt().value_or(OA::Halt{}).name == "max_duration");
 }
 
 /******************************************************************************/

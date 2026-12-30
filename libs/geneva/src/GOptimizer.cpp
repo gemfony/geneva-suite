@@ -994,6 +994,16 @@ std::vector<std::unique_ptr<Genome::GGenome>> GOptimizer::bestsOfRun_() const {
 
 /******************************************************************************/
 /**
+ * @brief Why the last run ended (see the header); throws if none has run yet
+ *
+ * @return The halt of the last algorithm of the chain; not set if it ended early or did not run
+ */
+const std::optional<OA::Halt> &GOptimizer::lastHalt() const {
+    return this->lastAlgorithm_().lastHalt();
+}
+
+/******************************************************************************/
+/**
  * @brief The last algorithm of the chain, once the chain has run.
  *
  * @return The algorithm that ran last

@@ -1706,10 +1706,21 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   *Settings:* `lambda` (0: 4 + floor(3 ln n); where evaluations run in parallel, at least as many as can run at
   once), `initial_sigma`, and those of every algorithm. `max_stall_iterations` is 0 by default, unlike that of the
   other algorithms: the search learns for long without a better value, and it ends by itself.
-  The log says why.
+  `lastHalt()` says why.
   `cmaes` and `sepcma` share the new base class `GSearchDistributionAlgorithm`. *Migration for `sepcma`:* none for
   programs and configuration files, whose keys keep their names (`mu` and `use_diagonal_cma` are written behind
   `submission` now); a checkpoint written before does not load.
+- **A run says why it ended** (since 2.0.0-beta2; source-breaking for algorithms of one's own):
+  `GOptimizationAlgorithmBase::lastHalt()`, and `GOptimizer::lastHalt()` for the last algorithm of a chain, return
+  a `Halt` (`geneva/oa/GHalt.hpp`): the name of the criterion (`max_duration`), its kind (`HaltKind`: STANDSTILL,
+  LIMIT, GOAL_REACHED, STOPPED, WORK_DONE), its action (`HaltAction`: END_ALGORITHM or END_RUN) and `why()`, the text
+  of the log. It is not set while a run goes on, after an early end (`earlyEnd()`) and in a checkpoint. A program
+  that repeats searches asks for the kind STANDSTILL.
+  *Migration:* `customHalt_()` of an algorithm returns `std::optional<Halt>` instead of a `bool`: an algorithm that
+  can get no further gives the kind STANDSTILL, one that has nothing left to do WORK_DONE. The type `OnUnresolved`
+  is `HaltAction` now; the setting `on_unresolved` and its values stay. In the log the reason stands in the line
+  "Terminating optimization run because ..." instead of below it, and the line "custom halt criterion has
+  triggered" is gone.
 - **The eigenvalues of a symmetric matrix** are a building block of `common`: `Gem::Common::eigenSystem()`
   (`common/GEigenSystem.hpp`), before private to the parameter-error estimation.
 - **sep-CMA-ES forms the step of its mean from the steps of the samples**, no longer from the difference

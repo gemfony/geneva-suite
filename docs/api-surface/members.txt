@@ -394,6 +394,7 @@ Gem::Geneva::GOptimizer: public Gem::Common::GFactoryT<Genome::GGenome>* content
 Gem::Geneva::GOptimizer: public algorithmName (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public bool empty() const noexcept
 Gem::Geneva::GOptimizer: public bool hasMonitors() const
+Gem::Geneva::GOptimizer: public const std::optional<OA::Halt>& lastHalt() const
 Gem::Geneva::GOptimizer: public const std::vector<GEarlyEnd>& earlyEnds() const noexcept
 Gem::Geneva::GOptimizer: public getBestGlobalIndividual (from Gem::Geneva::Interface::GOptimizerIT)
 Gem::Geneva::GOptimizer: public getBestGlobalIndividuals (from Gem::Geneva::Interface::GOptimizerIT)
@@ -863,6 +864,8 @@ Gem::Geneva::Interface::GOptimizerIT: public template<typename individual_type> 
 Gem::Geneva::Interface::GOptimizerIT: public template<typename individual_type> std::vector<std::unique_ptr<individual_type>> getBestIterationIndividuals() const
 Gem::Geneva::OptimizationAlgorithms: public GAdaptionConfig defaultAdaptionConfig(const Genome::GGenome&, const GaussSettings& = {}, const FlipSettings& = {})
 Gem::Geneva::OptimizationAlgorithms: public GAdaptionConfig makeAdaptionConfig(const Genome::GGenome&)
+Gem::Geneva::OptimizationAlgorithms: public enum Gem::Common::ENUMBASETYPE HaltAction {END_ALGORITHM, END_RUN}
+Gem::Geneva::OptimizationAlgorithms: public enum Gem::Common::ENUMBASETYPE HaltKind {STANDSTILL, LIMIT, GOAL_REACHED, STOPPED, WORK_DONE}
 Gem::Geneva::OptimizationAlgorithms: public enum Gem::Common::ENUMBASETYPE ParentChoice {RANDOM, BY_RANK}
 Gem::Geneva::OptimizationAlgorithms: public enum Gem::Common::ENUMBASETYPE SortingMode {MU_PLUS_NU_SINGLE, MU_COMMA_NU_SINGLE, MU_COMMA_NU_KEEP_BEST_SINGLE, MU_PLUS_NU_PARETO, MU_COMMA_NU_PARETO, METROPOLIS_SINGLE}
 Gem::Geneva::OptimizationAlgorithms: public enum Gem::Common::ENUMBASETYPE UpdateRule {LINEAR, CLASSIC}
@@ -1219,9 +1222,9 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pu
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual void adjustPopulation_() =0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual void checkSettings_() const =0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual GStartIndividualsUsed startIndividualsUsed_() const
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual bool customHalt_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual bool iterationCanBeWorse_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual bool usesEveryCriterion_() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::optional<Halt> customHalt_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::optional<std::uint64_t> nextIterationEvaluations_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::size_t configuredPopulationSize_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::uint32_t stallActionThreshold_() const
@@ -1307,6 +1310,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool pro
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool resumedFromCheckpoint() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public clone (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public compare (from Gem::Common::GCommonInterfaceT)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public const std::optional<Halt>& lastHalt() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public fromFile (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public fromStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public fromString (from Gem::Common::GCommonInterfaceT)
@@ -1362,7 +1366,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public temp
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable Gem::Common::GHmsDuration max_duration {}
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable Gem::Common::GHmsDuration min_duration {}
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable Gem::Common::SerializationMode checkpoint_format = Gem::Common::SerializationMode::JSON
-Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable OnUnresolved on_unresolved = OnUnresolved::END_ALGORITHM
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable HaltAction on_unresolved = HaltAction::END_ALGORITHM
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable bool checkpoint_overwrite = true
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable bool emit_termination_reason = true
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::filesystem::path checkpoint_directory = "./checkpoints/"
@@ -1565,6 +1569,11 @@ Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double min_a
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double sigma = 0.1
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable std::uint32_t sigma_adaption_interval = DEFAULT_SIGMA_ADAPTION_INTERVAL
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public void check(std::string_view = "gauss()", double = GLOBAL_MIN_SIGMA) const
+Gem::Geneva::OptimizationAlgorithms::Halt: public const std::string& why() const noexcept
+Gem::Geneva::OptimizationAlgorithms::Halt: public variable HaltAction action = HaltAction::END_ALGORITHM
+Gem::Geneva::OptimizationAlgorithms::Halt: public variable HaltKind kind = HaltKind::LIMIT
+Gem::Geneva::OptimizationAlgorithms::Halt: public variable std::string name
+Gem::Geneva::OptimizationAlgorithms::Halt: public variable std::string reason
 Gem::Geneva::OptimizationSteps: public variable GOptimizationCall optimize
 Gem::Geneva::OptimizationSteps: public variable Gem::Common::GMoveOnlyFunctionT<std::optional<int>(Gem::Courtier::ProcessRole)> prepare
 Gem::Geneva::OptimizationSteps: public variable Gem::Common::GMoveOnlyFunctionT<void(Gem::Common::GParserBuilder&)> user_options

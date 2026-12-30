@@ -496,7 +496,7 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
         pop->settings().max_stall_iterations = 0;
         pop->settings().report_interval = 1;
         pop->settings().emit_termination_reason = false;
-        pop->settings().on_unresolved = OA::OnUnresolved::END_RUN; // which finds nothing to end
+        pop->settings().on_unresolved = OA::HaltAction::END_RUN; // which finds nothing to end
         pop->push_back(GFISphere().clone());
         pop->registerMonitor(recorder);
         CHECK_NOTHROW(pop->optimize());
@@ -1185,7 +1185,7 @@ TEST_CASE(
         }
         const auto alg = shortRun(name, 2);
         alg->push_back(GFIFailingSphere().clone());
-        alg->settings().on_unresolved = OA::OnUnresolved::END_RUN;
+        alg->settings().on_unresolved = OA::HaltAction::END_RUN;
         GFIFailingSphere::plan(0, 0, GFIFailingSphere::Failure::EXCEPTION, true);
         CHECK_THROWS_WITH(
             alg->optimize(),
@@ -1456,7 +1456,7 @@ TEST_CASE(
     // that loses the best of an algorithm that ended early, and against END_RUN that ends one
     // algorithm only.
     const std::size_t first = firstIterationEvaluations("cgd");
-    const auto run = [first](OA::OnUnresolved on_unresolved) {
+    const auto run = [first](OA::HaltAction on_unresolved) {
         {
             const std::scoped_lock lock(chain_record_mutex);
             chain_record = GFIChainRecord{};
@@ -1477,7 +1477,7 @@ TEST_CASE(
         return go;
     };
 
-    const auto go = run(OA::OnUnresolved::END_ALGORITHM);
+    const auto go = run(OA::HaltAction::END_ALGORITHM);
     REQUIRE(go->earlyEnds().size() == 1);
     CHECK(go->earlyEnds().front().algorithm == "cgd");
     {
@@ -1495,7 +1495,7 @@ TEST_CASE(
     }
 
     CHECK_THROWS_WITH(
-        run(OA::OnUnresolved::END_RUN),
+        run(OA::HaltAction::END_RUN),
         Catch::Matchers::ContainsSubstring("on_unresolved END_RUN")
     );
     const std::scoped_lock lock(chain_record_mutex);

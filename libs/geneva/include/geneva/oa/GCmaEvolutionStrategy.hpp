@@ -56,7 +56,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
     /**
      * @brief The defaults. There is no limit on iterations without improvement: the search learns for longer
-     * than the 20 of the other algorithms without a better value, and it ends by itself (whySearchEnds())
+     * than the 20 of the other algorithms without a better value, and it ends by itself (customHalt_())
      */
     GCmaEvolutionStrategySettings() {
         max_stall_iterations = 0;
@@ -134,7 +134,7 @@ struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
  * (TolX; near the middle of a range, where a coordinate is 0, a step always changes it), when the condition number of \f$\mathbf{C}\f$ exceeds \f$10^{14}\f$ (ConditionCov), and when
  * the best values of the last \f$10+\lceil 30n/\lambda\rceil\f$ iterations are all the same
  * (EqualFunValues), or when the medians of the best and of the median values have not improved over the last
- * fifth of the iterations, at least \f$120+30n/\lambda\f$ and at most 20000 (Stagnation). The log says which
+ * fifth of the iterations, at least \f$120+30n/\lambda\f$ and at most 20000 (Stagnation). lastHalt() says which
  * of them holds. If min_iterations or min_duration keeps the run going, the search goes on
  * from the last matrix that was positive definite.
  *
@@ -256,7 +256,7 @@ private:
     [[nodiscard]] std::vector<double> whiten_(const std::vector<double> &y) const override;
     /** @brief The penalties of the samples beyond a bound; adapts their weights first */
     [[nodiscard]] std::vector<double> penalties_() override;
-    /** @brief The iterations whose best values whySearchEnds() compares @return Their number */
+    /** @brief The iterations whose best values customHalt_() compares @return Their number */
     [[nodiscard]] std::size_t nComparedValues() const;
     /** @brief The iterations a search has made at least before it can stagnate @return Their number */
     [[nodiscard]] std::size_t nStagnationValues() const;
@@ -271,19 +271,16 @@ private:
     /** @brief The rank-one and rank-mu update of the matrix */
     void learnCovariance_(const std::vector<std::vector<double>> &steps, double delta_h) override;
 
-    /**
-     * @brief Why the search cannot get any further (section B.3 of the tutorial): it stood still, no limit cut
-     * it off @return The reason in words; not set while it can go on
-     */
-    [[nodiscard]] std::optional<std::string_view> whySearchEnds() const;
-    /** @brief Whether the search cannot go on (whySearchEnds()); logs the reason @return Whether it cannot */
-    [[nodiscard]] bool customHalt_() const override;
+    /** @brief A halt of the kind STANDSTILL if the search can get no further (section B.3 of the tutorial) */
+    [[nodiscard]] std::optional<Halt> customHalt_() const override;
 
     /**
      * @brief Computes the principal axes and the widths along them from the matrix
      * @return Whether the matrix is positive definite; if not, the axes and widths stay as they were
      */
     bool decompose();
+    /** @brief Decomposes the matrix after an update and keeps the distribution within the numbers */
+    void renewAxes();
     /** @brief Goes back to the matrix that was decomposed last */
     void restoreMatrix();
     /** @brief Whether a step changes a coordinate of the mean in its type */
@@ -295,7 +292,7 @@ private:
     std::vector<double> gamma_; ///< The weights of the penalties, 0 until the mean leaves the range
     /// The spreads of the values in the last iterations, each in units of the variance of the samples
     std::vector<double> value_spreads_;
-    /// The best values of the last iterations, without penalties, for whySearchEnds()
+    /// The best values of the last iterations, without penalties, for customHalt_()
     std::vector<double> best_values_;
     std::vector<double> median_values_; ///< The median values of the same iterations
 
