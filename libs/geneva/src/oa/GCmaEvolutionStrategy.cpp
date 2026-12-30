@@ -34,6 +34,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <ranges>
 #include <utility>
 #include <vector>
@@ -41,10 +42,23 @@
 #include "common/GChecks.hpp"
 #include "common/GEigenSystem.hpp"
 #include "common/GLogger.hpp"
+#include "geneva/GenevaHelperFunctions.hpp"
+#include "geneva/genome/GGenome.hpp"
 
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategy) // NOLINT
 
 namespace Gem::Geneva::OptimizationAlgorithms {
+
+/******************************************************************************/
+namespace {
+/** @brief The value below which a share of the numbers lies @param v They, sorted, at least one @param share */
+double quantile(std::vector<double> const &v, double share) {
+    const double at = share * static_cast<double>(v.size() - 1);
+    const auto below = static_cast<std::size_t>(at);
+    const std::size_t above = (std::min)(below + 1, v.size() - 1);
+    return v[below] + ((at - static_cast<double>(below)) * (v[above] - v[below]));
+}
+} // namespace
 
 /******************************************************************************/
 
@@ -59,6 +73,8 @@ void GCmaEvolutionStrategySettings::check() const {
  */
 void GCmaEvolutionStrategy::resetToOptimizationStart_() {
     c_.clear();
+    gamma_.clear();
+    value_spreads_.clear();
     axes_.clear();
     widths_.clear();
     n_updates_ = 0;
@@ -132,7 +148,7 @@ void GCmaEvolutionStrategy::setCovarianceRates_() {
 void GCmaEvolutionStrategy::init() {
     GSearchDistributionAlgorithm::init();
     Gem::Common::checkThat(
-        c_.size() == n_ && decompose(),
+        c_.size() == n_ && gamma_.size() == n_ && decompose(),
         "The covariance matrix does not fit the population: ",
         n_,
         " floating point parameters, ",
@@ -148,6 +164,8 @@ void GCmaEvolutionStrategy::init() {
 void GCmaEvolutionStrategy::initRunState_() {
     GSearchDistributionAlgorithm::initRunState_();
     c_.assign(n_, std::vector<double>(n_, 0.));
+    gamma_.assign(n_, 0.);
+    value_spreads_.clear();
     for(std::size_t j = 0; j < n_; ++j) {
         c_[j][j] = 1.;
     }
@@ -200,6 +218,84 @@ std::vector<double> GCmaEvolutionStrategy::whiten_(const std::vector<double> &y)
         }
     }
     return z;
+}
+
+/******************************************************************************/
+/**
+ * Adapts the weights of the penalties (Hansen et al. 2009, section IV.B, with points 2 and 3 of the addendum).
+ * They are set when the mean lies beyond a bound for the first time, or in the second iteration, to twice the
+ * median of the spreads of the values; the weight of a coordinate then grows while its mean lies far outside,
+ * and one that is large beside the spreads falls.
+ */
+void GCmaEvolutionStrategy::adaptPenaltyWeights() {
+    const auto n = static_cast<double>(n_);
+
+    // The interquartile range of the values, in units of the variance; an invalid candidate has none
+    std::vector<double> values;
+    for(std::size_t i = 0; i < lambda_; ++i) {
+        const double value = minOnlyTransformedFitness(*population()[i]);
+        if(std::abs(value) < std::numeric_limits<double>::max()) {
+            values.push_back(value);
+        }
+    }
+    if(values.empty()) {
+        return;
+    }
+    std::ranges::sort(values);
+    double trace = 0.;
+    for(std::size_t j = 0; j < n_; ++j) {
+        trace += c_[j][j];
+    }
+    const double spread =
+        (quantile(values, 0.75) - quantile(values, 0.25)) / (sigma_ * sigma_ * trace / n);
+    if(not std::isfinite(spread)) {
+        return;
+    }
+    value_spreads_.push_back(spread);
+    const auto n_kept = static_cast<std::size_t>(20. + (3. * n / static_cast<double>(lambda_)));
+    if(value_spreads_.size() > n_kept) {
+        value_spreads_.erase(value_spreads_.begin());
+    }
+    std::vector<double> spreads = value_spreads_;
+    std::ranges::sort(spreads);
+    const double median = quantile(spreads, 0.5);
+
+    std::vector<double> outside(n_); // how far the mean lies beyond a bound, in standard deviations
+    for(std::size_t j = 0; j < n_; ++j) {
+        outside[j] = std::abs(m_[j] - withinBounds_(j, m_[j])) / (sigma_ * std::sqrt(c_[j][j]));
+    }
+    const bool is_set = std::ranges::any_of(gamma_, [](double g) { return g > 0.; });
+    if(std::ranges::any_of(outside, [](double d) { return d > 0.; }) &&
+       (not is_set || this->iteration() == 1)) {
+        std::ranges::fill(gamma_, 2. * median);
+    }
+    const double damping = (std::min)(1., mu_eff_ / (10. * n)) / 2.;
+    const double threshold = 3. * (std::max)(1., std::sqrt(n) / mu_eff_);
+    for(std::size_t j = 0; j < n_; ++j) {
+        gamma_[j] *= std::exp(damping * std::tanh((std::max)(0., outside[j] - threshold) / 3.));
+        if(gamma_[j] > 5. * median) {
+            gamma_[j] *= std::exp(damping * -2. / 3.);
+        }
+    }
+}
+
+/******************************************************************************/
+/**
+ * The penalties 1/n sum gamma_j (x_feas,j - x_j)^2 of the samples (Hansen et al. 2009, eq. 12, with all
+ * xi_j = 1 by the addendum), after the adaption of the weights.
+ *
+ * @return The penalty of each offspring, by its position
+ */
+std::vector<double> GCmaEvolutionStrategy::penalties_() {
+    adaptPenaltyWeights();
+    std::vector<double> penalties(lambda_, 0.);
+    for(std::size_t i = 0; i < lambda_; ++i) {
+        for(std::size_t j = 0; j < n_; ++j) {
+            const double beyond = drawn_[i][j] - withinBounds_(j, drawn_[i][j]);
+            penalties[i] += gamma_[j] * beyond * beyond / static_cast<double>(n_);
+        }
+    }
+    return penalties;
 }
 
 /******************************************************************************/

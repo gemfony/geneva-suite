@@ -179,6 +179,13 @@ protected:
      * that are not positive. Called when the other constants are known
      */
     virtual void setCovarianceRates_() = 0;
+    /**
+     * @brief What is added to the value of an offspring in the ranking, for each of them (empty: nothing).
+     * Called once in every iteration that updates the distribution, before the update
+     */
+    [[nodiscard]] virtual std::vector<double> penalties_() {
+        return {};
+    }
     /** @brief Whether every second sample mirrors the one before it at the mean @return Whether it does */
     [[nodiscard]] virtual bool samplesInPairs_() const {
         return false;
@@ -223,11 +230,13 @@ protected:
      * @brief Returns the indices of the lambda offspring sorted best-first for selection, the slots
      * whose evaluation failed (they hold copies, see repairSlots_()) last
      */
-    [[nodiscard]] std::vector<std::size_t> rankPopulation() const;
+    [[nodiscard]] std::vector<std::size_t> rankPopulation();
     /** @brief Performs the mean / sigma / C / path updates from the ranked offspring */
     void updateDistribution(const std::vector<std::size_t> &ranked);
     /** @brief Whether the parameter at position j is a double, else a float @return Whether it is */
     [[nodiscard]] bool isDouble_(std::size_t j) const;
+    /** @brief The value of coordinate j moved to the bound it lies beyond, if there is one */
+    [[nodiscard]] double withinBounds_(std::size_t j, double value) const;
     /** @brief A value of coordinate j as the type of its parameter holds it @return The value */
     [[nodiscard]] double asStored_(std::size_t j, double value) const;
 

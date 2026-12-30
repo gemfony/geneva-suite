@@ -222,13 +222,18 @@ void GSearchDistributionAlgorithm::sampleOffspring() {
             x[i] = std::clamp(m_[i] + (sigma_ * x[i]), -farthest_[i], farthest_[i]);
         }
 
+        // An individual of an algorithm that learns from the draws stands at the bound its draw lies beyond
+        if(learnsFromDraws_()) {
+            drawn_[k] = x;
+            for(std::size_t i = 0; i < n_; ++i) {
+                x[i] = withinBounds_(i, x[i]);
+            }
+        }
+
         // Write the sampled values into the individual. A bounded coordinate that overshot its range is
         // folded back into range by the genome on assignment (its farthest_ is infinite). The assignment
         // marks it due for evaluation.
         population().at(k)->setInternalFpValues(x, ActivityMode::ADAPTED);
-        if(learnsFromDraws_()) {
-            drawn_[k] = std::move(x);
-        }
     }
 }
 
@@ -272,6 +277,12 @@ bool GSearchDistributionAlgorithm::isDouble_(std::size_t j) const {
     return j < population().front()->countParameters<double>(ActivityMode::ADAPTED);
 }
 
+/** @brief The value of coordinate j moved to the bound it lies beyond, if any @param j It @param value It */
+double GSearchDistributionAlgorithm::withinBounds_(std::size_t j, double value) const {
+    // The internal range of a bounded parameter is [-0.5, 0.5); the genome takes 0.5 for the last value in it
+    return std::isinf(farthest_[j]) ? std::clamp(value, -0.5, 0.5) : value;
+}
+
 /** @brief A value of coordinate j as the type of its parameter holds it @param j It @param value The value */
 double GSearchDistributionAlgorithm::asStored_(std::size_t j, double value) const {
     return isDouble_(j) ? value : static_cast<double>(static_cast<float>(value));
@@ -284,12 +295,18 @@ double GSearchDistributionAlgorithm::asStored_(std::size_t j, double value) cons
  * in its order otherwise: it is no sample of the distribution, and as a copy it would take a second
  * weight for the point it copies.
  */
-std::vector<std::size_t> GSearchDistributionAlgorithm::rankPopulation() const {
+std::vector<std::size_t> GSearchDistributionAlgorithm::rankPopulation() {
     std::vector<std::size_t> idx(lambda_);
     std::ranges::iota(idx, 0);
     std::ranges::stable_sort(idx, GBestFirst{}, [this](std::size_t i) {
         return population().at(i).get();
     });
+    const std::vector<double> penalties = penalties_();
+    if(not penalties.empty()) {
+        std::ranges::stable_sort(idx, {}, [&](std::size_t i) {
+            return minOnlyTransformedFitness(*population()[i]) + penalties[i];
+        });
+    }
     std::ranges::stable_partition(idx, [this](std::size_t i) { return not isFilled_(i); });
     return idx;
 }

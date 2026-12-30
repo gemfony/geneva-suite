@@ -126,12 +126,11 @@ struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
  * the algorithm ends early.
  *
  * @par Bounds
- * A sample beyond a bound is evaluated where the bound folds it back into the range, but the update takes it as
- * it was drawn (section B.5 of the tutorial: "the repaired solution is disregarded afterwards"). The strategy so
- * searches the function f(fold(x)), which has no bounds and the same values, and its samples stay those of
- * its distribution. The folded points would not be: across a narrow axis of \f$\mathbf{C}\f$ the step to
- * one may be thousands of its widths long, and \f$\sigma\f$ would grow by orders of magnitude. The mean may
- * thus lie beyond a bound. For the same reason no pre- or post-processor may change the individuals.
+ * A sample beyond a bound is evaluated at the point of the range closest to it, on the bound, but the update takes
+ * it as it was drawn, so that the samples stay those of the distribution. In the ranking alone a penalty is added
+ * to its value, \f$\frac{1}{n}\sum_i\gamma_i\,(x_i^{\mathrm{feas}}-x_i)^2\f$ (Hansen et al. 2009, eq. 12). The
+ * weights \f$\gamma_i\f$ are 0 until the mean leaves the range; they then follow the spread of the values
+ * (addendum of 2011). The mean may lie beyond a bound. No pre- or post-processor may change the individuals.
  *
  * The start individual is treated as in GSepCmaEvolutionStrategy.
  * Parameters of other types than double and float stay as they are.
@@ -144,6 +143,9 @@ struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
  * - N. Hansen, A. Ostermeier, "Completely Derandomized Self-Adaptation in Evolution Strategies",
  *   Evolutionary Computation 9(2):159-195, 2001.
  * - N. Hansen, "The CMA Evolution Strategy: A Tutorial", arXiv:1604.00772v2, 2023.
+ * - N. Hansen, S. P. N. Niederberger, L. Guzzella, P. Koumoutsakos, "A Method for Handling Uncertainty in
+ *   Evolutionary Optimization with an Application to Feedback Control of Combustion", IEEE Transactions on
+ *   Evolutionary Computation 13(1):180-197, 2009, with the author's errata and addenda of 2011 (the bounds).
  */
 class GCmaEvolutionStrategy // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GCmaEvolutionStrategy, GSearchDistributionAlgorithm> {
@@ -176,7 +178,9 @@ private:
     auto localMembers_(this self_type &self) {
         return std::make_tuple(
             Gem::Common::makeMember("settings_", self.settings_),
-            Gem::Common::makeMember("C_", self.c_)
+            Gem::Common::makeMember("C_", self.c_),
+            Gem::Common::makeMember("gamma_", self.gamma_),
+            Gem::Common::makeMember("value_spreads_", self.value_spreads_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -232,6 +236,10 @@ private:
     [[nodiscard]] std::vector<double> spread_(const std::vector<double> &z) const override;
     /** @brief B D^-1 B^T y @return A vector as long as the draw the step comes from */
     [[nodiscard]] std::vector<double> whiten_(const std::vector<double> &y) const override;
+    /** @brief The penalties of the samples beyond a bound; adapts their weights first */
+    [[nodiscard]] std::vector<double> penalties_() override;
+    /** @brief Adapts the weights of the penalties to the values and to where the mean lies */
+    void adaptPenaltyWeights();
     /** @brief The update takes the samples as they were drawn (see "Bounds" above) @return true */
     [[nodiscard]] bool learnsFromDraws_() const override {
         return true;
@@ -256,6 +264,10 @@ private:
 
     /***************************************************************************/
     std::vector<std::vector<double>> c_; ///< The covariance matrix, symmetric to the last digit
+
+    std::vector<double> gamma_; ///< The weights of the penalties, 0 until the mean leaves the range
+    /// The spreads of the values in the last iterations, each in units of the variance of the samples
+    std::vector<double> value_spreads_;
 
     /// transient: the eigenvectors of the matrix (columns of B, here rows), computed by decompose()
     std::vector<std::vector<double>> axes_;
