@@ -198,6 +198,12 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
  * parameter (the setting velocity_range_fraction): if one does, pruneVelocity() scales the whole
  * velocity vector down by the largest overflow ratio, which preserves its direction.
  *
+ * @par Bounds
+ * A position beyond the bound of a parameter is folded back into the range by the genome, and the velocity
+ * along this parameter becomes 0. With the velocity kept the particle would leave the range again and again, and
+ * the swarm would not converge to an optimum on a bound (S. Helwig, "Particle Swarms for Constrained
+ * Optimization", dissertation, University of Erlangen-Nuremberg, 2010, section 4.4).
+ *
  * @par Repulsion (stall escape)
  * With a non-zero repulsion threshold (the setting repulsion_threshold) the swarm flips the move to
  * \f$ \mathbf{x}_i \leftarrow \mathbf{x}_i - \mathbf{v}_i \f$ once the run has stalled for that many

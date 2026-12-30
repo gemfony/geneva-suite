@@ -1697,6 +1697,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **One choice of a parent in `GParentChildAlgorithm`** (source-breaking for derived classes): the
   protected `randomRecombine()` and `valueRecombine()` are removed; the serial and the parallel recombination
   draw every child's parent through the one private choice by the recombination scheme.
+- **The swarm converges to an optimum on a bound** (since 2.0.0-beta2; behaviour change of `swarm`): where a position
+  beyond a bound is folded back into the range, the velocity along this parameter becomes 0 (S. Helwig, dissertation,
+  Erlangen 2010). It was kept before, and the particles left the range again and again.
 - **The swarm no longer copies every particle in every iteration** (behaviour change): a particle whose
   evaluation was lost goes to its personal best instead of its position in the last iteration. The
   flag `no_position_update_` of `GSwarmAlgorithmPersonalityTraits` and its functions are gone.
