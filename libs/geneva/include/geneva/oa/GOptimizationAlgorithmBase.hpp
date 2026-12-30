@@ -64,7 +64,7 @@
 #include "common/GSettings.hpp"
 #include "common/GStopwatch.hpp" // GTimeLimit, the run's time limit
 #include "common/concurrency/GThreadPool.hpp"
-#include "courtier/GCourtierEnums.hpp" // SUBMISSION_UUID_TYPE (late-return lineage de-dup)
+#include "courtier/GCourtierEnums.hpp" // SUBMISSION_UUID_TYPE (submitter, late returns)
 #include "courtier/GSlotOutcome.hpp"   // GBatchOutcome (workOn's return type)
 // --- Submission goes through the one process-wide consumer (GConsumerRegistry): the algorithm is
 //     transport-agnostic, it just reads that consumer and calls processBatch(), see workOn ---
@@ -1222,9 +1222,14 @@ protected:
      *  - VALIDITY: only clean successes survive (is_processed() and not has_errors()); an errored,
      *    exception-flagged or still-unprocessed return is dropped (its results are meaningless and
      *    selection would otherwise treat them as a real solution).
-     *  - LINEAGE de-duplication: a return whose stable per-individual submission UUID is already
-     *    represented in the live population or duplicated within this batch (two hand-outs of one
-     *    individual, both returning late) is dropped, so a lineage is never counted twice.
+     *  - IDENTITY: a return whose submission UUID an individual of the live population or an
+     *    earlier one of these returns has is dropped: no object is integrated twice. This does not
+     *    recognize the late return of an individual that is still there: courtier's networked
+     *    consumers hand out and retain clones, each with a UUID of its own, so no late return of
+     *    theirs has the UUID of the individual that was submitted. That one individual is not
+     *    counted twice rests on courtier, which keeps one late return per item and drops the
+     *    others as duplicates, and on the repair, which never has an outstanding individual
+     *    evaluated again unchanged.
      * How many late returns are kept is the consumer's (late_return_capacity_factor). The remaining
      * reaping policy (personality re-stamping, neighborhood handling) stays
      * in the calling algorithm.
@@ -1326,11 +1331,12 @@ private:
     void checkProgressLine_() const;
 
     /**
-     * @brief The pure validity + lineage-dedup filter behind getOldWorkItems(), static so that it
+     * @brief The pure validity + identity filter behind getOldWorkItems(), static so that it
      * can be tested without a consumer. Mutates @p items in place, keeping only
      * clean successes whose submission UUID is not already in @p seen; each surviving item's UUID is
      * inserted into @p seen (so within-batch duplicates are also dropped). Pre-load @p seen with the
-     * live population's UUIDs to also reject lineages that are still present.
+     * live population's UUIDs to also reject a return with one of them (getOldWorkItems() says why
+     * no late return of courtier's networked consumers has one).
      */
     static void retainIntegrableLateReturns(
         std::vector<std::unique_ptr<Genome::GGenome>> &items,
