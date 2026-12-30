@@ -1219,6 +1219,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pu
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual void checkSettings_() const =0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual GStartIndividualsUsed startIndividualsUsed_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual bool customHalt_() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual bool iterationCanBeWorse_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual bool usesEveryCriterion_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::optional<std::uint64_t> nextIterationEvaluations_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::size_t configuredPopulationSize_() const
@@ -1328,6 +1329,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::opt
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t configuredPopulationSize() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::size_t size() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::string algorithmMnemonic() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::string progressLine() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t chainOffset() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t stallCounter() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public std::uint32_t startIteration() const

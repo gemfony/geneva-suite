@@ -80,10 +80,16 @@ write_oa_config() {
 JSON
 }
 
-# The iterations a job reported ("<iteration>: (<best>, ...) // best past: ..."), first and last
-iterations() { grep -E '^[0-9]+: \(' "$1" | cut -d: -f1; }
-# The best transformed fitness so far that a job reported in its first iteration
-first_best_past() { grep -E '^[0-9]+: \(' "$1" | head -n 1 | sed -n 's/.*best past: ([^,]*, *\([^)]*\)).*/\1/p'; }
+# The lines in which a job reported its iterations: "<iteration>: <best> // best past: <best so far>",
+# or without the part from "//" on; a best is a number or "(<raw>, <transformed>)". Only the lines of the run
+# count: afterwards the program may list the best parameters, as "0: 1.5"
+reports() {
+    sed -n '/^Starting an optimization run/,/^End of optimization reached/p' "$1" |
+        grep -E '^[0-9]+: \(?[-+.0-9einf]+(, [-+.0-9einf]+\))?( // best past: .*)?$'
+}
+iterations() { reports "$1" | cut -d: -f1; }
+# The best transformed fitness so far that a job reported in its first iteration: the line's last number
+first_best_past() { reports "$1" | head -n 1 | sed -e 's/)$//' -e 's/.* //'; }
 # The checkpoint files of a directory, without the temporary files of a write that was cut off
 checkpoints() { ls "$1" 2>/dev/null | grep '^checkpoint-'; }
 # The iteration a checkpoint of the format json holds, and the iteration and best fitness in its name

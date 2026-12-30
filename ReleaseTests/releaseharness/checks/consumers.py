@@ -78,7 +78,8 @@ def _server_and_clients(ctx: JobContext, check: str, consumer: str, port: int,
         f'-- -a "ea(settings=$d/short.json)" --wait_for_clients={_N_CLIENTS} || rc=$?\n'
         "tail -20 output/output_server\n"
         '[ "$rc" = 0 ] || { echo "the server ended with $rc"; exit 1; }\n'
-        "n=$(grep -cE '^[0-9]+: \\(' output/output_server || true)\n"
+        "n=$(sed -n '/^Starting an optimization run/,/^End of optimization reached/p' output/output_server "
+        "| grep -cE '^[0-9]+: \\(?[-+.0-9einf]+' || true)\n"
         '[ "$n" -ge 1 ] || { echo "the server reported no iteration"; exit 1; }\n'
         f"for i in $(seq 1 {_N_CLIENTS}); do\n"
         "  p=$(sed -n 's/.*Processed \\([0-9]*\\) items in total.*/\\1/p' "

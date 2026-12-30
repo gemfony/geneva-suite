@@ -132,18 +132,9 @@ void GStandardMonitor::observe_(
     } break;
 
     case Gem::Geneva::InfoMode::ITERATION: {
-        auto const [current_raw, current_transformed] = algorithm.bestIterationFitness();
-        auto const [known_raw, known_transformed] = algorithm.bestGlobalFitness();
-        GEM_LOGGER << std::format(
-                          "{}: ({:g}, {:g}) // best past: ({:g}, {:g})",
-                          algorithm.iteration(),
-                          current_raw,
-                          current_transformed,
-                          known_raw,
-                          known_transformed
-                      )
-                   << '\n'
-                   << GEM_LOGGING;
+        // The iteration, its best fitness and the best so far, as far as they differ
+        GEM_LOGGER << algorithm.progressLine() << '\n'
+                << GEM_LOGGING;
     } break;
 
     case Gem::Geneva::InfoMode::END: {

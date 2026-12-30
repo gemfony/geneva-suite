@@ -746,6 +746,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     markIndividualPositions();
 
     this->warnOfIgnoredCriteria_();
+    this->chooseProgressLine_();
 
     // Emit the info header, unless we do not want any info (parameter 0).
     // Note that this call needs to come after the initialization, so we have the
@@ -861,6 +862,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
             break;
         }
         updateStallCounter((best_current_primary_fitness_ = *iteration_best));
+        this->checkProgressLine_();
 
         // An iteration that requested more than it announced breaks the limit's guarantee; the
         // repair of failed slots keeps within what the limit leaves (repairWithinLimit_())
@@ -1085,6 +1087,83 @@ void GOptimizationAlgorithmBase::handOver_() {
 
 /******************************************************************************/
 /**
+ * Chooses the form of progressLine() for the run that starts, once the population is complete.
+ *
+ * The transformed fitness is shown if it can differ from the raw one: the policy SIGMOID transforms
+ * every value, with or without constraints; a post-processor may store any result, so one that may run
+ * counts; so does a value that differs already, of an individual that arrived evaluated or of the
+ * bests of a resumed run. Otherwise the evaluation gives both the same value: SIMPLE does not
+ * transform, and WORST_CASE_FOR_INVALID gives a violation the worst case as raw and as transformed
+ * fitness.
+ */
+void GOptimizationAlgorithmBase::chooseProgressLine_() {
+    auto const differs = [](Fitness const &f) { return f.raw != f.transformed; };
+    shows_transformed_ =
+        (continues_run_ && differs(best_known_primary_fitness_)) ||
+        std::ranges::any_of(population_, [&differs](auto const &ind) {
+            return ind->settings().eval_policy == EvaluationPolicy::SIGMOID ||
+                   (ind->postProcessor() != nullptr && ind->mayBePostProcessed()) ||
+                   (ind->is_processed() && differs(ind->fitness()));
+        });
+    shows_iteration_best_ = this->iterationCanBeWorse_();
+}
+
+/******************************************************************************/
+/**
+ * Checks after an iteration that the form of progressLine() leaves out nothing: neither a transformed
+ * fitness that differs from the raw one nor an iteration worse than the best so far. The worst case as the
+ * best so far means that nothing better is known; an infinite fitness lies beyond it.
+ */
+void GOptimizationAlgorithmBase::checkProgressLine_() const {
+    [[maybe_unused]] Fitness const &current = best_current_primary_fitness_;
+    [[maybe_unused]] Fitness const &known = best_known_primary_fitness_;
+    GEM_DEBUG_CHECK(
+        shows_transformed_ || current.raw == current.transformed,
+        "The progress line shows raw values only, but the best of iteration ",
+        iteration_,
+        " has the raw fitness ",
+        current.raw,
+        " and the transformed fitness ",
+        current.transformed
+    );
+    GEM_DEBUG_CHECK(
+        shows_iteration_best_ || current.transformed == known.transformed ||
+            known.transformed == population_.front()->worstCase(),
+        "The algorithm ",
+        this->algorithmMnemonic(),
+        " says that no iteration is worse than the best so far, but iteration ",
+        iteration_,
+        " reported ",
+        current.transformed,
+        " after ",
+        known.transformed
+    );
+}
+
+/******************************************************************************/
+/**
+ * The progress of the run in one line (see the header). Each value has six significant digits ({:g},
+ * the default of a stream).
+ *
+ * @return The line, without a line break
+ */
+std::string GOptimizationAlgorithmBase::progressLine() const {
+    auto const shown = [this](Fitness const &f) {
+        return shows_transformed_ ? std::format("({:g}, {:g})", f.raw, f.transformed)
+                                  : std::format("{:g}", f.raw);
+    };
+    std::string const best_so_far = shown(this->bestGlobalFitness());
+    return shows_iteration_best_ ? std::format(
+                                       "{}: {} // best past: {}",
+                                       this->iteration(),
+                                       shown(this->bestIterationFitness()),
+                                       best_so_far
+                                   )
+                                 : std::format("{}: {}", this->iteration(), best_so_far);
+}
+
+/******************************************************************************/
+/**
  * Emits information specific to this class (basic information in each iteration
  * plus some user-defined information via pluggable optimization monitors)
  *
@@ -1101,19 +1180,7 @@ void GOptimizationAlgorithmBase::informationUpdate(InfoMode const &im) {
         break;
 
     case Gem::Geneva::InfoMode::ITERATION: {
-        // We output raw values here, as this is likely what the user is interested in. Each value
-        // has six significant digits ({:g}, the default of a stream).
-        auto const [current_raw, current_transformed] = this->bestIterationFitness();
-        auto const [known_raw, known_transformed] = this->bestGlobalFitness();
-        std::cout << std::format(
-                         "{}: ({:g}, {:g}) // best past: ({:g}, {:g})\n",
-                         this->iteration(),
-                         current_raw,
-                         current_transformed,
-                         known_raw,
-                         known_transformed
-                     )
-                  << std::flush;
+        std::cout << this->progressLine() << '\n' << std::flush;
     } break;
 
     case Gem::Geneva::InfoMode::END:

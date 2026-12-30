@@ -821,6 +821,14 @@ public:
      * @brief Retrieves the best value found in the current iteration.
      */
     [[nodiscard]] Fitness bestIterationFitness() const;
+    /**
+     * @brief The progress of the run in one line, without a line break: "<iteration>: <best of the
+     * iteration> // best past: <best so far>". Each of the two is the raw fitness, or "(<raw>,
+     * <transformed>)" in a run in which the two can differ. The line of an algorithm whose iteration
+     * is never worse than the best so far shows that one alone, "<iteration>: <best so far>". The
+     * form is chosen at the start of a run and is the same for all its lines.
+     */
+    [[nodiscard]] std::string progressLine() const;
 
     /******************************************************************************/
     /**
@@ -1312,6 +1320,10 @@ private:
      * @brief Emits information specific to this class.
      */
     void informationUpdate(const InfoMode &im);
+    /** @brief Chooses the form of progressLine() for the run that starts */
+    void chooseProgressLine_();
+    /** @brief Checks in a debug build that the form of progressLine() leaves out nothing */
+    void checkProgressLine_() const;
 
     /**
      * @brief The pure validity + lineage-dedup filter behind getOldWorkItems(), static so that it
@@ -1493,6 +1505,19 @@ private:
         return false;
     }
 
+    /**
+     * @brief Whether the best fitness of an iteration (cycleLogic_()) can be worse than the best so
+     * far. Asked once at the start of a run, after the population and, in a resumed run, the bests
+     * are in place. An algorithm answers false only if every iteration reports a fitness at least as
+     * good as that of the iteration before it: the best individual is kept, and it counts for what
+     * the iteration reports. A class derived from such an algorithm that changes this answers true.
+     * A debug build checks the answer after every iteration.
+     * @return true by default
+     */
+    [[nodiscard]] virtual bool iterationCanBeWorse_() const {
+        return true;
+    }
+
     /** @brief The check() of the most derived settings struct (checkSettings()) */
     virtual void checkSettings_() const = 0;
 
@@ -1655,6 +1680,11 @@ private:
     Fitness best_current_primary_fitness_; ///< The best primary fitness of the current iteration
 
     std::uint32_t stall_counter_ = 0; ///< Counts the number of iterations without improvement
+
+    /// transient: whether progressLine() shows the transformed fitness; chosen at the start of a run
+    bool shows_transformed_ = true;
+    /// transient: whether progressLine() shows the iteration's best; chosen at the start of a run
+    bool shows_iteration_best_ = true;
 
     mutable std::string cp_last_; ///< The name of the last saved checkpoint (empty: none yet)
     /**

@@ -71,6 +71,7 @@ GEM_ADD_PROGRAM(GenevaStandardTests LIBRARY geneva INSTALL tests/geneva/UnitTest
 		GEvolutionaryAlgorithmModesTests.cpp
 		GAdaptionConfigTests.cpp
 		GSharedConsumerTests.cpp
+		GProgressLineTests.cpp
 		GProgressPlotMonitorTests.cpp
 		GConstraintTests.cpp
 		GLateReturnIntegrationTests.cpp
