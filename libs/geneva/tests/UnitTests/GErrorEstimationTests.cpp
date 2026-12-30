@@ -351,6 +351,26 @@ protected:
     }
 };
 
+/** x^2 + 1.6 x y + y^2 with x in [-5, 5) and y in [-0.1, 5): y soon reaches its bound where x grows */
+class GBoundedCorrelated final : public Genome::GGenomeT<GBoundedCorrelated> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "GBoundedCorrelated";
+
+    GBoundedCorrelated() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(1, Genome::Bounds{-5., 5.}).init(0.);
+        b.add<double>(1, Genome::Bounds{-0.1, 5.}).init(0.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        const auto [x, y] = this->parameterValues<double, 2>();
+        return {(x * x) + (1.6 * x * y) + (y * y)};
+    }
+};
+
 /**
  * @brief chi^2 of a decay A exp(-t / tau) to eight measurements (A = 10, tau = 2, t = 0.5..4, error
  * 0.6, drawn once with a fixed seed): two correlated parameters, a chi^2 that is not a parabola
@@ -908,6 +928,37 @@ TEST_CASE(
     CHECK(e.minos_error_low[0] == 0.);
     CHECK_FALSE(e.minos_valid);
     CHECK(log->messagesWith({"one-sided at a bound", "the limit of the range"}).size() == 1);
+}
+
+/******************************************************************************/
+
+TEST_CASE("MINOS names the other parameter that stood at its bound", "[oa][errors]") {
+    // Upwards y rests at -0.1, where x^2 - 0.16 x + 0.01 reaches UP 1 at x = 1.0782; downwards y follows
+    // and x reaches 1 / 0.6. Guards against an interval that is given without a word on why it is not the
+    // symmetric one, in the log and in the result file.
+    namespace Fs = std::filesystem;
+    const Fs::path file =
+        Gem::Common::Testing::processScratchPath("geneva-errors-at-bound") / "errors.json";
+    const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    const auto errors =
+        estimateAt(std::make_unique<GBoundedCorrelated>(), OA::ErrorEstimationMode::MINOS, file);
+    GEM_LOGGER.resetLogTargets();
+    const auto &e = errors->errorEstimate();
+    REQUIRE(e.covariance_valid);
+    CHECK(e.minos_high_status[0] == OA::MinosStatus::CROSSED);
+    CHECK(std::abs(e.minos_error_high[0] - (0.08 + std::sqrt(0.9964))) < 1e-5);
+    CHECK(std::abs(e.minos_error_low[0] - (1. / 0.6)) < 1e-5);
+    CHECK(e.minos_high_others_at_bound[0] == std::vector<std::size_t>{1});
+    CHECK(e.minos_low_others_at_bound[0].empty());
+    CHECK(log->messagesWith({"parameter 0", "(parameter 1 at a bound)"}).size() == 1);
+    const auto doc = Gem::Common::parseJsonFile(file).as_object();
+    const auto &others = doc.at("minos_high_others_at_bound").as_array();
+    REQUIRE(others.size() == 2);
+    REQUIRE(others[0].as_array().size() == 1);
+    CHECK(others[0].as_array()[0].to_number<int>() == 1);
+    CHECK(doc.at("minos_low_others_at_bound").as_array()[0].as_array().empty());
+    Fs::remove_all(file.parent_path());
 }
 
 /******************************************************************************/

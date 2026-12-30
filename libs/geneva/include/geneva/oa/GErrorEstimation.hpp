@@ -234,7 +234,9 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
  * at the centre, their errors, the covariance and the MINOS bounds. It is also written to the log at
  * the end of the run, each error with its kind (profiled or parameter-fixed). No probe leaves the
  * range of a bounded parameter: one that would is measured one-sided and marked (at_bound), and a
- * MINOS bound that reaches the range's end says so (MinosStatus::AT_LIMIT). A parameter without bounds
+ * MINOS bound that reaches the range's end says so (MinosStatus::AT_LIMIT). Another parameter that
+ * reaches the end of its range on the way of a MINOS bound or a contour rests there: the interval is that
+ * of the objective within the ranges, and the parameters at their bound are named. A parameter without bounds
  * ends likewise where its type does. A probe that violates a
  * constraint under an evaluation policy other than SIMPLE has no value: the estimate then ends
  * without a result, saying why.

@@ -203,7 +203,7 @@ void GStandardPSO2011::initRunState_() {
         }
 
         // Velocity initialization of SPSO 2011 (Clerc, eq. 3.4) in the normalized box:
-        // v_d = U(-0.5 - x_d, 0.5 - x_d), so that the first move x + v lands inside the box.
+        // v_d = U(-0.5 - x_d, 0.5 - x_d).
         for(std::size_t d = 0; d < n_fp_parms_; ++d) {
             velocities_[i][d] = uniform_real_distribution_(
                 gr_,
@@ -264,8 +264,8 @@ void GStandardPSO2011::repairSlots_(
 
 /******************************************************************************/
 /**
- * (Re-)builds the random informant topology. Each particle informs K others chosen uniformly at random
- * with replacement, plus itself.
+ * (Re-)builds the random informant topology. Each particle informs itself and K particles drawn uniformly
+ * at random with replacement from the whole swarm, itself included.
  */
 void GStandardPSO2011::buildTopology() {
     for(auto &row : informs_) {

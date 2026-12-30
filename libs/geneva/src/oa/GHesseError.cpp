@@ -34,6 +34,8 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <functional>
+#include <iterator>
 #include <limits>
 #include <numbers>
 #include <numeric>
@@ -46,6 +48,9 @@
 
 #include "common/GChecks.hpp"
 #include "common/GEigenSystem.hpp"
+#include "geneva/genome/GGenomeBuilder.hpp"
+
+#include "GLeadsOut.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
@@ -149,6 +154,17 @@ struct Ranges {
      */
     [[nodiscard]] double clamp(std::size_t j, double x) const {
         return std::clamp(x, lower[j], upper[j]);
+    }
+    /**
+     * @brief Whether x is an end of the range of parameter j
+     * @param j The parameter @param x The value @return Whether it is
+     */
+    [[nodiscard]] bool isEnd(std::size_t j, double x) const {
+        return x == lower[j] || x == upper[j];
+    }
+    /** @brief The range of parameter j as bounds @param j The parameter @return The bounds */
+    [[nodiscard]] Genome::Bounds<double> of(std::size_t j) const {
+        return {.lower = lower[j], .upper = upper[j]};
     }
 };
 
@@ -349,13 +365,18 @@ Matrix restrictedInverse(Matrix const &m, std::vector<std::size_t> const &keep) 
 
 /**
  * @brief The profile of the objective over some held parameters: its minimum over the other (free)
- * parameters with the held ones at given values, found by Newton steps with the measured Hessian
- * restricted to the free parameters and a backtracking search along them, each started from the point
- * of the profile computed before (moved along the covariance's regression of the free parameters on
- * the held ones, V_fh V_hh^-1, exact for a parabola). A point counts as found when the decrease the
- * Newton step predicts is below the tolerance of the context; one that is not found within
+ * parameters within their ranges, with the held ones at given values, found by Newton steps with the
+ * measured Hessian restricted to the free parameters and a backtracking search along them, each started
+ * from the point of the profile computed before (moved along the covariance's regression of the free
+ * parameters on the held ones, V_fh V_hh^-1, exact for a parabola). A point counts as found when the
+ * decrease the Newton step predicts is below the tolerance of the context; one that is not found within
  * MAX_PROFILE_ITERATIONS is reported as such, never as a minimum. MINOS holds one parameter, a contour
  * two.
+ *
+ * A free parameter at an end of its range whose descent leads out rests there for the step, and the step is
+ * the Newton step of the others alone (the projected Newton method: D. P. Bertsekas, "Projected Newton
+ * methods for optimization problems with simple constraints", SIAM J. Control and Optimization 20, 1982,
+ * eq. 17-19). Which ones rest is decided anew in every step, so that a parameter leaves its bound again.
  */
 class GProfile {
 public:
@@ -400,15 +421,12 @@ public:
             return std::nullopt; // no step to the minimum can be computed
         }
         std::vector<double> x = last_;
+        const std::vector<double> shifts = shifts_(t);
         for(std::size_t a = 0; a < free_.size(); ++a) {
-            double shift = 0.;
-            for(std::size_t b = 0; b < held_.size(); ++b) {
-                shift += regression_[a][b] * (t[b] - last_[held_[b]]);
-            }
-            if(not std::isfinite(shift)) {
+            if(not std::isfinite(shifts[a])) {
                 return std::nullopt; // the numbers are too large to compute the point
             }
-            x[free_[a]] = c_.ranges.clamp(free_[a], x[free_[a]] + shift);
+            x[free_[a]] = c_.ranges.clamp(free_[a], x[free_[a]] + shifts[a]);
         }
         for(std::size_t b = 0; b < held_.size(); ++b) {
             x[held_[b]] = t[b];
@@ -430,10 +448,142 @@ public:
         return std::nullopt;
     }
 
+    /**
+     * @brief The free parameters that are at an end of their range at the point of the profile found last
+     * @return Their indices
+     */
+    [[nodiscard]] std::vector<std::size_t> othersAtBound() const {
+        std::vector<std::size_t> others;
+        std::ranges::copy_if(free_, std::back_inserter(others), [this](std::size_t k) {
+            return c_.ranges.isEnd(k, last_[k]);
+        });
+        return others;
+    }
+
 private:
     /**
-     * @brief One Newton step over the free parameters from x, with a backtracking search along it
-     * whose trial steps are evaluated as one batch
+     * @brief How far the free parameters move from the last point found when the held ones go to t:
+     * along the regression, or, where some are at an end of their range, those stay and the others follow
+     * the parabola without them
+     * @param t The values of the held parameters @return The shift of each free parameter
+     */
+    [[nodiscard]] std::vector<double> shifts_(std::vector<double> const &t) const {
+        std::vector<bool> rests(free_.size());
+        for(std::size_t a = 0; a < free_.size(); ++a) {
+            rests[a] = c_.ranges.isEnd(free_[a], last_[free_[a]]);
+        }
+        const bool none_rests = std::ranges::none_of(rests, std::identity{});
+        std::vector<double> sums(free_.size(), 0.);
+        for(std::size_t a = 0; a < free_.size(); ++a) {
+            for(std::size_t b = 0; b < held_.size(); ++b) {
+                sums[a] += (none_rests ? regression_[a][b] : c_.hessian[free_[a]][held_[b]]) *
+                           (t[b] - last_[held_[b]]);
+            }
+        }
+        return none_rests ? sums : newtonDirection_(sums, rests);
+    }
+
+    /**
+     * @brief The Newton step to the minimum of the parabola over the free parameters that do not rest
+     * @param g The slopes of the free parameters @param rests Which of them rest
+     * @return The step, 0 for a resting one; NaN if the numbers are too small to invert the matrix
+     */
+    [[nodiscard]] std::vector<double>
+    newtonDirection_(std::vector<double> const &g, std::vector<bool> const &rests) const {
+        std::vector<std::size_t> moving; // positions in free_
+        std::vector<std::size_t> kept;   // the parameters there
+        for(std::size_t a = 0; a < free_.size(); ++a) {
+            if(not rests[a]) {
+                moving.push_back(a);
+                kept.push_back(free_[a]);
+            }
+        }
+        // The inverse of the block of the moving ones, which is no block of the inverse
+        const Matrix inv =
+            kept.size() == free_.size() ? h_free_inv_ : restrictedInverse(c_.hessian, kept);
+        std::vector<double> d(free_.size(), 0.);
+        for(std::size_t a = 0; a < moving.size(); ++a) {
+            for(std::size_t b = 0; b < moving.size(); ++b) {
+                d[moving[a]] -= inv.empty() ? std::numeric_limits<double>::quiet_NaN()
+                                            : inv[a][b] * g[moving[b]];
+            }
+        }
+        return d;
+    }
+
+    /**
+     * @brief The projected Newton step at x. A parameter at an end of its range rests if its descent
+     * leads out, and also if only its part of the step of all does: the step of the others is then
+     * computed without it. What is left is a descent: a part that leads out against its own slope adds to
+     * the slope along the step, so the others' share of it is negative.
+     * @param x The point @param g The slopes of the free parameters @return The step, 0 for a resting one
+     */
+    [[nodiscard]] std::vector<double>
+    direction_(std::vector<double> const &x, std::vector<double> const &g) const {
+        std::vector<bool> rests(free_.size());
+        for(std::size_t a = 0; a < free_.size(); ++a) {
+            rests[a] = leadsOut(x[free_[a]], c_.ranges.of(free_[a]), -g[a]);
+        }
+        while(true) { // at most once per parameter
+            std::vector<double> d = newtonDirection_(g, rests);
+            bool inside = true;
+            for(std::size_t a = 0; a < free_.size(); ++a) {
+                if(leadsOut(x[free_[a]], c_.ranges.of(free_[a]), d[a])) {
+                    rests[a] = true;
+                    inside = false;
+                }
+            }
+            if(inside) {
+                return d;
+            }
+        }
+    }
+
+    /**
+     * @brief The trial points of a step: the whole step, a half, a quarter and an eighth, each stopped
+     * at the ends of the ranges. Where the step meets the first end before all of them, the point there as
+     * well: up to it the step is a straight line, along which the objective falls, while the trials
+     * behind it are bent.
+     * @param x The point @param d The step
+     * @return The fractions of the step, from the longest, and their points
+     */
+    [[nodiscard]] std::pair<std::vector<double>, std::vector<std::vector<double>>>
+    trials_(std::vector<double> const &x, std::vector<double> const &d) const {
+        std::vector<double> alphas{1., 0.5, 0.25, 0.125};
+        double to_end = alphas.back();
+        std::size_t first = free_.size(); // the parameter that meets its end first
+        for(std::size_t a = 0; a < free_.size(); ++a) {
+            if(d[a] == 0.) {
+                continue;
+            }
+            const auto [lower, upper] = c_.ranges.of(free_[a]);
+            const double alpha = ((d[a] > 0. ? upper : lower) - x[free_[a]]) / d[a];
+            if(alpha < to_end) {
+                to_end = alpha;
+                first = a;
+            }
+        }
+        if(first < free_.size()) {
+            alphas.push_back(to_end);
+        }
+        std::vector<std::vector<double>> points;
+        for(const double alpha : alphas) {
+            std::vector<double> y = x;
+            for(std::size_t a = 0; a < free_.size(); ++a) {
+                y[free_[a]] = c_.ranges.clamp(free_[a], x[free_[a]] + (alpha * d[a]));
+            }
+            points.push_back(std::move(y));
+        }
+        if(first < free_.size()) { // the end itself, whatever the rounding
+            const auto [lower, upper] = c_.ranges.of(free_[first]);
+            points.back()[free_[first]] = d[first] > 0. ? upper : lower;
+        }
+        return {std::move(alphas), std::move(points)};
+    }
+
+    /**
+     * @brief One projected Newton step over the free parameters from x, with a backtracking search along
+     * it whose trial steps are evaluated as one batch
      * @param x The point, moved by the step @param f The objective there, updated
      * @return true if x is a minimum (nothing moved: the predicted decrease is below the tolerance,
      * or no trial step descends and it is below the acceptance), false if it moved, nothing if no trial step
@@ -441,14 +591,8 @@ private:
      */
     std::optional<bool> newtonStep_(std::vector<double> &x, double &f) const {
         const std::vector<double> g = gradient_(x, f);
-        std::vector<double> d(free_.size(), 0.);
-        double g_dot_d = 0.;
-        for(std::size_t a = 0; a < free_.size(); ++a) {
-            for(std::size_t b = 0; b < free_.size(); ++b) {
-                d[a] -= h_free_inv_[a][b] * g[b];
-            }
-            g_dot_d += g[a] * d[a];
-        }
+        const std::vector<double> d = direction_(x, g);
+        const double g_dot_d = std::inner_product(g.begin(), g.end(), d.begin(), 0.);
         if(not std::isfinite(g_dot_d)) {
             return std::nullopt; // a probe without a value, or numbers too large for the step
         }
@@ -456,19 +600,11 @@ private:
         if(predicted < c_.tolerance) {
             return true;
         }
-        constexpr std::array<double, 4> ALPHAS{1., 0.5, 0.25, 0.125};
-        std::vector<std::vector<double>> trials;
-        for(const double alpha : ALPHAS) {
-            std::vector<double> y = x;
-            for(std::size_t a = 0; a < free_.size(); ++a) {
-                y[free_[a]] = c_.ranges.clamp(free_[a], x[free_[a]] + (alpha * d[a]));
-            }
-            trials.push_back(std::move(y));
-        }
+        const auto [alphas, trials] = trials_(x, d);
         const std::vector<double> values = c_.eval_fn(trials);
-        for(std::size_t k = 0; k < ALPHAS.size(); ++k) {
+        for(std::size_t k = 0; k < alphas.size(); ++k) {
             // Armijo: a decrease of at least a small part of the one the gradient promises
-            if(values[k] <= f + (1e-4 * ALPHAS[k] * g_dot_d)) {
+            if(values[k] <= f + (1e-4 * alphas[k] * g_dot_d)) {
                 x = trials[k];
                 f = values[k];
                 return false;
@@ -482,8 +618,11 @@ private:
 
     /**
      * @brief The gradient over the free parameters at x: central differences, one-sided where a
-     * probe would leave the range
-     * @param x The point @param f The objective there @return The gradient
+     * probe would leave the range. A one-sided difference over h is off by H_kk h / 2, which would
+     * decide wrongly whether the parameter rests and, among correlated parameters, keep the predicted
+     * decrease above every tolerance; the measured curvature takes it off.
+     * @param x The point @param f The objective there
+     * @return The gradient, NaN where the objective has a value at one of the two points only
      */
     [[nodiscard]] std::vector<double> gradient_(std::vector<double> const &x, double f) const {
         std::vector<std::vector<double>> points;
@@ -507,8 +646,17 @@ private:
             if(st.h <= 0.) {
                 continue;
             }
-            g[a] = st.sign == 0 ? (values[2 * a] - values[(2 * a) + 1]) / (2. * st.h)
-                                : st.sign * (values[2 * a] - f) / st.h;
+            const bool has_value = isValue(values[2 * a]);
+            if(has_value != isValue(values[(2 * a) + 1])) {
+                g[a] = std::numeric_limits<double>::quiet_NaN();
+            }
+            if(not has_value || std::isnan(g[a])) {
+                continue; // no slope between two points without a value
+            }
+            const double curvature = c_.hessian[free_[a]][free_[a]];
+            g[a] = st.sign == 0
+                     ? (values[2 * a] - values[(2 * a) + 1]) / (2. * st.h)
+                     : st.sign * (((values[2 * a] - f) / st.h) - (0.5 * curvature * st.h));
         }
         return g;
     }
@@ -673,7 +821,8 @@ struct StepState {
 /**
  * @brief Takes a second difference and decides whether it stands, or with which step the next one is
  * made (GHesseError::computeDiagonalHessian()). A difference within the rounding is no measurement;
- * the last measurement stands where no better one follows.
+ * the last measurement stands where no better one follows. A fall far smaller than the target may be
+ * noise of the objective, as a rise may, so that it settles nothing either.
  * @param s The state @param st How the difference was taken
  * @param curvature The second difference; nothing if the objective has no value at a probe
  * @param target The rise of the objective aimed at @param rounding The rounding of the objective
@@ -700,9 +849,9 @@ void adaptStep(
     }
     s.curvature = *curvature;
     s.measured_with = st;
-    s.settled = s.curvature < 0. || (rise >= target / 4. && rise <= 4. * target);
+    s.settled = std::abs(rise) >= target / 4. && rise <= 4. * target;
     if(not s.settled) {
-        s.step = h * std::clamp(std::sqrt(target / rise), 0.1, 10.);
+        s.step = h * std::clamp(std::sqrt(target / std::abs(rise)), 0.1, 10.);
     }
 }
 
@@ -1072,7 +1221,8 @@ GHesseErrorResult GHesseError::estimate(
  * / h^2 towards the side s with room (at_bound). The step is adapted in rounds, all parameters of a
  * round evaluated as one batch: a step whose rise f - f_min (half the sum of the two differences) is
  * not within a factor 4 of step_target UP is scaled by sqrt(target / rise) (at most by 10 either
- * way), at most MAX_STEP_ROUNDS times. A negative curvature ends the adaption of its parameter at once.
+ * way), at most MAX_STEP_ROUNDS times. A negative curvature ends the adaption of its parameter as soon as
+ * f falls by a quarter of the target or more; a smaller fall enlarges the step as a rise of that size does.
  * A step without a measurement (GHesseError says what one is) is made larger where the difference lies
  * within the rounding and smaller where the objective has no value; a parameter that stays without one
  * has no curvature, and is named in result.problem if the objective had no value beside the point.
@@ -1143,7 +1293,7 @@ void GHesseError::computeDiagonalHessian(
         const bool measured = states[j].measured_with.h > 0.;
         const Stencil &st = measured ? states[j].measured_with : stencils[j];
         steps[j] = st.h;
-        result.at_bound[j] = st.sign != 0;
+        result.at_bound[j] = measured && st.sign != 0;
         hessian_diag[j] = states[j].curvature;
         if(not measured && states[j].met_no_value) {
             names += (names.empty() ? "" : ", ") + std::to_string(j);
@@ -1191,9 +1341,8 @@ Matrix GHesseError::computeCovariance(
 ) {
     const std::size_t n = x_min.size();
     const Ranges ranges{.lower = opts.lower, .upper = opts.upper};
-    const auto side = [&](std::size_t k) {
-        return result.at_bound[k] ? stencilOf(ranges, k, x_min[k], steps[k]).sign : 0;
-    };
+    // Also for a parameter without a measurement, whose last step may have room on one side only
+    const auto side = [&](std::size_t k) { return stencilOf(ranges, k, x_min[k], steps[k]).sign; };
 
     std::vector<MixedStencil> pairs;
     for(std::size_t i = 0; i < n; ++i) {
@@ -1275,10 +1424,11 @@ Matrix GHesseError::computeCovariance(
 /******************************************************************************/
 /**
  * @brief estimate() phase 4: the MINOS bounds. For each parameter j and each side, the distance from
- * x_min[j] to where the profile of the objective (minimised over all other parameters, GProfile)
- * reaches f_min + UP, bracketed from the profiled error outwards and bisected (profileCrossing()). A side
+ * x_min[j] to where the profile of the objective (minimised over all other parameters within their
+ * ranges, GProfile) reaches f_min + UP, bracketed from the profiled error outwards and bisected (profileCrossing()). A side
  * whose range ends first is AT_LIMIT with the distance to the limit; one whose profile could not be
- * re-minimised is NOT_CONVERGED; neither is a valid bound. minos_valid only if every side CROSSED.
+ * re-minimised is NOT_CONVERGED; neither is a valid bound. minos_valid only if every side CROSSED. The
+ * other parameters that are at an end of their range there are recorded for each side.
  */
 void GHesseError::computeMinos(
     GHesseErrorResult &result,
@@ -1297,6 +1447,8 @@ void GHesseError::computeMinos(
 
     result.minos_error_low.assign(n, 0.);
     result.minos_error_high.assign(n, 0.);
+    result.minos_low_others_at_bound.assign(n, {});
+    result.minos_high_others_at_bound.assign(n, {});
     bool all_crossed = true;
     for(std::size_t j = 0; j < n; ++j) {
         const double sigma = result.parameter_errors[j];
@@ -1311,6 +1463,10 @@ void GHesseError::computeMinos(
             );
             (high ? result.minos_high_status : result.minos_low_status)[j] = status;
             (high ? result.minos_error_high : result.minos_error_low)[j] = distance;
+            if(status == MinosStatus::CROSSED || status == MinosStatus::AT_LIMIT) {
+                (high ? result.minos_high_others_at_bound : result.minos_low_others_at_bound)[j] =
+                    profile.othersAtBound();
+            }
             all_crossed = all_crossed && status == MinosStatus::CROSSED;
         }
     }
@@ -1392,7 +1548,7 @@ void GHesseError::checkEllipse(
  * directions d = L (cos phi, sin phi) for phi = 2 pi m / N, where L is the Cholesky factor of the 2x2
  * block of the covariance of i and j (radius 1 is the HESSE ellipse of the pair, the profile of a
  * parabola reaches level k at radius sqrt(k)). Along each ray the profile -- the objective minimized
- * over all other parameters (GProfile, with i and j held) -- is followed to where it reaches
+ * over all other parameters within their ranges (GProfile, with i and j held) -- is followed to where it reaches
  * f_min + k UP (profileCrossing(), from radius sqrt(k)). A ray that reaches the end of the range of i or
  * j first ends there (AT_LIMIT: the contour is cut at that end, never continued outside it); a point
  * not found is NaN with its state. The points are ordered by phi and closed by the first one.
@@ -1472,11 +1628,15 @@ void GHesseError::computeContours(
                     found ? ranges.clamp(j, x_min[j] + (r * dj)) : NOT_FOUND
                 );
                 contour.status.push_back(status);
+                contour.others_at_bound.push_back(
+                    found ? profile.othersAtBound() : std::vector<std::size_t>{}
+                );
             }
             if(not contour.status.empty()) {
                 contour.first_values.push_back(contour.first_values.front());
                 contour.second_values.push_back(contour.second_values.front());
                 contour.status.push_back(contour.status.front());
+                contour.others_at_bound.push_back(contour.others_at_bound.front());
             }
             result.contours.push_back(std::move(contour));
         }

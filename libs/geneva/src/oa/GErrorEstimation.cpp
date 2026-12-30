@@ -135,8 +135,23 @@ std::string ellipseLines(const GHesseErrorResult &e, double tolerance) {
 }
 
 /**
+ * @brief Names the parameters that stood at an end of their range where a side of a MINOS interval ended
+ * @param others Their indices for each parameter @param j The parameter
+ * @return " (parameter 1, 3 at a bound)", or nothing if there is none
+ */
+std::string othersAtBound(const std::vector<std::vector<std::size_t>> &others, std::size_t j) {
+    std::string names;
+    if(j < others.size()) {
+        for(const std::size_t k : others[j]) {
+            names += std::format("{}{}", names.empty() ? "" : ", ", k);
+        }
+    }
+    return names.empty() ? names : std::format(" (parameter {} at a bound)", names);
+}
+
+/**
  * @brief The lines of the log for the contours: per contour its pair, level and points, with the
- * points cut at a range's end and those not found
+ * points cut at a range's end, those where another parameter is at its bound, and those not found
  * @param e The estimate @return The lines
  */
 std::string contourLines(const GHesseErrorResult &e) {
@@ -148,13 +163,16 @@ std::string contourLines(const GHesseErrorResult &e) {
         const auto cut = count(MinosStatus::AT_LIMIT);
         const auto lost =
             static_cast<std::ptrdiff_t>(c.status.size()) - cut - count(MinosStatus::CROSSED);
+        const auto beside =
+            std::ranges::count_if(c.others_at_bound, [](const auto &o) { return not o.empty(); });
         text += std::format(
-            "  contour of parameters {} and {} at {:.4g} UP: {} points (closed){}{}\n",
+            "  contour of parameters {} and {} at {:.4g} UP: {} points (closed){}{}{}\n",
             c.first,
             c.second,
             c.level,
             c.status.size(),
             cut > 0 ? std::format(", {} cut at the end of a range", cut) : "",
+            beside > 0 ? std::format(", {} with another parameter at a bound", beside) : "",
             lost > 0 ? std::format(", {} NOT FOUND (see the result file)", lost) : ""
         );
     }
@@ -498,7 +516,8 @@ void GErrorEstimation::toUserUnits_(GHesseErrorResult &estimate, const Genome::G
  * @brief Writes the estimate to the log: the fitness at the best individual (the user's value; a
  * maximized one says so), the error definition and the mode; why something is not valid; one line per
  * parameter with its value, its error and the kind of the error (errorKind()), a mark for a parameter
- * measured at a bound and the MINOS bounds with how each side ended; the correlation matrix of two to
+ * measured at a bound and the MINOS bounds with how each side ended and which other parameters stood
+ * at an end of their range there; the correlation matrix of two to
  * MAX_LOGGED_CORRELATIONS parameters with a valid covariance; the ellipse check and the contours (their
  * points are in the result file); the condition number and what it is; the evaluations. A centre that
  * is not the minimum is warned about with the better point, an ellipse check that fails with the advice
@@ -548,9 +567,11 @@ void GErrorEstimation::logEstimate_() const {
         );
         if(j < e.minos_low_status.size() && e.minos_low_status[j] != MinosStatus::NOT_COMPUTED) {
             text += std::format(
-                ", MINOS {} {}",
+                ", MINOS {}{} {}{}",
                 minos_side(e.minos_low_status[j], e.minos_error_low[j], '-'),
-                minos_side(e.minos_high_status[j], e.minos_error_high[j], '+')
+                othersAtBound(e.minos_low_others_at_bound, j),
+                minos_side(e.minos_high_status[j], e.minos_error_high[j], '+'),
+                othersAtBound(e.minos_high_others_at_bound, j)
             );
         }
         text += '\n';
@@ -662,6 +683,13 @@ void GErrorEstimation::writeResultFile_() const {
         }
         return a;
     };
+    const auto indices = [](const std::vector<std::vector<std::size_t>> &lists) {
+        boost::json::array rows;
+        for(const auto &list : lists) {
+            rows.emplace_back(boost::json::array(list.begin(), list.end()));
+        }
+        return rows;
+    };
     std::vector<std::vector<double>> correlations;
     if(e.covariance_valid) {
         correlations = e.covariance;
@@ -696,7 +724,8 @@ void GErrorEstimation::writeResultFile_() const {
                 {"level", number(c.level)},
                 {"first_values", array(c.first_values)},
                 {"second_values", array(c.second_values)},
-                {"status", statuses(c.status)}
+                {"status", statuses(c.status)},
+                {"others_at_bound", indices(c.others_at_bound)}
             }
         );
     }
@@ -726,6 +755,8 @@ void GErrorEstimation::writeResultFile_() const {
         {"minos_error_high", array(e.minos_error_high)},
         {"minos_low_status", statuses(e.minos_low_status)},
         {"minos_high_status", statuses(e.minos_high_status)},
+        {"minos_low_others_at_bound", indices(e.minos_low_others_at_bound)},
+        {"minos_high_others_at_bound", indices(e.minos_high_others_at_bound)},
         {"n_evaluations", e.n_evaluations},
         {"minimum_not_reached", e.minimum_not_reached},
         {"better_point", array(e.better_point)},

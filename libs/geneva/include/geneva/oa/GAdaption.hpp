@@ -243,8 +243,8 @@ inline std::size_t adaptIntegers(
 
 /******************************************************************************/
 /**
- * @brief Runs the data-oriented adaption kernels over an individual once, driven by the config (the
- * "customAdaptions" half of adapt(), config-injected): Gauss and bi-Gauss for double and float, flip for
+ * @brief Runs the data-oriented adaption kernels over an individual once, driven by the config, without the
+ * retries of adaptIndividual(): Gauss and bi-Gauss for double and float, flip for
  * bool, then Gauss and flip for int32 (Detail::adaptIntegers()). Constrained values are folded back into
  * range.
  *
@@ -375,13 +375,12 @@ private:
 
 /******************************************************************************/
 /**
- * @brief The OA-side replacement for GGenome::adapt(): runs the data-oriented adaption
- * kernels over an individual inside the same "guarantee a change, then a valid solution" retry loop the
- * individual's adapt() used, but driven by the OA-owned config and an RNG proxy leased from the
- * process-global Gem::Hap::randomLeasePool() (the candidate holds no RNG of its own).
+ * @brief Adapts an individual: runs the data-oriented adaption kernels over it inside a retry loop that
+ * guarantees a change, then a valid solution, driven by the OA-owned config and an RNG proxy leased
+ * from the process-global Gem::Hap::randomLeasePool() (the candidate holds no RNG of its own).
  *
- * Mirrors GGenome::adapt() exactly: the inner loop retries customAdaptions (here:
- * runAdaptionKernels) until at least one value changed or max_unsuccessful_adaptions is exceeded; the
+ * The inner loop repeats runAdaptionKernels() until at least one value changed or
+ * max_unsuccessful_adaptions is exceeded; the
  * outer loop retries until the individual fulfils its constraints or max_retries_until_valid is
  * exceeded. Each retry starts again from the values and the adaption state the individual came with, so
  * that a child lies as far from its parent as the step widths say (resampling: N. Hansen, "The CMA

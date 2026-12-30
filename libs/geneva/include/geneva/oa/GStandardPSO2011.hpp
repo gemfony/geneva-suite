@@ -190,7 +190,7 @@ struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
  * \f[
  *   v_{i,d} = U\bigl(-0.5 - x_{i,d},\; 0.5 - x_{i,d}\bigr),
  * \f]
- * so that the first move stays inside the box, and the personal best comes with the first evaluation,
+ * and the personal best comes with the first evaluation,
  * \f$p_i = x_i\f$. A run resumed from a checkpoint keeps its positions, velocities and bests (they are
  * part of the checkpoint).
  *
@@ -208,9 +208,9 @@ struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
  *   evaluation needs.
  * - Velocity cap: after the update each velocity component is clamped to \f$\pm 0.2\f$, a fifth of the
  *   normalized interval; the specification has no cap. The swarm contracts without it. Measured with 40
- *   particles over 1000 iterations (10 runs each, median of the best fitness), the cap gives
- *   2.9e-7 against 7.2e-7 on the 100-dimensional sphere, 97 against 132 on the 100-dimensional
- *   Rastrigin function and 98 against 98 on the 100-dimensional Rosenbrock function.
+ *   particles over 1000 iterations and 100 parameters in [-5.12, 5.12) (10 runs each, median of the best
+ *   fitness), the cap gives 2.9e-7 against 7.2e-7 on the sphere and 98 against 98 on the Rosenbrock
+ *   function.
  *
  * @note Clean-room implementation: derived solely from the published SPSO-2011 specification, not adapted
  * from any existing PSO codebase, keeping it free of copyleft entanglement with Geneva's Apache-2.0

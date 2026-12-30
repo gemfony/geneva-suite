@@ -35,8 +35,10 @@
 #include <cstddef>
 #include <limits>
 #include <numbers>
+#include <numeric>
 #include <random>
 #include <ranges>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -870,6 +872,267 @@ TEST_CASE("GHesseError: a step beyond the measured one marks no bound", "[geneva
 
 /******************************************************************************/
 
+TEST_CASE("GHesseError: a parameter that was never measured is at no bound", "[geneva][hesse]") {
+    // The objective does not depend on the first parameter, whose step grows until it has room on one
+    // side only. Guards against a report that this parameter, in the middle of its range, was measured
+    // one-sided at a bound, and against a pair with it that leaves the range.
+    GHesseErrorOptions opts;
+    opts.full_covariance = true;
+    opts.lower = {0., 0.};
+    opts.upper = {1., 1.};
+    auto const f = [](std::vector<double> const &p) { return 100. * (p[1] - 0.5) * (p[1] - 0.5); };
+    GHesseErrorResult r;
+    REQUIRE_NOTHROW(r = GHesseError::estimate(batchOf(f), {0.4, 0.5}, 0., {1e-3, 1e-3}, opts));
+    REQUIRE(r.at_bound.size() == 2);
+    CHECK_FALSE(r.at_bound[0]);
+    CHECK_FALSE(r.at_bound[1]);
+    CHECK(r.parameter_errors[0] == 0.);
+    CHECK(std::abs(r.parameter_errors[1] - 0.1) < 1e-6);
+    CHECK_FALSE(r.covariance_valid);
+}
+
+/******************************************************************************/
+
+TEST_CASE("GHesseError: a small negative curvature may be noise", "[geneva][hesse]") {
+    // A parabola with the error 1 and a ripple of 1e-5 UP, a thousandth of the rise aimed at. At the
+    // first step the ripple falls by more than the parabola rises. Guards against the parameter being
+    // reported as without a minimum by that one measurement, before the step has grown to the rise.
+    auto const rippled = [](double sign) {
+        return [sign](std::vector<double> const &p) {
+            return (sign * p[0] * p[0]) + (1e-5 * std::cos(p[0] * std::numbers::pi / 1e-3));
+        };
+    };
+    auto const minimum = GHesseError::estimate(batchOf(rippled(1.)), {0.}, 1e-5, {1e-3});
+    CHECK(minimum.valid);
+    CHECK(std::abs(minimum.parameter_errors[0] - 1.) < 0.01);
+
+    // A maximum stays one, however small the first step is
+    for(double const first_step : {1e-3, 1e-5}) {
+        CAPTURE(first_step);
+        auto const maximum = GHesseError::estimate(batchOf(rippled(-1.)), {0.}, 1e-5, {first_step});
+        CHECK_FALSE(maximum.valid);
+        CHECK(maximum.parameter_errors[0] == 0.);
+    }
+}
+
+/******************************************************************************/
+
+namespace {
+/** A parabola x^T H x / 2 whose parameters have ranges around its minimum 0 */
+struct BoundedParabola {
+    std::vector<std::vector<double>> h; ///< The Hessian
+    std::vector<double> lower;          ///< The lower ends of the ranges
+    std::vector<double> upper;          ///< The upper ends
+
+    /** @brief The value @param x The point @return It */
+    double operator()(std::vector<double> const &x) const {
+        double s = 0.;
+        for(std::size_t i = 0; i < x.size(); ++i) {
+            for(std::size_t j = 0; j < x.size(); ++j) {
+                s += 0.5 * x[i] * h[i][j] * x[j];
+            }
+        }
+        return s;
+    }
+
+    /**
+     * @brief The exact minimum over the parameters from number k on within their ranges: that of the
+     * lowest of the parabolas that are left when each of them is put to either end or is free
+     * @param x The values of the others @param order The parameters, the fixed ones first
+     * @param n_fixed The number of the fixed ones @return The minimum
+     */
+    [[nodiscard]] double
+    profile(std::vector<double> x, std::vector<std::size_t> order, std::size_t n_fixed) const {
+        if(n_fixed == order.size()) {
+            return (*this)(x);
+        }
+        double lowest = std::numeric_limits<double>::max();
+        // The minimum over all that are left without a look at the ranges, by relaxation
+        std::vector<double> free = x;
+        for(int sweep = 0; sweep < 2000; ++sweep) {
+            for(std::size_t a = n_fixed; a < order.size(); ++a) {
+                std::size_t const k = order[a];
+                double slope = 0.;
+                for(std::size_t j = 0; j < free.size(); ++j) {
+                    slope += h[k][j] * free[j];
+                }
+                free[k] -= slope / h[k][k];
+            }
+        }
+        if(std::ranges::all_of(order | std::views::drop(n_fixed), [&](std::size_t k) {
+               return free[k] >= lower[k] && free[k] <= upper[k];
+           })) {
+            return (*this)(free);
+        }
+        for(std::size_t a = n_fixed; a < order.size(); ++a) {
+            auto fixed = order;
+            std::swap(fixed[a], fixed[n_fixed]);
+            std::size_t const k = order[a];
+            for(double const end : {lower[k], upper[k]}) {
+                x[k] = end;
+                lowest = std::min(lowest, profile(x, fixed, n_fixed + 1));
+            }
+        }
+        return lowest;
+    }
+
+    /** @brief The options of an estimate with these ranges, UP 0.5 @return They */
+    [[nodiscard]] GHesseErrorOptions options() const {
+        GHesseErrorOptions opts;
+        opts.up = 0.5;
+        opts.lower = lower;
+        opts.upper = upper;
+        return opts;
+    }
+};
+} // namespace
+
+TEST_CASE(
+    "GHesseError(MINOS): another parameter that reaches its bound rests there",
+    "[geneva][hesse][minos]"
+) {
+    // The profile is the minimum over the others within their ranges, computed here by trying every set
+    // of ends. Guards against a side that is reported as not converged, or at a wrong place, because
+    // the Newton step leads another parameter out of its range.
+    struct Case {
+        std::string name;
+        BoundedParabola f;
+        std::vector<std::size_t> high_others; ///< At their bound at the high side of parameter 0
+        std::vector<std::size_t> low_others;  ///< At the low side
+    };
+    for(auto const &c : std::vector<Case>{
+            {"two parameters",
+             {.h = {{1., 0.8}, {0.8, 1.}}, .lower = {-10., -0.05}, .upper = {10., 10.}},
+             {1},
+             {}},
+            {"both others rest",
+             {.h = {{2., 1., -1.}, {1., 3., 0.5}, {-1., 0.5, 2.}},
+              .lower = {-10., -0.05, -10.},
+              .upper = {10., 10., 0.1}},
+             {1, 2},
+             {}},
+            // Parameter 1 reaches its bound first and leaves it once parameter 2 rests at its own
+            {"one leaves its bound again",
+             {.h = {{4., -1., 5.}, {-1., 5., -4.}, {5., -4., 9.}},
+              .lower = {-10., -0.1, -0.2},
+              .upper = {10., 0.2, 0.1}},
+             {2},
+             {2}}
+        }) {
+        CAPTURE(c.name);
+        std::size_t const n = c.f.h.size();
+        auto opts = c.f.options();
+        opts.minos = true;
+        std::vector<double> const x_min(n, 0.);
+        auto const r =
+            GHesseError::estimate(batchOf(c.f), x_min, 0., std::vector<double>(n, 1e-3), opts);
+        REQUIRE(r.covariance_valid);
+        CHECK(r.minos_high_others_at_bound[0] == c.high_others);
+        CHECK(r.minos_low_others_at_bound[0] == c.low_others);
+        for(std::size_t j = 0; j < n; ++j) {
+            std::vector<std::size_t> order(n);
+            std::ranges::iota(order, std::size_t{0});
+            std::swap(order[0], order[j]);
+            for(double const sign : {-1., 1.}) {
+                CAPTURE(j, sign);
+                auto const status = (sign > 0. ? r.minos_high_status : r.minos_low_status)[j];
+                double const distance = (sign > 0. ? r.minos_error_high : r.minos_error_low)[j];
+                std::vector<double> x(n, 0.);
+                x[j] = sign * distance;
+                double const value = c.f.profile(x, order, 1);
+                if(status == MinosStatus::AT_LIMIT) {
+                    CHECK(value <= 0.5);
+                    CHECK(x[j] == (sign > 0. ? opts.upper : opts.lower)[j]);
+                }
+                else {
+                    CHECK(status == MinosStatus::CROSSED);
+                    CHECK(std::abs(value - 0.5) < 1e-6);
+                }
+            }
+        }
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GHesseError(MINOS): a bound on the way of a function that is no parabola",
+    "[geneva][hesse][minos]"
+) {
+    // A bent valley, whose bottom y = x + 0.3 x^2 leaves the range of y at 0.3. Guards against a crossing
+    // that differs from that of a fine scan over y.
+    auto const f = [](std::vector<double> const &p) {
+        double const beside = p[1] - p[0] - (0.3 * p[0] * p[0]);
+        return (20. * beside * beside) + (p[0] * p[0]);
+    };
+    GHesseErrorOptions opts;
+    opts.minos = true;
+    opts.lower = {-2., -2.};
+    opts.upper = {2., 0.3};
+    auto const r = GHesseError::estimate(batchOf(f), {0., 0.}, 0., {1e-3, 1e-3}, opts);
+    REQUIRE(r.minos_high_status.size() == 2);
+    REQUIRE(r.minos_high_status[0] == MinosStatus::CROSSED);
+    CHECK(r.minos_high_others_at_bound[0] == std::vector<std::size_t>{1});
+    CHECK(r.minos_low_status[0] == MinosStatus::CROSSED);
+    CHECK(r.minos_low_others_at_bound[0].empty());
+    auto const scanned = [&f](double x) {
+        constexpr std::size_t N = 23000; // steps of 1e-4 from -2 to 0.3
+        double lowest = std::numeric_limits<double>::max();
+        for(std::size_t k = 0; k <= N; ++k) {
+            lowest = std::min(lowest, f({x, 0.3 - (1e-4 * static_cast<double>(k))}));
+        }
+        return lowest;
+    };
+    CHECK(std::abs(scanned(r.minos_error_high[0]) - 1.) < 1e-5);
+    CHECK(std::abs(scanned(-r.minos_error_low[0]) - 1.) < 1e-5);
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GHesseError(contour): a contour where a third parameter reaches its bound",
+    "[geneva][hesse][contour]"
+) {
+    // Part of the contour is the ellipse of the pair, the other part belongs to the parabola with the
+    // third parameter at its bound. Guards against points of that part that are not found.
+    BoundedParabola const f{
+        .h = {{4., 2., 1.}, {2., 3., 0.5}, {1., 0.5, 2.}},
+        .lower = {-10., -10., -0.05},
+        .upper = {10., 10., 10.}
+    };
+    auto opts = f.options();
+    opts.full_covariance = true;
+    opts.contour_pairs = {{0, 1}};
+    opts.contour_points = 24;
+    auto const r = GHesseError::estimate(batchOf(f), {0., 0., 0.}, 0., {1e-3, 1e-3, 1e-3}, opts);
+    REQUIRE(r.contours.size() == 1);
+    auto const &c = r.contours.front();
+    REQUIRE(c.others_at_bound.size() == c.status.size());
+    std::size_t resting = 0;
+    for(std::size_t m = 0; m < c.status.size(); ++m) {
+        CAPTURE(m);
+        CHECK(c.status[m] == MinosStatus::CROSSED);
+        double const third =
+            -((f.h[2][0] * c.first_values[m]) + (f.h[2][1] * c.second_values[m])) / f.h[2][2];
+        bool const rests = third < f.lower[2];
+        CHECK(
+            c.others_at_bound[m] ==
+            (rests ? std::vector<std::size_t>{2} : std::vector<std::size_t>{})
+        );
+        resting += rests ? 1 : 0;
+        std::vector<double> const x{
+            c.first_values[m],
+            c.second_values[m],
+            std::max(third, f.lower[2])
+        };
+        CHECK(std::abs(f(x) - 0.5) < 1e-6);
+    }
+    CHECK(resting > 0);
+    CHECK(resting < c.status.size());
+}
+
+/******************************************************************************/
+
 TEST_CASE("GHesseError: a mixed curvature made of rounding is none", "[geneva][hesse]") {
     // Errors 0.1768 and covariance -0.01875 for the correlation -0.6, on top of the value f0. In the
     // quadrant x, y > 0 the objective has values up to x + y = e only, so that the pair is measured with
@@ -1223,8 +1486,11 @@ TEST_CASE(
          .first_values = {1., 2., 1.},
          .second_values = {3., 4., 3.},
          .status =
-             {OA::MinosStatus::CROSSED, OA::MinosStatus::AT_LIMIT, OA::MinosStatus::NOT_BRACKETED}}
+             {OA::MinosStatus::CROSSED, OA::MinosStatus::AT_LIMIT, OA::MinosStatus::NOT_BRACKETED},
+         .others_at_bound = {{0}, {}, {0, 3}}}
     };
+    original.minos_low_others_at_bound = {{1}, {}};
+    original.minos_high_others_at_bound = {{}, {0}};
     for(auto const mode :
         {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
         CAPTURE(Gem::Common::enumName(mode));
@@ -1237,6 +1503,8 @@ TEST_CASE(
         );
         CHECK(restored.ellipse_axes == original.ellipse_axes);
         CHECK(restored.contours == original.contours);
+        CHECK(restored.minos_low_others_at_bound == original.minos_low_others_at_bound);
+        CHECK(restored.minos_high_others_at_bound == original.minos_high_others_at_bound);
         CHECK(restored.valid);
         CHECK(restored.up == original.up);
         CHECK(restored.parameters == original.parameters);
