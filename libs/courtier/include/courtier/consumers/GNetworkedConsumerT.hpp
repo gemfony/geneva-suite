@@ -1569,10 +1569,12 @@ private:
     void completeSlot_locked(BatchState &b, std::size_t slot) {
         b.items[slot]->setDispatchState(Gem::Courtier::DispatchState::DONE);
         ++b.done;
-        // The waiting dispatch_ calls re-check their batches: when one is complete, or may close
-        // early now that its share is evaluated (before, a result changes nothing for it)
-        if(b.done == b.target || (b.policy.min_evaluated_share < 1. &&
-                                  (b.evaluated >= neededReturns(b) || shareOutOfReach(b)))) {
+        // The waiting dispatch_ calls re-check their batches: when one is complete (every slot done
+        // or given up), or may close early now that its share is evaluated (before, a result
+        // changes nothing for it)
+        if(b.done + b.given_up == b.target ||
+           (b.policy.min_evaluated_share < 1. &&
+            (b.evaluated >= neededReturns(b) || shareOutOfReach(b)))) {
             b.cv->notify_one();
         }
     }

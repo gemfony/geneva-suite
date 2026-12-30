@@ -1951,6 +1951,43 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+// The last open item of a batch comes in after another was given up: the batch is complete, and its
+// submitter goes on at once. Guards against a wait that sleeps on until its next look. Three tries,
+// since a busy host may be slow once.
+TEST_CASE(
+    "courtier(timeout): the last return after a give-up ends the batch at once",
+    "[courtier][timeout][giveup]"
+) {
+    auto policy = Courtier::GSubmissionPolicy::allValues();
+    policy.max_copies = 0;
+    policy.overdue_after = Gem::Common::GHmsDuration{1s};
+    bool at_once = false;
+    for(int attempt = 0; attempt < 3 && not at_once; ++attempt) {
+        GSimNetConsumer consumer;
+        auto batch = makeBatch(2);
+        std::atomic<bool> done{false};
+        Courtier::GBatchOutcome outcome;
+        auto submitter = submitBatch(consumer, batch, policy, done, outcome);
+        const GStopAtEndT stop_at_end(consumer);
+        const auto hanging = checkoutWithin(consumer);
+        REQUIRE(hanging);
+        // The second item goes out so late that its own limit is far off when the first is given up
+        std::this_thread::sleep_for(700ms);
+        auto last = checkoutWithin(consumer);
+        REQUIRE(last);
+        REQUIRE(eventually([&] { return consumer.givenUpCount() == 1; }, 5s));
+        const auto returned = std::chrono::steady_clock::now();
+        evaluateAndCheckIn(consumer, std::move(last));
+        submitter.join();
+        at_once =
+            std::chrono::steady_clock::now() - returned < Gem::Common::WaitEnd::POLL_INTERVAL / 2;
+        REQUIRE(outcome.count(Courtier::SlotState::GIVEN_UP) == 1);
+        REQUIRE(outcome.count(Courtier::SlotState::EVALUATED) == 1);
+    }
+    CHECK(at_once);
+}
+
+/******************************************************************************/
 // The first results of a batch are its fastest: the return times are an estimate only once the
 // submitter has completed a batch, or half of its largest batch has come back (two at least). The
 // window holds at least the largest batch. Guards against a limit taken from the fastest item,
