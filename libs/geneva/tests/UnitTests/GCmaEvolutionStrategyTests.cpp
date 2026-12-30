@@ -45,6 +45,7 @@
 #include <numeric>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <boost/json.hpp>
@@ -286,6 +287,24 @@ protected:
     [[nodiscard]] std::vector<double> evaluate() const override {
         auto const x = this->parameterValues<double>();
         return {(1e18 * x[0] * x[0]) + (x[1] * x[1])};
+    }
+};
+
+/** A function of three parameters with the same value everywhere */
+class GPlain : public Gem::Geneva::Genome::GGenomeT<GPlain> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "CmaPlain";
+
+    GPlain() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(3, Gem::Geneva::Genome::Bounds{-5., 5.}).init(1.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {1.};
     }
 };
 
@@ -537,7 +556,14 @@ TEST_CASE(
         OA::GCmaEvolutionStrategy restored;
         restored.fromString(cma->toString(mode), mode);
         for(std::string const member :
-            {"C_", "m_", "sigma_", "p_sigma_", "p_c_", "gamma_", "value_spreads_"}) {
+            {"C_",
+             "m_",
+             "sigma_",
+             "p_sigma_",
+             "p_c_",
+             "gamma_",
+             "value_spreads_",
+             "best_values_"}) {
             CAPTURE(member);
             CHECK(numbersOf(restored, member) == numbersOf(*cma, member));
         }
@@ -563,8 +589,26 @@ TEST_CASE("CMA-ES moves doubles and floats and leaves integers alone", "[geneva]
 
 /******************************************************************************/
 
+TEST_CASE("CMA-ES solves a hard problem with its shipped settings", "[geneva][cmaes]") {
+    // The matrix is learned over many iterations without a better value. Guards against a limit on such
+    // iterations that ends the run before it is learned.
+    CHECK(OA::GCmaEvolutionStrategySettings().max_stall_iterations == 0);
+    CHECK(bestOfThree(1e-8, [] {
+              OA::GCmaEvolutionStrategy cma;
+              cma.settings().report_interval = 0;
+              cma.settings().emit_termination_reason = false;
+              cma.push_back(GRotatedEllipsoid().clone());
+              cma.optimize();
+              return cma.bestGlobalFitness().raw;
+          }) < 1e-8);
+}
+
+/******************************************************************************/
+
 TEST_CASE("CMA-ES ends when it cannot go on and says why", "[geneva][cmaes]") {
-    auto const end_of = [](Gem::Geneva::Genome::GGenome const &problem, std::string const &reason) {
+    auto const end_of = [](Gem::Geneva::Genome::GGenome const &problem,
+                           std::string const &reason,
+                           std::vector<OA::SearchEnd> const &ends) {
         auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
         GEM_LOGGER.addLogTarget(log);
         const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
@@ -575,13 +619,42 @@ TEST_CASE("CMA-ES ends when it cannot go on and says why", "[geneva][cmaes]") {
         CHECK(cma->iteration() < 20000);
         CHECK_FALSE(cma->earlyEnd().has_value());
         CHECK(log->messagesWith({reason}).size() == 1);
-        return cma->bestGlobalFitness().raw;
+        REQUIRE(cma->searchEnd().has_value());
+        CHECK(std::ranges::contains(ends, *cma->searchEnd()));
+        return std::pair(cma->bestGlobalFitness().raw, cma->iteration());
     };
-    SECTION("a converged search ends at the precision of its parameters") {
-        CHECK(end_of(GRotatedEllipsoid(), "too small to change a parameter") < 1e-15);
+    using enum OA::SearchEnd;
+    SECTION("a converged search ends at 1e-12 of its start width") {
+        CHECK(end_of(GRotatedEllipsoid(), "converged to 1e-12", {WIDTHS_TOO_SMALL}).first < 1e-15);
+    }
+    SECTION("also one whose optimum lies in the middle of the range") {
+        // There the mean shrinks with the steps, so that a step changes it for ever
+        auto const [best, iterations] =
+            end_of(GRotatedEllipsoid(0.), "converged to 1e-12", {WIDTHS_TOO_SMALL});
+        CHECK(best < 1e-15);
+        CHECK(iterations < 1000);
+    }
+    SECTION("a search in single precision ends when a step changes no parameter") {
+        end_of(
+            GMixedTypes(),
+            "too small to change a parameter",
+            {COORDINATE_STEP_TOO_SMALL, AXIS_STEP_TOO_SMALL}
+        );
     }
     SECTION("a valley narrower than the numbers can tell ends it") {
-        end_of(GTooNarrow(), "condition number");
+        end_of(GTooNarrow(), "condition number", {MATRIX_TOO_NARROW});
+    }
+    SECTION("a search on a plain ends after 10 + ceil(30 n / lambda) equal values") {
+        // Three parameters and the default population of 7
+        CHECK(end_of(GPlain(), "all the same", {EQUAL_VALUES}).second == 23);
+    }
+    SECTION("a search cut off by a limit has no reason to end") {
+        auto const cma = quiet<OA::GCmaEvolutionStrategy>(5);
+        CHECK_FALSE(cma->searchEnd().has_value());
+        cma->push_back(GRotatedEllipsoid().clone());
+        cma->optimize();
+        CHECK(cma->iteration() == 5);
+        CHECK_FALSE(cma->searchEnd().has_value());
     }
     SECTION("min_iterations keeps a converged search going without harm") {
         auto const cma = quiet<OA::GCmaEvolutionStrategy>(0);

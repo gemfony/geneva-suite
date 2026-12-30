@@ -1696,6 +1696,22 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   EA's and sep-CMA-ES's traits (`isOnParetoFront()`, `setIsNotOnParetoFront()`,
   `resetParetoTag()`), and the parent counter of `GParentChildPersonalityTraits`
   (`getParentCounter()`; `isParent()` stays). Checkpoints written before this change do not load.
+- **New algorithm `cmaes`** (since 2.0.0-beta2): `GCmaEvolutionStrategy`, the CMA evolution strategy with the
+  full covariance matrix after N. Hansen, "The CMA Evolution Strategy: A Tutorial" (arXiv:1604.00772v2), with the
+  treatment of bounds of Hansen et al., IEEE TEC 13(1):180-197, 2009.
+  *Which of the two:* `cmaes` where the parameters depend on each other, up to 200 of them; it needs in the
+  order of n^2 evaluations to learn their dependencies. `sepcma` where they do not, or for more. In a narrow
+  valley askew to the parameters only `cmaes` gets on; early in a run, or with a few dozen iterations in all,
+  `sepcma` is often ahead.
+  *Settings:* `lambda` (0: 4 + floor(3 ln n); where evaluations run in parallel, at least as many as can run at
+  once), `initial_sigma`, and those of every algorithm. `max_stall_iterations` is 0 by default, unlike that of the
+  other algorithms: the search learns for long without a better value, and it ends by itself.
+  `searchEnd()` says why a search could not go on, and is not set where a limit has cut it off.
+  `cmaes` and `sepcma` share the new base class `GSearchDistributionAlgorithm`. *Migration for `sepcma`:* none for
+  programs and configuration files, whose keys keep their names (`mu` and `use_diagonal_cma` are written behind
+  `submission` now); a checkpoint written before does not load.
+- **The eigenvalues of a symmetric matrix** are a building block of `common`: `Gem::Common::eigenSystem()`
+  (`common/GEigenSystem.hpp`), before private to the parameter-error estimation.
 - **sep-CMA-ES forms the step of its mean from the steps of the samples**, no longer from the difference
   of two means, whose rounding a small sigma blew up. Runs that ended with an exception (`val is
   infinite`) go on: long ones with float parameters and without a limit on stalls, and those of

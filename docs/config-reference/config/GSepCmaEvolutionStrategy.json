@@ -177,7 +177,8 @@
     "lambda": {
         "comment": [
             "0: the textbook default 4 + floor(3*ln(n)). The number of offspring",
-            "sampled per generation (lambda), at least 4"
+            "sampled per generation (lambda), at least 4. Where evaluations run in",
+            "parallel, take at least as many as can run at once"
         ],
         "default": 0,
         "value": 0

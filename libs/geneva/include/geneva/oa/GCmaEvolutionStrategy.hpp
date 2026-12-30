@@ -42,6 +42,7 @@
 // Boost headers go here
 
 // Geneva headers go here
+#include "common/GCommonEnums.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSearchDistributionAlgorithm.hpp"
@@ -54,6 +55,14 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * distribution. The number of parents is no setting: it follows from lambda, as do all rates.
  */
 struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
+    /**
+     * @brief The defaults. There is no limit on iterations without improvement: the search learns for longer
+     * than the 20 of the other algorithms without a better value, and it ends by itself (searchEnd())
+     */
+    GCmaEvolutionStrategySettings() {
+        max_stall_iterations = 0;
+    }
+
     /** @brief Refuses settings that do not fit (the base's check() first) */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
     void check() const;
@@ -70,6 +79,18 @@ struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
+/******************************************************************************/
+/**
+ * @brief Why a search of GCmaEvolutionStrategy cannot go on (section B.3 of Hansen's tutorial)
+ */
+enum class SearchEnd : Gem::Common::ENUMBASETYPE {
+    COORDINATE_STEP_TOO_SMALL, ///< A step no longer changes one of the parameters (NoEffectCoord)
+    AXIS_STEP_TOO_SMALL,       ///< A step along a principal axis changes nothing (NoEffectAxis)
+    WIDTHS_TOO_SMALL,          ///< The search has converged to 1e-12 of its start width (TolX)
+    MATRIX_TOO_NARROW,         ///< The condition number of the matrix exceeds 1e14 (ConditionCov)
+    EQUAL_VALUES ///< The best values of the last iterations are the same (EqualFunValues)
+};
+
 /******************************************************************************/
 /**
  * @brief The CMA evolution strategy with the full covariance matrix: it learns how the parameters
@@ -122,16 +143,19 @@ struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
  * @par The end of a search (section B.3)
  * Besides the halt criteria of every algorithm the run ends when a step has become too small to change the
  * mean in the type of a parameter, along one coordinate (NoEffectCoord) or along a principal axis
- * (NoEffectAxis), and when the condition number of \f$\mathbf{C}\f$ exceeds \f$10^{14}\f$ (ConditionCov). If
- * min_iterations keeps the run going and rounding then makes an eigenvalue of \f$\mathbf{C}\f$ negative or 0,
- * the algorithm ends early.
+ * (NoEffectAxis), when all widths of the distribution have fallen below \f$10^{-12}\f$ of the initial one
+ * (TolX; near the middle of a range, where a coordinate is 0, a step always changes it), when the condition number of \f$\mathbf{C}\f$ exceeds \f$10^{14}\f$ (ConditionCov), and when
+ * the best values of the last \f$10+\lceil 30n/\lambda\rceil\f$ iterations are all the same
+ * (EqualFunValues). searchEnd() says which of them holds, so that a program can tell a search that has come to
+ * its end, and is best started again, from one that a limit has cut off. If min_iterations keeps the run going
+ * and rounding then makes an eigenvalue of \f$\mathbf{C}\f$ negative or 0, the algorithm ends early.
  *
  * @par Bounds
  * A sample beyond a bound is evaluated at the point of the range closest to it, on the bound, but the update takes
  * it as it was drawn, so that the samples stay those of the distribution. In the ranking alone a penalty is added
  * to its value, \f$\frac{1}{n}\sum_i\gamma_i\,(x_i^{\mathrm{feas}}-x_i)^2\f$ (Hansen et al. 2009, eq. 12). The
  * weights \f$\gamma_i\f$ are 0 until the mean leaves the range; they then follow the spread of the values
- * (addendum of 2011). The mean may lie beyond a bound. No pre- or post-processor may change the individuals.
+ * (addendum of 2011). The mean may lie beyond a bound.
  *
  * The start individual is treated as in GSepCmaEvolutionStrategy.
  * Parameters of other types than double and float stay as they are.
@@ -153,7 +177,8 @@ class GCmaEvolutionStrategy // NOLINT(cppcoreguidelines-special-member-functions
 public:
     // Identifiers consumed by the GOptimizationAlgorithmT scaffold.
     static constexpr std::string_view class_name = "GCmaEvolutionStrategy";
-    static constexpr std::string_view oa_algorithm_name = "CMA Evolution Strategy";
+    static constexpr std::string_view oa_algorithm_name =
+        "CMA Evolution Strategy (full matrix, up to 200 parameters)";
     static constexpr std::string_view oa_mnemonic = "cmaes";
     /**
      * @brief The personality traits getPersonalityTraits_() hands out, the per-individual scratch
@@ -181,7 +206,8 @@ private:
             Gem::Common::makeMember("settings_", self.settings_),
             Gem::Common::makeMember("C_", self.c_),
             Gem::Common::makeMember("gamma_", self.gamma_),
-            Gem::Common::makeMember("value_spreads_", self.value_spreads_)
+            Gem::Common::makeMember("value_spreads_", self.value_spreads_),
+            Gem::Common::makeMember("best_values_", self.best_values_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -205,6 +231,13 @@ public:
     [[nodiscard]] const settings_type &settings() const override {
         return settings_;
     }
+
+    /**
+     * @brief Why the search cannot go on, looked at in its present state: after a run, whether it came to
+     * its end or was cut off by a limit
+     * @return The reason; not set while it can go on, and before the first run
+     */
+    [[nodiscard]] std::optional<SearchEnd> searchEnd() const;
 
     /**
      * @brief Changes this algorithm for the standard tests: the base's change and the initial sigma
@@ -239,6 +272,8 @@ private:
     [[nodiscard]] std::vector<double> whiten_(const std::vector<double> &y) const override;
     /** @brief The penalties of the samples beyond a bound; adapts their weights first */
     [[nodiscard]] std::vector<double> penalties_() override;
+    /** @brief The iterations whose best values searchEnd() compares @return Their number */
+    [[nodiscard]] std::size_t nComparedValues() const;
     /** @brief The median of the spreads of the values in the last iterations, this one included */
     std::optional<double> medianSpread();
     /** @brief Adapts the weights of the penalties to the values and to where the mean lies */
@@ -247,14 +282,10 @@ private:
     [[nodiscard]] bool learnsFromDraws_() const override {
         return true;
     }
-    /** @brief A sample stands for the point that was drawn, so nothing may change it @return true */
-    [[nodiscard]] bool demandsUnchangedItems_() const override {
-        return true;
-    }
     /** @brief The rank-one and rank-mu update of the matrix */
     void learnCovariance_(const std::vector<std::vector<double>> &steps, double delta_h) override;
 
-    /** @brief Whether the search cannot go on (section B.3 of the tutorial) @return Whether it cannot */
+    /** @brief Whether the search cannot go on (searchEnd()); logs the reason @return Whether it cannot */
     [[nodiscard]] bool customHalt_() const override;
 
     /**
@@ -271,6 +302,8 @@ private:
     std::vector<double> gamma_; ///< The weights of the penalties, 0 until the mean leaves the range
     /// The spreads of the values in the last iterations, each in units of the variance of the samples
     std::vector<double> value_spreads_;
+    /// The best values of the last iterations, as many as searchEnd() compares
+    std::vector<double> best_values_;
 
     /// transient: the eigenvectors of the matrix (columns of B, here rows), computed by decompose()
     std::vector<std::vector<double>> axes_;

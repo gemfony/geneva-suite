@@ -966,10 +966,11 @@ Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public vari
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategy: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GCmaEvolutionStrategy, GSearchDistributionAlgorithm>
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategy: public static variable std::string_view class_name = "GCmaEvolutionStrategy"
-Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategy: public static variable std::string_view oa_algorithm_name = "CMA Evolution Strategy"
+Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategy: public static variable std::string_view oa_algorithm_name = "CMA Evolution Strategy (full matrix, up to 200 parameters)"
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategy: public static variable std::string_view oa_mnemonic = "cmaes"
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategy: public typedef GCmaEvolutionStrategySettings settings_type
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: base public Gem::Geneva::OptimizationAlgorithms::GSearchDistributionSettings
+Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public GCmaEvolutionStrategySettings()
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public bool operator==(const GCmaEvolutionStrategySettings&) const =default
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)

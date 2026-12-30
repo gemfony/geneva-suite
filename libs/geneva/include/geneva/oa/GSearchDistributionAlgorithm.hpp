@@ -80,7 +80,8 @@ struct GSearchDistributionSettings : GOptimizationAlgorithmSettings {
                     "lambda",
                     &S::lambda,
                     "0: the textbook default 4 + floor(3*ln(n)). The number of offspring\n"
-                    "sampled per generation (lambda), at least 4"
+                    "sampled per generation (lambda), at least 4. Where evaluations run in\n"
+                    "parallel, take at least as many as can run at once"
                 ),
                 setting(
                     "initial_sigma",
