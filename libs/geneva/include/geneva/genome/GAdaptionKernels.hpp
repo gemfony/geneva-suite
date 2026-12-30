@@ -423,13 +423,14 @@ inline std::int32_t addStepSaturated(std::int32_t v, std::int64_t step) {
  * The integer Gauss kernel: the frame of the floating-point Gauss kernel (the adaption probability
  * and sigma, a double, adapt themselves the same way), with an integer value step: the truncated
  * gaussian step range * N(0, sigma), or +/-1 with equal probability when the truncated step is
- * zero. The kernel does not fold: a constrained integer folds into its range when it is read
- * (foldConstrainedInt()). The step and the sum are computed in 64 bits (a range as wide as int32
+ * zero. The kernel does not fold: its caller (OptimizationAlgorithms::runAdaptionKernels()) folds the
+ * constrained integers into their ranges right after it (GGenome::foldConstrainedValuesInPlace()).
+ * The step and the sum are computed in 64 bits (a range as wide as int32
  * gives steps beyond int32); the sum saturates at the limits of int32 (addStepSaturated()).
  *
  * @param cfg The static, shared Gauss configuration for this group (sigma is a double; bounds, rates, mode).
  * @param st The per-individual evolving Gauss state (current sigma / adaption probability / counter); updated in place.
- * @param values The group's int32 parameter values to adapt (unbounded internal representation; folded on read).
+ * @param values The group's int32 parameter values to adapt (the caller folds them into their bounds).
  * @param range The integer value range scaling the truncated gaussian step.
  * @param gr The per-individual random engine the mutation draws from.
  * @return The number of values that were actually adapted.
@@ -476,7 +477,7 @@ inline std::size_t adaptGaussIntGroup(
  * The flip kernels, for integer and boolean parameters. A flip adaption has no sigma: its only
  * evolving state is the adaption probability, which adapts itself log-normally as in the Gauss
  * kernel. The value step is +/-1 with equal probability (integers) or a toggle (booleans); a
- * constrained integer folds into its range when it is read (foldConstrainedInt()).
+ * constrained integer is folded into its range right after the kernel, as for the Gauss kernel.
  *
  * The adaption-fp type for the integer and boolean channels is double (their adaption_fp_type), so the
  * flip config / state are plain double POD.
@@ -504,7 +505,7 @@ struct FlipState {
  *
  * @param cfg The static, shared flip configuration (adaption-probability bounds, self-adaption rate, mode).
  * @param st The per-individual evolving flip state (current adaption probability); updated in place.
- * @param values The group's int32 parameter values to adapt (unbounded internal representation; folded on read).
+ * @param values The group's int32 parameter values to adapt (the caller folds them into their bounds).
  * @param gr The per-individual random engine the gating and ±1 choice draw from.
  * @return The number of values that were actually flipped.
  */

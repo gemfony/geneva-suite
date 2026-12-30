@@ -246,8 +246,8 @@ void GParentChildAlgorithm::fillChildren_(const std::vector<Origin> &origins) {
 void GParentChildAlgorithm::actOnStalls_() {
     if(this->nParents() > 1) {
         // Update parent individuals. We leave the best parent untouched. Reset the per-group
-        // adaption state to its seeds via the OA-owned config (the data-oriented twin of the individual's
-        // updateAdaptorsOnStall()), so otherwise-successful adaptor settings are not carried into a stall.
+        // adaption state to its seeds via the OA-owned config, so that otherwise successful adaptor
+        // settings are not carried into a stall.
         for(auto it = population().begin() + 1; it != population().begin() + this->nParents();
             ++it) {
             resetAdaptionState((*it)->scratch(), adaption_config_.value());
@@ -265,8 +265,7 @@ void GParentChildAlgorithm::adaptChildren_() {
     // Retrieve the range of individuals to be adapted
     const auto [first, last] = this->adaptionRange();
 
-    // Drive the data-oriented adaption from the OA-owned config instead of the individual's own
-    // adapt(). The config is read-only here, so the loop stays lock-free. An adaption marks the
+    // Drive the data-oriented adaption from the OA-owned config. The config is read-only here, so the loop stays lock-free. An adaption marks the
     // child due for evaluation; a child no adaption changed (its adaption probability may have
     // reached 0) is a copy of its parent and keeps the parent's result.
     const auto &cfg = adaption_config_.value();

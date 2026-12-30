@@ -101,9 +101,12 @@ using Gem::Common::AUTOMATIC;
  *                       least two Gauss groups with an automatic rate learn their sigmas from the
  *                       steps taken (derandomized), with the rate c/n, c = learning_rate_c.
  *                       Otherwise a shared-σ group gets c/sqrt(2n), a per-coordinate (length-1)
- *                       group c/sqrt(2*sqrt(n)). This is the textbook τ that a fixed
- *                       rate lacks; at large n a fixed rate is ~100x too hot and the σ random-walks
- *                       instead of settling. The default of the EA.
+ *                       group c/sqrt(2*sqrt(n)). These are the textbook τ, which a fixed rate lacks;
+ *                       at large n a fixed rate is ~100x too hot and the σ random-walks instead of
+ *                       settling. The published rule applies its τ once per child (Hansen, Arnold and
+ *                       Auger 2015, Algorithm 2), a shared-σ group here once per value moved
+ *                       (sigma_adaption_interval 1), so that its σ changes more from parent to child.
+ *                       The default of the EA.
  * - ONE_FIFTH         : a single GLOBAL sigma driven by the Rechenberg 1/5 success rule. Per-group
  *                       log-normal self-adaption of the floating-point groups is suppressed (a given
  *                       rate is not used, the log says how many); the OA pushes the global sigma into
@@ -261,8 +264,11 @@ struct GaussSettings {
     double adaption_probability_rate =
         0.; ///< the self-adaption rate of the adaption probability (0: fixed)
     /**
-     * sigma adapts at every that many changed values (0: never); where it learns from the steps taken, a
-     * factor common to all groups changes it in every adaption all the same (see above)
+     * sigma adapts at every that many changed values (0: never), counted over the values of the group and
+     * not over the children: in a group of many values a larger interval lets sigma change after most
+     * of them were moved with the old one, so that the selection of the child says little about the new one.
+     * Where sigma learns from the steps taken, a factor common to all groups changes it in every adaption
+     * all the same (see above)
      */
     std::uint32_t sigma_adaption_interval = DEFAULT_SIGMA_ADAPTION_INTERVAL;
     AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with probability / never
@@ -334,6 +340,8 @@ struct GaussSettings {
                 "sigma_adaption_interval",
                 &S::sigma_adaption_interval,
                 "Sigma adapts itself at every that many changed values of the group (0: never).\n"
+                "It counts values, not children: with many values in a group a larger interval\n"
+                "changes sigma after most of them were moved, which harms the search.\n"
                 "It does not fix sigma where several groups learn from the steps taken (ea with\n"
                 "SELF_ADAPT_SCALED and an automatic sigma_sigma): a factor common to all groups\n"
                 "changes sigma in every adaption. A sigma_sigma of 0 fixes it"
@@ -357,7 +365,7 @@ struct GaussSettings {
 /**
  * @brief The numbers of the Gauss adaptor of an int32 group (int32Gauss()): the fields of
  * GaussSettings. A sigma is a fraction of the parameter's integer range; the step is drawn in
- * double precision and rounded.
+ * double precision and truncated towards 0, and one that becomes 0 is +1 or -1.
  */
 using Int32GaussSettings = GaussSettings;
 
