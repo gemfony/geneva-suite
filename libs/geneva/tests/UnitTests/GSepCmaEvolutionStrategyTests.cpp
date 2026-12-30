@@ -35,6 +35,7 @@
 
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
@@ -59,6 +60,7 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
+#include "hap/GRandomT.hpp"
 
 #include "GArchiveNumbers.hpp"
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
@@ -396,6 +398,9 @@ TEST_CASE(
     // The start was evaluated once, by the run that wrote the checkpoint
     CHECK(resumed->nEvaluations() == (std::uint64_t{40} * 8) + 1);
     CHECK(resumed->bestGlobalFitness().raw <= first_best);
+    // The values the halt criteria compare go on as well
+    CHECK(numbersOf(*first, "best_values_").size() == 20);
+    CHECK(numbersOf(*resumed, "best_values_").size() == 40);
 }
 
 /******************************************************************************/
@@ -519,19 +524,19 @@ TEMPLATE_TEST_CASE(
     (GSphereAroundT<double, false>),
     (GSphereAroundT<double, true>)
 ) {
-    // Far more iterations than the search needs, without a limit on stalls. Guards against a step width
+    // Far more iterations than the search needs: the minimum keeps it going when it would end. Guards against a step width
     // that shrinks below what the parameters' type can tell apart: the rounding of the mean, divided by
     // it, let the variances explode until a sample was infinite, and optimize() ended with that
     // exception.
     for(int run = 0; run < 3; ++run) {
         OA::GSepCmaEvolutionStrategy cma;
-        cma.settings().max_iterations = 3000;
-        cma.settings().max_stall_iterations = 0;
+        cma.settings().min_iterations = 3000;
+        cma.settings().max_iterations = 4000;
         cma.settings().report_interval = 0;
         cma.settings().emit_termination_reason = false;
         cma.push_back(TestType().clone());
         CHECK_NOTHROW(cma.optimize());
-        CHECK(cma.iteration() == 3000);
+        CHECK(cma.iteration() >= 3000);
         CHECK(cma.template getBestGlobalIndividual<TestType>()->rawFitness() < 1e-10);
     }
 }
@@ -581,13 +586,13 @@ TEMPLATE_TEST_CASE(
     // variances of the others grew to make up for it, and after some 9000 iterations one of them was
     // infinite and optimize() ended with that exception.
     OA::GSepCmaEvolutionStrategy cma;
-    cma.settings().max_iterations = 10000;
-    cma.settings().max_stall_iterations = 0;
+    cma.settings().min_iterations = 10000;
+    cma.settings().max_iterations = 10001;
     cma.settings().report_interval = 0;
     cma.settings().emit_termination_reason = false;
     cma.push_back(std::make_unique<GRavineT<TestType>>());
     CHECK_NOTHROW(cma.optimize());
-    CHECK(cma.iteration() == 10000);
+    CHECK(cma.iteration() >= 10000);
 
     auto const mean = numbersOf(cma, "m_");
     auto const variance = numbersOf(cma, "C_");
@@ -598,5 +603,105 @@ TEMPLATE_TEST_CASE(
         CAPTURE(j, mean[j], variance[j], cma.sigma());
         double const rounding = std::numeric_limits<TestType>::epsilon() / 2 * std::abs(mean[j]);
         CHECK(cma.sigma() * std::sqrt(variance[j]) >= 0.99 * rounding);
+    }
+}
+
+/******************************************************************************/
+
+namespace {
+/** @brief What the end of a run with the shipped settings is @param start The problem @return The algorithm */
+std::unique_ptr<OA::GSepCmaEvolutionStrategy>
+ranWithDefaults(Gem::Geneva::Genome::GGenome const &start, bool use_diagonal_cma = true) {
+    auto cma = std::make_unique<OA::GSepCmaEvolutionStrategy>();
+    cma->settings().use_diagonal_cma = use_diagonal_cma;
+    cma->settings().report_interval = 0;
+    cma->settings().emit_termination_reason = false;
+    cma->push_back(start.clone());
+    cma->optimize();
+    REQUIRE(cma->lastHalt().has_value());
+    return cma;
+}
+
+/** The sphere around (1, ..., 1) of 40 parameters in [-5, 5), started close to its middle, or noise alone */
+template <bool IS_NOISE>
+class GCloseStartT : public Gem::Geneva::Genome::GGenomeT<GCloseStartT<IS_NOISE>> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name =
+        IS_NOISE ? "SepCmaPureNoise" : "SepCmaCloseStart";
+
+    GCloseStartT() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(IS_NOISE ? 2 : 40, Gem::Geneva::Genome::Bounds{-5., 5.}).init(1.2);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        if(IS_NOISE) {
+            thread_local Gem::Hap::GRandom gr;
+            return {std::uniform_real_distribution<double>(0., 1.)(gr)};
+        }
+        double sum = 0.;
+        for(double const x : this->template parameterValues<double>()) {
+            sum += (x - 1.) * (x - 1.);
+        }
+        return {sum};
+    }
+};
+
+/** The same value everywhere */
+class GSepCmaPlain : public Gem::Geneva::Genome::GGenomeT<GSepCmaPlain> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "SepCmaPlain";
+
+    GSepCmaPlain() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(3, Gem::Geneva::Genome::Bounds{-5., 5.}).init(3.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {1.};
+    }
+};
+} // namespace
+
+TEST_CASE("sep-CMA-ES ends by itself with its shipped settings", "[geneva][sepcma][halt]") {
+    // No limit on the iterations: guards against a run that never ends, and against one that a limit ends before
+    // its first wide samples have found anything better than the start
+    using Algorithm = OA::GSepCmaEvolutionStrategy;
+    CHECK(OA::GSepCmaEvolutionStrategySettings().max_iterations == 0);
+    CHECK(OA::GSepCmaEvolutionStrategySettings().max_stall_iterations == 0);
+    auto const ended_by = []<typename criterion_type>(Algorithm const &cma) {
+        return dynamic_cast<criterion_type const *>(
+                   cma.lastHalt().value_or(OA::Halt{}).criterion.get()
+               ) != nullptr;
+    };
+    SECTION("a start close to the optimum converges") {
+        bool const use_diagonal_cma = GENERATE(true, false);
+        CAPTURE(use_diagonal_cma);
+        auto const cma = ranWithDefaults(GCloseStartT<false>(), use_diagonal_cma);
+        CHECK(ended_by.template operator()<Algorithm::GTolX>(*cma));
+        CHECK(cma->lastHalt().value_or(OA::Halt{}).kind == OA::HaltKind::STANDSTILL);
+        CHECK(cma->bestGlobalFitness().raw < 1e-15);
+    }
+    SECTION("in single precision the values stand still") {
+        auto const cma = ranWithDefaults(GSphereAroundT<float, false>());
+        CHECK_FALSE(ended_by.template operator()<Algorithm::GTolX>(*cma));
+        CHECK(cma->lastHalt().value_or(OA::Halt{}).kind == OA::HaltKind::STANDSTILL);
+        CHECK(cma->bestGlobalFitness().raw < 1e-10);
+    }
+    SECTION("a plain after 10 + ceil(30 n / lambda) equal values") {
+        auto const cma = ranWithDefaults(GSepCmaPlain());
+        CHECK(ended_by.template operator()<Algorithm::GEqualFunValues>(*cma));
+        CHECK(cma->iteration() == 23); // three parameters and the default population of 7
+    }
+    SECTION("noise stagnates") {
+        auto const cma = ranWithDefaults(GCloseStartT<true>());
+        CHECK(ended_by.template operator()<Algorithm::GStagnation>(*cma));
+        CHECK(cma->iteration() >= 130); // with 2 parameters and 6 offspring not earlier
     }
 }

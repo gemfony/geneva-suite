@@ -18,8 +18,8 @@
         "comment": [
             "0: none. The maximum allowed number of iterations"
         ],
-        "default": 1000,
-        "value": 1000
+        "default": 0,
+        "value": 0
     },
     "min_iterations": {
         "comment": [
@@ -36,8 +36,8 @@
             "0: none. The maximum number of iterations without improvement, after",
             "which the run stops"
         ],
-        "default": 20,
-        "value": 20
+        "default": 0,
+        "value": 0
     },
     "max_evaluations": {
         "comment": [

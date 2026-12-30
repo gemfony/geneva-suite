@@ -560,19 +560,27 @@ std::optional<Halt> GSearchDistributionAlgorithm::GEqualFunValues::checkAlgorith
 /******************************************************************************/
 namespace {
 /**
- * @brief The first and the last 30 % of the values of the last iterations, each sorted
- * @param values The values, in their order @return The two parts
+ * @brief The median of some numbers, without sorting them all: a long search asks for it in every iteration
+ * @param v They, at least one @return It; between the two in the middle, if their number is even
  */
-std::pair<std::vector<double>, std::vector<double>>
-firstAndLast(std::vector<double> const &values) {
+double medianOf(std::vector<double> v) {
+    const auto middle = v.begin() + static_cast<std::ptrdiff_t>(v.size() / 2);
+    std::ranges::nth_element(v, middle);
+    if(v.size() % 2 == 1) {
+        return *middle;
+    }
+    const double below = *std::max_element(v.begin(), middle);
+    return below + (0.5 * (*middle - below));
+}
+
+/**
+ * @brief Whether the median of the last 30 % of the values is not better than that of the first 30 %
+ * @param values The values of the last iterations, in their order @return Whether it is not
+ */
+bool stagnates(std::vector<double> const &values) {
     const auto n = static_cast<std::ptrdiff_t>(0.3 * static_cast<double>(values.size()));
-    std::pair parts{
-        std::vector<double>(values.begin(), values.begin() + n),
-        std::vector<double>(values.end() - n, values.end())
-    };
-    std::ranges::sort(parts.first);
-    std::ranges::sort(parts.second);
-    return parts;
+    return medianOf({values.end() - n, values.end()}) >=
+           medianOf({values.begin(), values.begin() + n});
 }
 } // namespace
 
@@ -582,10 +590,6 @@ std::optional<Halt> GSearchDistributionAlgorithm::GStagnation::checkAlgorithm_(
     GSearchDistributionAlgorithm const &search,
     HaltContext const & /*now*/
 ) {
-    const auto stagnates = [](std::vector<double> const &values) {
-        const auto [first, last] = firstAndLast(values);
-        return quantile_(last, 0.5) >= quantile_(first, 0.5);
-    };
     if(search.best_values_.size() < search.nStagnationValues() ||
        not stagnates(search.best_values_) || not stagnates(search.median_values_)) {
         return std::nullopt;

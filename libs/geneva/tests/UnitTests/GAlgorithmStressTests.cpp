@@ -60,7 +60,8 @@
  *   8. A second optimize() of the same object behaves as the first: 1 to 5 hold for it, and it makes as
  *      many iterations, unless a limit on evaluations or a failed evaluation ends one of the two. A run
  *      of cgd also ends when no starting point can go on, and those without a start individual are drawn
- *      anew; a run of cmaes ends when its search cannot go on: their iterations are not compared. The archive of the bests goes on through both runs;
+ *      anew; a run of cmaes or sepcma ends when its search cannot go on: their iterations are not compared. The
+ *      archive of the bests goes on through both runs;
  *      bestGlobalFitness() starts anew, so that the two are not compared.
  *
  * The problems are drawn from a seeded engine; the random numbers of the algorithms cannot be repeated.
@@ -685,7 +686,8 @@ void checkAgain(
     r.second = true;
     runAndCheck(algorithm, 0, r.evaluations, recorder, r);
     // These two end by a criterion of their own as well: when nothing they can do changes a parameter
-    bool const ends_itself = r.run.mnemonic == "cgd" or r.run.mnemonic == "cmaes";
+    bool const ends_itself =
+        r.run.mnemonic == "cgd" or r.run.mnemonic == "cmaes" or r.run.mnemonic == "sepcma";
     if(not ends_itself and algorithm.settings().max_evaluations == 0 and not first_ended_early and
        not algorithm.earlyEnd() and algorithm.iteration() != iterations) {
         r.failures.push_back(

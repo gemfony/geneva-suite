@@ -306,7 +306,7 @@ TEST_CASE("every limit of the settings gives a halt with its name", "[oa][halt]"
         check(haltOf(*alg, GPlain()), "max_stall_iterations", HaltKind::STANDSTILL);
     }
     SECTION("duration") {
-        auto const alg = quiet<OA::GSepCmaEvolutionStrategy>(0);
+        auto const alg = quiet<OA::GEvolutionaryAlgorithm>(0); // it does not end by itself
         alg->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::seconds(1)};
         check(haltOf(*alg), "max_duration", HaltKind::LIMIT);
     }
@@ -942,7 +942,7 @@ TEST_CASE("the criteria for a stall and a quality", "[oa][halt]") {
         CHECK(alg->stallCounter() == 4);
     }
     SECTION("a limit of 0 switches them off, as in the settings") {
-        auto const alg = quiet<OA::GSepCmaEvolutionStrategy>(30);
+        auto const alg = quiet<OA::GNelderMead>(30); // it does not end by itself
         auto const off = [] { return std::make_shared<OA::GStallCriterion>(0); };
         alg->registerHaltCriterion(off());
         for(auto const scope : {OA::HaltScope::ALGORITHM, OA::HaltScope::RUN}) {

@@ -1560,6 +1560,7 @@ Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy: public static var
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy: public static variable std::string_view oa_mnemonic = "sepcma"
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy: public typedef GSepCmaEvolutionStrategySettings settings_type
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: base public Gem::Geneva::OptimizationAlgorithms::GSearchDistributionSettings
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public GSepCmaEvolutionStrategySettings()
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public bool operator==(const GSepCmaEvolutionStrategySettings&) const =default
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)

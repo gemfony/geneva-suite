@@ -1719,9 +1719,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `sepcma` is often ahead.
   *Settings:* `lambda` (0: 4 + floor(3 ln n); where evaluations run in parallel, at least as many as can run at
   once), `initial_sigma`, and those of every algorithm. `max_iterations` and `max_stall_iterations` are 0 by
-  default, unlike those of the other algorithms: the search learns for long without a better value, needs more
+  default: the search learns for long without a better value, needs more
   iterations the more parameters there are, and ends by itself; `lastHalt()` says why. With expensive
   evaluations set `max_evaluations` or `max_duration`.
+  *`sepcma` ends by itself as well* (behaviour change): `max_iterations` and `max_stall_iterations` are 0 by default,
+  not 1000 and 20. From a start near the optimum the limit of 20 ended every run with 40 or more parameters after
+  21 iterations with the start value as its result. The run ends when the search has converged (`tol_x`), when its
+  best values stay the same (`equal_fun_values`) or when they improve no more (`stagnation`): on simple
+  functions after the evaluations it needs to converge, on a difficult one as long as it finds better values. A
+  configuration file that names the two keys keeps its limits; where evaluations are expensive, set
+  `max_evaluations` or `max_duration`.
   `cmaes` and `sepcma` share the new base class `GSearchDistributionAlgorithm`. *Migration for `sepcma`:* none for
   programs and configuration files, whose keys keep their names (`mu` and `use_diagonal_cma` are written behind
   `submission` now); a checkpoint written before does not load.
@@ -1745,8 +1752,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   algorithm, the second ends the run with its result, also when a limit
   of the settings is reached in the same iteration. `geneva/oa/GHaltCriteria.hpp` has `GIterationCriterion`,
   `GStallCriterion`, `GQualityCriterion` and the combination `allOf()`; the settings use the same classes. The criteria
-  by which an algorithm ends itself are public classes as well, for combinations: `GTolX`, `GEqualFunValues`,
-  `GStagnation`, `GNoEffectCoord`, `GNoEffectAxis` and `GConditionCov` of `GCmaEvolutionStrategy`,
+  by which an algorithm ends itself are public classes as well, for combinations: `GTolX`, `GEqualFunValues` and
+  `GStagnation` of `GCmaEvolutionStrategy` and `GSepCmaEvolutionStrategy`, `GNoEffectCoord`, `GNoEffectAxis` and
+  `GConditionCov` of the first,
   `GConjugateGradientDescent::GNoDescent`, `GParameterScan::GScanComplete`, `GErrorEstimation::GErrorsEstimated` and
   `GMetaEvolutionaryAlgorithm::GDurationLookAhead`. `Halt::criterion` tells a program by its type which
   criterion it was. A checkpoint does not hold the criteria; a program that resumes a run registers them again.
