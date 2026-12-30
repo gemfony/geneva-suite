@@ -531,7 +531,7 @@ private:
     void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
 
     /** @brief A custom halt criterion for the optimization, allowing to stop the loop when no items are left to be scanned */
-    bool customHalt_() const override;
+    [[nodiscard]] std::optional<Halt> customHalt_() const override;
 
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;

@@ -82,6 +82,8 @@ GEM_ADD_PROGRAM(GenevaStandardTests LIBRARY geneva INSTALL tests/geneva/UnitTest
 		GNeuralNetworkIndividualTests.cpp
 		GPersonalityTraitsTests.cpp
 		GSepCmaEvolutionStrategyTests.cpp
+		GCmaEvolutionStrategyTests.cpp
+		GHaltTests.cpp
 		GTestIndividualsTests.cpp
 		GIndividualSettingsTests.cpp
 		GBenchmarkFunctionsTests.cpp

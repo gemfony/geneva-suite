@@ -72,6 +72,7 @@
 #include "geneva/oa/GAdaption.hpp" // makeAdaptionConfig
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
+#include "geneva/oa/GCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GErrorEstimation.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
@@ -495,7 +496,7 @@ TEST_CASE("the swarm survives the failure of a whole neighborhood", "[faultinj][
         pop->settings().max_stall_iterations = 0;
         pop->settings().report_interval = 1;
         pop->settings().emit_termination_reason = false;
-        pop->settings().on_unresolved = OA::OnUnresolved::END_RUN; // which finds nothing to end
+        pop->settings().on_unresolved = OA::HaltAction::END_RUN; // which finds nothing to end
         pop->push_back(GFISphere().clone());
         pop->registerMonitor(recorder);
         CHECK_NOTHROW(pop->optimize());
@@ -824,6 +825,11 @@ std::shared_ptr<OA::GOptimizationAlgorithmBase> makeOther(const std::string &nam
         cma->settings().lambda = 8;
         return cma;
     }
+    if(name == "cmaes") {
+        const auto cma = std::make_shared<OA::GCmaEvolutionStrategy>();
+        cma->settings().lambda = 8;
+        return cma;
+    }
     if(name == "acor") {
         const auto aco = std::make_shared<OA::GAntColonyOptimization>();
         aco->settings().archive_size = 8;
@@ -954,7 +960,7 @@ GEM_REGISTER_ARCHIVABLE(Gem::Tests::GFIChainRecorder) // NOLINT
 namespace {
 /// The population algorithms: a slot without a result is filled with a copy of an evaluated one
 const std::vector<std::string>
-    POPULATION_ALGORITHMS{"ea", "meta-ea", "swarm", "spso2011", "sepcma", "acor", "gsa"};
+    POPULATION_ALGORITHMS{"ea", "meta-ea", "swarm", "spso2011", "sepcma", "cmaes", "acor", "gsa"};
 } // namespace
 
 /******************************************************************************/
@@ -1179,7 +1185,7 @@ TEST_CASE(
         }
         const auto alg = shortRun(name, 2);
         alg->push_back(GFIFailingSphere().clone());
-        alg->settings().on_unresolved = OA::OnUnresolved::END_RUN;
+        alg->settings().on_unresolved = OA::HaltAction::END_RUN;
         GFIFailingSphere::plan(0, 0, GFIFailingSphere::Failure::EXCEPTION, true);
         CHECK_THROWS_WITH(
             alg->optimize(),
@@ -1450,7 +1456,7 @@ TEST_CASE(
     // that loses the best of an algorithm that ended early, and against END_RUN that ends one
     // algorithm only.
     const std::size_t first = firstIterationEvaluations("cgd");
-    const auto run = [first](OA::OnUnresolved on_unresolved) {
+    const auto run = [first](OA::HaltAction on_unresolved) {
         {
             const std::scoped_lock lock(chain_record_mutex);
             chain_record = GFIChainRecord{};
@@ -1471,7 +1477,7 @@ TEST_CASE(
         return go;
     };
 
-    const auto go = run(OA::OnUnresolved::END_ALGORITHM);
+    const auto go = run(OA::HaltAction::END_ALGORITHM);
     REQUIRE(go->earlyEnds().size() == 1);
     CHECK(go->earlyEnds().front().algorithm == "cgd");
     {
@@ -1489,7 +1495,7 @@ TEST_CASE(
     }
 
     CHECK_THROWS_WITH(
-        run(OA::OnUnresolved::END_RUN),
+        run(OA::HaltAction::END_RUN),
         Catch::Matchers::ContainsSubstring("on_unresolved END_RUN")
     );
     const std::scoped_lock lock(chain_record_mutex);

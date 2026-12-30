@@ -34,7 +34,7 @@
 /**
  * How each optimization algorithm searches, drawn by dietrich.
  *
- * Each of the nine registered search algorithms (the error estimation searches nothing) is run on a
+ * Each of the ten registered search algorithms (the error estimation searches nothing) is run on a
  * two-dimensional test function chosen to show what that algorithm is good at, and watched by a
  * monitor. One figure per algorithm: the landscape as a colour map seen from above, every
  * individual the algorithm held after each of its iterations as a marker on top of it, and the
@@ -79,6 +79,7 @@
 #include "geneva/individuals/GFunctionIndividual.hpp"
 #include "geneva/oa/GAdaptionRules.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
+#include "geneva/oa/GCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
@@ -273,6 +274,20 @@ std::vector<Showcase> showcases() {
          .make =
              [](Ind const &proto, Cfg const &) {
                  auto oa = std::make_unique<OA::GSepCmaEvolutionStrategy>();
+                 oa->push_back(proto.clone());
+                 return oa;
+             }},
+        {.mnemonic = "cmaes",
+         .function_name = "Rosenbrock",
+         .function = F::ROSENBROCK,
+         .lower = -2.,
+         .upper = 2.,
+         .start = std::array<double, 2>{-1.2, 1.},
+         .iterations = ITERATIONS,
+         .make =
+             [](Ind const &proto, Cfg const &) {
+                 auto oa = std::make_unique<OA::GCmaEvolutionStrategy>();
+                 oa->settings().lambda = 12;
                  oa->push_back(proto.clone());
                  return oa;
              }},

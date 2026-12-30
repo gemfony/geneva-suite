@@ -42,10 +42,10 @@ noisy_parabola_scan   Scans the two-dimensional Berlich noisy parabola on a
                       a different but equivalent path.
 
 algorithm_search_paths
-                      Runs each of the nine search algorithms on a two-
+                      Runs each of the ten search algorithms on a two-
                       dimensional test function that suits it and draws its
                       search over the landscape seen from above:
-                        search-{ea,sepcma,gsa,swarm,spso2011,acor,cgd,nm,ps}.C
+                        search-{ea,sepcma,cmaes,gsa,swarm,spso2011,acor,cgd,nm,ps}.C
                       The searches are stochastic (Invariant 18).
 
 local_search_steps    Runs the two local methods (cgd and nm) on quadratic

@@ -31,6 +31,7 @@ SET ( COMMONSOURCES
     GCommonHelperFunctions.cpp
     GConfigEmission.cpp
     GConfigurableI.cpp
+    GEigenSystem.cpp
     GExceptions.cpp
 	GExpectationChecksT.cpp
 	GFatalReport.cpp

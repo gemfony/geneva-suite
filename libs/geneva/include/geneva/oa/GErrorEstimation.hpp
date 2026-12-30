@@ -345,9 +345,13 @@ private:
     Fitness cycleLogic_() override;
     /** @brief Evaluates the individuals of the population that are due */
     void evaluatePopulation_() override;
-    /** @brief The run ends after its one iteration @return true */
-    [[nodiscard]] bool customHalt_() const override {
-        return true;
+    /** @brief The run ends after its one iteration @return The reason, the estimate has been made */
+    [[nodiscard]] std::optional<Halt> customHalt_() const override {
+        return Halt{
+            .kind = HaltKind::WORK_DONE,
+            .name = "errors_estimated",
+            .reason = "the errors have been estimated"
+        };
     }
     /**
      * @brief The evaluations of the iteration: the population and the probes (none stated for MINOS,

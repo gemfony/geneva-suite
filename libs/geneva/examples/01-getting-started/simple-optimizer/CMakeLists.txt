@@ -99,6 +99,7 @@ ENDFOREACH ()
 SET ( CHECKPOINT_RESUME_ALGORITHMS
 	acor:GAntColonyOptimization
 	cgd:GConjugateGradientDescent
+	cmaes:GCmaEvolutionStrategy
 	ea:GEvolutionaryAlgorithm
 	gsa:GGeneralizedSimulatedAnnealing
 	nm:GNelderMead

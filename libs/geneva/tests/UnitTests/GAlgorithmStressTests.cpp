@@ -60,7 +60,7 @@
  *   8. A second optimize() of the same object behaves as the first: 1 to 5 hold for it, and it makes as
  *      many iterations, unless a limit on evaluations or a failed evaluation ends one of the two. A run
  *      of cgd also ends when no starting point can go on, and those without a start individual are drawn
- *      anew: its iterations are not compared. The archive of the bests goes on through both runs;
+ *      anew; a run of cmaes ends when its search cannot go on: their iterations are not compared. The archive of the bests goes on through both runs;
  *      bestGlobalFitness() starts anew, so that the two are not compared.
  *
  * The problems are drawn from a seeded engine; the random numbers of the algorithms cannot be repeated.
@@ -398,6 +398,12 @@ constexpr std::array STATE_LIMITS{
     StateLimit{.mnemonic = "sepcma", .member = "m_"},
     StateLimit{.mnemonic = "sepcma", .member = "p_sigma_"},
     StateLimit{.mnemonic = "sepcma", .member = "p_c_"},
+    StateLimit{.mnemonic = "cmaes", .member = "sigma_", .lowest = SMALLEST},
+    StateLimit{.mnemonic = "cmaes", .member = "C_"},
+    StateLimit{.mnemonic = "cmaes", .member = "m_"},
+    StateLimit{.mnemonic = "cmaes", .member = "p_sigma_"},
+    StateLimit{.mnemonic = "cmaes", .member = "p_c_"},
+    StateLimit{.mnemonic = "cmaes", .member = "gamma_", .lowest = 0.},
     StateLimit{.mnemonic = "spso2011", .member = "velocities_"},
     StateLimit{.mnemonic = "ea", .member = "global_sigma_", .lowest = 0.},
     StateLimit{.mnemonic = "ea", .member = "p_sigma_"},
@@ -678,8 +684,10 @@ void checkAgain(
     r.n_earlier = r.evaluations.size();
     r.second = true;
     runAndCheck(algorithm, 0, r.evaluations, recorder, r);
-    if(r.run.mnemonic != "cgd" and algorithm.settings().max_evaluations == 0 and
-       not first_ended_early and not algorithm.earlyEnd() and algorithm.iteration() != iterations) {
+    // These two end by a criterion of their own as well: when nothing they can do changes a parameter
+    bool const ends_itself = r.run.mnemonic == "cgd" or r.run.mnemonic == "cmaes";
+    if(not ends_itself and algorithm.settings().max_evaluations == 0 and not first_ended_early and
+       not algorithm.earlyEnd() and algorithm.iteration() != iterations) {
         r.failures.push_back(
             std::format("{} iterations, the first run made {}", algorithm.iteration(), iterations)
         );
@@ -898,6 +906,10 @@ randomSettings(engine_type &engine, std::string const &mnemonic, StressProblem c
         s.set("lambda", lambda);
         s.set("mu", size(1, lambda));
         s.set("use_diagonal_cma", flag());
+        s.set("initial_sigma", magnitude(-6., 1.));
+    }
+    else if(mnemonic == "cmaes") {
+        s.set("lambda", size(4, 12));
         s.set("initial_sigma", magnitude(-6., 1.));
     }
     else if(mnemonic == "gsa") {
@@ -1127,6 +1139,15 @@ TEST_CASE("every algorithm keeps its promises on hard problems (part 3)", "[hard
 }
 
 /******************************************************************************/
+TEST_CASE("the numbers of an archive are read down to the smallest double", "[contract]") {
+    // A run on values of this size holds such numbers in its state. Guards against a reader that takes them for
+    // numbers out of range
+    std::vector<double> numbers;
+    collectNumbers(boost::json::parse(R"(["4.9406564584124654e-324", "-1.5", "inf"])"), numbers);
+    double const smallest = std::numeric_limits<double>::denorm_min();
+    CHECK(numbers == std::vector<double>{smallest, -1.5, std::numeric_limits<double>::infinity()});
+}
+
 TEST_CASE("every algorithm keeps its promises at the limits of the types", "[hard-limits]") {
     SECTION("double") {
         runAll(floatingPointLimits<double>());
@@ -1203,6 +1224,35 @@ TEST_CASE("every algorithm keeps its promises on problems that once broke one", 
              .noise = 0.66,
              .scale = 1e300,
              .salt = salt}
+        );
+    }
+    // Values near the largest double: the weights of the penalty of cmaes became infinite
+    for(int run = 0; run < 50; ++run) {
+        check(
+            {.mnemonic = "cmaes",
+             .settings = R"({"submission": {"max_failed_retries": {"value": 1}},
+                             "n_record_best_individuals": {"value": 0}, "lambda": {"value": 4},
+                             "initial_sigma": {"value": 8.701350495174005E-6}})",
+             .max_iterations = 23,
+             .resume = true},
+            {.landscape = Landscape::LIMITS,
+             .parameters =
+                 {{.lower = -1.5751209751734614e+306,
+                   .upper = 1.3439708481172944e+214,
+                   .start = -1.5751209751734614e+306},
+                  {.type = NumberType::FLOAT,
+                   .lower = -27723.419921875,
+                   .upper = -27723.41796875,
+                   .start = -27723.419921875},
+                  {.type = NumberType::FLOAT,
+                   .fixed = true,
+                   .lower = -4.223263740539551,
+                   .upper = -4.223263740539551,
+                   .start = -4.223263740539551}},
+             .limit_share = 0.4135548847247188,
+             .scale = 1e+300,
+             .conditioning = 0.001210551766727401,
+             .salt = 11137386522297041879U}
         );
     }
     // One criterion under a Pareto mode, and more candidates that tie than the archive holds: the trim

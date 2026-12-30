@@ -279,7 +279,7 @@ TEST_CASE("GOptimizer runs again after a run that threw", "[oa][goptimizer]") {
     // Guards against individuals left in the algorithm, which the next run refused with a text
     // about an algorithm's scratch
     auto const ea = smallEA(3);
-    ea->settings().on_unresolved = OA::OnUnresolved::END_RUN;
+    ea->settings().on_unresolved = OA::HaltAction::END_RUN;
     auto const counter = std::make_shared<GStageCounter>();
     GOptimizer go;
     go.registerMonitor(counter);
@@ -361,7 +361,7 @@ TEST_CASE("start individuals of different layouts are refused", "[oa][goptimizer
 TEST_CASE("an algorithm alone says how to go on after a run that threw", "[oa][refusal]") {
     using Catch::Matchers::ContainsSubstring;
     auto const ea = smallEA(1);
-    ea->settings().on_unresolved = OA::OnUnresolved::END_RUN;
+    ea->settings().on_unresolved = OA::HaltAction::END_RUN;
     ea->push_back(std::make_unique<GChainPoint>());
     GChainPoint::setFunction([](std::vector<double> const &) -> double {
         throw Gem::Common::GException(Gem::Common::GErrorStreamer() << "no value" << '\n');

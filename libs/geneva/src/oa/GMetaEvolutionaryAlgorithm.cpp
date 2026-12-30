@@ -307,13 +307,13 @@ void GMetaEvolutionaryAlgorithm::updateIterationBestsPQ_(
  * by the growth of the umbrellas' cost (GMetaUmbrellaI::iterationCost()). The base class ends the
  * run once max_duration has passed, as for every algorithm.
  *
- * @return Whether the run ends
+ * @return The reason to halt; not set if the next meta-iteration fits
  */
-bool GMetaEvolutionaryAlgorithm::customHalt_() const {
+std::optional<Halt> GMetaEvolutionaryAlgorithm::customHalt_() const {
     std::chrono::duration<double> const max_duration = this->settings().max_duration.value;
     std::uint32_t const next = this->iteration();
     if(max_duration.count() <= 0. or last_iteration_.count() <= 0. or next == 0 or this->empty()) {
-        return false;
+        return std::nullopt;
     }
     double growth = 1.;
     if(auto const *umbrella = dynamic_cast<GMetaUmbrellaI const *>(population().at(0).get())) {
@@ -321,12 +321,19 @@ bool GMetaEvolutionaryAlgorithm::customHalt_() const {
     }
     std::chrono::duration<double> const projected = job_time_ + last_iteration_ * growth;
     if(projected <= max_duration) {
-        return false;
+        return std::nullopt;
     }
-    GEM_LOGGER << "The meta-iteration " << next << " would end after about " << projected.count()
-               << " s, beyond max_duration (" << max_duration.count() << " s)" << '\n'
-               << GEM_LOGGING;
-    return true;
+    return Halt{
+        .kind = HaltKind::LIMIT,
+        .name = "max_duration",
+        .reason = std::format(
+            "the meta-iteration {} would end after about {:g} s,\nbeyond the maximum duration of "
+            "{:g} s",
+            next,
+            projected.count(),
+            max_duration.count()
+        )
+    };
 }
 
 /******************************************************************************/

@@ -229,6 +229,21 @@ using Gem::Tests::GFailOnce;
 using Gem::Tests::GStopAtNth;
 using Gem::Tests::GStopAtParent;
 
+namespace {
+/** @brief Whether an algorithm says that a stop request ended its run @param alg It @return Whether it does */
+bool haltedByStop(const Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase &alg) {
+    namespace OA = Gem::Geneva::OptimizationAlgorithms;
+    const auto &halt = alg.lastHalt();
+    if(halt and halt->name == "stop_request" and halt->kind == OA::HaltKind::STOPPED and
+       halt->action == OA::HaltAction::END_RUN) {
+        return true;
+    }
+    std::cout << "FAIL: the halt is " << (halt ? halt->name : "not set")
+              << ", not the stop request\n";
+    return false;
+}
+} // namespace
+
 /******************************************************************************/
 /**
  * Builds the algorithm of a scenario, a short run.
@@ -376,6 +391,9 @@ int runCgdStop(const std::filesystem::path &self) {
     GFaultInjectorRegistry::set(std::make_unique<GStopAtNth>(stop_at));
     cgd->optimize();
     GFaultInjectorRegistry::clear();
+    if(not haltedByStop(*cgd)) {
+        return 1;
+    }
     std::filesystem::path final_checkpoint;
     for(const auto &entry : std::filesystem::directory_iterator(directory)) {
         if(entry.path().filename().string().contains("-final-")) {
@@ -604,7 +622,7 @@ int runEaStopParent() {
     ea->settings().max_stall_iterations = 0;
     ea->settings().report_interval = 100000;
     ea->settings().emit_termination_reason = false;
-    ea->settings().on_unresolved = OA::OnUnresolved::END_RUN;
+    ea->settings().on_unresolved = OA::HaltAction::END_RUN;
     ea->push_back(GFailedEvaluationSphere().clone());
     GFaultInjectorRegistry::set(std::make_unique<GStopAtParent>());
     ea->optimize();

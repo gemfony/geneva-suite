@@ -758,7 +758,7 @@ TEST_CASE("a CGD whose probe is given up ends early or ends the run", "[oa][lost
     // on; with on_unresolved END_RUN the run ends with an error. Guards against a given-up slot
     // that an all-values algorithm takes for a value, and against the user's rule having no effect.
     namespace Courtier = Gem::Courtier;
-    const auto run = [](OA::OnUnresolved on_unresolved) {
+    const auto run = [](OA::HaltAction on_unresolved) {
         auto const script = std::make_shared<GLossScript>();
         script->lose(2);
         GLossyNetwork const network(script);
@@ -776,9 +776,9 @@ TEST_CASE("a CGD whose probe is given up ends early or ends the run", "[oa][lost
         CHECK(network.figure("given_up") == 1);
         return cgd->iteration();
     };
-    CHECK(run(OA::OnUnresolved::END_ALGORITHM) == 0); // ended early in its first iteration
+    CHECK(run(OA::HaltAction::END_ALGORITHM) == 0); // ended early in its first iteration
     CHECK_THROWS_WITH(
-        run(OA::OnUnresolved::END_RUN),
+        run(OA::HaltAction::END_RUN),
         Catch::Matchers::ContainsSubstring("on_unresolved END_RUN") &&
             Catch::Matchers::ContainsSubstring("given up")
     );
@@ -869,7 +869,7 @@ TEST_CASE("a CGD halted by its time limit while it waits is no early end", "[oa]
     cgd->settings().max_iterations = 100;
     cgd->settings().max_stall_iterations = 0;
     cgd->settings().report_interval = 0;
-    cgd->settings().on_unresolved = OA::OnUnresolved::END_RUN;
+    cgd->settings().on_unresolved = OA::HaltAction::END_RUN;
     cgd->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::seconds(2)};
     cgd->settings().submission.overdue_factor = 50.;
     cgd->push_back(GLostReturnSphere().clone());

@@ -53,6 +53,8 @@ SET ( OPTIMIZATIONSOURCES
     oa/GAdaptionRules.cpp
     oa/GParentChildPersonalityTraits.cpp
     oa/GPositionPersonalityTraits.cpp
+    oa/GSearchDistributionAlgorithm.cpp
+    oa/GCmaEvolutionStrategy.cpp
     oa/GSepCmaEvolutionStrategy.cpp
     oa/GStandardPSO2011.cpp
     oa/GAntColonyOptimization.cpp

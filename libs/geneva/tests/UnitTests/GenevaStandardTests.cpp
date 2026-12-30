@@ -59,6 +59,7 @@
 // Optimization algorithms (each names its personality traits) and the store they register in
 #include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
+#include "geneva/oa/GCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GErrorEstimation.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
@@ -138,6 +139,7 @@ namespace {
 /** @brief Every built-in algorithm that registers a factory in oaFactoryStore() (GBuiltinAlgorithms.cpp). */
 using registered_algorithm_types = std::tuple<
     OA::GAntColonyOptimization,
+    OA::GCmaEvolutionStrategy,
     OA::GConjugateGradientDescent,
     OA::GErrorEstimation,
     OA::GEvolutionaryAlgorithm,
@@ -1151,7 +1153,7 @@ TEST_CASE("geneva's enums: each name is the spelling of its value", "[geneva][na
     checkEnumNamesAreSpellings<OA::CoolingSchedule>();
     checkEnumNamesAreSpellings<OA::MinosStatus>();
     checkEnumNamesAreSpellings<OA::EllipseEndStatus>();
-    checkEnumNamesAreSpellings<OA::OnUnresolved>();
+    checkEnumNamesAreSpellings<OA::HaltAction>();
     checkEnumNamesAreSpellings<OA::ScanMode>();
 }
 

@@ -63,10 +63,10 @@ struct GOptimizationAlgorithmBaseTestAccess {
         alg.best_known_primary_fitness_ = {fitness, fitness};
     }
     static bool qualityHalt(GOptimizationAlgorithmBase const &alg) {
-        return alg.qualityHalt();
+        return alg.qualityHalt().has_value();
     }
     static bool stallHalt(GOptimizationAlgorithmBase const &alg) {
-        return alg.stallHalt();
+        return alg.stallHalt().has_value();
     }
     static bool stallActionDue(GOptimizationAlgorithmBase const &alg) {
         return alg.stallCounterThresholdReached();

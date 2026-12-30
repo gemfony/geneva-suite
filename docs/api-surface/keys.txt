@@ -33,6 +33,34 @@ GCUDABackend.json: block_x integer
 GCUDABackend.json: device_id integer
 GCUDABackend.json: kernel_entry string
 GCUDABackend.json: kernel_path string
+GCmaEvolutionStrategy.json: checkpoint.base_name string
+GCmaEvolutionStrategy.json: checkpoint.directory string
+GCmaEvolutionStrategy.json: checkpoint.format enum BINARY|JSON
+GCmaEvolutionStrategy.json: checkpoint.interval integer
+GCmaEvolutionStrategy.json: checkpoint.overwrite bool
+GCmaEvolutionStrategy.json: emit_termination_reason bool
+GCmaEvolutionStrategy.json: initial_sigma number
+GCmaEvolutionStrategy.json: lambda integer
+GCmaEvolutionStrategy.json: max_duration string
+GCmaEvolutionStrategy.json: max_evaluations integer
+GCmaEvolutionStrategy.json: max_iterations integer
+GCmaEvolutionStrategy.json: max_stall_iterations integer
+GCmaEvolutionStrategy.json: min_duration string
+GCmaEvolutionStrategy.json: min_iterations integer
+GCmaEvolutionStrategy.json: n_adaption_threads integer
+GCmaEvolutionStrategy.json: n_record_best_individuals integer
+GCmaEvolutionStrategy.json: on_unresolved enum END_ALGORITHM|END_RUN
+GCmaEvolutionStrategy.json: quality_threshold null
+GCmaEvolutionStrategy.json: report_interval integer
+GCmaEvolutionStrategy.json: submission.keep_late_returns bool
+GCmaEvolutionStrategy.json: submission.max_copies integer
+GCmaEvolutionStrategy.json: submission.max_failed_retries integer
+GCmaEvolutionStrategy.json: submission.min_evaluated_share number
+GCmaEvolutionStrategy.json: submission.on_copies_used_up enum WAIT|GIVE_UP
+GCmaEvolutionStrategy.json: submission.overdue_after null
+GCmaEvolutionStrategy.json: submission.overdue_basis enum LONGEST|MEDIAN|MEAN
+GCmaEvolutionStrategy.json: submission.overdue_factor number
+GCmaEvolutionStrategy.json: termination_file null
 GConjugateGradientDescent.json: central_differences bool
 GConjugateGradientDescent.json: checkpoint.base_name string
 GConjugateGradientDescent.json: checkpoint.directory string

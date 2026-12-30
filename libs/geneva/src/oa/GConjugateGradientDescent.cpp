@@ -561,17 +561,19 @@ bool GConjugateGradientDescent::updateParentIndividuals() {
  * the run either. While one starting point still searches, the run goes on for all. A line search that
  * tried steps and accepted none is no end: the next one begins anew, with the steepest descent.
  *
- * @return Whether no starting point can go on
+ * @return The reason to halt; not set while a starting point can go on
  */
-bool GConjugateGradientDescent::customHalt_() const {
-    if(at_end_ and settings_.emit_termination_reason) {
-        GEM_LOGGER
-            << "No starting point of the conjugate gradient descent can go on: at each, every "
-               "parameter\nhas a slope of 0, a slope that leads out of its range, or no valid "
-               "difference quotient.\n"
-            << GEM_LOGGING;
+std::optional<Halt> GConjugateGradientDescent::customHalt_() const {
+    if(not at_end_) {
+        return std::nullopt;
     }
-    return at_end_;
+    return Halt{
+        .kind = HaltKind::STANDSTILL,
+        .name = "no_descent",
+        .reason = "no starting point of the conjugate gradient descent can go on: at each, every "
+                  "parameter\nhas a slope of 0, a slope that leads out of its range, or no valid "
+                  "difference quotient."
+    };
 }
 
 /******************************************************************************/
