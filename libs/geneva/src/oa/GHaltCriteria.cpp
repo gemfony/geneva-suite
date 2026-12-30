@@ -29,10 +29,13 @@
 
 #include "geneva/oa/GHaltCriteria.hpp"
 
-#include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <format>
+#include <ranges>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "common/GChecks.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
@@ -68,6 +71,82 @@ std::optional<Halt> GIterationCriterion::check_(HaltContext const &now) {
         std::format(
             "the limit of {} iteration(s){} is reached",
             iterations_,
+            of_run ? " of the whole run" : ""
+        )
+    );
+}
+
+/******************************************************************************/
+/** @brief The constructor (see the header) */
+GEvaluationCriterion::GEvaluationCriterion(
+    std::uint64_t evaluations,
+    HaltScope scope,
+    HaltAction action
+)
+  : GActionCriterionT(
+        action,
+        scope == HaltScope::RUN ? "max_run_evaluations" : "max_evaluations",
+        HaltKind::LIMIT
+    )
+  , evaluations_(evaluations)
+  , scope_(scope) { /* nothing */
+}
+
+/******************************************************************************/
+/** @brief Reached once the next iteration no longer fits @param now The run @return The halt */
+std::optional<Halt> GEvaluationCriterion::check_(HaltContext const &now) {
+    bool const of_run = scope_ == HaltScope::RUN;
+    std::uint64_t const used = of_run ? now.run.evaluations : now.algorithm.nEvaluations();
+    std::uint64_t const next = now.next_evaluations.value_or(1);
+    // The minima of the run (min_iterations, min_duration) may have carried it past the limit
+    if(evaluations_ == 0 or (used <= evaluations_ and next <= evaluations_ - used)) {
+        return std::nullopt;
+    }
+    return this->endWithAction(
+        std::format(
+            "{} would exceed the limit of {} evaluations{} ({} used)",
+            now.next_evaluations ? std::format("the next iteration's {} evaluations", next)
+                                 : "another iteration",
+            evaluations_,
+            of_run ? " of the whole run" : "",
+            used
+        )
+    );
+}
+
+/******************************************************************************/
+/** @brief The constructor (see the header) */
+GDurationCriterion::GDurationCriterion(
+    std::chrono::duration<double> duration,
+    HaltScope scope,
+    HaltAction action
+)
+  : GActionCriterionT(
+        action,
+        scope == HaltScope::RUN ? "max_run_duration" : "max_duration",
+        HaltKind::LIMIT
+    )
+  , duration_(duration)
+  , scope_(scope) {
+    Gem::Common::checkThat(
+        duration_.count() >= 0.,
+        "The limit of a duration criterion is ",
+        duration_.count(),
+        " s; it must not be negative (0: off)"
+    );
+}
+
+/******************************************************************************/
+/** @brief Reached once the time has passed @param now The run @return The halt */
+std::optional<Halt> GDurationCriterion::check_(HaltContext const &now) {
+    bool const of_run = scope_ == HaltScope::RUN;
+    if(duration_.count() == 0. or (of_run ? now.run.elapsed : now.elapsed) < duration_) {
+        return std::nullopt;
+    }
+    return this->endWithAction(
+        std::format(
+            "the time limit of {:g} s{} has passed",
+            duration_.count(),
             of_run ? " of the whole run" : ""
         )
     );
@@ -119,15 +198,38 @@ std::optional<Halt> GQualityCriterion::check_(HaltContext const &now) {
 
 /******************************************************************************/
 namespace {
-/** @brief The name of a combination; refuses missing parts @param parts The parts @return The name */
-std::string allOfName(std::vector<std::shared_ptr<GHaltCriterion>> const &parts) {
-    Gem::Common::checkThat(not parts.empty(), "allOf() needs at least one halt criterion");
+/**
+ * @brief The name of a combination, e.g. "all_of(max_iterations, tol_x)"; refuses one without parts
+ * @param what What it does with the parts @param parts The parts @return The name
+ */
+std::string
+combinedName(std::string const &what, std::vector<std::shared_ptr<GHaltCriterion>> const &parts) {
+    Gem::Common::checkThat(not parts.empty(), what, "() needs at least one halt criterion");
     std::string names;
     for(auto const &part : parts) {
-        Gem::Common::checkThat(part != nullptr, "allOf() was given an empty halt criterion");
-        names += (names.empty() ? "" : ", ") + part->name();
+        Gem::Common::checkThat(part != nullptr, what, "() was given an empty halt criterion");
+        names += names.empty() ? "" : ", ";
+        names += part->name();
     }
-    return "all_of(" + names + ")";
+    return std::format("{}({})", what, names);
+}
+
+/** @brief The halts of the parts that are reached; each is asked @param parts They @param now The run @return They */
+std::vector<Halt>
+haltsOf(std::vector<std::shared_ptr<GHaltCriterion>> const &parts, HaltContext const &now) {
+    std::vector<Halt> halts;
+    for(auto const &part : parts) {
+        if(auto halt = part->check(now)) {
+            halts.push_back(std::move(*halt));
+        }
+    }
+    return halts;
+}
+
+/** @brief The reasons of halts in one text @param halts They @return The text */
+std::string joinedReasons(std::vector<Halt> const &halts) {
+    return halts | std::views::transform(&Halt::reason) |
+           std::views::join_with(std::string(", and ")) | std::ranges::to<std::string>();
 }
 } /* namespace */
 
@@ -139,7 +241,7 @@ GAllOfCriterion::GAllOfCriterion(
 )
   : GActionCriterionT(
         action,
-        allOfName(parts),
+        combinedName("all_of", parts),
         parts.front()->kind(),
         std::move(parts)
     ) { /* nothing */
@@ -148,19 +250,11 @@ GAllOfCriterion::GAllOfCriterion(
 /******************************************************************************/
 /** @brief Asks every part; reached if all are @param now The run @return The halt */
 std::optional<Halt> GAllOfCriterion::check_(HaltContext const &now) {
-    std::string reasons;
-    bool all_reached = true;
-    for(auto const &part : this->parts()) {
-        auto const halt = part->check(now); // asked also if an earlier part is not reached
-        all_reached = all_reached and halt;
-        if(halt) {
-            reasons += (reasons.empty() ? "" : ", and ") + halt->why();
-        }
-    }
-    if(not all_reached) {
+    auto const halts = haltsOf(this->parts(), now);
+    if(halts.size() < this->parts().size()) {
         return std::nullopt;
     }
-    return this->endWithAction(std::move(reasons));
+    return this->endWithAction(joinedReasons(halts));
 }
 
 /******************************************************************************/
@@ -168,6 +262,68 @@ std::optional<Halt> GAllOfCriterion::check_(HaltContext const &now) {
 std::shared_ptr<GHaltCriterion>
 allOf(std::vector<std::shared_ptr<GHaltCriterion>> parts, HaltAction action) {
     return std::make_shared<GAllOfCriterion>(std::move(parts), action);
+}
+
+/******************************************************************************/
+/** @brief The constructor (see the header) */
+GAnyOfCriterion::GAnyOfCriterion(
+    std::vector<std::shared_ptr<GHaltCriterion>> parts,
+    HaltAction action
+)
+  : GActionCriterionT(
+        action,
+        combinedName("any_of", parts),
+        parts.front()->kind(),
+        parts
+    ) { /* nothing */
+}
+
+/******************************************************************************/
+/** @brief Asks every part; reached if one is @param now The run @return The halt */
+std::optional<Halt> GAnyOfCriterion::check_(HaltContext const &now) {
+    auto const halts = haltsOf(this->parts(), now);
+    if(halts.empty()) {
+        return std::nullopt;
+    }
+    this->setKind(halts.front().kind);
+    return this->endWithAction(joinedReasons(halts));
+}
+
+/******************************************************************************/
+/** @brief Makes a GAnyOfCriterion (see the header) */
+std::shared_ptr<GHaltCriterion>
+anyOf(std::vector<std::shared_ptr<GHaltCriterion>> parts, HaltAction action) {
+    return std::make_shared<GAnyOfCriterion>(std::move(parts), action);
+}
+
+/******************************************************************************/
+/** @brief The constructor (see the header) */
+GNotReachedCriterion::GNotReachedCriterion(
+    std::shared_ptr<GHaltCriterion> const &part,
+    HaltAction action
+)
+  : GActionCriterionT(
+        action,
+        combinedName("not", {part}),
+        HaltKind::LIMIT,
+        std::vector{part}
+    ) { /* nothing */
+}
+
+/******************************************************************************/
+/** @brief Asks the part; reached if that is not @param now The run @return The halt */
+std::optional<Halt> GNotReachedCriterion::check_(HaltContext const &now) {
+    auto const &part = this->parts().front();
+    if(part->check(now)) {
+        return std::nullopt;
+    }
+    return this->endWithAction(part->name() + " is not reached");
+}
+
+/******************************************************************************/
+/** @brief Makes a GNotReachedCriterion (see the header) */
+std::shared_ptr<GHaltCriterion> notReached(std::shared_ptr<GHaltCriterion> const &part) {
+    return std::make_shared<GNotReachedCriterion>(part);
 }
 
 /******************************************************************************/

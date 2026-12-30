@@ -60,6 +60,7 @@
 #include <optional>
 #include <ostream>
 #include <ranges>
+#include <set>
 #include <string>
 #include <system_error>
 #include <typeindex>
@@ -83,6 +84,8 @@ GOptimizer::GOptimizer(const GOptimizationDescription &description)
   : cp_file_(description.checkpointFile())
   , start_individual_file_(description.startIndividualFile())
   , best_individual_file_(description.bestIndividualFile())
+  , max_run_evaluations_(description.maxRunEvaluations())
+  , max_run_duration_(description.maxRunDuration())
   , cl_algorithms_(description.algorithms())
   , cl_algorithms_source_(description.algorithmsSource()) {
     if(const auto individual = description.loadedIndividual()) {
@@ -203,6 +206,50 @@ void GOptimizer::resetHaltCriteria() {
 /** @brief Whether halt criteria were registered with this object. @return true if there is at least one */
 bool GOptimizer::hasHaltCriteria() const {
     return not halt_criteria_.empty();
+}
+
+/******************************************************************************/
+/** @brief Sets the most evaluations of the whole run (see the header) */
+void GOptimizer::setMaxRunEvaluations(std::uint64_t max_run_evaluations) {
+    max_run_evaluations_ = max_run_evaluations;
+}
+
+/** @brief The most evaluations of the whole run @return Their number; 0: no limit */
+std::uint64_t GOptimizer::maxRunEvaluations() const noexcept {
+    return max_run_evaluations_;
+}
+
+/** @brief Sets the time limit of the whole run (see the header) */
+void GOptimizer::setMaxRunDuration(Gem::Common::GHmsDuration max_run_duration) {
+    Gem::Common::checkThat(
+        max_run_duration.value.count() >= 0,
+        "The time limit of the whole run is ",
+        max_run_duration,
+        "; it must not be negative (0: no limit)"
+    );
+    max_run_duration_ = max_run_duration;
+}
+
+/** @brief The time limit of the whole run @return It; 0: no limit */
+Gem::Common::GHmsDuration GOptimizer::maxRunDuration() const noexcept {
+    return max_run_duration_;
+}
+
+/******************************************************************************/
+/**
+ * @brief Refuses a halt criterion that has two places in the chain, before its first algorithm begins. An algorithm
+ * object that stands in the chain twice has its criteria once.
+ */
+void GOptimizer::refuseRepeatedCriteria_() const {
+    auto criteria = halt_criteria_;
+    std::set<OA::GOptimizationAlgorithmBase const *> seen;
+    for(auto const &alg : algorithms_cnt_) {
+        if(seen.insert(alg.get()).second) {
+            auto const &own = alg->halt_criteria_;
+            criteria.insert(criteria.end(), own.begin(), own.end());
+        }
+    }
+    OA::GHaltCriterion::refuseRepeated(criteria);
 }
 
 /******************************************************************************/
@@ -869,7 +916,7 @@ bool GOptimizer::endsRun_(OA::GOptimizationAlgorithmBase const &alg) const {
  * an iteration, before it evaluated anything itself has nothing to hand on: the next one gets the
  * individuals this one was given, and a warning says so (not after a stop request).
  *
- * A halt with the action END_RUN (a stop request, or a registered criterion) ends the chain: the algorithms behind
+ * A halt with the action END_RUN (a stop request, a limit of the whole run or a criterion) ends the chain: the algorithms behind
  * it do not run, and the bests of the run are the result. An algorithm that a stop request ended before
  * it evaluated anything ends the chain without a result: no individual is copied back, and the run ends
  * regularly with an empty GOptimizer.
@@ -880,7 +927,12 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
     total_iterations_ = 0;
     std::uint64_t total_evaluations = 0;
     // What the chain brings to each algorithm; it measures the time of the run from here
-    OA::GOptimizationAlgorithmBase::ChainPlace place{.since_start = {}, .criteria = halt_criteria_};
+    this->refuseRepeatedCriteria_();
+    OA::GOptimizationAlgorithmBase::ChainPlace place{
+        .time_limit = Gem::Common::GTimeLimit{max_run_duration_.value},
+        .max_evaluations = max_run_evaluations_,
+        .criteria = halt_criteria_
+    };
     for(auto const &criterion : place.criteria) {
         this->warnIfNeverAsked_(*criterion);
         criterion->startRun();

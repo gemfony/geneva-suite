@@ -1742,25 +1742,37 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `registerOwnHaltCriterion_()`, a class derived from `GHaltCriterionT<Algorithm>` (below): of the kind STANDSTILL if
   the search can get no further, WORK_DONE if nothing is left to do. The type `OnUnresolved`
   is `HaltAction` now; the setting `on_unresolved` and its values stay. In the log the reason stands in the line
-  "Terminating optimization run because ..." instead of below it, the texts of `max_iterations`,
-  `max_stall_iterations` and `quality_threshold` are new, and the line "custom halt criterion has triggered" is gone.
+  "Terminating optimization run because ..." instead of below it, the texts of the limits
+  are new, and the line "custom halt criterion has triggered" is gone.
 - **Halt criteria of one's own** (since 2.0.0-beta2): a class derived from `GHaltCriterion` implements `check_()`,
   which sees a `HaltContext` (the algorithm, read only, and the whole run so far) and returns `endAlgorithm()` or
   `endRun()` with the reason, and `clone_()`. `GHaltCriterionT<Algorithm>` is the base of one made for a type of
   algorithm. `registerHaltCriterion()` of an algorithm, or of `GOptimizer` for every algorithm of the chain, takes
-  it. `GOptimizer` asks one made for a type of algorithm only where it fits. The first hands over to the next
-  algorithm, the second ends the run with its result, also when a limit
-  of the settings is reached in the same iteration. `geneva/oa/GHaltCriteria.hpp` has `GIterationCriterion`,
-  `GStallCriterion`, `GQualityCriterion` and the combination `allOf()`; the settings use the same classes. The criteria
-  by which an algorithm ends itself are public classes as well, for combinations: `GTolX`, `GEqualFunValues` and
-  `GStagnation` of `GCmaEvolutionStrategy` and `GSepCmaEvolutionStrategy`, `GNoEffectCoord`, `GNoEffectAxis` and
-  `GConditionCov` of the first,
+  it; `GOptimizer` asks one made for a type of algorithm only where it fits. `endAlgorithm()` hands over to the next
+  algorithm, `endRun()` ends the run with its result, also when a limit of the settings is reached in the same
+  iteration. `Halt::criterion` tells a program by its type which criterion it was. A checkpoint does not hold the
+  criteria; a program that resumes a run registers them again. One object is registered once; a run refuses to
+  start otherwise.
+  *Ready for use* (`geneva/oa/GHaltCriteria.hpp`): `GIterationCriterion`, `GEvaluationCriterion` and
+  `GDurationCriterion`, each for the algorithm or the whole run (`HaltScope`), `GStallCriterion`,
+  `GQualityCriterion`, and the combinations `allOf()`, `anyOf()` and `notReached()`. The settings use the same classes;
+  0 switches a limit off in both. The criteria by which an algorithm ends itself are public classes as well, for
+  combinations: `GTolX`, `GEqualFunValues` and `GStagnation` of `GCmaEvolutionStrategy` and
+  `GSepCmaEvolutionStrategy`, `GNoEffectCoord`, `GNoEffectAxis` and `GConditionCov` of the first,
   `GConjugateGradientDescent::GNoDescent`, `GParameterScan::GScanComplete`, `GErrorEstimation::GErrorsEstimated` and
-  `GMetaEvolutionaryAlgorithm::GDurationLookAhead`. `Halt::criterion` tells a program by its type which
-  criterion it was. A checkpoint does not hold the criteria; a program that resumes a run registers them again.
+  `GMetaEvolutionaryAlgorithm::GDurationLookAhead`.
   *Behaviour change:* a stop request ends the chain; before, each later algorithm still started and halted after
   at most one iteration. `GOptimizer::lastHalt()` and the results come from the last algorithm that ran.
   `chainOffset()` of an algorithm is 0 again after the run of its chain. Checkpoints written before do not load.
+- **Limits of the whole run** (since 2.0.0-beta2): the keys `max_run_evaluations` and `max_run_duration` of
+  `GOptimizer.json`, the options `--max_run_evaluations` and `--max_run_duration`, and `setMaxRunEvaluations()` and
+  `setMaxRunDuration()` of `GOptimizer` hold for all algorithms of a chain together; `max_evaluations` and
+  `max_duration` limit one algorithm as before. 0, the default, means none. The run ends with its result; an iteration
+  that could exceed the number of evaluations is not begun, nor is an algorithm for which nothing is left, and the
+  time limit also ends the wait for evaluations. A resumed run counts the evaluations before its checkpoint and has the
+  whole time again.
+- **A warning at the start of a run that nothing ends** (since 2.0.0-beta2): no limit is set, neither for the
+  algorithm nor for the whole run, and there is no halt criterion, so that only a stop request ends it.
 - **The eigenvalues of a symmetric matrix** are a building block of `common`: `Gem::Common::eigenSystem()`
   (`common/GEigenSystem.hpp`), before private to the parameter-error estimation.
 - **sep-CMA-ES forms the step of its mean from the steps of the samples**, no longer from the difference

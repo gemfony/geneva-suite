@@ -68,11 +68,21 @@ public:
     [[nodiscard]] const std::string &name() const noexcept {
         return name_;
     }
-    /** @brief What a halt of the criterion says about the search @return The kind */
+    /**
+     * @brief What a halt of the criterion says about the search
+     * @return The kind; of anyOf() that of the part it was reached by
+     */
     [[nodiscard]] HaltKind kind() const noexcept {
         return kind_;
     }
 
+    /**
+     * @brief Whether the criterion is switched off (a limit of 0), so that it is never reached
+     * @return true if it is; a combination never says so, whatever its parts
+     */
+    [[nodiscard]] bool isOff() const {
+        return this->isOff_();
+    }
     /** @brief The criteria a combination consists of @return They; empty for a criterion that is none */
     [[nodiscard]] const std::vector<std::shared_ptr<GHaltCriterion>> &parts() const noexcept {
         return parts_;
@@ -98,6 +108,12 @@ public:
     [[nodiscard]] static std::vector<std::shared_ptr<GHaltCriterion>>
     clonesOf(std::vector<std::shared_ptr<GHaltCriterion>> const &criteria);
 
+    /**
+     * @brief Refuses, with an exception that names it, an object that occurs twice, by itself or as a part of a
+     * combination: it would be asked twice in an iteration, and its counters would run at double speed
+     * @param criteria The criteria of a run
+     */
+    static void refuseRepeated(std::vector<std::shared_ptr<GHaltCriterion>> const &criteria);
     /**
      * @brief The type of algorithm the criterion or a part of it is made for (GHaltCriterionT), if an algorithm is not
      * of that type
@@ -137,6 +153,11 @@ protected:
      */
     [[nodiscard]] static Halt endRun(std::string reason);
 
+    /** @brief Changes what a halt says about the search, before it is given @param kind The kind */
+    void setKind(HaltKind kind) noexcept {
+        kind_ = kind;
+    }
+
 private:
     /**
      * @brief Whether the criterion is reached; asked once after every iteration, so it may keep counters
@@ -147,6 +168,10 @@ private:
     [[nodiscard]] virtual std::unique_ptr<GHaltCriterion> clone_() const = 0;
     /** @brief Sets back what the criterion keeps, at the start of a run (startRun()) */
     virtual void startRun_() { /* nothing */
+    }
+    /** @brief The hook of isOff() @return Whether a limit of 0 switches the criterion off */
+    [[nodiscard]] virtual bool isOff_() const {
+        return false;
     }
     /** @brief The hook of missingAlgorithm() @param algorithm The algorithm @return The name; empty: it fits */
     [[nodiscard]] virtual std::string

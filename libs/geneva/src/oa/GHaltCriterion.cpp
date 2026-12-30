@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <ranges>
+#include <set>
 #include <typeinfo>
 #include <utility>
 #include <vector>
@@ -110,6 +111,33 @@ std::vector<std::shared_ptr<GHaltCriterion>>
 GHaltCriterion::clonesOf(std::vector<std::shared_ptr<GHaltCriterion>> const &criteria) {
     return criteria | std::views::transform([](auto const &c) { return c->clone(); }) |
            std::ranges::to<std::vector<std::shared_ptr<GHaltCriterion>>>();
+}
+
+/******************************************************************************/
+namespace {
+/** @brief Enters criteria and their parts into a set; throws at a repeated one @param criteria They @param seen It */
+void enterEach(
+    std::vector<std::shared_ptr<GHaltCriterion>> const &criteria,
+    std::set<GHaltCriterion const *> &seen
+) {
+    for(auto const &criterion : criteria) {
+        Gem::Common::checkThat(
+            seen.insert(criterion.get()).second,
+            "The halt criterion ",
+            criterion->name(),
+            " is registered twice, or is a part of a combination as well. One object has one "
+            "place: make "
+            "another object for the second one"
+        );
+        enterEach(criterion->parts(), seen);
+    }
+}
+} /* namespace */
+
+/** @brief Refuses an object that occurs twice (see the header) */
+void GHaltCriterion::refuseRepeated(std::vector<std::shared_ptr<GHaltCriterion>> const &criteria) {
+    std::set<GHaltCriterion const *> seen;
+    enterEach(criteria, seen);
 }
 
 /******************************************************************************/

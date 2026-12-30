@@ -8451,8 +8451,8 @@ TEST_CASE("A run says in full why it ended", "[flat][oa]") {
     auto const evaluations = run([](auto &s) { s.max_evaluations = 12; }).first;
     REQUIRE(evaluations.size() == 1);
     CHECK(evaluations.front().contains(
-        "Terminating optimization run because the next iteration's 4 evaluations\n"
-        "would exceed the limit of 12 evaluations (10 used).\n"
+        "Terminating optimization run because the next iteration's 4 evaluations "
+        "would exceed the limit of 12 evaluations (10 used)\n"
     ));
 
     // Nothing is logged if the settings do not ask for it
@@ -8487,7 +8487,7 @@ TEST_CASE("A run ends after its maximum duration and says so", "[flat][oa]") {
 
     CHECK(elapsed >= std::chrono::seconds(1));
     CHECK(elapsed < std::chrono::seconds(30));
-    CHECK(log->messagesWith({"maximum time frame has been exceeded"}).size() == 1);
+    CHECK(log->messagesWith({"the time limit of 1 s has passed"}).size() == 1);
 }
 
 /******************************************************************************/

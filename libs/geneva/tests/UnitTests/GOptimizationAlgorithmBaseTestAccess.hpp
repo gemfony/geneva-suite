@@ -65,7 +65,8 @@ struct GOptimizationAlgorithmBaseTestAccess {
     }
     /** @return The name of the limit of the settings that @p alg has reached; empty: none */
     static std::string settingsHalt(GOptimizationAlgorithmBase const &alg) {
-        return alg.settingsHalt_(alg.haltContext_()).value_or(Halt{}).name;
+        // Of the state the limits of an algorithm read the algorithm alone, which has not begun a run here
+        return alg.settingsHalt_(HaltContext{.algorithm = alg, .run = {}}).value_or(Halt{}).name;
     }
     /** @return The name of the first criterion of its own that @p alg has reached; empty: none */
     static std::string ownHalt(GOptimizationAlgorithmBase const &alg) {

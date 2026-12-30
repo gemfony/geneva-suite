@@ -269,6 +269,8 @@ GOptimizer.json: checkpoint null
 GOptimizer.json: consumer string
 GOptimizer.json: gpu_random_numbers bool
 GOptimizer.json: individual null
+GOptimizer.json: max_run_duration string
+GOptimizer.json: max_run_evaluations integer
 GOptimizer.json: modules array
 GOptimizer.json: n_random_number_threads integer
 GOptimizer.json: optimization_algorithms null

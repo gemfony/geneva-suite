@@ -267,10 +267,13 @@ ENTRIES = {
                     "GEM_MODULE_MANIFEST_SYMBOL", "CONFIG_REFERENCE_ENV", "CONFIG_BASE_DIR_ENV"),
     "Gem::Common::GSettingT": None, "Gem::Common::GReflectiveInterfaceAccess": None,
     OA: ("makeAdaptionConfig", "defaultAdaptionConfig", "AUTOMATIC", "StepControl", "SortingMode",
-         "ParentChoice", "UpdateRule", "HaltAction", "HaltKind", "HaltScope", "allOf"),
+         "ParentChoice", "UpdateRule", "HaltAction", "HaltKind", "HaltScope", "allOf",
+         "anyOf", "notReached"),
     f"{OA}::Halt": None, f"{OA}::HaltContext": None, f"{OA}::RunStatus": None,
     f"{OA}::GHaltCriterion": None, f"{OA}::GHaltCriterionT": None, f"{OA}::GStallCriterion": None,
     f"{OA}::GActionCriterionT": None, f"{OA}::GIterationCriterion": None,
+    f"{OA}::GEvaluationCriterion": None, f"{OA}::GDurationCriterion": None,
+    f"{OA}::GAnyOfCriterion": None, f"{OA}::GNotReachedCriterion": None,
     f"{OA}::GQualityCriterion": None, f"{OA}::GAllOfCriterion": None,
     f"{OA}::GOptimizationAlgorithmBase": None, f"{OA}::GOptimizationAlgorithmSettings": None,
     f"{OA}::GParentChildSettings": None, f"{OA}::GAdaptionConfig": None,
@@ -314,7 +317,8 @@ ROLES = {
                                        "FlipSettings", "GAdaptionRules", "GGroupConfigHandleT",
                                        "GGroupSelectionHandle", "GStandaloneAdaptor", "Halt", "HaltContext",
                                        "RunStatus", "GHaltCriterion", "GHaltCriterionT", "GStallCriterion",
-                                       "GActionCriterionT",
+                                       "GActionCriterionT", "GEvaluationCriterion", "GDurationCriterion",
+                                       "GAnyOfCriterion", "GNotReachedCriterion",
                                        "GIterationCriterion", "GQualityCriterion", "GAllOfCriterion",
                                        *OWN_CRITERIA, *ALGORITHMS,
                                        *(f"{a}Settings" for a in ALGORITHMS))},
@@ -329,7 +333,7 @@ ROLES = {
     OA: {"makeAdaptionConfig": PROGRAM, "defaultAdaptionConfig": PROGRAM, "StepControl": PROGRAM,
          "SortingMode": PROGRAM, "ParentChoice": PROGRAM, "UpdateRule": PROGRAM,
          "AUTOMATIC": PROGRAM, "HaltAction": PROGRAM, "HaltKind": PROGRAM, "HaltScope": PROGRAM,
-         "allOf": PROGRAM},
+         "allOf": PROGRAM, "anyOf": PROGRAM, "notReached": PROGRAM},
 }
 THIS_ROOT = f"{GENOME}::GGenomeT"
 

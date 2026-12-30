@@ -50,6 +50,7 @@
 #include "common/GCommonEnums.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GFactoryT.hpp"
+#include "common/GHmsDuration.hpp"
 #include "common/GParserBuilder.hpp"
 #include "common/GProviderT.hpp"
 #include "geneva/GGenevaInitializer.hpp"
@@ -257,6 +258,32 @@ public:
     [[nodiscard]] bool hasMonitors() const;
 
     /**
+     * @brief Limits the evaluations of the whole run, through all algorithms of the chain. As with the setting
+     * max_evaluations of an algorithm an iteration that could exceed the limit is not begun, and the narrower of the
+     * two limits counts; an algorithm for which nothing is left does not begin either. The run then ends in order,
+     * with its result (lastHalt(): "max_run_evaluations"). A run resumed from a checkpoint counts what it used
+     * before. An algorithm that cannot say what its next iteration needs (errors in the mode MINOS) may exceed the
+     * limit.
+     *
+     * The limit is taken from the option --max_run_evaluations or the key max_run_evaluations; one set here
+     * replaces it. It waits for min_iterations and min_duration of the running algorithm.
+     * @param max_run_evaluations The number of evaluations (0: no limit)
+     */
+    void setMaxRunEvaluations(std::uint64_t max_run_evaluations);
+    /** @brief The limit on the evaluations of the whole run @return Their number; 0: no limit */
+    [[nodiscard]] std::uint64_t maxRunEvaluations() const noexcept;
+    /**
+     * @brief Limits the time of the whole run, through all algorithms of the chain. As the setting max_duration of an
+     * algorithm it also ends the wait for the evaluations of an iteration. The run then ends in order, with its
+     * result (lastHalt(): "max_run_duration"). A job that resumes a run from a checkpoint has the whole time again.
+     * Otherwise as setMaxRunEvaluations(), with the option --max_run_duration and the key max_run_duration.
+     * @param max_run_duration The time (0: no limit); a negative one is refused
+     */
+    void setMaxRunDuration(Gem::Common::GHmsDuration max_run_duration);
+    /** @brief The time limit of the whole run @return It; 0: no limit */
+    [[nodiscard]] Gem::Common::GHmsDuration maxRunDuration() const noexcept;
+
+    /**
      * @brief Registers a halt criterion for the whole run: every algorithm of the chain asks it, behind its own
      * criteria and by their rules (GOptimizationAlgorithmBase::registerHaltCriterion()). It is the same object in
      * all of them and is told once of the start of the run, so a counter in it goes on through the chain. A
@@ -392,6 +419,8 @@ private:
         OA::GOptimizationAlgorithmBase &alg,
         OA::GOptimizationAlgorithmBase::ChainPlace &place
     );
+    /** @brief Refuses a halt criterion that has two places in the chain */
+    void refuseRepeatedCriteria_() const;
     /** @brief Warns of a halt criterion that no algorithm of the chain fits */
     void warnIfNeverAsked_(OA::GHaltCriterion const &criterion) const;
     /** @brief Whether an algorithm that has ended ends the whole run, which the log then says */
@@ -449,6 +478,8 @@ private:
     std::optional<std::filesystem::path> start_individual_file_;
     /// The file the best individual is written to at the end of the run (--best_individual)
     std::optional<std::filesystem::path> best_individual_file_;
+    std::uint64_t max_run_evaluations_ = 0; ///< The most evaluations of the whole run (0: no limit)
+    Gem::Common::GHmsDuration max_run_duration_{}; ///< The time limit of the whole run (0: none)
 
     //---------------------------------------------------------------------------
     // The list of "chained" optimization algorithms

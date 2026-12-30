@@ -108,8 +108,8 @@ struct Halt {
     std::string name; ///< The name of the criterion; of a setting's limit its key ("max_duration")
     std::string reason; ///< The text of why()
     /**
-     * The criterion it comes from, whose type a program can ask for (dynamic_cast). Empty for a stop request,
-     * the termination file and the settings max_duration and max_evaluations
+     * The criterion it comes from, whose type a program can ask for (dynamic_cast); also for a limit of the
+     * settings. Empty for a stop request and the termination file
      */
     std::shared_ptr<GHaltCriterion const> criterion;
 
@@ -144,7 +144,12 @@ struct RunStatus {
 struct HaltContext {
     GOptimizationAlgorithmBase const &algorithm; ///< The algorithm that runs
     std::chrono::duration<double> elapsed{}; ///< The time since its start, as max_duration counts
-    RunStatus run;                           ///< The whole run
+    /**
+     * The evaluations its next iteration requests at most, as max_evaluations looks ahead; not set for an
+     * algorithm that cannot say
+     */
+    std::optional<std::uint64_t> next_evaluations;
+    RunStatus run; ///< The whole run
 };
 
 /******************************************************************************/

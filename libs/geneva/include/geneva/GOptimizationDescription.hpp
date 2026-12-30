@@ -45,6 +45,7 @@
 #include <vector>
 
 // Geneva header files go here
+#include "common/GHmsDuration.hpp"
 #include "common/GModuleLoader.hpp"
 #include "common/GMoveOnlyFunctionT.hpp"
 #include "common/GParserBuilder.hpp"
@@ -114,13 +115,14 @@ parseAlgorithmList(const std::string &value, const std::string &source = "-a");
  * @brief What Geneva, the producer of optimization work, says about itself to courtier's launcher
  * (Gem::Courtier::GLauncherT<GGenome>), in every process of a program:
  *  - the keys of the configuration file (n_random_number_threads, individual,
- *    optimization_algorithms, checkpoint, record_best_fitness, gpu_random_numbers) and the option
+ *    optimization_algorithms, checkpoint, max_run_evaluations, max_run_duration,
+ *    record_best_fitness, gpu_random_numbers) and the option
  *    --individual, read before modules are loaded;
  *  - what Geneva takes from a module (an individual, optimization algorithms, evaluation
  *    marshallers) and the module of the individual; the consumer modules of GGenome
  *    (consumerModules());
- *  - the options -a, --checkpoint, --start_individual, --best_individual and
- *    --gpu_random_numbers;
+ *  - the options -a, --checkpoint, --start_individual, --best_individual, --max_run_evaluations,
+ *    --max_run_duration and --gpu_random_numbers;
  *  - once the role of the process is known: the random number factory, GPU random numbers on the
  *    submitter if they are chosen, and the check that every polymorphic type is archivable.
  *
@@ -150,7 +152,8 @@ public:
     /** @brief Geneva's consumer modules @return consumerModules() */
     [[nodiscard]] std::optional<Gem::Courtier::GConsumerModules> consumerModules() const override;
     /**
-     * @brief -a, --checkpoint, --start_individual, --best_individual and --gpu_random_numbers
+     * @brief -a, --checkpoint, --start_individual, --best_individual, --max_run_evaluations,
+     * --max_run_duration and --gpu_random_numbers
      * @param gpb The launcher's parser
      * @throws GException if the module named by --individual carries no individual
      */
@@ -191,6 +194,16 @@ public:
      */
     [[nodiscard]] const std::optional<std::filesystem::path> &bestIndividualFile() const;
     /**
+     * @brief The most evaluations of the whole run (GOptimizer::setMaxRunEvaluations())
+     * @return --max_run_evaluations, else the key max_run_evaluations; 0: no limit
+     */
+    [[nodiscard]] std::uint64_t maxRunEvaluations() const;
+    /**
+     * @brief The time limit of the whole run (GOptimizer::setMaxRunDuration())
+     * @return --max_run_duration, else the key max_run_duration; 0: no limit
+     */
+    [[nodiscard]] Gem::Common::GHmsDuration maxRunDuration() const;
+    /**
      * @brief Whether the run records its best fitness (a GFitnessMonitor with the stream
      * RUN_BEST_FITNESS_STREAM)
      * @return The key record_best_fitness
@@ -207,6 +220,8 @@ public:
     [[nodiscard]] GIndividualFactoryPtr loadedIndividual() const;
 
 private:
+    /** @brief The options for the limits of the whole run (addOptions()) @param gpb The launcher's parser */
+    void addRunLimitOptions_(Gem::Common::GParserBuilder &gpb);
     /**
      * @brief The chain of algorithms as given, the command line before the file
      * @return Its text (none if neither gives one) and where it was given
@@ -223,7 +238,9 @@ private:
     std::optional<std::filesystem::path> checkpoint_; ///< The key checkpoint, --checkpoint
     std::optional<std::filesystem::path> start_individual_; ///< --start_individual
     std::optional<std::filesystem::path> best_individual_;  ///< --best_individual
-    LoadedModule taken_;                                    ///< What the modules contributed
+    std::uint64_t max_run_evaluations_ = 0;        ///< The key and option max_run_evaluations
+    Gem::Common::GHmsDuration max_run_duration_{}; ///< The key and option max_run_duration
+    LoadedModule taken_;                           ///< What the modules contributed
 };
 
 /******************************************************************************/

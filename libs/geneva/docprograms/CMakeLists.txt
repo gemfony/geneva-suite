@@ -107,6 +107,10 @@ INSTALL ( FILES own_backend_adaption.json DESTINATION ${INSTALL_PREFIX_DATA}/doc
 GEM_ADD_PROGRAM(geneva_own_halt_criteria LIBRARY geneva SOURCES own_halt_criteria.cpp INSTALL docprograms/geneva)
 GEM_REGISTER_TEST(geneva_own_halt_criteria LIBRARY geneva KIND docprogram SIZE S)
 
+# An algorithm's own halt criterion in a combination, and the limits of the whole run: no figure, no file.
+GEM_ADD_PROGRAM(geneva_combined_halt_criteria LIBRARY geneva SOURCES combined_halt_criteria.cpp INSTALL docprograms/geneva)
+GEM_REGISTER_TEST(geneva_combined_halt_criteria LIBRARY geneva KIND docprogram SIZE S)
+
 # The code blocks of docs/writing-optimization-problems.md, built and run
 ADD_SUBDIRECTORY ( guide )
 

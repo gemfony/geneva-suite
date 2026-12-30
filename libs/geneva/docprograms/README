@@ -138,6 +138,13 @@ own_halt_criteria     Halt criteria of a program on a chain of three algorithms:
                       algorithm ended. Writes no figure; the
                       search is stochastic (Invariant 18).
 
+combined_halt_criteria
+                      The criterion by which cmaes ends itself, combined with a
+                      threshold for the quality: converged at a good value ends
+                      the whole run, converged at a poor one hands over to the
+                      next algorithm. Sets the limits of the whole run. Writes no
+                      figure; the search is stochastic.
+
 The guide's code
 ----------------
 

@@ -778,6 +778,9 @@ public:
      *
      * An algorithm refuses a criterion made for another one (GHaltCriterionT).
      *
+     * One object has one place: a run refuses to start with one that is registered twice, or registered and a part
+     * of a combination.
+     *
      * The object is shared, and a program can read from it after optimize() has returned. A run asks the criteria that
      * are registered when it starts; one registered or removed while it goes on counts from the next run on.
      * A checkpoint does not hold the criteria: a program that resumes a run registers them again. A copy of
@@ -1407,7 +1410,7 @@ private:
     /// transient: why this run ended early (endedEarly(), earlyEnd()); not set: it did not
     std::optional<std::string> early_end_;
     /**
-     * transient: the evaluations the limit max_evaluations leaves the running iteration beside those
+     * transient: the evaluations the limit on them leaves the running iteration beside those
      * it announced; the repair of failed slots draws on them (without a limit: the largest number)
      */
     std::uint64_t spare_evaluations_ = std::numeric_limits<std::uint64_t>::max();
@@ -1605,7 +1608,7 @@ private:
      * set that this algorithm cannot keep, or that leaves no room for the first iteration of the
      * job.
      */
-    std::uint64_t announcedEvaluations_(bool first_of_job) const;
+    [[nodiscard]] std::optional<std::uint64_t> announcedEvaluations_(bool first_of_job) const;
 
     /***************************************************************************/
 
@@ -1614,14 +1617,20 @@ private:
      */
     void updateStallCounter(const Fitness &best_eval);
 
-    /** @brief The reason to halt if the next iteration could exceed the maximum number of evaluations */
-    [[nodiscard]] std::optional<Halt> evaluationHalt() const;
+    /** @brief The narrower of max_evaluations and what the limit of the whole run leaves; not set: none */
+    [[nodiscard]] std::optional<std::uint64_t> evaluationLimit_() const;
 
-    /** @brief The reason to halt if what ends the wait for a submission as well has happened (waitEnd_()) */
-    [[nodiscard]] std::optional<Halt> waitEndHalt_() const;
+    /** @brief The reason to halt if a stop was requested or the termination file was modified */
+    [[nodiscard]] std::optional<Halt> userHalt_() const;
+
+    /** @brief What has ended the wait for a submission (waitEnd_()) @param now The state of the run @return It */
+    [[nodiscard]] std::optional<Halt> waitEndHalt_(HaltContext const &now) const;
+
+    /** @brief The halt by a limit of the whole run @param now The state of the run @return It; not set: none */
+    [[nodiscard]] std::optional<Halt> runLimit_(HaltContext const &now) const;
 
     /**
-     * @brief The first halt criterion of the settings that has been reached
+     * @brief The first halt criterion of the settings, or limit of the whole run, that has been reached
      * @param now The state of the run @return The reason; not set: none
      */
     [[nodiscard]] std::optional<Halt> settingsHalt_(HaltContext const &now) const;
@@ -1643,13 +1652,15 @@ private:
     [[nodiscard]] std::optional<Halt>
     withCriteria_(std::optional<Halt> reached, HaltContext const &now) const;
 
-    /** @brief Asks the halt criteria, notes the reason and logs it if the settings ask for it */
+    /** @brief Asks the halt criteria and ends the run if one is reached */
     void haltIfReached_();
-
     /**
-     * @brief Check whether a limit on the number of evaluations has been set.
+     * @brief Ends the run for a reason, which lastHalt() names and the log, if the settings ask for it
+     * @param reached The reason; not set: the run goes on
      */
-    [[nodiscard]] bool maxEvaluationsHaltSet() const;
+    void haltBecause_(std::optional<Halt> reached);
+    /** @brief Warns at the start of a run that only a stop request can end */
+    void warnIfNothingEndsRun_() const;
 
     /**
      * @brief Whether the stall counter has reached the algorithm's stall-action threshold
@@ -1765,7 +1776,8 @@ private:
     std::vector<std::shared_ptr<GHaltCriterion>> asked_criteria_;
     /** @brief The place of a running algorithm in a chain, and what the chain brings to it */
     struct ChainPlace {
-        Gem::Common::GStopwatch since_start; ///< Runs since the start of the chain
+        Gem::Common::GTimeLimit time_limit; ///< That of the whole run, from the start of the chain
+        std::uint64_t max_evaluations = 0;  ///< The most evaluations of the whole run (0: no limit)
         std::vector<std::shared_ptr<GHaltCriterion>> criteria; ///< The halt criteria of the chain
         std::size_t position = 0;          ///< The position of the algorithm (from 0)
         bool has_next = false;             ///< Whether another algorithm follows
