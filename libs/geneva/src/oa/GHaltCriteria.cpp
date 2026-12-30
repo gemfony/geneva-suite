@@ -199,15 +199,27 @@ std::optional<Halt> GQualityCriterion::check_(HaltContext const &now) {
 /******************************************************************************/
 namespace {
 /**
+ * @brief Refuses a combination without parts, or with an empty one. The name and the kind of a combination both ask
+ * it, since the order in which the arguments of a constructor are evaluated is not specified
+ * @param what What the combination does with the parts @param parts The parts @return The parts
+ */
+std::vector<std::shared_ptr<GHaltCriterion>> const &
+checkedParts(std::string const &what, std::vector<std::shared_ptr<GHaltCriterion>> const &parts) {
+    Gem::Common::checkThat(not parts.empty(), what, "() needs at least one halt criterion");
+    for(auto const &part : parts) {
+        Gem::Common::checkThat(part != nullptr, what, "() was given an empty halt criterion");
+    }
+    return parts;
+}
+
+/**
  * @brief The name of a combination, e.g. "all_of(max_iterations, tol_x)"; refuses one without parts
  * @param what What it does with the parts @param parts The parts @return The name
  */
 std::string
 combinedName(std::string const &what, std::vector<std::shared_ptr<GHaltCriterion>> const &parts) {
-    Gem::Common::checkThat(not parts.empty(), what, "() needs at least one halt criterion");
     std::string names;
-    for(auto const &part : parts) {
-        Gem::Common::checkThat(part != nullptr, what, "() was given an empty halt criterion");
+    for(auto const &part : checkedParts(what, parts)) {
         names += names.empty() ? "" : ", ";
         names += part->name();
     }
@@ -242,7 +254,7 @@ GAllOfCriterion::GAllOfCriterion(
   : GActionCriterionT(
         action,
         combinedName("all_of", parts),
-        parts.front()->kind(),
+        checkedParts("all_of", parts).front()->kind(),
         std::move(parts)
     ) { /* nothing */
 }
@@ -273,7 +285,7 @@ GAnyOfCriterion::GAnyOfCriterion(
   : GActionCriterionT(
         action,
         combinedName("any_of", parts),
-        parts.front()->kind(),
+        checkedParts("any_of", parts).front()->kind(),
         parts
     ) { /* nothing */
 }
