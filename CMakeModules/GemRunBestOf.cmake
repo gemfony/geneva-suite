@@ -12,8 +12,12 @@
 # Each attempt's output is passed through, so a failure stays readable.
 #
 # BEST_BELOW checks the result of a Geneva run that minimizes: every run reports each iteration as
-# "<iteration>: (<best of the iteration>, ...) // best past: (<best so far>, ...)", and the best so far
-# of the last such line is the run's result. An attempt without such a line fails. The value is chosen
+# "<iteration>: <best of the iteration> // best past: <best so far>", or as "<iteration>: <best so far>"
+# if no iteration of the algorithm can be worse; each of the two is a number or, in a run that
+# transforms the fitness, "(<raw>, <transformed>)", of which the raw one counts. The best so far of the
+# last such line is the run's result. Only lines between "Starting an optimization run with algorithm" and
+# "End of optimization reached" count: a program may list parameters as "0: 1.5", too. An attempt without
+# such a line fails. The value is chosen
 # at the registration, from the known optimum or from what a working run reaches (the registration
 # says which). IMPROVES checks a run too short to come near an optimum: the best so far of its last
 # reported iteration must be smaller than that of its first. EXPECT lists texts the output of a
@@ -29,6 +33,43 @@
 if(NOT DEFINED PROGRAM OR NOT DEFINED ATTEMPTS)
 	message(FATAL_ERROR "GemRunBestOf.cmake: PROGRAM and ATTEMPTS must be set")
 endif()
+
+set(_start_text "Starting an optimization run with algorithm")
+set(_end_text "End of optimization reached")
+
+# The raw best so far of the first and of the last iteration that TEXT reports; both empty if it reports none
+function(gem_reported_bests TEXT FIRST LAST)
+	# What the algorithms report, each from its start line to its end line
+	set(_reports "")
+	string(FIND "${TEXT}" "${_start_text}" _at)
+	while(NOT _at EQUAL -1)
+		string(SUBSTRING "${TEXT}" ${_at} -1 TEXT)
+		string(FIND "${TEXT}" "${_end_text}" _end)
+		string(SUBSTRING "${TEXT}" 0 ${_end} _report)
+		string(APPEND _reports "${_report}\n")
+		if(_end EQUAL -1)
+			break()
+		endif()
+		string(SUBSTRING "${TEXT}" ${_end} -1 TEXT)
+		string(FIND "${TEXT}" "${_start_text}" _at)
+	endwhile()
+	set(_number "[-+.0-9einf]+")
+	set(_value "(${_number}|\\(${_number}, ${_number}\\))")
+	# Each line gets line breaks of its own, so that a match takes none from the next line
+	string(REPLACE "\n" "\n\n" _text "\n${_reports}")
+	string(REGEX MATCHALL "\n[0-9]+: ${_value}( // best past: ${_value})?\n" _lines "${_text}")
+	set(_first "")
+	set(_last "")
+	if(_lines)
+		list(GET _lines 0 _first)
+		list(GET _lines -1 _last)
+		# The number behind the last ": " of the line
+		string(REGEX REPLACE ".*: \\(?(${_number}).*" "\\1" _first "${_first}")
+		string(REGEX REPLACE ".*: \\(?(${_number}).*" "\\1" _last "${_last}")
+	endif()
+	set(${FIRST} "${_first}" PARENT_SCOPE)
+	set(${LAST} "${_last}" PARENT_SCOPE)
+endfunction()
 
 foreach(_attempt RANGE 1 ${ATTEMPTS})
 	foreach(_file IN LISTS FILES)
@@ -63,7 +104,6 @@ foreach(_attempt RANGE 1 ${ATTEMPTS})
 	endforeach()
 	if(_rc EQUAL 0 AND HANDS_OVER)
 		# The output of each algorithm of the chain, from its start line to the next one
-		set(_start_text "Starting an optimization run with algorithm")
 		set(_rest "${_out}")
 		set(_previous_last "")
 		set(_n_algorithms 0)
@@ -79,19 +119,12 @@ foreach(_attempt RANGE 1 ${ATTEMPTS})
 			else()
 				string(SUBSTRING "${_rest}" 0 ${_at} _segment)
 			endif()
-			string(REGEX MATCHALL "(^|\n)[0-9]+: \\([^\n]*// best past: \\([^,)]+" _seg_lines "${_segment}")
-			list(LENGTH _seg_lines _n_seg_lines)
-			if(_n_seg_lines EQUAL 0)
+			gem_reported_bests("${_start_text}${_segment}" _seg_first _seg_last)
+			if(_seg_first STREQUAL "")
 				set(_rc 1)
 				set(_why "algorithm ${_n_algorithms} of the chain reported no iteration")
 				break()
 			endif()
-			list(GET _seg_lines 0 _seg_first)
-			list(GET _seg_lines -1 _seg_last)
-			string(REGEX REPLACE ".*// best past: \\(([^,)]+)$" "\\1" _seg_first "${_seg_first}")
-			string(REGEX REPLACE ".*// best past: \\(([^,)]+)$" "\\1" _seg_last "${_seg_last}")
-			string(STRIP "${_seg_first}" _seg_first)
-			string(STRIP "${_seg_last}" _seg_last)
 			if(NOT _previous_last STREQUAL "" AND _seg_first GREATER _previous_last)
 				set(_rc 1)
 				set(_why "algorithm ${_n_algorithms} of the chain began at ${_seg_first}, worse than the ${_previous_last} it was handed")
@@ -105,18 +138,11 @@ foreach(_attempt RANGE 1 ${ATTEMPTS})
 		endif()
 	endif()
 	if(_rc EQUAL 0 AND (DEFINED BEST_BELOW OR IMPROVES))
-		string(REGEX MATCHALL "(^|\n)[0-9]+: \\([^\n]*// best past: \\([^,)]+" _lines "${_out}")
-		list(LENGTH _lines _n_lines)
-		if(_n_lines EQUAL 0)
+		gem_reported_bests("${_out}" _start _best)
+		if(_start STREQUAL "")
 			set(_rc 1)
 			set(_why "no iteration was reported")
 		else()
-			list(GET _lines 0 _first)
-			list(GET _lines -1 _last)
-			string(REGEX REPLACE ".*// best past: \\(([^,)]+)$" "\\1" _start "${_first}")
-			string(REGEX REPLACE ".*// best past: \\(([^,)]+)$" "\\1" _best "${_last}")
-			string(STRIP "${_start}" _start)
-			string(STRIP "${_best}" _best)
 			if(DEFINED BEST_BELOW AND NOT _best LESS_EQUAL BEST_BELOW)
 				set(_rc 1)
 				set(_why "the best result ${_best} is above ${BEST_BELOW}")

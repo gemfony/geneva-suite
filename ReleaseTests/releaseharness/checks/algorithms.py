@@ -45,7 +45,8 @@ def _run_one(ctx: JobContext, mnemonic: str) -> CheckResult:
         f"echo '{_SHORT_RUN}' > short.json\n"
         f'{GUEST_BUILD}/{_SIMPLE_DIR}/{_SIMPLE} -c threads -a "{mnemonic}(settings=$d/short.json)" > run.log 2>&1 '
         '|| { tail -20 run.log; exit 1; }\n'
-        "n=$(grep -cE '^[0-9]+: \\(' run.log || true)\n"
+        "n=$(sed -n '/^Starting an optimization run/,/^End of optimization reached/p' run.log "
+        "| grep -cE '^[0-9]+: \\(?[-+.0-9einf]+' || true)\n"
         '[ "$n" -ge 1 ] || { echo "the run reported no iteration"; tail -20 run.log; exit 1; }\n'
         f'echo "{mnemonic}: $n iterations"\n'
     )

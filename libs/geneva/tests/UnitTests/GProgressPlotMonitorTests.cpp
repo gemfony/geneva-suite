@@ -1184,14 +1184,7 @@ TEST_CASE(
         const std::string best = std::format("{:g}", std::stod(fields.at(4)));
         const std::string current = std::format("{:g}", std::stod(fields.at(5)));
         CHECK(
-            log->messagesWith({std::format(
-                                  "{}: ({}, {}) // best past: ({}, {})",
-                                  iteration,
-                                  current,
-                                  current,
-                                  best,
-                                  best
-                              )})
+            log->messagesWith({std::format("{}: {} // best past: {}", iteration, current, best)})
                 .size() == 1
         );
     }

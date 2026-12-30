@@ -477,6 +477,25 @@ bool GType::usesEveryCriterion_() const {
 }
 
 /******************************************************************************/
+/**
+ * The best parent stands first after every selection, is not evaluated again and is what the iteration
+ * reports. A resumed run may have been written under another sorting mode: only if its first parent is
+ * the best so far does it start with it.
+ *
+ * @return Whether an iteration can be worse than the best so far
+ */
+bool GType::iterationCanBeWorse_() const {
+    bool const keeps_best = settings_.sorting_mode == SortingMode::MU_PLUS_NU_SINGLE ||
+                            settings_.sorting_mode == SortingMode::MU_COMMA_NU_KEEP_BEST_SINGLE;
+    if(not keeps_best || this->inFirstIteration()) {
+        return not keeps_best;
+    }
+    Genome::GGenome const &first = *population().front();
+    return not first.is_processed() ||
+           first.fitness().transformed != this->bestGlobalFitness().transformed;
+}
+
+/******************************************************************************/
 
 void GType::init() {
     GParentChildAlgorithm::init();

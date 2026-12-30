@@ -151,7 +151,7 @@ P
 
     python3 - "$TEND" "$LABEL" "$C" "$N" "$POP" "$DELAY" "$((t1 - t0))" "$((a1 - a0))" \
         "$(getconf CLK_TCK)" "$COMM/$NTHR$WARN" <<'P'
-import sys
+import re, sys
 tend, label, c, n, pop, delay, st, at, hz, who = sys.argv[1:]
 # Only what the server printed up to the end of the measurement counts; it may run on for a
 # moment after the signal that ends it.
@@ -164,7 +164,7 @@ if gate:
 else:
     g0 = 0.0
     who += " UNGATED"
-ts = [float(l.split()[0]) for l in lines if 'best past' in l]
+ts = [float(l.split()[0]) for l in lines if re.match(r'\S+ \d+: \(?[-+.\deinf]+', l)] # the iterations
 ts = [t for t in ts if g0 < t <= float(tend)]
 d = sorted(b - a for a, b in zip(ts[2:], ts[3:]))
 scpu = int(st) * 100.0 / (int(hz) * 10); acpu = int(at) * 100.0 / (int(hz) * 10)

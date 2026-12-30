@@ -525,6 +525,12 @@ protected:
     Fitness cycleLogic_() override;
     /** @brief The Pareto modes do @return Whether one of them is chosen */
     [[nodiscard]] bool usesEveryCriterion_() const override;
+    /**
+     * @brief No with MU_PLUS_NU_SINGLE and MU_COMMA_NU_KEEP_BEST_SINGLE, which keep the best parent
+     * until a child at least as good replaces it
+     * @return Whether an iteration can be worse than the best so far
+     */
+    [[nodiscard]] bool iterationCanBeWorse_() const override;
     /** @brief How many individuals, from the first on, stand for an iteration in the archives */
     [[nodiscard]] std::size_t nReported_() const;
 
