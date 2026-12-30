@@ -62,6 +62,8 @@
 #include <tuple>
 #include <vector>
 
+#include "GLeadsOut.hpp"
+
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescent) // NOLINT
 
 namespace Gem::Geneva::OptimizationAlgorithms {
@@ -91,15 +93,6 @@ long double dot(std::span<const double> a, std::span<const double> b) {
 double toDouble(long double x) {
     constexpr long double LARGEST = std::numeric_limits<double>::max();
     return static_cast<double>(std::clamp(x, -LARGEST, LARGEST));
-}
-
-/**
- * @brief Whether a move of a parameter would lead out of its limits at once
- * @param x The value of the parameter @param limits Its limits @param move The move, of any size
- * @return Whether the parameter is at the limit the move leads to
- */
-bool leadsOut(double x, Genome::Bounds<double> const &limits, double move) {
-    return (move < 0. and x <= limits.lower) or (move > 0. and x >= limits.upper);
 }
 
 /**

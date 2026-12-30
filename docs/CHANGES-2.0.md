@@ -1920,7 +1920,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   until f rises by about 0.01 UP, measures a parameter at a bound one-sided (`at_bound`) and reports a
   MINOS bound that reaches the end of the range as `AT_LIMIT` (`minos_low_status`,
   `minos_high_status`); MINOS re-minimises its profiles by Newton steps and reports one that does not
-  converge. A probe where the objective has no value (the worst case, an infinity) is no curvature 0, and
+  converge. Where another parameter reaches the end of its range on the way, it rests there and the profile
+  goes on over the others (projected Newton steps, Bertsekas 1982), for the contours as well; it ended as
+  `NOT_CONVERGED`. The bound is valid, but the symmetric error does not describe it:
+  `minos_low_others_at_bound`, `minos_high_others_at_bound` and the contours' `others_at_bound` name the
+  parameters that stood at their bound, as the log and the result file do. A probe where the objective has no value (the worst case, an infinity) is no curvature 0, and
   neither is a difference that is lost in the rounding of a large function value: the step is changed, the
   last measurement stands, and a parameter or pair that stays without one is named in `problem`. A small
   fall of the objective beside the point, less than a quarter of the rise aimed at, may be noise and
