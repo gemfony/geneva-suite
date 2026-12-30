@@ -239,10 +239,12 @@ public:
     /**
      * @brief Sets the number of producer threads for this factory.
      *
+     * Once the producers run, the number is compared with those that live, so a request for the same
+     * number replaces producers that have ended with an error.
      * Threads added while the producers run are started at once, and the call returns when each of them
      * has finished its start, as the first getNewRandomContainer() does: without a time limit, with a
      * warning while it waits. If only some of the added threads can be created, those run and are
-     * counted; if none can, the call throws and the count stays as it was.
+     * counted; if none can, the call throws and nothing is changed.
      */
     //! [hap-factory-tuning#1]
     void setNRandomNumberThreads(const std::uint16_t &n_producer_threads);
@@ -252,12 +254,14 @@ public:
      * @brief Retrieves the current number of producer threads.
      *
      * Before the lazy thread start this is the count the first getNewRandomContainer() call
-     * will launch; afterwards it equals the size of the running producer pool.
+     * will launch; afterwards it is the number of producers that live: one that has ended,
+     * with an error or by finalize(), is not counted.
      *
      * @return The number of threads simultaneously producing random number packages
      */
     [[nodiscard]] std::uint16_t nRandomNumberThreads() const noexcept {
-        return n_producer_threads_.load();
+        return threads_started_ ? static_cast<std::uint16_t>(n_living_producers_.load())
+                                : n_producer_threads_.load();
     }
 
     /**
@@ -377,7 +381,7 @@ private:
     std::atomic<bool> threads_started_{false};
     std::atomic<std::uint16_t> n_producer_threads_{
         autoProducerThreadCount()
-    }; ///< The number of threads used to produce random numbers (hardware-derived by default)
+    }; ///< The number of producer threads the first request starts (hardware-derived by default)
     /**
      * The producer threads that have not ended: counted up before a thread is created, down by the
      * producer when it ends. A draw that times out while it is 0 throws instead of waiting for ever.

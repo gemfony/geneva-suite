@@ -29,10 +29,10 @@
 
 /*
  * The end of a random-number factory: the process-wide one finalized while a program still draws,
- * and one of a program's own destroyed while its producers wait on a full buffer. A finalized or
- * destroyed factory stays so for the life of the process, so each case runs in a process of its
- * own (CMakeLists.txt registers one ctest entry per tag, with a time limit that turns a hang into
- * a failure).
+ * and one of a program's own destroyed while its producers wait on a full buffer. Also producers that
+ * end and are replaced. A finalized or destroyed factory
+ * stays so for the life of the process, so each case runs in a process of its own (CMakeLists.txt
+ * registers one ctest entry per tag, with a time limit that turns a hang into a failure).
  */
 
 #include <chrono>
@@ -51,9 +51,29 @@
 #include "common/testing/GTestSupport.hpp"
 #include "hap/GRandomFactory.hpp"
 #include "hap/GRandomT.hpp"
+#include "weft/testing/GAllocationHook.hpp"
 
 using namespace Gem::Hap;
 using Gem::Common::Testing::eventually;
+
+namespace {
+/**
+ * Ends the producers without a GPU: each thread that allocates a package while this observer is set
+ * finds no memory for its next one.
+ */
+class GPackageMemoryEnds final : public Gem::Weft::Testing::GAllocationObserver {
+public:
+    void allocated([[maybe_unused]] void *p, std::size_t size) noexcept override {
+        if(sizeof(GRandomContainer) == size) {
+            Gem::Weft::Testing::setAllocationControl(
+                {.counting = true, .min_size = size, .max_size = size, .counted = 0, .failing = 1}
+            );
+        }
+    }
+    void released([[maybe_unused]] void *p) noexcept override { /* nothing */
+    }
+};
+} // namespace
 
 TEST_CASE(
     "A draw after the factory was finalized throws instead of waiting",
@@ -173,4 +193,30 @@ TEST_CASE("Move assignment goes on with the package of its source", "[moved-pack
     // the old one by then
     CHECK_THROWS_AS(target = std::move(source), Gem::Common::GException);
     CHECK(left(target) == DEFAULT_ARRAY_SIZE - 3);
+}
+
+TEST_CASE("Producers that have ended are replaced on request", "[producers-replaced]") {
+    GPackageMemoryEnds memory_ends; // declared before the factory, whose producers it sees
+    GRandomFactory factory;
+    factory.setNRandomNumberThreads(2);
+    REQUIRE(eventually([&factory] { return factory.getNewRandomContainer() != nullptr; }));
+    CHECK(factory.nRandomNumberThreads() == 2);
+
+    // No package is handed back, so the producers need new ones and end; the draw throws when none is
+    // left and the buffer is empty
+    Gem::Weft::Testing::setAllocationObserver(&memory_ends);
+    CHECK_THROWS_AS(
+        eventually([&factory] {
+            std::ignore = factory.getNewRandomContainer();
+            return false;
+        }),
+        Gem::Common::GException
+    );
+    Gem::Weft::Testing::setAllocationObserver(nullptr);
+    CHECK(factory.nRandomNumberThreads() == 0);
+
+    // The same number as before: both are missing and are started
+    factory.setNRandomNumberThreads(2);
+    CHECK(factory.nRandomNumberThreads() == 2);
+    CHECK(eventually([&factory] { return factory.getNewRandomContainer() != nullptr; }));
 }

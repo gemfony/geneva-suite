@@ -309,9 +309,10 @@ void GRandomFactory::returnUsedPackage(std::unique_ptr<GRandomContainer> &&p) {
  *
  * A request for 0 threads auto-sizes the pool to the hardware
  * (autoProducerThreadCount()). While producer threads are already running only
- * an increase is possible: the missing threads are started on the spot -- the call
- * returns when they have finished their start (see awaitStart()) -- and the
- * stored count is updated; a requested decrease is ignored with a warning.
+ * an increase over those that live is possible: the missing threads are started on the
+ * spot, also in place of producers that have ended with an error, and the call returns
+ * when they have finished their start (see awaitStart()); a requested decrease is
+ * ignored with a warning. After finalize() nothing is started.
  * Before the first start (threads are launched lazily on the first
  * getNewRandomContainer() call) the count is simply stored.
  *
@@ -325,10 +326,10 @@ void GRandomFactory::setNRandomNumberThreads(const std::uint16_t &n_producer_thr
     // A request of 0 means "auto-size to the hardware" (not an error) -- see autoProducerThreadCount().
     const std::uint16_t n_producer_threads_local =
         (0 == n_producer_threads) ? autoProducerThreadCount() : n_producer_threads;
-    const std::uint16_t n_current = n_producer_threads_.load();
 
-    if(threads_started_) {
-        if(n_producer_threads_local < n_current) { // Running threads cannot be removed
+    if(threads_started_ && not finalized_) {
+        const std::uint16_t n_current = nRandomNumberThreads(); // those that live
+        if(n_producer_threads_local < n_current) {              // Running threads cannot be removed
             GEM_LOGGER << "Attempt to decrease the number of producer threads from " << n_current
                        << " to " << n_producer_threads_local << '\n'
                        << "while threads were already running. The number of threads will remain "
@@ -343,12 +344,9 @@ void GRandomFactory::setNRandomNumberThreads(const std::uint16_t &n_producer_thr
         // thread_creation_mutex_, which only another setNRandomNumberThreads() takes once the producers run:
         // a draw does not wait here.
         if(n_producer_threads_local > n_current) {
-            const auto start =
-                startProducers(static_cast<std::uint16_t>(n_producer_threads_local - n_current));
-            // Only the producers that could be started run and are counted
-            const auto n_running = static_cast<std::uint16_t>(n_current + start->n_producers);
-            n_producer_threads_ = n_running;
-            awaitStart(*start);
+            awaitStart(
+                *startProducers(static_cast<std::uint16_t>(n_producer_threads_local - n_current))
+            );
         }
         return;
     }
@@ -386,7 +384,6 @@ std::unique_ptr<GRandomContainer> GRandomFactory::getNewRandomContainer() {
                 // never started, and a later draw tries again. Otherwise the factory runs with the
                 // producers it got, and the start counts as done.
                 start = startProducers(n_producer_threads_.load());
-                n_producer_threads_ = start->n_producers;
                 //---------------------------------------------------------
 
                 threads_started_.store(true);

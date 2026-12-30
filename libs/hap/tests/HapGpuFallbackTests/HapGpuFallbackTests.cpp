@@ -724,7 +724,7 @@ TEST_CASE(
     failGpuRandomSourceStartsForTests(GpuSourceStartStage::CONTEXT_CREATION, false);
     failProducerThreadCreationsForTests(false);
     requireGpuChoice();
-    CHECK(randomFactory()->nRandomNumberThreads() == 1);
+    CHECK(randomFactory()->nRandomNumberThreads() == 0); // the one that ran has ended
     CHECK(what.contains("No producer thread of the random-number factory is left"));
 }
 
