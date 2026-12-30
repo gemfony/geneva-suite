@@ -147,7 +147,9 @@ namespace Gem::Courtier {
  * is overdue, or, without an estimate, after FIRST_LINE_WITHOUT_LIMIT; then at an interval that
  * doubles, so that a long wait writes few lines, each with what it waits for and since when. One of
  * them is a warning in plain words when evaluations probably hang and nothing will end the wait
- * (probablyHangs_locked()).
+ * (probablyHangs_locked()), and another one when items wait for a client while every connected
+ * client holds an overdue item (allClientsOverdue_locked()): no time rule ends that wait, also not
+ * overdue_after, which gives up only what has gone out.
  *
  * The wait sleeps on a condition variable of its own batch until the batch is done, a stop of the
  * server, a stop request of the process (Gem::Common::stopToken()), a result that lets the batch
@@ -1114,6 +1116,34 @@ protected:
         );
     }
 
+    /**
+     * @brief The warning that items wait while every connected client holds an overdue item
+     * @param n_waiting How many items wait for a client @param n_items The items of the batch
+     * @param n_clients The connected clients @param idle Since when no client has taken an item
+     * @return The text
+     */
+    [[nodiscard]] static std::string describeClientsOverdue_(
+        std::size_t n_waiting,
+        std::size_t n_items,
+        std::size_t n_clients,
+        std::chrono::duration<double> idle
+    ) {
+        return std::format(
+            "{} of {} items of a batch wait for a client, but each of the {} connected client(s) "
+            "holds an\nitem that is overdue; none has taken an item of the batch for {:.3g} s. "
+            "Their evaluations\nprobably hang, and a client takes no other item before its "
+            "evaluation ends.\n"
+            "The run goes on waiting: overdue_after does not give up an item that no client has "
+            "taken.\nMore clients help now, or a stop request (SIGUSR1), which ends the run with "
+            "what it has. For the\nnext run give the evaluation a limit of its own, an external "
+            "program an evaluation_time_limit.",
+            n_waiting,
+            n_items,
+            n_clients,
+            idle.count()
+        );
+    }
+
 private:
     /***************************************************************************/
     // The work item's correlation id (a uint64) carries the wire correlation token: the high 40
@@ -1353,6 +1383,8 @@ private:
         clock::time_point last_out;       ///< Its latest hand-out (its registration before one)
         clock::time_point next_wait_line; ///< When the next line about the wait may be written
         bool hang_warned = false; ///< Whether the warning of evaluations that may hang was written
+        /// Whether the warning that every client holds an overdue item was written
+        bool clients_warned = false;
         /// The intervals between the lines about the wait (not set: no line yet)
         std::optional<Gem::Common::Concurrency::GBackoff> wait_lines;
         /**
@@ -1873,13 +1905,44 @@ private:
     }
 
     /**
+     * @brief Whether items of batch @p b wait for a client while every connected client holds an
+     * overdue item: a client that is free takes a waiting item at once, so all of them are busy with
+     * what went out before the last hand-out, and that is overdue once nothing of any batch has gone
+     * out for the limit of the batch. A batch without a limit says nothing about its items. Caller
+     * holds mtx_.
+     * @param b The batch @param now The current time @param limit Its limit, if it has one
+     * @param counts What a pass over its slots counted
+     * @return The number of connected clients if so, else 0 (also where it is not known)
+     */
+    [[nodiscard]] std::size_t allClientsOverdue_locked(
+        const BatchState &b,
+        clock::time_point now,
+        std::optional<clock::duration> limit,
+        const WaitCounts &counts
+    ) const {
+        if(not limit || counts.waiting == 0 || now < b.last_out + *limit) {
+            return 0;
+        }
+        const bool one_in_time = std::ranges::any_of(batches_, [&](const auto &entry) {
+            const BatchState &other = entry.second;
+            const auto its_limit = overdueLimit_locked(other.policy);
+            // A batch of which nothing has gone out keeps no client busy
+            return other.last_out != other.started &&
+                   (not its_limit || now < other.last_out + *its_limit);
+        });
+        return one_in_time ? 0 : this->connectedClients().value_or(0);
+    }
+
+    /**
      * @brief Writes the one line of batch @p b about its wait, when one is due: with a limit once
      * an open item is overdue, or once items wait for a client and none of the batch has gone out
      * for one limit (no client takes them: the clients are gone or all busy), without one once the
      * batch has waited FIRST_LINE_WITHOUT_LIMIT; then at an interval that doubles from the limit
      * (at least a second), or from FIRST_LINE_WITHOUT_LIMIT, up to LONGEST_LINE_INTERVAL, so that a
-     * long wait writes few lines. Once per batch the line is a warning, if evaluations probably hang
-     * (probablyHangs_locked()). Caller holds mtx_.
+     * long wait writes few lines. Once per batch the line is a warning, if every client holds an
+     * overdue item (allClientsOverdue_locked()), and once if evaluations probably hang
+     * (probablyHangs_locked()), but not after the first, as its advice does not help then. Caller
+     * holds mtx_.
      * @param b The batch @param now The current time @param limit The batch's limit, if it has one
      * @param counted What the pass of the sweep counted (with a limit); without, the slots are
      *        counted here, only when a line may be due
@@ -1917,9 +1980,24 @@ private:
                 return idle_at;
             }
         }
-        const auto longest_finished =
-            b.hang_warned ? std::nullopt : probablyHangs_locked(b, limit, counts);
-        if(longest_finished) {
+        const std::size_t clients_overdue =
+            b.clients_warned ? 0 : allClientsOverdue_locked(b, now, limit, counts);
+        const auto longest_finished = b.hang_warned || clients_overdue > 0
+                                        ? std::nullopt
+                                        : probablyHangs_locked(b, limit, counts);
+        if(clients_overdue > 0) {
+            b.clients_warned = true;
+            b.hang_warned = true;
+            GEM_LOGGER << describeClientsOverdue_(
+                              counts.waiting,
+                              b.target,
+                              clients_overdue,
+                              now - b.last_out
+                          )
+                       << '\n'
+                       << GEM_WARNING;
+        }
+        else if(longest_finished) {
             b.hang_warned = true;
             GEM_LOGGER << describeProbableHang_(
                               counts.open - counts.waiting,

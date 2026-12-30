@@ -51,6 +51,7 @@
 #include <future>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <set>
 #include <span>
 #include <stdexcept>
@@ -2573,4 +2574,85 @@ TEST_CASE(
     const auto lines = consumer.waitLogCount();
     CHECK(hangWarnings(consumer, 2, 1, 500ms, 2000ms) == 0);
     CHECK(consumer.waitLogCount() > lines); // the ordinary line was due
+}
+
+/******************************************************************************/
+// Items wait for a client while every connected client holds an overdue item
+
+namespace {
+
+/** @brief A consumer without a transport that counts its clients */
+class GCountingConsumer final : public GSimNetConsumer {
+public:
+    /** @brief @param n_clients How many clients it says are connected */
+    explicit GCountingConsumer(std::size_t n_clients)
+      : n_clients_(n_clients) { /* nothing */
+    }
+    /** @brief @return The number of clients given */
+    [[nodiscard]] std::optional<std::size_t> connectedClients() const override {
+        return n_clients_;
+    }
+
+private:
+    std::size_t n_clients_; ///< The clients it says are connected
+};
+
+} // namespace
+
+// Guards against a run that has lost all its clients to hanging evaluations and waits without a word
+// about it, or with the advice to set overdue_after, which does not end that wait.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity) -- linear; the count comes from the assertion macros
+TEST_CASE(
+    "courtier(timeout): a batch says once that every client holds an overdue item",
+    "[courtier][timeout][hang]"
+) {
+    GCountingConsumer consumer(2);
+    auto policy = Courtier::waitForAll();
+    seedReturnTimes(consumer, policy, 2, 50ms); // the limit is about 150 ms
+    std::size_t expected = 1;
+    std::vector<item_ptr> hanging;
+    auto other_batch = makeBatch(1, 100);
+    std::atomic<bool> other_done{false};
+    Courtier::GBatchOutcome other_outcome;
+    std::jthread other_submitter;
+
+    SECTION("under a policy that waits") {
+    }
+    SECTION("with a stated time, which gives up only what has gone out") {
+        policy.overdue_after = Gem::Common::GHmsDuration{200ms};
+    }
+    SECTION("but not while a client evaluates for another submitter, whose limit is not known") {
+        expected = 0;
+        auto other = policy;
+        other.submitter = {5, 5};
+        other_submitter = submitBatch(consumer, other_batch, other, other_done, other_outcome);
+        hanging.push_back(checkoutWithin(consumer));
+        CHECK(hanging.back());
+    }
+
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    Gem::Common::GScopeExitT const no_targets([] { GEM_LOGGER.resetLogTargets(); });
+    auto batch = makeBatch(3);
+    std::atomic<bool> done{false};
+    Courtier::GBatchOutcome outcome;
+    const auto submitter = submitBatch(consumer, batch, policy, done, outcome);
+    const GStopAtEndT stop_at_end(consumer);
+    while(hanging.size() < 2) {
+        hanging.push_back(checkoutWithin(consumer));
+        REQUIRE(hanging.back());
+    }
+    const auto before = consumer.waitLogCount();
+    REQUIRE(eventually([&] { return consumer.waitLogCount() >= before + 3; }, 10s));
+    CHECK_FALSE(done.load()); // the warning ends nothing
+    const auto said = log->messagesWith({"each of the 2 connected client(s) holds", "WARNING"});
+    REQUIRE(said.size() == expected);
+    if(expected == 1) {
+        CHECK_THAT(
+            said.front(),
+            ContainsSubstring("1 of 3 items") && ContainsSubstring("evaluation_time_limit") &&
+                ContainsSubstring("More clients") && ContainsSubstring("stop request")
+        );
+        CHECK(log->messagesWith({"set overdue_after"}).empty());
+    }
 }

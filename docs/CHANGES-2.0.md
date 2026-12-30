@@ -1055,6 +1055,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **A batch ends at once when its last open item comes in after others were given up.** It returned up
   to half a second later, so a scan, and every algorithm with `overdue_after`, lost that time in each
   such batch.
+- **A warning says when hanging evaluations have used up the clients.** When items wait for a client
+  while every connected client holds an overdue item, the log says so once per batch: how many
+  clients, for how long, and what helps -- more clients, a stop request, a limit in the evaluation
+  itself, an external program's `evaluation_time_limit`; `overdue_after` does not help there. Nothing
+  is ended because of it.
 - **A retry or a repair does not hold a batch that may close early.** With `min_evaluated_share`
   below 1, an overdue item is given up in every round after the first. The limit comes from the return
   times there are, also when most of the first round reported errors; without any, no further round is
