@@ -91,8 +91,8 @@ TEST_CASE("Standard PSO 2011 optimizes a 10-dim flat sphere", "[spso2011]") {
 
 TEST_CASE("Standard PSO 2011 contracts the swarm in 30 dimensions", "[spso2011]") {
     // The trial point of a particle is drawn with the uniform radius of the specification, which
-    // places it nearer the centre of gravity than the full radius, and the first velocities keep the
-    // particles inside the box; together they let the swarm contract also in higher dimension. From
+    // places it nearer the centre of gravity than the full radius; this lets the swarm contract also in
+    // higher dimension. From
     // the f = 30 * 9 = 270 start the run ends below 1e-6: measured over 10 runs the largest result
     // was 7.8e-26. Guards against the swarm stalling far from the optimum, as it does when every
     // trial point sits at about the full radius (10 such runs ended
