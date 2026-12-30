@@ -3731,6 +3731,39 @@ TEST_CASE("A resumed CGD takes the path of an uninterrupted one", "[oa][cgd][res
     }
 }
 
+TEST_CASE("A resumed CGD does not repeat a search that failed", "[oa][cgd][resume]") {
+    // The checkpoint of a run that ended because no search found a step says so: the resumed run
+    // evaluates nothing and ends again. With another first length the search is another one.
+    std::filesystem::path const dir =
+        Gem::Common::Testing::processScratchPath("cgd-failed-search-checkpoints");
+    std::filesystem::remove_all(dir);
+    auto const first = descentWith(OA::DirectionRule::LBFGS, 1000);
+    first->settings().checkpoint_interval = 100000; // the first iteration and the final one
+    first->settings().checkpoint_directory = dir.string();
+    first->push_back(GScaledFunction(false).clone());
+    first->optimize();
+    CHECK(first->iteration() < 1000);
+    double const first_step = first->settings().first_step;
+    for(double const factor : {1., 3.}) {
+        CAPTURE(factor);
+        auto const resumed = descentWith(OA::DirectionRule::LBFGS, 2000);
+        for(auto const &entry : std::filesystem::directory_iterator(dir)) {
+            if(entry.path().filename().string().contains("-final-")) {
+                resumed->loadCheckpoint(entry.path());
+            }
+        }
+        REQUIRE_FALSE(resumed->empty());
+        resumed->settings().max_iterations = 2000;
+        resumed->settings().checkpoint_interval = 0;
+        resumed->settings().first_step = factor * first_step;
+        auto const before = resumed->nEvaluations();
+        resumed->optimize(resumed->iteration() + 1);
+        CHECK(resumed->lastHalt().value_or(OA::Halt{}).name == "no_descent");
+        CHECK((resumed->nEvaluations() == before) == (factor == 1.));
+    }
+    std::filesystem::remove_all(dir);
+}
+
 TEST_CASE("A CGD resumed with another lbfgs_memory begins anew", "[oa][cgd][resume]") {
     // The checkpoint holds blocks for the number of pairs its run was given. Going on with them would
     // write behind their end, or keep a history of the wrong length.

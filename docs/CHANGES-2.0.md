@@ -1752,7 +1752,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **`cgd` ends when no starting point can go on** (behaviour change): on a constant function, on a step of a
   piecewise constant one or with every parameter at its bound an iteration evaluates nothing, so neither
   it nor `max_evaluations` ended a run without a limit on iterations or stalls. The run now ends after
-  the first such iteration (not before `min_iterations` and `min_duration`) and logs the reason.
+  the first such iteration (not before `min_iterations` and `min_duration`) and logs the reason. A starting
+  point where a search along the steepest descent from `first_step` on finds no lower value can go on no
+  more either; it repeated that search in every iteration until `max_stall_iterations` ended the run. The
+  result is the same, with 17 to 75 % fewer evaluations on the sphere, an ellipsoid and the function of
+  Rosenbrock with 2 and 10 parameters. An objective with noise could accept a step in such a repetition;
+  for it `finite_step` must exceed the noise.
 - **The EA and sep-CMA-ES install the general traits** (source-breaking): their traits classes held
   nothing of their own, so `GEvolutionaryAlgorithm_PersonalityTraits` and
   `GSepCmaEvolutionStrategy_PersonalityTraits` (and their headers) are gone. The evolutionary

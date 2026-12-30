@@ -358,6 +358,56 @@ TEST_CASE("CGD ends when no starting point can go on", "[oa][cgd][bounds]") {
     }
 }
 
+TEST_CASE("CGD does not repeat a search that failed", "[oa][cgd][bounds]") {
+    // A search along the steepest descent from the first length on that finds no step leaves everything as
+    // it was. Guards against the same points being evaluated again in every iteration until a limit
+    // ends the run, by the only starting point or by one beside others that go on.
+    auto const descent = everyDescent();
+    CAPTURE(static_cast<int>(descent.method), descent.central);
+    // Starts at a kink, where the slope is that of its steeper side and every step leads up, or at 9
+    auto const run_of = [&](std::vector<double> const &starts, std::uint32_t iterations) {
+        evaluated.clear();
+        OA::GConjugateGradientDescent cgd;
+        cgd.settings().direction_rule = descent.method;
+        cgd.settings().central_differences = descent.central;
+        cgd.settings().n_starting_points = starts.size();
+        cgd.settings().max_iterations = iterations;
+        cgd.settings().max_stall_iterations = 0;
+        cgd.settings().report_interval = 0;
+        for(double const start : starts) {
+            problem = {
+                .name = "a kink and a parabola",
+                .parameters = {{.start = start}},
+                .f =
+                    [](point_type const &x) {
+                        return x[0] > 5. ? sq(x[0] - 7.) : std::max(3. * (x[0] - 3.), 3. - x[0]);
+                    },
+                .minimum = {}
+            };
+            cgd.push_back(std::make_unique<GBoundedFunction>());
+        }
+        cgd.optimize();
+        REQUIRE(cgd.lastHalt().has_value());
+        CHECK(cgd.lastHalt()->name == "no_descent");
+        return cgd.iteration();
+    };
+    auto const evaluations_at_kink = [] {
+        // The longest trial there is four times the first length, 0.008; those from 9 land elsewhere
+        return std::ranges::count_if(evaluated, [](auto const &x) {
+            return std::abs(x[0] - 3.) < 0.01;
+        });
+    };
+
+    // One search, and an iteration that finds nothing left to do
+    CHECK(run_of({3.}, 100) == 3);
+    auto const once = evaluations_at_kink();
+    CHECK(once > (descent.central ? 3 : 2));
+    // The other one descends to the end of what its difference quotients allow
+    CHECK(run_of({3., 9.}, 100) > 3);
+    CHECK(evaluations_at_kink() == once);
+    CHECK(std::ranges::any_of(evaluated, [](auto const &x) { return std::abs(x[0] - 7.) < 1e-4; }));
+}
+
 TEST_CASE("a descent begins anew when a parameter reaches its bound", "[oa][cgd][bounds]") {
     // The first step takes x0 to its bound, which changes the set of held parameters. The direction and
     // the length of that step belong to x0; the next one follows the gradient of the others from the

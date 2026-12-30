@@ -119,8 +119,9 @@ void stopAtLimits(std::vector<double> &point, std::vector<Genome::Bounds<double>
  * OA scratch of its CENTRAL individual (the individual at population position == starting
  * point). This per-starting-point scratch rides on the individual as plain POD blocks. Two double
  * blocks hold g_{k-1} / d_{k-1} (n_fp_parms entries each), a third one the step length alpha_{k-1} taken along d_{k-1}; it is 0 where
- * there is no step to go on from (at the start of a run and after a search that accepted none). The
- * values are distinct from the adaption AuxKeys 1-7 and the swarm velocity key 8.
+ * there is no step to go on from (at the start of a run and after a search that accepted none), and
+ * the negative first_step of a search that failed from the steepest descent and that first length on, so
+ * that it is not repeated. The values are distinct from the adaption AuxKeys 1-7 and the swarm velocity key 8.
  */
 constexpr Gem::Geneva::Genome::AuxKey AUX_KEY_CGD_PREV_GRADIENT = 9;
 constexpr Gem::Geneva::Genome::AuxKey AUX_KEY_CGD_PREV_DIRECTION = 10;
@@ -437,7 +438,11 @@ GConjugateGradientDescent::probePosition_(std::size_t starting_point, std::size_
  *
  * and the parameter vector is moved along d by the step length a line search finds (GLineSearch, with
  * the lengths of lineSearchOptions_()); a starting point for which no trial step is accepted stays
- * in place and begins anew with steepest descent in the next iteration. A non-positive or
+ * in place and begins anew with steepest descent in the next iteration. If that search was the
+ * steepest descent at the first length already, the next one would evaluate the same points: the
+ * starting point is then not searched again. Nothing can change that, since its values change by a step
+ * alone, and what is held follows from them; only a run resumed with another first_step tries once
+ * more. A non-positive or
  * numerically unstable denominator triggers an
  * automatic restart (beta = 0), which keeps the method globally convergent.
  *
@@ -472,6 +477,9 @@ bool GConjugateGradientDescent::updateParentIndividuals() {
         std::span<double> const prev_direction =
             cg_scratch.metaRecords<double>(AUX_KEY_CGD_PREV_DIRECTION);
         auto &prev_length = cg_scratch.metaScalar<double>(AUX_KEY_CGD_PREV_LENGTH);
+        if(prev_length == -settings_.first_step) {
+            continue; // the same search has failed here
+        }
 
         // 1) Normalised finite-difference (proxy) gradient of this starting point, 0 for the
         //    parameters that are held in this iteration.
@@ -542,24 +550,30 @@ bool GConjugateGradientDescent::updateParentIndividuals() {
         }
 
         // 6) Remember gradient, direction and length for the next step (on the slot's scratch). A
-        //    length of 0 (no step) makes the next iteration begin anew.
+        //    length of 0 (no step) makes the next iteration begin anew. A search without a history
+        //    was that new beginning: where it fails, it is not repeated.
         for(std::size_t j = 0; j < n_fp_parms_; j++) {
             prev_gradient[j] = held[j] ? HELD_GRADIENT : gradient[j];
         }
         std::ranges::copy(direction, prev_direction.begin());
-        prev_length = lr.alpha;
+        prev_length = lr.success or history_valid ? lr.alpha : -settings_.first_step;
     }
     return tried;
 }
 
 /******************************************************************************/
 /**
- * @brief Ends the run after an iteration in which no starting point had a direction to descend in.
+ * @brief Ends the run after an iteration in which no starting point had anything left to try: no direction
+ * to descend in, or only the search that has failed there already.
  *
  * Such an iteration evaluates nothing, so the next one would start from the same values and do the same:
  * also a parameter held at its bound is released only by a new value. No limit on evaluations would end
  * the run either. While one starting point still searches, the run goes on for all. A line search that
- * tried steps and accepted none is no end: the next one begins anew, with the steepest descent.
+ * tried steps and accepted none is no end at first: the next one begins anew, with the steepest descent at
+ * the first length. If that one fails as well, the starting point is done.
+ *
+ * An objective whose value changes from call to call could accept a step when the same points are evaluated
+ * again. The run ends for it as well: such a step would follow the noise, not a descent.
  *
  * @return The reason to halt; not set while a starting point can go on
  */
@@ -572,7 +586,7 @@ std::optional<Halt> GConjugateGradientDescent::customHalt_() const {
         .name = "no_descent",
         .reason = "no starting point of the conjugate gradient descent can go on: at each, every "
                   "parameter\nhas a slope of 0, a slope that leads out of its range, or no valid "
-                  "difference quotient."
+                  "difference quotient,\nor no step along the steepest descent gives a lower value."
     };
 }
 

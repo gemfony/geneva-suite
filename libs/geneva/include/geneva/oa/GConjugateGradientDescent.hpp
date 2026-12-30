@@ -296,9 +296,11 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  *
  * @par The end of a descent
  * A starting point where every slope is 0, leads out of the range of its parameter or cannot be
- * measured has no direction to descend in, as on a step of a piecewise constant function. When that
- * holds for all starting points, the run ends and says so (after min_iterations and min_duration): a
- * further iteration would evaluate nothing and change nothing.
+ * measured has no direction to descend in, as on a step of a piecewise constant function. One where a
+ * search along the steepest descent from the first length on found no lower value has tried everything:
+ * it is as close to a minimum as its difference quotients lead, or at a kink, and is not searched
+ * again. When one or the other holds for all starting points, the run ends and says so (after
+ * min_iterations and min_duration): a further iteration would evaluate nothing and change nothing.
  *
  * @par What counts for the best
  * Everything a descent evaluates: the starting points, their difference-quotient children and every
@@ -519,7 +521,7 @@ private:
     std::size_t n_fp_parms_ = 0; ///< The amount of active floating point values per individual
 
     // The per-starting-point conjugate-gradient memory (g_{k-1}, d_{k-1} and the length of
-    // that step) lives on the OA scratch of each starting point's central individual slot, as POD blocks
+    // that step, or the mark of a search not to be repeated) lives on the OA scratch of each starting point's central individual slot, as POD blocks
     // keyed AUX_KEY_CGD_PREV_GRADIENT / _PREV_DIRECTION / _PREV_LENGTH (see
     // GConjugateGradientDescent.cpp). A checkpoint holds it with the individual, so that a resumed
     // run goes on as an uninterrupted one.
