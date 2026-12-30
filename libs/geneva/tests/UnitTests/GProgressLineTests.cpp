@@ -284,11 +284,12 @@ TEST_CASE(
     }
     SECTION("in an individual that arrives evaluated") {
         auto start = std::make_unique<GBowl>();
-        start->markAsProcessedWith({Genome::GIndividualProcessingResult(18., 0.5)});
+        // No child gets a value below 0, so the start stays the best of the first iteration
+        start->markAsProcessedWith({Genome::GIndividualProcessingResult(18., -1.)});
         ea.push_back(std::move(start));
         auto const reported = reportsOf(ea);
         checkLines(reported, {.transformed = true});
-        CHECK(reported.front().line.contains("(18, 0.5)"));
+        CHECK(reported.front().line.contains("(18, -1)"));
     }
 }
 
