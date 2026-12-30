@@ -262,8 +262,11 @@ public:
      * all of them and is told once of the start of the run, so a counter in it goes on through the chain. A
      * halt with the action END_ALGORITHM hands over to the next algorithm, one with END_RUN ends the run in
      * order, with its result.
-     * @param criterion The criterion; an empty pointer and one made for a type of algorithm (GHaltCriterionT) are
-     * refused
+     *
+     * One made for a type of algorithm (OA::GHaltCriterionT), or a combination with such a part, is asked only in the
+     * algorithms of the chain it fits; if there is none, the run begins with a warning. Here, unlike at an algorithm
+     * object, it stays when -a or the key optimization_algorithms replaces the algorithms of the program.
+     * @param criterion The criterion; an empty pointer is refused
      */
     void registerHaltCriterion(const std::shared_ptr<OA::GHaltCriterion> &criterion);
     /** @brief Removes the halt criteria registered here; those of the algorithms stay */
@@ -389,6 +392,8 @@ private:
         OA::GOptimizationAlgorithmBase &alg,
         OA::GOptimizationAlgorithmBase::ChainPlace &place
     );
+    /** @brief Warns of a halt criterion that no algorithm of the chain fits */
+    void warnIfNeverAsked_(OA::GHaltCriterion const &criterion) const;
     /** @brief Whether an algorithm that has ended ends the whole run, which the log then says */
     [[nodiscard]] bool endsRun_(OA::GOptimizationAlgorithmBase const &alg) const;
     /**

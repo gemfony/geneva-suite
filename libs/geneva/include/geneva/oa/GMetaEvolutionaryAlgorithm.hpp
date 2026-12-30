@@ -51,6 +51,7 @@
 #include "common/concurrency/GThreadPool.hpp"
 #include "courtier/GSlotOutcome.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GHaltCriterionT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
@@ -190,7 +191,10 @@ public:
     static constexpr std::string_view class_name = "GMetaEvolutionaryAlgorithm";
     static constexpr std::string_view oa_algorithm_name = "Meta Evolutionary Algorithm";
 
-    GMetaEvolutionaryAlgorithm() = default;
+    class GDurationLookAhead;
+
+    /** @brief The default constructor */
+    GMetaEvolutionaryAlgorithm();
     /**
      * @brief The copy constructor. The orchestration pool is transient run state, so a copy starts
      * without one (it is re-established on first use); the local config members are copied through
@@ -269,12 +273,6 @@ private:
      */
     void evaluateDue_(std::size_t start, Gem::Courtier::GBatchOutcome &outcome);
 
-    /**
-     * @brief Ends the run before a meta-iteration that would end beyond max_duration
-     * @return Whether the run ends
-     */
-    [[nodiscard]] std::optional<Halt> customHalt_() const override;
-
     /***************************************************************************/
     std::unique_ptr<Gem::Common::Concurrency::GThreadPool>
         orchestration_pool_; ///< transient: a run-time resource, built on first use
@@ -289,6 +287,27 @@ private:
     std::optional<std::int32_t> interval_before_drop_;
     unsigned int n_orchestration_threads_ =
         0; ///< Orchestration-pool size (0: the hardware threads assigned to the process)
+};
+
+/******************************************************************************/
+/** The next meta-iteration would end beyond the setting max_duration ("max_duration", LIMIT) */
+class GMetaEvolutionaryAlgorithm::GDurationLookAhead final
+  : public GHaltCriterionT<GMetaEvolutionaryAlgorithm> {
+public:
+    /** @brief The constructor @param action What ends */
+    explicit GDurationLookAhead(HaltAction action = HaltAction::END_ALGORITHM)
+      : GHaltCriterionT("max_duration", HaltKind::LIMIT)
+      , action_(action) { /* nothing */
+    }
+
+private:
+    [[nodiscard]] std::optional<Halt>
+    checkAlgorithm_(GMetaEvolutionaryAlgorithm const &meta, HaltContext const &now) override;
+    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
+        return std::make_unique<GDurationLookAhead>(*this);
+    }
+
+    HaltAction action_; ///< What ends
 };
 
 /******************************************************************************/

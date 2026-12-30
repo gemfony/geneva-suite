@@ -87,10 +87,15 @@ public:
     [[nodiscard]] std::unique_ptr<GHaltCriterion> clone() const;
 
     /**
-     * @brief Refuses, with an exception that says why, a place the criterion is not made for (GHaltCriterionT)
-     * @param algorithm The algorithm it is to be registered with; null: GOptimizer
+     * @brief The type of algorithm the criterion is made for (GHaltCriterionT), if an algorithm is not of that type
+     * @param algorithm The algorithm @return The name of the type; empty: the criterion can be asked in the algorithm
      */
-    void requireFits(GOptimizationAlgorithmBase const *algorithm) const;
+    [[nodiscard]] std::string missingAlgorithm(GOptimizationAlgorithmBase const &algorithm) const;
+    /**
+     * @brief Refuses, with an exception that says why, an algorithm the criterion is not made for
+     * @param algorithm The algorithm
+     */
+    void requireFits(GOptimizationAlgorithmBase const &algorithm) const;
 
 protected:
     /**
@@ -127,12 +132,9 @@ private:
     /** @brief Sets back what the criterion keeps, at the start of a run (startRun()) */
     virtual void startRun_() { /* nothing */
     }
-    /**
-     * @brief The type of algorithm the criterion needs, if a place does not offer it
-     * @param algorithm The algorithm; null: GOptimizer @return The name of the type; empty: the place fits
-     */
+    /** @brief The hook of missingAlgorithm() @param algorithm The algorithm @return The name; empty: it fits */
     [[nodiscard]] virtual std::string
-    missingAlgorithm_(GOptimizationAlgorithmBase const *algorithm) const;
+    missingAlgorithm_(GOptimizationAlgorithmBase const &algorithm) const;
 
     std::string name_; ///< The name
     HaltKind kind_;    ///< What a halt says about the search

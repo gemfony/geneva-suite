@@ -1731,18 +1731,24 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   LIMIT, GOAL_REACHED, STOPPED, WORK_DONE), its action (`HaltAction`: END_ALGORITHM or END_RUN) and `why()`, the text
   of the log. It is not set while a run goes on, after an early end (`earlyEnd()`) and in a checkpoint. A program
   that repeats searches asks for the kind STANDSTILL.
-  *Migration:* `customHalt_()` of an algorithm returns `std::optional<Halt>` instead of a `bool`: an algorithm that
-  can get no further gives the kind STANDSTILL, one that has nothing left to do WORK_DONE. The type `OnUnresolved`
+  *Migration:* `customHalt_()` of an algorithm is gone. Its constructor registers a halt criterion of its own with
+  `registerOwnHaltCriterion_()`, a class derived from `GHaltCriterionT<Algorithm>` (below): of the kind STANDSTILL if
+  the search can get no further, WORK_DONE if nothing is left to do. The type `OnUnresolved`
   is `HaltAction` now; the setting `on_unresolved` and its values stay. In the log the reason stands in the line
-  "Terminating optimization run because ..." instead of below it, and the line "custom halt criterion has
-  triggered" is gone.
+  "Terminating optimization run because ..." instead of below it, the texts of `max_iterations`,
+  `max_stall_iterations` and `quality_threshold` are new, and the line "custom halt criterion has triggered" is gone.
 - **Halt criteria of one's own** (since 2.0.0-beta2): a class derived from `GHaltCriterion` implements `check_()`,
   which sees a `HaltContext` (the algorithm, read only, and the whole run so far) and returns `endAlgorithm()` or
   `endRun()` with the reason, and `clone_()`. `GHaltCriterionT<Algorithm>` is the base of one made for a type of
   algorithm. `registerHaltCriterion()` of an algorithm, or of `GOptimizer` for every algorithm of the chain, takes
-  it. The first hands over to the next algorithm, the second ends the run with its result, also when a limit
-  of the settings is reached in the same iteration. `geneva/oa/GHaltCriteria.hpp` has `GStallCriterion`,
-  `GQualityCriterion` and the combination `allOf()`. `Halt::criterion` tells a program by its type which
+  it. `GOptimizer` asks one made for a type of algorithm only where it fits. The first hands over to the next
+  algorithm, the second ends the run with its result, also when a limit
+  of the settings is reached in the same iteration. `geneva/oa/GHaltCriteria.hpp` has `GIterationCriterion`,
+  `GStallCriterion`, `GQualityCriterion` and the combination `allOf()`; the settings use the same classes. The criteria
+  by which an algorithm ends itself are public classes as well, for combinations: `GTolX`, `GEqualFunValues`,
+  `GStagnation`, `GNoEffectCoord`, `GNoEffectAxis` and `GConditionCov` of `GCmaEvolutionStrategy`,
+  `GConjugateGradientDescent::GNoDescent`, `GParameterScan::GScanComplete`, `GErrorEstimation::GErrorsEstimated` and
+  `GMetaEvolutionaryAlgorithm::GDurationLookAhead`. `Halt::criterion` tells a program by its type which
   criterion it was. A checkpoint does not hold the criteria; a program that resumes a run registers them again.
   *Behaviour change:* a stop request ends the chain; before, each later algorithm still started and halted after
   at most one iteration. `GOptimizer::lastHalt()` and the results come from the last algorithm that ran.

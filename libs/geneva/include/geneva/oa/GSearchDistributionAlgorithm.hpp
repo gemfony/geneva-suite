@@ -35,6 +35,7 @@
 // Standard headers go here
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <tuple>
@@ -46,6 +47,7 @@
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GSettings.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
+#include "geneva/oa/GHaltCriterionT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
@@ -125,6 +127,11 @@ protected:
  * becomes a step (spread_()) and back (whiten_()), how the matrix learns (learnCovariance_()) and
  * at which rates (setCovarianceRates_()), the weights before their normalization (rawWeights_()), and
  * whether the samples come in mirrored pairs (samplesInPairs_()).
+ *
+ * @par The end of a search (section B.3 of the tutorial)
+ * Three halt criteria are ready for a derived algorithm, whose constructor registers those that suit it
+ * (registerOwnHaltCriterion_()): GTolX, GEqualFunValues and GStagnation. The values they compare are kept here
+ * and are part of a checkpoint.
  */
 class GSearchDistributionAlgorithm // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::
@@ -140,12 +147,18 @@ class GSearchDistributionAlgorithm // NOLINT(cppcoreguidelines-special-member-fu
             Gem::Common::makeMember("sigma_", self.sigma_),
             Gem::Common::makeMember("m_", self.m_),
             Gem::Common::makeMember("p_sigma_", self.p_sigma_),
-            Gem::Common::makeMember("p_c_", self.p_c_)
+            Gem::Common::makeMember("p_c_", self.p_c_),
+            Gem::Common::makeMember("best_values_", self.best_values_),
+            Gem::Common::makeMember("median_values_", self.median_values_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
 
 public:
+    class GTolX;
+    class GEqualFunValues;
+    class GStagnation;
+
     /** @brief The class name, consumed by the GReflectiveInterfaceBaseT-generated name_()/compare token. */
     static constexpr std::string_view class_name = "GSearchDistributionAlgorithm";
 
@@ -196,6 +209,8 @@ protected:
     [[nodiscard]] virtual std::vector<double> spread_(const std::vector<double> &z) const = 0;
     /** @brief The inverse of spread_() but for a rotation, C^(-1/2) y @param y A step @return It */
     [[nodiscard]] virtual std::vector<double> whiten_(const std::vector<double> &y) const = 0;
+    /** @brief The variance of coordinate j, an entry of the diagonal of C @param j It @return The variance */
+    [[nodiscard]] virtual double variance_(std::size_t j) const = 0;
     /**
      * @brief Whether the update takes the samples as they were drawn, also beyond a bound, instead of the
      * values the individuals hold, which a bound folds back into the range @return Whether it does
@@ -246,6 +261,14 @@ protected:
     [[nodiscard]] bool isDouble_(std::size_t j) const;
     /** @brief Whether a slot of the outcome holds a copy instead of the sample whose evaluation failed */
     [[nodiscard]] bool isFilled_(std::size_t slot) const;
+    /**
+     * @brief The min-only transformed values of this iteration's samples, without penalties
+     * @return The values, sorted; an invalid candidate has none, and a copy in the slot of a failed evaluation
+     * is no sample
+     */
+    [[nodiscard]] std::vector<double> sampleValues_() const;
+    /** @brief The value below which a share of the numbers lies @param v They, sorted, at least one @param share It */
+    [[nodiscard]] static double quantile_(std::vector<double> const &v, double share);
     /** @brief The value of coordinate j moved to the bound it lies beyond, if there is one */
     [[nodiscard]] double withinBounds_(std::size_t j, double value) const;
     /** @brief A value of coordinate j as the type of its parameter holds it @return The value */
@@ -297,13 +320,96 @@ private:
     /** @brief The steps (x - m) / sigma of the offspring, best first, one for each weight */
     [[nodiscard]] std::vector<std::vector<double>>
     stepsByRank(const std::vector<std::size_t> &ranked) const;
+    /** @brief Adds the best and the median value of this iteration to those of the last ones */
+    void recordValues();
+    /** @brief The iterations whose best values GEqualFunValues compares @return Their number */
+    [[nodiscard]] std::size_t nComparedValues() const;
+    /** @brief The iterations a search has made at least before it can stagnate @return Their number */
+    [[nodiscard]] std::size_t nStagnationValues() const;
     /** @brief Updates both evolution paths and the step size with the step of the mean */
     bool updatePaths(const std::vector<double> &y_w);
+
+    /// The best values of the last iterations, without penalties, for the halt criteria
+    std::vector<double> best_values_;
+    std::vector<double> median_values_; ///< The median values of the same iterations
 
     /// transient: the bounds of the coordinates, infinite without bounds; from the genome in init()
     std::vector<Genome::Bounds<double>> limits_;
     /// transient: how far from 0 a sample may lie, infinite with bounds; from the genome in init()
     std::vector<double> farthest_;
+};
+
+/******************************************************************************/
+/**
+ * TolX of the tutorial: the standard deviations of all coordinates and the steps of the path p_c are below 1e-12 of
+ * the initial width ("tol_x", STANDSTILL)
+ */
+class GSearchDistributionAlgorithm::GTolX final
+  : public GHaltCriterionT<GSearchDistributionAlgorithm> {
+public:
+    /** @brief The constructor @param action What ends */
+    explicit GTolX(HaltAction action = HaltAction::END_ALGORITHM)
+      : GHaltCriterionT("tol_x", HaltKind::STANDSTILL)
+      , action_(action) { /* nothing */
+    }
+
+private:
+    [[nodiscard]] std::optional<Halt>
+    checkAlgorithm_(GSearchDistributionAlgorithm const &search, HaltContext const &now) override;
+    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
+        return std::make_unique<GTolX>(*this);
+    }
+
+    HaltAction action_; ///< What ends
+};
+
+/******************************************************************************/
+/**
+ * EqualFunValues of the tutorial: the best values of the last 10 + ceil(30 n / lambda) iterations are all the same
+ * ("equal_fun_values", STANDSTILL)
+ */
+class GSearchDistributionAlgorithm::GEqualFunValues final
+  : public GHaltCriterionT<GSearchDistributionAlgorithm> {
+public:
+    /** @brief The constructor @param action What ends */
+    explicit GEqualFunValues(HaltAction action = HaltAction::END_ALGORITHM)
+      : GHaltCriterionT("equal_fun_values", HaltKind::STANDSTILL)
+      , action_(action) { /* nothing */
+    }
+
+private:
+    [[nodiscard]] std::optional<Halt>
+    checkAlgorithm_(GSearchDistributionAlgorithm const &search, HaltContext const &now) override;
+    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
+        return std::make_unique<GEqualFunValues>(*this);
+    }
+
+    HaltAction action_; ///< What ends
+};
+
+/******************************************************************************/
+/**
+ * Stagnation of the tutorial: over the last fifth of the iterations, at least 120 + 30 n / lambda and at most 20000,
+ * neither the best nor the median values have improved: the median of the last 30 % of them is not better than that
+ * of the first 30 % ("stagnation", STANDSTILL)
+ */
+class GSearchDistributionAlgorithm::GStagnation final
+  : public GHaltCriterionT<GSearchDistributionAlgorithm> {
+public:
+    /** @brief The constructor @param action What ends */
+    explicit GStagnation(HaltAction action = HaltAction::END_ALGORITHM)
+      : GHaltCriterionT("stagnation", HaltKind::STANDSTILL)
+      , action_(action) { /* nothing */
+    }
+
+private:
+    [[nodiscard]] std::optional<Halt>
+    checkAlgorithm_(GSearchDistributionAlgorithm const &search, HaltContext const &now) override;
+    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
+        return std::make_unique<GStagnation>(*this);
+    }
+
+    HaltAction action_; ///< What ends
 };
 
 /******************************************************************************/

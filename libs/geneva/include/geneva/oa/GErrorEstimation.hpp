@@ -36,6 +36,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -47,6 +48,7 @@
 
 // Geneva headers go here
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GHaltCriterionT.hpp"
 #include "geneva/oa/GHesseError.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
@@ -295,7 +297,10 @@ private:
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    GErrorEstimation() = default;
+    class GErrorsEstimated;
+
+    /** @brief The default constructor */
+    GErrorEstimation();
     /** @brief A standard copy constructor */
     GErrorEstimation(const GErrorEstimation &) = default;
     ~GErrorEstimation() override = default;
@@ -345,14 +350,6 @@ private:
     Fitness cycleLogic_() override;
     /** @brief Evaluates the individuals of the population that are due */
     void evaluatePopulation_() override;
-    /** @brief The run ends after its one iteration @return The reason, the estimate has been made */
-    [[nodiscard]] std::optional<Halt> customHalt_() const override {
-        return Halt{
-            .kind = HaltKind::WORK_DONE,
-            .name = "errors_estimated",
-            .reason = "the errors have been estimated"
-        };
-    }
     /**
      * @brief The evaluations of the iteration: the population and the probes (none stated for MINOS,
      * whose profiles are not bounded) @return The number, or nothing
@@ -376,6 +373,26 @@ private:
     /// The estimate of the last run, in the user's units (errorEstimate())
     GHesseErrorResult estimate_;
     settings_type settings_; ///< The settings of this algorithm
+};
+
+/******************************************************************************/
+/** The estimate has been made, in the one iteration of a run ("errors_estimated", WORK_DONE) */
+class GErrorEstimation::GErrorsEstimated final : public GHaltCriterionT<GErrorEstimation> {
+public:
+    /** @brief The constructor @param action What ends */
+    explicit GErrorsEstimated(HaltAction action = HaltAction::END_ALGORITHM)
+      : GHaltCriterionT("errors_estimated", HaltKind::WORK_DONE)
+      , action_(action) { /* nothing */
+    }
+
+private:
+    [[nodiscard]] std::optional<Halt>
+    checkAlgorithm_(GErrorEstimation const &errors, HaltContext const &now) override;
+    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
+        return std::make_unique<GErrorsEstimated>(*this);
+    }
+
+    HaltAction action_; ///< What ends
 };
 
 /******************************************************************************/

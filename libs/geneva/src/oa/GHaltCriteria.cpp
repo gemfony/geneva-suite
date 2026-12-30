@@ -42,18 +42,57 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /** @brief The constructor (see the header) */
-GStallCriterion::GStallCriterion(std::uint32_t iterations, HaltAction action)
-  : GHaltCriterion("stall", HaltKind::STANDSTILL)
+GIterationCriterion::GIterationCriterion(
+    std::uint32_t iterations,
+    HaltScope scope,
+    HaltAction action
+)
+  : GHaltCriterion(
+        scope == HaltScope::RUN ? "max_run_iterations" : "max_iterations",
+        HaltKind::LIMIT
+    )
   , iterations_(iterations)
-  , action_(action) {
-    Gem::Common::checkThat(iterations_ != 0, "A stall criterion needs at least one iteration");
+  , scope_(scope)
+  , action_(action) { /* nothing */
+}
+
+/******************************************************************************/
+/** @brief Reached once enough iterations have run @param now The run @return The halt */
+std::optional<Halt> GIterationCriterion::check_(HaltContext const &now) {
+    bool const of_run = scope_ == HaltScope::RUN;
+    if(iterations_ == 0 or
+       (of_run ? now.run.iterations : now.algorithm.iteration()) < iterations_) {
+        return std::nullopt;
+    }
+    return Halt{
+        .action = action_,
+        .reason = std::format(
+            "the limit of {} iteration(s){} is reached",
+            iterations_,
+            of_run ? " of the whole run" : ""
+        )
+    };
+}
+
+/******************************************************************************/
+/** @brief A copy @return It */
+std::unique_ptr<GHaltCriterion> GIterationCriterion::clone_() const {
+    return std::make_unique<GIterationCriterion>(*this);
+}
+
+/******************************************************************************/
+/** @brief The constructor (see the header) */
+GStallCriterion::GStallCriterion(std::uint32_t iterations, HaltAction action)
+  : GHaltCriterion("max_stall_iterations", HaltKind::STANDSTILL)
+  , iterations_(iterations)
+  , action_(action) { /* nothing */
 }
 
 /******************************************************************************/
 /** @brief Reached once the algorithm has stalled often enough @param now The run @return The halt */
 std::optional<Halt> GStallCriterion::check_(HaltContext const &now) {
     auto const stalls = now.algorithm.stallCounter();
-    if(stalls < iterations_) {
+    if(iterations_ == 0 or stalls < iterations_) {
         return std::nullopt;
     }
     return Halt{
@@ -70,9 +109,10 @@ std::unique_ptr<GHaltCriterion> GStallCriterion::clone_() const {
 
 /******************************************************************************/
 /** @brief The constructor (see the header) */
-GQualityCriterion::GQualityCriterion(double threshold, HaltAction action)
-  : GHaltCriterion("quality", HaltKind::GOAL_REACHED)
+GQualityCriterion::GQualityCriterion(double threshold, HaltScope scope, HaltAction action)
+  : GHaltCriterion("quality_threshold", HaltKind::GOAL_REACHED)
   , threshold_(threshold)
+  , scope_(scope)
   , action_(action) {
     Gem::Common::checkThat(
         not std::isnan(threshold_),
@@ -81,9 +121,10 @@ GQualityCriterion::GQualityCriterion(double threshold, HaltAction action)
 }
 
 /******************************************************************************/
-/** @brief Reached once the best of the run is good enough @param now The run @return The halt */
+/** @brief Reached once the best is good enough @param now The run @return The halt */
 std::optional<Halt> GQualityCriterion::check_(HaltContext const &now) {
-    double const best = now.run.best.raw;
+    double const best =
+        (scope_ == HaltScope::RUN ? now.run.best : now.algorithm.bestGlobalFitness()).raw;
     // All individuals of a run have the same MaxMode
     if(now.algorithm.empty() or
        not isBetterOrEqual(best, threshold_, (*now.algorithm.begin())->settings().max_mode)) {
@@ -164,10 +205,12 @@ void GAllOfCriterion::startRun_() {
 }
 
 /******************************************************************************/
-/** @brief The combination fits where all parts do @param algorithm The place @return What is missing */
-std::string GAllOfCriterion::missingAlgorithm_(GOptimizationAlgorithmBase const *algorithm) const {
+/** @brief The combination fits where all parts do @param algorithm It @return What the first other part needs */
+std::string GAllOfCriterion::missingAlgorithm_(GOptimizationAlgorithmBase const &algorithm) const {
     for(auto const &part : parts_) {
-        part->requireFits(algorithm); // names the part in its message
+        if(std::string missing = part->missingAlgorithm(algorithm); not missing.empty()) {
+            return missing;
+        }
     }
     return {};
 }

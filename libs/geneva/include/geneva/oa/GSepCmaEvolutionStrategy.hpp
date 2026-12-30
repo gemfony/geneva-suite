@@ -310,6 +310,10 @@ private:
     [[nodiscard]] std::vector<double> spread_(const std::vector<double> &z) const override;
     /** @brief The step divided by the standard deviations @return The draw */
     [[nodiscard]] std::vector<double> whiten_(const std::vector<double> &y) const override;
+    /** @brief The variance of coordinate j @param j The coordinate @return c_diag_[j] */
+    [[nodiscard]] double variance_(std::size_t j) const override {
+        return c_diag_[j];
+    }
     /** @brief The rank-one and rank-mu update of the diagonal */
     void learnCovariance_(const std::vector<std::vector<double>> &steps, double delta_h) override;
     /**

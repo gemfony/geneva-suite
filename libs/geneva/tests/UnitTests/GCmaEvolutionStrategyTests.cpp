@@ -183,8 +183,7 @@ struct GCmaEvolutionStrategyTestAccess {
     }
     /** The name of the criterion by which @p cma cannot go on; empty if it can */
     static std::string whyItEnds(GCmaEvolutionStrategy const &cma) {
-        auto const halt = cma.customHalt_();
-        return halt ? halt->name : "";
+        return GOptimizationAlgorithmBaseTestAccess::ownHalt(cma);
     }
     /** The same with the matrix @p c */
     static std::string

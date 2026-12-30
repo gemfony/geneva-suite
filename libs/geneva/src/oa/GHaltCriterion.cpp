@@ -29,7 +29,6 @@
 
 #include "geneva/oa/GHaltCriterion.hpp"
 
-#include <format>
 #include <typeinfo>
 #include <utility>
 
@@ -83,8 +82,14 @@ std::unique_ptr<GHaltCriterion> GHaltCriterion::clone() const {
 }
 
 /******************************************************************************/
-/** @brief Refuses a place the criterion is not made for (see the header) */
-void GHaltCriterion::requireFits(GOptimizationAlgorithmBase const *algorithm) const {
+/** @brief The type of algorithm the criterion is made for, if another one is given (see the header) */
+std::string GHaltCriterion::missingAlgorithm(GOptimizationAlgorithmBase const &algorithm) const {
+    return this->missingAlgorithm_(algorithm);
+}
+
+/******************************************************************************/
+/** @brief Refuses an algorithm the criterion is not made for (see the header) */
+void GHaltCriterion::requireFits(GOptimizationAlgorithmBase const &algorithm) const {
     std::string const missing = this->missingAlgorithm_(algorithm);
     Gem::Common::checkThat(
         missing.empty(),
@@ -92,12 +97,9 @@ void GHaltCriterion::requireFits(GOptimizationAlgorithmBase const *algorithm) co
         name_,
         " is made for the algorithm ",
         missing,
-        algorithm != nullptr
-            ? std::format(
-                  ", not for {}. Register it with such an algorithm",
-                  algorithm->algorithmMnemonic()
-              )
-            : ". Register it with that algorithm, not with GOptimizer, whose chain may hold others"
+        ", not for ",
+        algorithm.algorithmMnemonic(),
+        ". Register it with such an algorithm, or with GOptimizer, which asks it only in those"
     );
 }
 
@@ -114,9 +116,9 @@ Halt GHaltCriterion::endRun(std::string reason) {
 }
 
 /******************************************************************************/
-/** @brief Every place fits, unless a derived class says otherwise (see the header) */
+/** @brief Every algorithm fits, unless a derived class says otherwise (see the header) */
 std::string
-GHaltCriterion::missingAlgorithm_(GOptimizationAlgorithmBase const * /*algorithm*/) const {
+GHaltCriterion::missingAlgorithm_(GOptimizationAlgorithmBase const & /*algorithm*/) const {
     return {};
 }
 

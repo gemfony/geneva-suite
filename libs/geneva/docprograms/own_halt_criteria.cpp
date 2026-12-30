@@ -169,7 +169,8 @@ int main() {
     //! [own-halt-criteria-type]
 
     auto const &handed_over = coarse->lastHalt();
-    return is_used_up and handed_over and handed_over->name == "all_of(stall, quality)" and
+    return is_used_up and handed_over and
+                   handed_over->name == "all_of(max_stall_iterations, quality_threshold)" and
                    not third->lastHalt() and best->rawFitness(0) < 50.
              ? 0
              : 1;

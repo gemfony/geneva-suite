@@ -190,7 +190,6 @@ bool GOptimizer::hasMonitors() const {
  */
 void GOptimizer::registerHaltCriterion(const std::shared_ptr<OA::GHaltCriterion> &criterion) {
     Gem::Common::checkThat(criterion != nullptr, "Tried to register an empty halt criterion");
-    criterion->requireFits(nullptr);
     halt_criteria_.push_back(criterion);
 }
 
@@ -816,6 +815,25 @@ void GOptimizer::joinChain_(
 
 /******************************************************************************/
 /**
+ * @brief Warns of a halt criterion that is made for a type of algorithm the chain does not hold, e.g. because the
+ * chain of the command line has replaced that of the program.
+ *
+ * @param criterion A criterion registered with this object
+ */
+void GOptimizer::warnIfNeverAsked_(OA::GHaltCriterion const &criterion) const {
+    if(std::ranges::any_of(algorithms_cnt_, [&criterion](auto const &alg) {
+           return criterion.missingAlgorithm(*alg).empty();
+       })) {
+        return;
+    }
+    GEM_LOGGER << "The halt criterion " << criterion.name() << " is made for the algorithm "
+               << criterion.missingAlgorithm(*algorithms_cnt_.front())
+               << ", which is not in the chain of this run, so it is never asked." << '\n'
+               << GEM_WARNING;
+}
+
+/******************************************************************************/
+/**
  * @brief Whether an algorithm that has ended ends the whole run (its halt has the action END_RUN); a log line
  * says so if others are left behind it.
  *
@@ -864,6 +882,7 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
     // What the chain brings to each algorithm; it measures the time of the run from here
     OA::GOptimizationAlgorithmBase::ChainPlace place{.since_start = {}, .criteria = halt_criteria_};
     for(auto const &criterion : place.criteria) {
+        this->warnIfNeverAsked_(*criterion);
         criterion->startRun();
     }
     early_ends_.clear();

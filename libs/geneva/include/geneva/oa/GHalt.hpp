@@ -108,8 +108,8 @@ struct Halt {
     std::string name; ///< The name of the criterion; of a setting's limit its key ("max_duration")
     std::string reason; ///< The text of why()
     /**
-     * The registered criterion it comes from, whose type a program can ask for (dynamic_cast); empty for a
-     * criterion of the settings or of the algorithm
+     * The criterion it comes from, whose type a program can ask for (dynamic_cast). Empty for a stop request,
+     * the termination file and the settings max_duration and max_evaluations
      */
     std::shared_ptr<GHaltCriterion const> criterion;
 

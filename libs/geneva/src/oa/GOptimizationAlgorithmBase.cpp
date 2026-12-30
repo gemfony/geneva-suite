@@ -52,7 +52,8 @@
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "geneva/genome/GIndividualFile.hpp" // checkIndividualFits()
-#include "geneva/oa/GPopulationTools.hpp"    // orderForHandOver()
+#include "geneva/oa/GHaltCriteria.hpp"
+#include "geneva/oa/GPopulationTools.hpp" // orderForHandOver()
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GPostProcessorT.hpp"
 #include "weft/GArchive.hpp" // makeNvp()
@@ -217,6 +218,16 @@ void GOptimizationAlgorithmBase::checkSettings() const {
 }
 
 /******************************************************************************/
+namespace {
+/** @brief Copies of halt criteria @param criteria They @return The copies */
+std::vector<std::shared_ptr<GHaltCriterion>>
+clonesOf(std::vector<std::shared_ptr<GHaltCriterion>> const &criteria) {
+    return criteria | std::views::transform([](auto const &c) { return c->clone(); }) |
+           std::ranges::to<std::vector<std::shared_ptr<GHaltCriterion>>>();
+}
+} // namespace
+
+/******************************************************************************/
 /**
  * The copy constructor. There is no per-algorithm executor or consumer to copy: every
  * algorithm submits to the process-wide consumer held in GConsumerRegistry.
@@ -227,10 +238,8 @@ GOptimizationAlgorithmBase::GOptimizationAlgorithmBase(const GOptimizationAlgori
   : Gem::Common::GReflectiveInterfaceBaseT<
         GOptimizationAlgorithmBase,
         Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>>(cp)
-  , halt_criteria_(
-        cp.halt_criteria_ | std::views::transform([](auto const &c) { return c->clone(); }) |
-        std::ranges::to<std::vector<std::shared_ptr<GHaltCriterion>>>()
-    ) {
+  , own_criteria_(clonesOf(cp.own_criteria_))
+  , halt_criteria_(clonesOf(cp.halt_criteria_)) {
     // All local data -- including the population and the
     // transient best_iteration_individuals_pq_ -- is copied from the single localMembers_() declaration,
     // the same machinery load_() uses, so this constructor cannot drift from the member list: plain
@@ -492,8 +501,7 @@ void GOptimizationAlgorithmBase::loadCheckpoint(std::filesystem::path const &cp_
 
 /******************************************************************************/
 /**
- * Checks whether the optimization process has been halted, because the halt() function
- * has returned "true"
+ * Checks whether the optimization process has been halted, because a halt criterion was reached
  *
  * @return A boolean indicating whether the optimization process has been halted
  */
@@ -808,11 +816,11 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     run_time_limit_ = Gem::Common::GTimeLimit{this->settings().max_duration.value};
 
     // The start of the run on the clock of the file system: a termination file modified after it
-    // ends the run (halt(), waitEnd_())
+    // ends the run (waitEndHalt_(), waitEnd_())
     file_start_time_ = std::chrono::file_clock::now();
 
     // With a limit on evaluations the first iteration must fit into it (the others are checked by
-    // halt() before they start); throws if it does not, or if the algorithm cannot state its count
+    // evaluationHalt() before they start); throws if it does not, or if the algorithm cannot state its count
     bool first_of_job = true;
     // A halt dropped an incomplete iteration that no state before it could replace
     bool iteration_dropped = false;
@@ -859,7 +867,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
         catch(GAlgorithmEndsEarly const &ends) {
             if(ends.stopped) {
                 iteration_dropped = this->haltMidIteration_(before_iteration, broken_off);
-                last_halt_ = this->withRegisteredCriteria_(std::exchange(last_halt_, {}));
+                last_halt_ = this->withCriteria_(std::exchange(last_halt_, {}), haltContext_());
                 break;
             }
             this->endRunIfAsked_(ends.reason);
@@ -1261,8 +1269,17 @@ void GOptimizationAlgorithmBase::registerHaltCriterion(
     const std::shared_ptr<GHaltCriterion> &criterion
 ) {
     checkThat(criterion != nullptr, "Tried to register an empty halt criterion");
-    criterion->requireFits(this);
+    criterion->requireFits(*this);
     halt_criteria_.push_back(criterion);
+}
+
+/******************************************************************************/
+/** @brief Registers a halt criterion of the algorithm's own (see the header) */
+void GOptimizationAlgorithmBase::registerOwnHaltCriterion_(
+    const std::shared_ptr<GHaltCriterion> &criterion
+) {
+    checkThat(criterion != nullptr, "Tried to register an empty halt criterion");
+    own_criteria_.push_back(criterion);
 }
 
 /******************************************************************************/
@@ -2457,64 +2474,6 @@ void GOptimizationAlgorithmBase::updateStallCounter(const Fitness &best_eval) {
 
 /******************************************************************************/
 /**
- * This function returns true once the best quality found reaches a given threshold: it is equal to
- * the threshold or better (below it when minimizing, above it when maximizing), so a threshold set to
- * a known optimum can be reached. This function uses user-visible (i.e. untransformed) fitness
- * values, as a quality threshold will usually be set using a true "physical" value.
- *
- * @return The reason to halt; not set if the threshold is not reached
- */
-std::optional<Halt> GOptimizationAlgorithmBase::qualityHalt() const {
-    // Without a threshold there is nothing to reach
-    const std::optional<double> threshold = this->settings().quality_threshold;
-    if(not threshold) {
-        return std::nullopt;
-    }
-    // We assume the same MaxMode for all individuals
-    const auto m = population_.at(0)->settings().max_mode;
-    // The raw fitness, so that a user does not have to state a "transformed" threshold
-    const double best = best_known_primary_fitness_.raw;
-    if(not isBetterOrEqual(best, *threshold, m)) {
-        return std::nullopt;
-    }
-    return Halt{
-        .kind = HaltKind::GOAL_REACHED,
-        .name = "quality_threshold",
-        .reason = std::format(
-            "quality threshold {:g} has been reached.\nBest untransformed quality found was {:g}\n"
-            "with termination in iteration {}",
-            *threshold,
-            best,
-            iteration_
-        )
-    };
-}
-
-/******************************************************************************/
-/**
- * This function returns true once a given number of stalls has been exceeded in a row (never with
- * the setting max_stall_iterations 0)
- *
- * @return The reason to halt; not set if the run has not stalled so often
- */
-std::optional<Halt> GOptimizationAlgorithmBase::stallHalt() const {
-    const auto max_stalls = this->settings().max_stall_iterations;
-    if(max_stalls == 0 || stall_counter_ < max_stalls) {
-        return std::nullopt;
-    }
-    return Halt{
-        .kind = HaltKind::STANDSTILL,
-        .name = "max_stall_iterations",
-        .reason = std::format(
-            "maximum number of stalls {} has been exceeded.\n"
-            "This is considered to be a criterion for convergence.",
-            max_stalls
-        )
-    };
-}
-
-/******************************************************************************/
-/**
  * Returns true when the next iteration could take the run beyond its maximum number of
  * evaluations: the look-ahead of that limit, so the run ends after the current iteration instead of
  * in the middle of the next one.
@@ -2580,16 +2539,6 @@ std::uint64_t GOptimizationAlgorithmBase::announcedEvaluations_(bool first_of_jo
 
 /******************************************************************************/
 /**
- * Custom halt condition
- *
- * @return A boolean indicating whether a custom halt criterion has been reached
- */
-std::optional<Halt> GOptimizationAlgorithmBase::customHalt_() const {
-    return std::nullopt;
-}
-
-/******************************************************************************/
-/**
  * What ends a run and the wait for its submissions alike: a stop request, the termination file (modified
  * after the start of the run; a file that does not exist was not) and the end of max_duration.
  *
@@ -2637,7 +2586,8 @@ std::optional<Halt> GOptimizationAlgorithmBase::waitEndHalt_() const {
  */
 void GOptimizationAlgorithmBase::haltIfReached_() {
     bool const is_logged = this->settings().emit_termination_reason;
-    last_halt_ = this->withRegisteredCriteria_(halt());
+    HaltContext const now = this->haltContext_();
+    last_halt_ = this->withCriteria_(this->settingsHalt_(now), now);
     halted_ = last_halt_.has_value();
     if(is_logged && last_halt_) {
         GEM_LOGGER << "Terminating optimization run because " << last_halt_->why() << '\n'
@@ -2660,23 +2610,29 @@ bool GOptimizationAlgorithmBase::minimaPassed_() const {
 
 /******************************************************************************/
 /**
- * Takes the halt criteria a run asks: the registered ones, which are told that a run starts, then those of the
- * chain, which GOptimizer told when the chain started.
+ * Takes the halt criteria a run asks behind those of the settings: the algorithm's own and the registered ones,
+ * which are told that a run starts, then those of the chain, which GOptimizer told when the chain started. Of
+ * these only those that fit this algorithm.
  */
 void GOptimizationAlgorithmBase::takeHaltCriteria_() {
-    asked_criteria_ = halt_criteria_;
+    asked_criteria_ = own_criteria_;
+    asked_criteria_.insert(asked_criteria_.end(), halt_criteria_.begin(), halt_criteria_.end());
     for(auto const &criterion : asked_criteria_) {
+        criterion->requireFits(*this); // an own one is registered before the algorithm is complete
         criterion->startRun();
     }
     if(chain_place_) {
-        auto const &of_the_chain = chain_place_->criteria;
-        asked_criteria_.insert(asked_criteria_.end(), of_the_chain.begin(), of_the_chain.end());
+        std::ranges::copy_if(
+            chain_place_->criteria,
+            std::back_inserter(asked_criteria_),
+            [this](auto const &c) { return c->missingAlgorithm(*this).empty(); }
+        );
     }
 }
 
 /******************************************************************************/
 /**
- * What the registered halt criteria see. The best of the run is that of the archive: it holds the bests a chain
+ * What the halt criteria see. The best of the run is that of the archive: it holds the bests a chain
  * handed on, and those a checkpoint brought. It is empty only before anything was evaluated.
  *
  * @return The context, valid as long as this algorithm
@@ -2702,17 +2658,15 @@ HaltContext GOptimizationAlgorithmBase::haltContext_() const {
 
 /******************************************************************************/
 /**
- * Asks the registered halt criteria (see the header). They are asked before the minima have passed as well, so that
- * one with a counter misses no iteration; what they give counts then only if the algorithm ends anyway, when
- * there is no minimum left to keep.
+ * Asks the criteria of the algorithm, of the program and of the chain (see the header). They are asked before the
+ * minima have passed as well, so that one with a counter misses no iteration; what they give counts then only if the
+ * algorithm ends anyway, when there is no minimum left to keep.
  */
-std::optional<Halt>
-GOptimizationAlgorithmBase::withRegisteredCriteria_(std::optional<Halt> reached) const {
-    if(asked_criteria_.empty()) {
-        return reached;
-    }
+std::optional<Halt> GOptimizationAlgorithmBase::withCriteria_(
+    std::optional<Halt> reached,
+    HaltContext const &now
+) const {
     bool const may_end = reached || this->minimaPassed_();
-    HaltContext const now = this->haltContext_();
     for(auto const &criterion : asked_criteria_) {
         if(reached && reached->action == HaltAction::END_RUN) {
             break; // nothing is wider, and the run is over for every criterion
@@ -2727,43 +2681,63 @@ GOptimizationAlgorithmBase::withRegisteredCriteria_(std::optional<Halt> reached)
 }
 
 /******************************************************************************/
+namespace {
 /**
- * This function checks whether a halt criterion has been reached. A stop request and the termination
+ * @brief Asks a ready-made criterion with the limit a setting has now
+ * @tparam criterion_type The class of the criterion
+ * @param now The state of the run @param limit The arguments of its constructor
+ * @return The halt, which refers to the criterion; not set if it is not reached
+ */
+template <std::derived_from<GHaltCriterion> criterion_type, typename... args_type>
+std::optional<Halt> askLimit(HaltContext const &now, args_type... limit) {
+    auto const criterion = std::make_shared<criterion_type>(limit...);
+    std::optional<Halt> halt = criterion->check(now);
+    if(halt) {
+        halt->criterion = criterion;
+    }
+    return halt;
+}
+} // namespace
+
+/******************************************************************************/
+/**
+ * Asks the criteria of the settings. A stop request and the termination
  * file (modified after the start of the run; a file that does not exist was not) end a run at once;
  * every other criterion only once the minimum number of iterations and the minimum duration have
- * passed. A limit set to 0 (a quality threshold not set) is off. The stop request, the file and the
+ * passed. A limit set to 0 (a quality threshold not set) is off. The settings are read anew every time, since a
+ * monitor may change them. The stop request, the file and the
  * time limit are asked as the wait end of the run (Gem::Common::WaitEnd), as the wait for a
  * submission asks them.
- *
- * @return The first criterion that has been reached; not set if the run goes on
  */
-std::optional<Halt> GOptimizationAlgorithmBase::halt() const {
+std::optional<Halt> GOptimizationAlgorithmBase::settingsHalt_(HaltContext const &now) const {
     const auto &s = this->settings();
 
     // The criteria the user triggers override all others
-    std::optional<Halt> ends = waitEndHalt_();
-    bool const is_late = ends && ends->kind == HaltKind::LIMIT;
-    if(ends && not is_late) {
-        return ends;
+    std::optional<Halt> reached = waitEndHalt_();
+    if(reached && reached->kind != HaltKind::LIMIT) {
+        return reached;
     }
+    std::optional<Halt> const is_late = std::exchange(reached, {});
 
     // No other criterion has an effect before the minima have passed
     if(not this->minimaPassed_()) {
         return std::nullopt;
     }
 
-    if(s.max_iterations != 0 and iteration_ >= s.max_iterations) {
-        return Halt{
-            .kind = HaltKind::LIMIT,
-            .name = "max_iterations",
-            .reason = std::format("iteration threshold {} has been exceeded.", s.max_iterations)
-        };
+    reached = askLimit<GIterationCriterion>(now, s.max_iterations, HaltScope::ALGORITHM);
+    if(not reached) {
+        reached = evaluationHalt();
     }
-    return evaluationHalt()
-        .or_else([this] { return stallHalt(); })
-        .or_else([&ends] { return std::move(ends); })
-        .or_else([this] { return qualityHalt(); })
-        .or_else([this] { return customHalt_(); });
+    if(not reached) {
+        reached = askLimit<GStallCriterion>(now, s.max_stall_iterations);
+    }
+    if(not reached) {
+        reached = is_late;
+    }
+    if(not reached && s.quality_threshold) {
+        reached = askLimit<GQualityCriterion>(now, *s.quality_threshold, HaltScope::ALGORITHM);
+    }
+    return reached;
 }
 
 /******************************************************************************/
@@ -2780,7 +2754,7 @@ bool GOptimizationAlgorithmBase::maxEvaluationsHaltSet() const {
 /**
  * @brief Indicates whether the stall counter has reached the algorithm's stall-action threshold
  * (stallActionThreshold_(); never if it is 0), the same boundary at which max_stall_iterations ends
- * a run (stallHalt())
+ * a run
  *
  * @return A boolean indicating whether the current stall counter is at least the configured threshold
  */

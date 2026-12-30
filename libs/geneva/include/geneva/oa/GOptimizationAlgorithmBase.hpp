@@ -776,15 +776,16 @@ public:
      * widest action counts, among equal ones the first: END_RUN of a registered criterion is not hidden by
      * a limit reached in the same iteration. An exception of a criterion leaves optimize(), as one of a monitor does.
      *
+     * An algorithm refuses a criterion made for another one (GHaltCriterionT).
+     *
      * The object is shared, and a program can read from it after optimize() has returned. A run asks the criteria that
      * are registered when it starts; one registered or removed while it goes on counts from the next run on.
      * A checkpoint does not hold the criteria: a program that resumes a run registers them again. A copy of
      * the algorithm gets clones of them; load() leaves them as they are.
-     * @param criterion The criterion; an empty pointer and one made for another algorithm (GHaltCriterionT) are
-     * refused
+     * @param criterion The criterion; an empty pointer is refused
      */
     void registerHaltCriterion(const std::shared_ptr<GHaltCriterion> &criterion);
-    /** @brief Removes the registered halt criteria; those of the settings stay */
+    /** @brief Removes the registered halt criteria; those of the settings and of the algorithm stay */
     void resetHaltCriteria();
     /** @brief Whether halt criteria were registered @return true if there is at least one */
     [[nodiscard]] bool hasHaltCriteria() const;
@@ -1309,6 +1310,19 @@ protected:
      */
     [[nodiscard]] std::optional<Halt> previousHalt_() const;
 
+    /**
+     * @brief Registers a halt criterion of the algorithm's own, in its constructor: an algorithm that finds that its
+     * search cannot get any further gives one of the kind STANDSTILL, one that has nothing left to do one of the
+     * kind WORK_DONE. It is asked behind those of the settings and before those of a program, by the rules of
+     * registerHaltCriterion(); resetHaltCriteria() leaves it, and a copy of the algorithm gets a clone.
+     *
+     * It keeps no state: what the search needs in a resumed run belongs to the algorithm, whose checkpoint holds
+     * it. As a public nested class, defined behind the algorithm, it reads the private state, and a program
+     * can combine an object of its own with other criteria (allOf()).
+     * @param criterion The criterion; an empty pointer is refused, one made for another algorithm when a run starts
+     */
+    void registerOwnHaltCriterion_(const std::shared_ptr<GHaltCriterion> &criterion);
+
     /** @brief Allows derived classes to reset the stall counter. */
     void resetStallCounter();
 
@@ -1600,12 +1614,6 @@ private:
      */
     void updateStallCounter(const Fitness &best_eval);
 
-    /** @brief The reason to halt if the quality has reached the setting quality_threshold */
-    [[nodiscard]] std::optional<Halt> qualityHalt() const;
-
-    /** @brief The reason to halt if the run has stalled for max_stall_iterations iterations (0: never) */
-    [[nodiscard]] std::optional<Halt> stallHalt() const;
-
     /** @brief The reason to halt if the next iteration could exceed the maximum number of evaluations */
     [[nodiscard]] std::optional<Halt> evaluationHalt() const;
 
@@ -1613,18 +1621,10 @@ private:
     [[nodiscard]] std::optional<Halt> waitEndHalt_() const;
 
     /**
-     * @brief A halt criterion of the algorithm's own, asked after every iteration behind those of the
-     * settings. An algorithm that finds that its search cannot get any further gives a
-     * halt of the kind STANDSTILL, one that has nothing left to do one of the kind WORK_DONE
-     * @return The reason; not set (the default) if the run goes on
+     * @brief The first halt criterion of the settings that has been reached
+     * @param now The state of the run @return The reason; not set: none
      */
-    [[nodiscard]] virtual std::optional<Halt> customHalt_() const;
-
-    /**
-     * @brief The first halt criterion of the settings or the algorithm that has been reached
-     * @return The reason; not set: none
-     */
-    [[nodiscard]] std::optional<Halt> halt() const;
+    [[nodiscard]] std::optional<Halt> settingsHalt_(HaltContext const &now) const;
 
     /** @brief Whether min_iterations and min_duration have passed @return true if they have */
     [[nodiscard]] bool minimaPassed_() const;
@@ -1632,15 +1632,16 @@ private:
     /** @brief Takes the halt criteria the run that starts asks (asked_criteria_) */
     void takeHaltCriteria_();
 
-    /** @brief What the registered halt criteria see now @return It */
+    /** @brief What the halt criteria see now @return It */
     [[nodiscard]] HaltContext haltContext_() const;
 
     /**
-     * @brief Asks the registered halt criteria as well (registerHaltCriterion())
-     * @param reached The halt of the settings' or the algorithm's criteria, if one was reached
+     * @brief Asks the criteria of the algorithm, of the program and of the chain as well (asked_criteria_)
+     * @param reached The halt of the settings' criteria, if one was reached @param now The state of the run
      * @return The halt with the widest action, among equal ones the first; not set: the run goes on
      */
-    [[nodiscard]] std::optional<Halt> withRegisteredCriteria_(std::optional<Halt> reached) const;
+    [[nodiscard]] std::optional<Halt>
+    withCriteria_(std::optional<Halt> reached, HaltContext const &now) const;
 
     /** @brief Asks the halt criteria, notes the reason and logs it if the settings ask for it */
     void haltIfReached_();
@@ -1738,10 +1739,10 @@ private:
     Gem::Common::GTimeLimit run_time_limit_;
     /**
      * transient: the start time of this run on the clock of the file system, against which the
-     * termination file's modification time is compared (halt(), waitEnd_())
+     * termination file's modification time is compared (waitEnd_())
      */
     mutable std::filesystem::file_time_type file_start_time_;
-    std::atomic<bool> halted_{true}; ///< Set to true when halt() has returned "true"
+    std::atomic<bool> halted_{true}; ///< Set to true when a halt criterion was reached
     /**
      * A collection of monitors. Shared, not owned: a monitor registered through GOptimizer is
      * co-owned by GOptimizer and by every algorithm of a chain, so that it observes the whole run
@@ -1750,14 +1751,16 @@ private:
      * taken from a checkpoint: the monitors belong to the job (jobSettings_()).
      */
     std::vector<std::shared_ptr<GMonitorBase>> pluggable_monitors_cnt_;
+    /// transient: the algorithm's own halt criteria, which its constructor registers
+    std::vector<std::shared_ptr<GHaltCriterion>> own_criteria_;
     /**
      * transient: the registered halt criteria. They belong to the job, not to a checkpoint
      * (registerHaltCriterion())
      */
     std::vector<std::shared_ptr<GHaltCriterion>> halt_criteria_;
     /**
-     * transient: the criteria the running algorithm asks, taken at the start of the run: the registered ones,
-     * then those of the chain. A list of its own, so that a registration or removal meanwhile cannot disturb it
+     * transient: the criteria the running algorithm asks behind those of the settings, taken at the start of the
+     * run: its own, the registered ones, then those of the chain that fit it. A list of its own, so that a registration or removal meanwhile cannot disturb it
      */
     std::vector<std::shared_ptr<GHaltCriterion>> asked_criteria_;
     /** @brief The place of a running algorithm in a chain, and what the chain brings to it */

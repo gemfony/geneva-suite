@@ -949,11 +949,11 @@ TEST_CASE("the quality threshold ends a run when the best fitness reaches it", "
         double const better = mode == MaxMode::MINIMIZE ? 1. : 3.;
 
         OA::GOptimizationAlgorithmBaseTestAccess::setBestKnown(ea, worse);
-        CHECK_FALSE(OA::GOptimizationAlgorithmBaseTestAccess::qualityHalt(ea));
+        CHECK(OA::GOptimizationAlgorithmBaseTestAccess::settingsHalt(ea).empty());
         OA::GOptimizationAlgorithmBaseTestAccess::setBestKnown(ea, 2.);
-        CHECK(OA::GOptimizationAlgorithmBaseTestAccess::qualityHalt(ea));
+        CHECK(OA::GOptimizationAlgorithmBaseTestAccess::settingsHalt(ea) == "quality_threshold");
         OA::GOptimizationAlgorithmBaseTestAccess::setBestKnown(ea, better);
-        CHECK(OA::GOptimizationAlgorithmBaseTestAccess::qualityHalt(ea));
+        CHECK(OA::GOptimizationAlgorithmBaseTestAccess::settingsHalt(ea) == "quality_threshold");
     }
 }
 
@@ -969,10 +969,10 @@ TEST_CASE(
     ea.settings().stall_counter_threshold = 3;
 
     OA::GOptimizationAlgorithmBaseTestAccess::setStallCounter(ea, 2);
-    CHECK_FALSE(OA::GOptimizationAlgorithmBaseTestAccess::stallHalt(ea));
+    CHECK(OA::GOptimizationAlgorithmBaseTestAccess::settingsHalt(ea).empty());
     CHECK_FALSE(OA::GOptimizationAlgorithmBaseTestAccess::stallActionDue(ea));
     OA::GOptimizationAlgorithmBaseTestAccess::setStallCounter(ea, 3);
-    CHECK(OA::GOptimizationAlgorithmBaseTestAccess::stallHalt(ea));
+    CHECK(OA::GOptimizationAlgorithmBaseTestAccess::settingsHalt(ea) == "max_stall_iterations");
     CHECK(OA::GOptimizationAlgorithmBaseTestAccess::stallActionDue(ea));
 }
 

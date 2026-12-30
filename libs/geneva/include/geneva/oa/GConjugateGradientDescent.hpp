@@ -47,6 +47,7 @@
 #include "common/GExceptions.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GHaltCriterionT.hpp"
 #include "geneva/oa/GLineSearch.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
@@ -349,7 +350,10 @@ private:
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    GConjugateGradientDescent() = default;
+    class GNoDescent;
+
+    /** @brief The default constructor */
+    GConjugateGradientDescent();
     /**
      * @brief A standard copy constructor.
      */
@@ -472,8 +476,6 @@ private:
     Fitness cycleLogic_() override;
     /** @brief Triggers fitness calculation of a number of individuals */
     void evaluatePopulation_() override;
-    /** @brief Ends the run when no starting point can go on @return Whether that is so */
-    [[nodiscard]] std::optional<Halt> customHalt_() const override;
     /** @brief Offers the population and the trials of the line searches to the global archive */
     void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
     /** @brief Offers the population and the trials to the archive of the iteration */
@@ -536,6 +538,27 @@ private:
      * holds; the archives, which a checkpoint holds, take them at the end of the iteration
      */
     Genome::GGenomeFixedSizePriorityQueue trials_;
+};
+
+/******************************************************************************/
+/** No starting point has a direction to descend in ("no_descent", STANDSTILL) */
+class GConjugateGradientDescent::GNoDescent final
+  : public GHaltCriterionT<GConjugateGradientDescent> {
+public:
+    /** @brief The constructor @param action What ends */
+    explicit GNoDescent(HaltAction action = HaltAction::END_ALGORITHM)
+      : GHaltCriterionT("no_descent", HaltKind::STANDSTILL)
+      , action_(action) { /* nothing */
+    }
+
+private:
+    [[nodiscard]] std::optional<Halt>
+    checkAlgorithm_(GConjugateGradientDescent const &cgd, HaltContext const &now) override;
+    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
+        return std::make_unique<GNoDescent>(*this);
+    }
+
+    HaltAction action_; ///< What ends
 };
 
 /******************************************************************************/

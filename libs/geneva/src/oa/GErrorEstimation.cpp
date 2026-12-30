@@ -189,6 +189,21 @@ void awayFromCentreToUserUnits(
 } /* namespace */
 
 /******************************************************************************/
+/** @brief The default constructor: registers the halt criteria of the algorithm */
+GErrorEstimation::GErrorEstimation() {
+    this->registerOwnHaltCriterion_(std::make_shared<GErrorsEstimated>());
+}
+
+/******************************************************************************/
+/** @brief Reached whenever it is asked, after the one iteration of a run @return The halt */
+std::optional<Halt> GErrorEstimation::GErrorsEstimated::checkAlgorithm_(
+    GErrorEstimation const & /*errors*/,
+    HaltContext const & /*now*/
+) {
+    return Halt{.action = action_, .reason = "the errors have been estimated"};
+}
+
+/******************************************************************************/
 /**
  * @brief Refuses settings that do not fit: the base's, a finite step outside ]0, 1000], an error
  * definition or a maximal full dimension that is not positive, and a minimum of more than one

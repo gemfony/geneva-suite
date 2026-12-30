@@ -8405,13 +8405,13 @@ TEST_CASE("A run ends at its quality threshold and says so", "[flat][oa]") {
 
     CHECK(pop->bestGlobalFitness().raw <= 1.);
     CHECK(pop->iteration() < 100000);
-    CHECK(log->messagesWith({"quality threshold 1 has been reached"}).size() == 1);
+    CHECK(log->messagesWith({"has reached the threshold 1\n"}).size() == 1);
 }
 
 /******************************************************************************/
 
 TEST_CASE("A run says in full why it ended", "[flat][oa]") {
-    // The text of the three criteria that log a reason of several lines, word for word. A red means that a
+    // The text of three criteria, word for word. A red means that a
     // part of a reason is missing, or that it names another value than the one that ended the run.
     auto const run = [](auto const &limit) {
         auto const log = std::make_shared<GCapturedLog>();
@@ -8427,26 +8427,24 @@ TEST_CASE("A run says in full why it ended", "[flat][oa]") {
         pop.setAdaptionConfig(GSphereOA().testAdaptionConfig());
         pop.optimize();
         GEM_LOGGER.resetLogTargets();
-        // The values the text of the quality threshold names
-        std::ostringstream best;
-        best << pop.bestGlobalFitness().raw << "\nwith termination in iteration "
-             << pop.iteration();
-        return std::pair{log->messagesWith({"Terminating optimization run because"}), best.str()};
+        // The value the text of the quality threshold names
+        return std::pair{
+            log->messagesWith({"Terminating optimization run because"}),
+            std::format("{:g}", pop.bestGlobalFitness().raw)
+        };
     };
 
     auto const [quality, best] = run([](auto &s) { s.quality_threshold = 1.e10; });
     REQUIRE(quality.size() == 1);
     CHECK(quality.front().contains(
-        "Terminating optimization run because quality threshold 1e+10 has been reached.\n"
-        "Best untransformed quality found was " +
-        best + "\n"
+        "Terminating optimization run because the best value " + best +
+        " has reached the threshold 1e+10\n"
     ));
 
     auto const stalls = run([](auto &s) { s.max_stall_iterations = 2; }).first;
     REQUIRE(stalls.size() == 1);
     CHECK(stalls.front().contains(
-        "Terminating optimization run because maximum number of stalls 2 has been exceeded.\n"
-        "This is considered to be a criterion for convergence.\n"
+        "Terminating optimization run because nothing better was found for 2 iteration(s)\n"
     ));
 
     // 6 evaluations in the first iteration, 4 in every later one

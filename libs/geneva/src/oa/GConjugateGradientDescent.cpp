@@ -553,26 +553,34 @@ bool GConjugateGradientDescent::updateParentIndividuals() {
 }
 
 /******************************************************************************/
+/** @brief The default constructor: registers the halt criteria of the algorithm */
+GConjugateGradientDescent::GConjugateGradientDescent() {
+    this->registerOwnHaltCriterion_(std::make_shared<GNoDescent>());
+}
+
+/******************************************************************************/
 /**
- * @brief Ends the run after an iteration in which no starting point had a direction to descend in.
+ * @brief Reached after an iteration in which no starting point had a direction to descend in.
  *
  * Such an iteration evaluates nothing, so the next one would start from the same values and do the same:
  * also a parameter held at its bound is released only by a new value. No limit on evaluations would end
  * the run either. While one starting point still searches, the run goes on for all. A line search that
  * tried steps and accepted none is no end: the next one begins anew, with the steepest descent.
  *
- * @return The reason to halt; not set while a starting point can go on
+ * @param cgd The algorithm @return The halt; not set while a starting point can go on
  */
-std::optional<Halt> GConjugateGradientDescent::customHalt_() const {
-    if(not at_end_) {
+std::optional<Halt> GConjugateGradientDescent::GNoDescent::checkAlgorithm_(
+    GConjugateGradientDescent const &cgd,
+    HaltContext const & /*now*/
+) {
+    if(not cgd.at_end_) {
         return std::nullopt;
     }
     return Halt{
-        .kind = HaltKind::STANDSTILL,
-        .name = "no_descent",
+        .action = action_,
         .reason = "no starting point of the conjugate gradient descent can go on: at each, every "
                   "parameter\nhas a slope of 0, a slope that leads out of its range, or no valid "
-                  "difference quotient."
+                  "difference quotient"
     };
 }
 
@@ -1019,7 +1027,7 @@ void GConjugateGradientDescent::init() {
     // To be performed before any other action
     GOptimizationAlgorithmBase::init();
 
-    // Of an earlier run of this object. A resumed run asks customHalt_() before its first iteration
+    // Of an earlier run of this object. A resumed run asks GNoDescent before its first iteration
     trials_.clear();
     at_end_ = false;
 
