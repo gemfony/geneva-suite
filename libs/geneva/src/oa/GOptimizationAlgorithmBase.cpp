@@ -218,16 +218,6 @@ void GOptimizationAlgorithmBase::checkSettings() const {
 }
 
 /******************************************************************************/
-namespace {
-/** @brief Copies of halt criteria @param criteria They @return The copies */
-std::vector<std::shared_ptr<GHaltCriterion>>
-clonesOf(std::vector<std::shared_ptr<GHaltCriterion>> const &criteria) {
-    return criteria | std::views::transform([](auto const &c) { return c->clone(); }) |
-           std::ranges::to<std::vector<std::shared_ptr<GHaltCriterion>>>();
-}
-} // namespace
-
-/******************************************************************************/
 /**
  * The copy constructor. There is no per-algorithm executor or consumer to copy: every
  * algorithm submits to the process-wide consumer held in GConsumerRegistry.
@@ -238,8 +228,8 @@ GOptimizationAlgorithmBase::GOptimizationAlgorithmBase(const GOptimizationAlgori
   : Gem::Common::GReflectiveInterfaceBaseT<
         GOptimizationAlgorithmBase,
         Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>>(cp)
-  , own_criteria_(clonesOf(cp.own_criteria_))
-  , halt_criteria_(clonesOf(cp.halt_criteria_)) {
+  , own_criteria_(GHaltCriterion::clonesOf(cp.own_criteria_))
+  , halt_criteria_(GHaltCriterion::clonesOf(cp.halt_criteria_)) {
     // All local data -- including the population and the
     // transient best_iteration_individuals_pq_ -- is copied from the single localMembers_() declaration,
     // the same machinery load_() uses, so this constructor cannot drift from the member list: plain

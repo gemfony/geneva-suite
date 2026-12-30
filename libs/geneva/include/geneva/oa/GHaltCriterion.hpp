@@ -36,6 +36,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 // Geneva headers go here
 #include "geneva/oa/GHalt.hpp"
@@ -51,7 +52,8 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * criterion by the type of Halt::criterion.
  *
  * A criterion made for one type of algorithm, which it asks for more than every algorithm has, derives from
- * GHaltCriterionT.
+ * GHaltCriterionT. A combination of others gives them to the constructor as its parts and asks them in its check_(),
+ * every one every time, so that one with a counter misses no iteration; all else that concerns them happens here.
  *
  * Threads: a criterion is called in the thread of optimize() only. One object is registered once, and it is not used
  * in two runs at the same time; a copy of an algorithm has clones of its criteria.
@@ -59,6 +61,8 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 class GHaltCriterion {
 public:
     virtual ~GHaltCriterion() = default;
+    GHaltCriterion &operator=(GHaltCriterion const &) = delete;
+    GHaltCriterion &operator=(GHaltCriterion &&) = delete;
 
     /** @brief The name of the criterion, which its halts carry @return The name */
     [[nodiscard]] const std::string &name() const noexcept {
@@ -69,8 +73,13 @@ public:
         return kind_;
     }
 
+    /** @brief The criteria a combination consists of @return They; empty for a criterion that is none */
+    [[nodiscard]] const std::vector<std::shared_ptr<GHaltCriterion>> &parts() const noexcept {
+        return parts_;
+    }
+
     /**
-     * @brief Tells the criterion that a run starts: a chain, for one registered with GOptimizer, else a run of its
+     * @brief Tells the criterion and its parts that a run starts: a chain, for one registered with GOptimizer, else a run of its
      * algorithm. A run resumed from a checkpoint is such a start as well, since the checkpoint holds no
      * criteria: a counter begins anew, whereas the figures of the context go on
      */
@@ -85,9 +94,13 @@ public:
 
     /** @brief A copy, with the same state @return The copy; throws if the class has no clone_() of its own */
     [[nodiscard]] std::unique_ptr<GHaltCriterion> clone() const;
+    /** @brief Copies of several criteria (clone()) @param criteria They @return The copies, in their order */
+    [[nodiscard]] static std::vector<std::shared_ptr<GHaltCriterion>>
+    clonesOf(std::vector<std::shared_ptr<GHaltCriterion>> const &criteria);
 
     /**
-     * @brief The type of algorithm the criterion is made for (GHaltCriterionT), if an algorithm is not of that type
+     * @brief The type of algorithm the criterion or a part of it is made for (GHaltCriterionT), if an algorithm is not
+     * of that type
      * @param algorithm The algorithm @return The name of the type; empty: the criterion can be asked in the algorithm
      */
     [[nodiscard]] std::string missingAlgorithm(GOptimizationAlgorithmBase const &algorithm) const;
@@ -102,13 +115,16 @@ protected:
      * @brief The constructor
      * @param name The name; an empty one is refused
      * @param kind What a halt of the criterion says about the search
+     * @param parts The criteria a combination consists of; an empty pointer among them is refused
      */
-    GHaltCriterion(std::string name, HaltKind kind);
-    // Only for the clone_() of a derived class: a copy through the base would lose its part
-    GHaltCriterion(GHaltCriterion const &) = default;
+    GHaltCriterion(
+        std::string name,
+        HaltKind kind,
+        std::vector<std::shared_ptr<GHaltCriterion>> parts = {}
+    );
+    /** @brief For the clone_() of a derived class: the copy has copies of the parts @param cp The original */
+    GHaltCriterion(GHaltCriterion const &cp);
     GHaltCriterion(GHaltCriterion &&) = default;
-    GHaltCriterion &operator=(GHaltCriterion const &) = default;
-    GHaltCriterion &operator=(GHaltCriterion &&) = default;
 
     /**
      * @brief The halt that ends the algorithm: the next one of a chain goes on
@@ -136,8 +152,9 @@ private:
     [[nodiscard]] virtual std::string
     missingAlgorithm_(GOptimizationAlgorithmBase const &algorithm) const;
 
-    std::string name_; ///< The name
-    HaltKind kind_;    ///< What a halt says about the search
+    std::string name_;                                   ///< The name
+    HaltKind kind_;                                      ///< What a halt says about the search
+    std::vector<std::shared_ptr<GHaltCriterion>> parts_; ///< The parts of a combination
 };
 
 /******************************************************************************/

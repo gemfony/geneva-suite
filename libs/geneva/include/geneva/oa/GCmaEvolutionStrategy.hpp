@@ -43,6 +43,7 @@
 // Boost headers go here
 
 // Geneva headers go here
+#include "geneva/oa/GActionCriterionT.hpp"
 #include "geneva/oa/GHaltCriterionT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
@@ -313,22 +314,17 @@ private:
  * NoEffectCoord of the tutorial: a step of 0.2 standard deviations changes a coordinate of the mean no more, in the
  * type of its parameter ("no_effect_coord", STANDSTILL)
  */
-class GCmaEvolutionStrategy::GNoEffectCoord final : public GHaltCriterionT<GCmaEvolutionStrategy> {
+class GCmaEvolutionStrategy::GNoEffectCoord final
+  : public GActionCriterionT<GNoEffectCoord, GHaltCriterionT<GCmaEvolutionStrategy>> {
 public:
     /** @brief The constructor @param action What ends */
     explicit GNoEffectCoord(HaltAction action = HaltAction::END_ALGORITHM)
-      : GHaltCriterionT("no_effect_coord", HaltKind::STANDSTILL)
-      , action_(action) { /* nothing */
+      : GActionCriterionT(action, "no_effect_coord", HaltKind::STANDSTILL) { /* nothing */
     }
 
 private:
     [[nodiscard]] std::optional<Halt>
     checkAlgorithm_(GCmaEvolutionStrategy const &cma, HaltContext const &now) override;
-    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
-        return std::make_unique<GNoEffectCoord>(*this);
-    }
-
-    HaltAction action_; ///< What ends
 };
 
 /******************************************************************************/
@@ -336,22 +332,17 @@ private:
  * NoEffectAxis of the tutorial: a step of 0.1 standard deviations along a principal axis, another one in each
  * iteration, changes no coordinate of the mean ("no_effect_axis", STANDSTILL)
  */
-class GCmaEvolutionStrategy::GNoEffectAxis final : public GHaltCriterionT<GCmaEvolutionStrategy> {
+class GCmaEvolutionStrategy::GNoEffectAxis final
+  : public GActionCriterionT<GNoEffectAxis, GHaltCriterionT<GCmaEvolutionStrategy>> {
 public:
     /** @brief The constructor @param action What ends */
     explicit GNoEffectAxis(HaltAction action = HaltAction::END_ALGORITHM)
-      : GHaltCriterionT("no_effect_axis", HaltKind::STANDSTILL)
-      , action_(action) { /* nothing */
+      : GActionCriterionT(action, "no_effect_axis", HaltKind::STANDSTILL) { /* nothing */
     }
 
 private:
     [[nodiscard]] std::optional<Halt>
     checkAlgorithm_(GCmaEvolutionStrategy const &cma, HaltContext const &now) override;
-    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
-        return std::make_unique<GNoEffectAxis>(*this);
-    }
-
-    HaltAction action_; ///< What ends
 };
 
 /******************************************************************************/
@@ -359,22 +350,17 @@ private:
  * ConditionCov of the tutorial: the condition number of the covariance matrix exceeds 1e14 ("condition_cov",
  * STANDSTILL)
  */
-class GCmaEvolutionStrategy::GConditionCov final : public GHaltCriterionT<GCmaEvolutionStrategy> {
+class GCmaEvolutionStrategy::GConditionCov final
+  : public GActionCriterionT<GConditionCov, GHaltCriterionT<GCmaEvolutionStrategy>> {
 public:
     /** @brief The constructor @param action What ends */
     explicit GConditionCov(HaltAction action = HaltAction::END_ALGORITHM)
-      : GHaltCriterionT("condition_cov", HaltKind::STANDSTILL)
-      , action_(action) { /* nothing */
+      : GActionCriterionT(action, "condition_cov", HaltKind::STANDSTILL) { /* nothing */
     }
 
 private:
     [[nodiscard]] std::optional<Halt>
     checkAlgorithm_(GCmaEvolutionStrategy const &cma, HaltContext const &now) override;
-    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
-        return std::make_unique<GConditionCov>(*this);
-    }
-
-    HaltAction action_; ///< What ends
 };
 
 /******************************************************************************/

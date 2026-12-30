@@ -50,6 +50,7 @@
 #include "common/GMemberReflectionT.hpp"
 #include "common/concurrency/GThreadPool.hpp"
 #include "courtier/GSlotOutcome.hpp"
+#include "geneva/oa/GActionCriterionT.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GHaltCriterionT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
@@ -292,22 +293,16 @@ private:
 /******************************************************************************/
 /** The next meta-iteration would end beyond the setting max_duration ("max_duration", LIMIT) */
 class GMetaEvolutionaryAlgorithm::GDurationLookAhead final
-  : public GHaltCriterionT<GMetaEvolutionaryAlgorithm> {
+  : public GActionCriterionT<GDurationLookAhead, GHaltCriterionT<GMetaEvolutionaryAlgorithm>> {
 public:
     /** @brief The constructor @param action What ends */
     explicit GDurationLookAhead(HaltAction action = HaltAction::END_ALGORITHM)
-      : GHaltCriterionT("max_duration", HaltKind::LIMIT)
-      , action_(action) { /* nothing */
+      : GActionCriterionT(action, "max_duration", HaltKind::LIMIT) { /* nothing */
     }
 
 private:
     [[nodiscard]] std::optional<Halt>
     checkAlgorithm_(GMetaEvolutionaryAlgorithm const &meta, HaltContext const &now) override;
-    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
-        return std::make_unique<GDurationLookAhead>(*this);
-    }
-
-    HaltAction action_; ///< What ends
 };
 
 /******************************************************************************/

@@ -529,10 +529,7 @@ std::optional<Halt> GSearchDistributionAlgorithm::GTolX::checkAlgorithm_(
        )) {
         return std::nullopt;
     }
-    return Halt{
-        .action = action_,
-        .reason = "the search has converged to 1e-12 of its initial width"
-    };
+    return this->endWithAction("the search has converged to 1e-12 of its initial width");
 }
 
 /******************************************************************************/
@@ -550,11 +547,9 @@ std::optional<Halt> GSearchDistributionAlgorithm::GEqualFunValues::checkAlgorith
        )) {
         return std::nullopt;
     }
-    return Halt{
-        .action = action_,
-        .reason =
-            std::format("the best values of the last {} iterations are all the same", n_compared)
-    };
+    return this->endWithAction(
+        std::format("the best values of the last {} iterations are all the same", n_compared)
+    );
 }
 
 /******************************************************************************/
@@ -594,13 +589,12 @@ std::optional<Halt> GSearchDistributionAlgorithm::GStagnation::checkAlgorithm_(
        not stagnates(search.best_values_) || not stagnates(search.median_values_)) {
         return std::nullopt;
     }
-    return Halt{
-        .action = action_,
-        .reason = std::format(
+    return this->endWithAction(
+        std::format(
             "the values have become no better over the last {} iterations",
             search.best_values_.size()
         )
-    };
+    );
 }
 
 /******************************************************************************/

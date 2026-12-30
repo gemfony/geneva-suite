@@ -48,6 +48,7 @@
 
 // Geneva headers go here
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GActionCriterionT.hpp"
 #include "geneva/oa/GHaltCriterionT.hpp"
 #include "geneva/oa/GHesseError.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
@@ -377,22 +378,17 @@ private:
 
 /******************************************************************************/
 /** The estimate has been made, in the one iteration of a run ("errors_estimated", WORK_DONE) */
-class GErrorEstimation::GErrorsEstimated final : public GHaltCriterionT<GErrorEstimation> {
+class GErrorEstimation::GErrorsEstimated final
+  : public GActionCriterionT<GErrorsEstimated, GHaltCriterionT<GErrorEstimation>> {
 public:
     /** @brief The constructor @param action What ends */
     explicit GErrorsEstimated(HaltAction action = HaltAction::END_ALGORITHM)
-      : GHaltCriterionT("errors_estimated", HaltKind::WORK_DONE)
-      , action_(action) { /* nothing */
+      : GActionCriterionT(action, "errors_estimated", HaltKind::WORK_DONE) { /* nothing */
     }
 
 private:
     [[nodiscard]] std::optional<Halt>
     checkAlgorithm_(GErrorEstimation const &errors, HaltContext const &now) override;
-    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
-        return std::make_unique<GErrorsEstimated>(*this);
-    }
-
-    HaltAction action_; ///< What ends
 };
 
 /******************************************************************************/

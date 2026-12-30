@@ -576,12 +576,11 @@ std::optional<Halt> GConjugateGradientDescent::GNoDescent::checkAlgorithm_(
     if(not cgd.at_end_) {
         return std::nullopt;
     }
-    return Halt{
-        .action = action_,
-        .reason = "no starting point of the conjugate gradient descent can go on: at each, every "
-                  "parameter\nhas a slope of 0, a slope that leads out of its range, or no valid "
-                  "difference quotient"
-    };
+    return this->endWithAction(
+        "no starting point of the conjugate gradient descent can go on: at each, every "
+        "parameter\nhas a slope of 0, a slope that leads out of its range, or no valid "
+        "difference quotient"
+    );
 }
 
 /******************************************************************************/

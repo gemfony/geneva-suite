@@ -200,7 +200,7 @@ std::optional<Halt> GErrorEstimation::GErrorsEstimated::checkAlgorithm_(
     GErrorEstimation const & /*errors*/,
     HaltContext const & /*now*/
 ) {
-    return Halt{.action = action_, .reason = "the errors have been estimated"};
+    return this->endWithAction("the errors have been estimated");
 }
 
 /******************************************************************************/

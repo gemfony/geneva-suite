@@ -59,6 +59,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeLayout.hpp" // foldConstrainedFP(), foldConstrainedInt()
 #include "geneva/genome/GParameterPropertyParser.hpp"
+#include "geneva/oa/GActionCriterionT.hpp"
 #include "geneva/oa/GHaltCriterionT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
@@ -609,22 +610,17 @@ private:
 
 /******************************************************************************/
 /** Every point of the scan has been evaluated ("scan_complete", WORK_DONE) */
-class GParameterScan::GScanComplete final : public GHaltCriterionT<GParameterScan> {
+class GParameterScan::GScanComplete final
+  : public GActionCriterionT<GScanComplete, GHaltCriterionT<GParameterScan>> {
 public:
     /** @brief The constructor @param action What ends */
     explicit GScanComplete(HaltAction action = HaltAction::END_ALGORITHM)
-      : GHaltCriterionT("scan_complete", HaltKind::WORK_DONE)
-      , action_(action) { /* nothing */
+      : GActionCriterionT(action, "scan_complete", HaltKind::WORK_DONE) { /* nothing */
     }
 
 private:
     [[nodiscard]] std::optional<Halt>
     checkAlgorithm_(GParameterScan const &scan, HaltContext const &now) override;
-    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
-        return std::make_unique<GScanComplete>(*this);
-    }
-
-    HaltAction action_; ///< What ends
 };
 
 /******************************************************************************/

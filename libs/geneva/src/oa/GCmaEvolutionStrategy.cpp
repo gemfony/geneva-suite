@@ -437,10 +437,9 @@ std::optional<Halt> GCmaEvolutionStrategy::GNoEffectCoord::checkAlgorithm_(
        })) {
         return std::nullopt;
     }
-    return Halt{
-        .action = action_,
-        .reason = "the steps of the search have become too small to change a parameter"
-    };
+    return this->endWithAction(
+        "the steps of the search have become too small to change a parameter"
+    );
 }
 
 /******************************************************************************/
@@ -455,11 +454,9 @@ std::optional<Halt> GCmaEvolutionStrategy::GNoEffectAxis::checkAlgorithm_(
        })) {
         return std::nullopt;
     }
-    return Halt{
-        .action = action_,
-        .reason =
-            "the steps of the search along one axis have become too small to change a parameter"
-    };
+    return this->endWithAction(
+        "the steps of the search along one axis have become too small to change a parameter"
+    );
 }
 
 /******************************************************************************/
@@ -472,10 +469,7 @@ std::optional<Halt> GCmaEvolutionStrategy::GConditionCov::checkAlgorithm_(
     if(cma.widths_.back() <= MAX_AXIS_RATIO * cma.widths_.front()) {
         return std::nullopt;
     }
-    return Halt{
-        .action = action_,
-        .reason = "the condition number of the covariance matrix exceeds 1e14"
-    };
+    return this->endWithAction("the condition number of the covariance matrix exceeds 1e14");
 }
 
 /******************************************************************************/

@@ -29,8 +29,11 @@
 
 #include "geneva/oa/GHaltCriterion.hpp"
 
+#include <algorithm>
+#include <ranges>
 #include <typeinfo>
 #include <utility>
+#include <vector>
 
 #include "common/GChecks.hpp"
 #include "common/GTypeToStringT.hpp"
@@ -40,15 +43,36 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /** @brief The constructor (see the header) */
-GHaltCriterion::GHaltCriterion(std::string name, HaltKind kind)
+GHaltCriterion::GHaltCriterion(
+    std::string name,
+    HaltKind kind,
+    std::vector<std::shared_ptr<GHaltCriterion>> parts
+)
   : name_(std::move(name))
-  , kind_(kind) {
+  , kind_(kind)
+  , parts_(std::move(parts)) {
     Gem::Common::checkThat(not name_.empty(), "A halt criterion needs a name");
+    Gem::Common::checkThat(
+        std::ranges::none_of(parts_, [](auto const &part) { return part == nullptr; }),
+        "The halt criterion ",
+        name_,
+        " was given an empty part"
+    );
+}
+
+/** @brief The copy constructor (see the header) */
+GHaltCriterion::GHaltCriterion(GHaltCriterion const &cp)
+  : name_(cp.name_)
+  , kind_(cp.kind_)
+  , parts_(clonesOf(cp.parts_)) { /* nothing */
 }
 
 /******************************************************************************/
 /** @brief Tells the criterion that a run starts (see the header) */
 void GHaltCriterion::startRun() {
+    for(auto const &part : parts_) {
+        part->startRun();
+    }
     this->startRun_();
 }
 
@@ -81,16 +105,27 @@ std::unique_ptr<GHaltCriterion> GHaltCriterion::clone() const {
     return copy;
 }
 
+/** @brief Copies of several criteria (see the header) */
+std::vector<std::shared_ptr<GHaltCriterion>>
+GHaltCriterion::clonesOf(std::vector<std::shared_ptr<GHaltCriterion>> const &criteria) {
+    return criteria | std::views::transform([](auto const &c) { return c->clone(); }) |
+           std::ranges::to<std::vector<std::shared_ptr<GHaltCriterion>>>();
+}
+
 /******************************************************************************/
 /** @brief The type of algorithm the criterion is made for, if another one is given (see the header) */
 std::string GHaltCriterion::missingAlgorithm(GOptimizationAlgorithmBase const &algorithm) const {
-    return this->missingAlgorithm_(algorithm);
+    std::string missing = this->missingAlgorithm_(algorithm);
+    for(auto part = parts_.begin(); missing.empty() and part != parts_.end(); ++part) {
+        missing = (*part)->missingAlgorithm(algorithm);
+    }
+    return missing;
 }
 
 /******************************************************************************/
 /** @brief Refuses an algorithm the criterion is not made for (see the header) */
 void GHaltCriterion::requireFits(GOptimizationAlgorithmBase const &algorithm) const {
-    std::string const missing = this->missingAlgorithm_(algorithm);
+    std::string const missing = this->missingAlgorithm(algorithm);
     Gem::Common::checkThat(
         missing.empty(),
         "The halt criterion ",

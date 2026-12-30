@@ -47,6 +47,7 @@
 
 // Geneva headers go here
 #include "common/GCommonEnums.hpp"
+#include "geneva/oa/GActionCriterionT.hpp"
 #include "geneva/oa/GHaltCriterion.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
@@ -60,7 +61,7 @@ enum class HaltScope : Gem::Common::ENUMBASETYPE {
 
 /******************************************************************************/
 /** A number of iterations has been reached ("max_iterations", of the whole run "max_run_iterations"; LIMIT) */
-class GIterationCriterion final : public GHaltCriterion {
+class GIterationCriterion final : public GActionCriterionT<GIterationCriterion> {
 public:
     /**
      * @brief The constructor
@@ -75,11 +76,9 @@ public:
 
 private:
     [[nodiscard]] std::optional<Halt> check_(HaltContext const &now) override;
-    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override;
 
     std::uint32_t iterations_; ///< The number of iterations
     HaltScope scope_;          ///< Whose iterations count
-    HaltAction action_;        ///< What ends
 };
 
 /******************************************************************************/
@@ -87,7 +86,7 @@ private:
  * The running algorithm has found nothing better for a number of iterations ("max_stall_iterations", STANDSTILL).
  * Nobody counts the stalls of a whole run
  */
-class GStallCriterion final : public GHaltCriterion {
+class GStallCriterion final : public GActionCriterionT<GStallCriterion> {
 public:
     /**
      * @brief The constructor
@@ -100,10 +99,8 @@ public:
 
 private:
     [[nodiscard]] std::optional<Halt> check_(HaltContext const &now) override;
-    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override;
 
     std::uint32_t iterations_; ///< The number of iterations
-    HaltAction action_;        ///< What ends
 };
 
 /******************************************************************************/
@@ -111,7 +108,7 @@ private:
  * The best raw fitness is as good as a threshold: equal to it, below it when minimizing, above it when maximizing
  * ("quality_threshold", GOAL_REACHED)
  */
-class GQualityCriterion final : public GHaltCriterion {
+class GQualityCriterion final : public GActionCriterionT<GQualityCriterion> {
 public:
     /**
      * @brief The constructor
@@ -127,38 +124,29 @@ public:
 
 private:
     [[nodiscard]] std::optional<Halt> check_(HaltContext const &now) override;
-    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override;
 
-    double threshold_;  ///< The threshold
-    HaltScope scope_;   ///< Whose best counts
-    HaltAction action_; ///< What ends
+    double threshold_; ///< The threshold
+    HaltScope scope_;  ///< Whose best counts
 };
 
 /******************************************************************************/
 /**
  * Several criteria, its parts, are reached in the same iteration; allOf() makes it. All parts are asked every time,
  * so that one with a counter misses no iteration. The name is made of theirs ("all_of(max_stall_iterations,
- * quality_threshold)"), why() joins their reasons, and what ends is the action of the combination, not that of a part. The kind is that of the
- * first part: which condition decides, only the program knows, and it writes that one first. It fits the algorithms
- * all its parts fit. With a part that is switched off it is never reached.
+ * quality_threshold)"), why() joins their reasons, and what ends is the action of the combination, not that of a
+ * part. The kind is that of the first part: which condition decides, only the program knows, and it writes that one
+ * first. It fits the algorithms all its parts fit. With a part that is switched off it is never reached.
  */
-class GAllOfCriterion final : public GHaltCriterion {
+class GAllOfCriterion final : public GActionCriterionT<GAllOfCriterion> {
 public:
     /**
      * @brief The constructor
-     * @param parts The parts; none, and an empty pointer among them, is refused @param action What ends
+     * @param parts The parts; at least one @param action What ends
      */
     GAllOfCriterion(std::vector<std::shared_ptr<GHaltCriterion>> parts, HaltAction action);
 
 private:
     [[nodiscard]] std::optional<Halt> check_(HaltContext const &now) override;
-    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override;
-    void startRun_() override;
-    [[nodiscard]] std::string
-    missingAlgorithm_(GOptimizationAlgorithmBase const &algorithm) const override;
-
-    std::vector<std::shared_ptr<GHaltCriterion>> parts_; ///< The parts
-    HaltAction action_;                                  ///< What ends
 };
 
 /**

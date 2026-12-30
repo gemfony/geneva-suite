@@ -334,16 +334,15 @@ std::optional<Halt> GMetaEvolutionaryAlgorithm::GDurationLookAhead::checkAlgorit
     if(projected <= max_duration) {
         return std::nullopt;
     }
-    return Halt{
-        .action = action_,
-        .reason = std::format(
+    return this->endWithAction(
+        std::format(
             "the meta-iteration {} would end after about {:g} s,\nbeyond the maximum duration of "
             "{:g} s",
             next,
             projected.count(),
             max_duration.count()
         )
-    };
+    );
 }
 
 /******************************************************************************/

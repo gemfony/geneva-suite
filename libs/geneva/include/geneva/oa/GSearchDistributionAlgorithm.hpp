@@ -47,6 +47,7 @@
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GSettings.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
+#include "geneva/oa/GActionCriterionT.hpp"
 #include "geneva/oa/GHaltCriterionT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 
@@ -345,22 +346,16 @@ private:
  * the initial width ("tol_x", STANDSTILL)
  */
 class GSearchDistributionAlgorithm::GTolX final
-  : public GHaltCriterionT<GSearchDistributionAlgorithm> {
+  : public GActionCriterionT<GTolX, GHaltCriterionT<GSearchDistributionAlgorithm>> {
 public:
     /** @brief The constructor @param action What ends */
     explicit GTolX(HaltAction action = HaltAction::END_ALGORITHM)
-      : GHaltCriterionT("tol_x", HaltKind::STANDSTILL)
-      , action_(action) { /* nothing */
+      : GActionCriterionT(action, "tol_x", HaltKind::STANDSTILL) { /* nothing */
     }
 
 private:
     [[nodiscard]] std::optional<Halt>
     checkAlgorithm_(GSearchDistributionAlgorithm const &search, HaltContext const &now) override;
-    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
-        return std::make_unique<GTolX>(*this);
-    }
-
-    HaltAction action_; ///< What ends
 };
 
 /******************************************************************************/
@@ -369,22 +364,16 @@ private:
  * ("equal_fun_values", STANDSTILL)
  */
 class GSearchDistributionAlgorithm::GEqualFunValues final
-  : public GHaltCriterionT<GSearchDistributionAlgorithm> {
+  : public GActionCriterionT<GEqualFunValues, GHaltCriterionT<GSearchDistributionAlgorithm>> {
 public:
     /** @brief The constructor @param action What ends */
     explicit GEqualFunValues(HaltAction action = HaltAction::END_ALGORITHM)
-      : GHaltCriterionT("equal_fun_values", HaltKind::STANDSTILL)
-      , action_(action) { /* nothing */
+      : GActionCriterionT(action, "equal_fun_values", HaltKind::STANDSTILL) { /* nothing */
     }
 
 private:
     [[nodiscard]] std::optional<Halt>
     checkAlgorithm_(GSearchDistributionAlgorithm const &search, HaltContext const &now) override;
-    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
-        return std::make_unique<GEqualFunValues>(*this);
-    }
-
-    HaltAction action_; ///< What ends
 };
 
 /******************************************************************************/
@@ -394,22 +383,16 @@ private:
  * of the first 30 % ("stagnation", STANDSTILL)
  */
 class GSearchDistributionAlgorithm::GStagnation final
-  : public GHaltCriterionT<GSearchDistributionAlgorithm> {
+  : public GActionCriterionT<GStagnation, GHaltCriterionT<GSearchDistributionAlgorithm>> {
 public:
     /** @brief The constructor @param action What ends */
     explicit GStagnation(HaltAction action = HaltAction::END_ALGORITHM)
-      : GHaltCriterionT("stagnation", HaltKind::STANDSTILL)
-      , action_(action) { /* nothing */
+      : GActionCriterionT(action, "stagnation", HaltKind::STANDSTILL) { /* nothing */
     }
 
 private:
     [[nodiscard]] std::optional<Halt>
     checkAlgorithm_(GSearchDistributionAlgorithm const &search, HaltContext const &now) override;
-    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
-        return std::make_unique<GStagnation>(*this);
-    }
-
-    HaltAction action_; ///< What ends
 };
 
 /******************************************************************************/

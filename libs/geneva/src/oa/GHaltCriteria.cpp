@@ -47,13 +47,13 @@ GIterationCriterion::GIterationCriterion(
     HaltScope scope,
     HaltAction action
 )
-  : GHaltCriterion(
+  : GActionCriterionT(
+        action,
         scope == HaltScope::RUN ? "max_run_iterations" : "max_iterations",
         HaltKind::LIMIT
     )
   , iterations_(iterations)
-  , scope_(scope)
-  , action_(action) { /* nothing */
+  , scope_(scope) { /* nothing */
 }
 
 /******************************************************************************/
@@ -64,28 +64,20 @@ std::optional<Halt> GIterationCriterion::check_(HaltContext const &now) {
        (of_run ? now.run.iterations : now.algorithm.iteration()) < iterations_) {
         return std::nullopt;
     }
-    return Halt{
-        .action = action_,
-        .reason = std::format(
+    return this->endWithAction(
+        std::format(
             "the limit of {} iteration(s){} is reached",
             iterations_,
             of_run ? " of the whole run" : ""
         )
-    };
-}
-
-/******************************************************************************/
-/** @brief A copy @return It */
-std::unique_ptr<GHaltCriterion> GIterationCriterion::clone_() const {
-    return std::make_unique<GIterationCriterion>(*this);
+    );
 }
 
 /******************************************************************************/
 /** @brief The constructor (see the header) */
 GStallCriterion::GStallCriterion(std::uint32_t iterations, HaltAction action)
-  : GHaltCriterion("max_stall_iterations", HaltKind::STANDSTILL)
-  , iterations_(iterations)
-  , action_(action) { /* nothing */
+  : GActionCriterionT(action, "max_stall_iterations", HaltKind::STANDSTILL)
+  , iterations_(iterations) { /* nothing */
 }
 
 /******************************************************************************/
@@ -95,25 +87,15 @@ std::optional<Halt> GStallCriterion::check_(HaltContext const &now) {
     if(iterations_ == 0 or stalls < iterations_) {
         return std::nullopt;
     }
-    return Halt{
-        .action = action_,
-        .reason = std::format("nothing better was found for {} iteration(s)", stalls)
-    };
-}
-
-/******************************************************************************/
-/** @brief A copy @return It */
-std::unique_ptr<GHaltCriterion> GStallCriterion::clone_() const {
-    return std::make_unique<GStallCriterion>(*this);
+    return this->endWithAction(std::format("nothing better was found for {} iteration(s)", stalls));
 }
 
 /******************************************************************************/
 /** @brief The constructor (see the header) */
 GQualityCriterion::GQualityCriterion(double threshold, HaltScope scope, HaltAction action)
-  : GHaltCriterion("quality_threshold", HaltKind::GOAL_REACHED)
+  : GActionCriterionT(action, "quality_threshold", HaltKind::GOAL_REACHED)
   , threshold_(threshold)
-  , scope_(scope)
-  , action_(action) {
+  , scope_(scope) {
     Gem::Common::checkThat(
         not std::isnan(threshold_),
         "The threshold of a quality criterion is NaN"
@@ -130,17 +112,9 @@ std::optional<Halt> GQualityCriterion::check_(HaltContext const &now) {
        not isBetterOrEqual(best, threshold_, (*now.algorithm.begin())->settings().max_mode)) {
         return std::nullopt;
     }
-    return Halt{
-        .action = action_,
-        .reason =
-            std::format("the best value {:g} has reached the threshold {:g}", best, threshold_)
-    };
-}
-
-/******************************************************************************/
-/** @brief A copy @return It */
-std::unique_ptr<GHaltCriterion> GQualityCriterion::clone_() const {
-    return std::make_unique<GQualityCriterion>(*this);
+    return this->endWithAction(
+        std::format("the best value {:g} has reached the threshold {:g}", best, threshold_)
+    );
 }
 
 /******************************************************************************/
@@ -163,9 +137,12 @@ GAllOfCriterion::GAllOfCriterion(
     std::vector<std::shared_ptr<GHaltCriterion>> parts,
     HaltAction action
 )
-  : GHaltCriterion(allOfName(parts), parts.front()->kind())
-  , parts_(std::move(parts))
-  , action_(action) { /* nothing */
+  : GActionCriterionT(
+        action,
+        allOfName(parts),
+        parts.front()->kind(),
+        std::move(parts)
+    ) { /* nothing */
 }
 
 /******************************************************************************/
@@ -173,7 +150,7 @@ GAllOfCriterion::GAllOfCriterion(
 std::optional<Halt> GAllOfCriterion::check_(HaltContext const &now) {
     std::string reasons;
     bool all_reached = true;
-    for(auto const &part : parts_) {
+    for(auto const &part : this->parts()) {
         auto const halt = part->check(now); // asked also if an earlier part is not reached
         all_reached = all_reached and halt;
         if(halt) {
@@ -183,36 +160,7 @@ std::optional<Halt> GAllOfCriterion::check_(HaltContext const &now) {
     if(not all_reached) {
         return std::nullopt;
     }
-    return Halt{.action = action_, .reason = std::move(reasons)};
-}
-
-/******************************************************************************/
-/** @brief A copy with copies of the parts @return It */
-std::unique_ptr<GHaltCriterion> GAllOfCriterion::clone_() const {
-    auto copy = std::make_unique<GAllOfCriterion>(*this);
-    for(auto &part : copy->parts_) {
-        part = part->clone();
-    }
-    return copy;
-}
-
-/******************************************************************************/
-/** @brief Tells every part that a run starts */
-void GAllOfCriterion::startRun_() {
-    for(auto const &part : parts_) {
-        part->startRun();
-    }
-}
-
-/******************************************************************************/
-/** @brief The combination fits where all parts do @param algorithm It @return What the first other part needs */
-std::string GAllOfCriterion::missingAlgorithm_(GOptimizationAlgorithmBase const &algorithm) const {
-    for(auto const &part : parts_) {
-        if(std::string missing = part->missingAlgorithm(algorithm); not missing.empty()) {
-            return missing;
-        }
-    }
-    return {};
+    return this->endWithAction(std::move(reasons));
 }
 
 /******************************************************************************/

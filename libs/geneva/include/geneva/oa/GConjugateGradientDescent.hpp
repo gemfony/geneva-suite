@@ -47,6 +47,7 @@
 #include "common/GExceptions.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GActionCriterionT.hpp"
 #include "geneva/oa/GHaltCriterionT.hpp"
 #include "geneva/oa/GLineSearch.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
@@ -543,22 +544,16 @@ private:
 /******************************************************************************/
 /** No starting point has a direction to descend in ("no_descent", STANDSTILL) */
 class GConjugateGradientDescent::GNoDescent final
-  : public GHaltCriterionT<GConjugateGradientDescent> {
+  : public GActionCriterionT<GNoDescent, GHaltCriterionT<GConjugateGradientDescent>> {
 public:
     /** @brief The constructor @param action What ends */
     explicit GNoDescent(HaltAction action = HaltAction::END_ALGORITHM)
-      : GHaltCriterionT("no_descent", HaltKind::STANDSTILL)
-      , action_(action) { /* nothing */
+      : GActionCriterionT(action, "no_descent", HaltKind::STANDSTILL) { /* nothing */
     }
 
 private:
     [[nodiscard]] std::optional<Halt>
     checkAlgorithm_(GConjugateGradientDescent const &cgd, HaltContext const &now) override;
-    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
-        return std::make_unique<GNoDescent>(*this);
-    }
-
-    HaltAction action_; ///< What ends
 };
 
 /******************************************************************************/

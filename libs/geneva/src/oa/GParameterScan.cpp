@@ -316,7 +316,7 @@ std::optional<Halt> GParameterScan::GScanComplete::checkAlgorithm_(
     if(not scan.scan_complete_) {
         return std::nullopt;
     }
-    return Halt{.action = action_, .reason = "every point of the scan has been evaluated"};
+    return this->endWithAction("every point of the scan has been evaluated");
 }
 
 /******************************************************************************/
