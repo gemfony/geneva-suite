@@ -45,6 +45,8 @@
 #include <type_traits>
 #include <vector>
 
+#include <sys/types.h> // pid_t
+
 // Geneva headers go here
 #include "common/GChecks.hpp"
 #include "common/GSingletonT.hpp"
@@ -192,6 +194,12 @@ private:
  * factory also hands out seeds (getSeed()) to the other sources. One instance exists per process,
  * reached through randomFactory(). The engines (xoshiro256++, on the CPU or, where chosen, numbers from
  * cuRAND) favour throughput over cryptographic strength.
+ *
+ * @par After fork()
+ * A forked process has no producer threads. If they were started before the fork, a request for a
+ * package in the child throws GException; the words left in a package that a proxy held at the fork
+ * can still be drawn there, but they are the ones the parent draws, too. So the child runs another
+ * program with exec(), or uses numbers drawn before the fork. Seeds (getSeed()) are its own.
  */
 class GRandomFactory {
     friend class GRandomT<RandomSource::QUEUE>; ///< Reports a wait: warnOfMissingPackage()
@@ -289,7 +297,8 @@ public:
      * pointer if none came (counted in nGetTimeouts()); callers retry. A proxy that retries warns
      * as described above, once per interval for all waits of the process. If none came and no
      * producer thread is left -- each has ended with an error -- the call throws GException with
-     * the reason and the last producer's error, so that no caller waits for ever.
+     * the reason and the last producer's error, so that no caller waits for ever. It also throws
+     * in a process forked from the one that started the producers (see the class).
      *
      * If only k of the n producer threads can be created, the factory runs with those k: the
      * producer count (nRandomNumberThreads()) becomes k, a warning names both numbers, and the
@@ -358,6 +367,9 @@ private:
      */
     void awaitStart(GProducerStart &start);
 
+    /** @brief Whether this process was forked from the one that started the producer threads */
+    [[nodiscard]] bool startedInOtherProcess() const;
+
     /** @brief Warns, once per interval for the process, that a proxy waits for a package */
     void warnOfMissingPackage(Gem::Common::GStopwatch const &waiting) const;
 
@@ -382,6 +394,8 @@ private:
     std::atomic<std::uint16_t> n_producer_threads_{
         autoProducerThreadCount()
     }; ///< The number of producer threads the first request starts (hardware-derived by default)
+    /// The process that started the producers; written once, before threads_started_ is set
+    pid_t start_process_ = 0;
     /**
      * The producer threads that have not ended: counted up before a thread is created, down by the
      * producer when it ends. A draw that times out while it is 0 throws instead of waiting for ever.
@@ -428,6 +442,7 @@ private:
         std::vector<seed_type>(DEFAULT_SEED_VECTOR_SIZE); ///< Holds pre-calculated seeds
     /// The next seed of seed_collection_ to hand out; at the end, a new batch is made first
     std::vector<seed_type>::const_iterator seed_cit_ = seed_collection_.end();
+    pid_t seed_process_ = 0; ///< The process that made the batch (guarded by seeding_mutex_)
 };
 
 /******************************************************************************/

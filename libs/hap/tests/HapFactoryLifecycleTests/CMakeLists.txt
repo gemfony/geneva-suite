@@ -35,7 +35,7 @@ GEM_ADD_PROGRAM(HapFactoryLifecycleTests LIBRARY hap LIBRARIES Catch2::Catch2Wit
 	INSTALL tests/hap/HapFactoryLifecycleTests)
 
 FOREACH ( _case draw-after-finalize factory-destroyed-full-buffer empty-package-refused
-		moved-package producers-replaced )
+		moved-package producers-replaced fork-draw fork-seeds )
 	GEM_REGISTER_TEST(HapFactoryLifecycleTests_${_case} LIBRARY hap SIZE S
 		COMMAND HapFactoryLifecycleTests "[${_case}]")
 ENDFOREACH ()

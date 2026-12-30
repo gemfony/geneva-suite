@@ -30,11 +30,12 @@
 /*
  * The end of a random-number factory: the process-wide one finalized while a program still draws,
  * and one of a program's own destroyed while its producers wait on a full buffer. Also producers that
- * end and are replaced. A finalized or destroyed factory
+ * end and are replaced, and a process forked from the one that draws. A finalized or destroyed factory
  * stays so for the life of the process, so each case runs in a process of its own (CMakeLists.txt
  * registers one ctest entry per tag, with a time limit that turns a hang into a failure).
  */
 
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -48,6 +49,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "common/GExceptions.hpp"
+#include "common/testing/GChildProcess.hpp"
 #include "common/testing/GTestSupport.hpp"
 #include "hap/GRandomFactory.hpp"
 #include "hap/GRandomT.hpp"
@@ -219,4 +221,57 @@ TEST_CASE("Producers that have ended are replaced on request", "[producers-repla
     factory.setNRandomNumberThreads(2);
     CHECK(factory.nRandomNumberThreads() == 2);
     CHECK(eventually([&factory] { return factory.getNewRandomContainer() != nullptr; }));
+}
+
+TEST_CASE("A forked process that draws gets an error instead of waiting", "[fork-draw]") {
+    using Gem::Common::Testing::CHILD_FAILED;
+    using Gem::Common::Testing::CHILD_PASSED;
+    GRandomT<RandomSource::QUEUE> proxy;
+    std::ignore = proxy();
+
+    const int status = Gem::Common::Testing::inChild(
+        [&proxy] {
+            // The package the proxy holds can be used up; the next one cannot come
+            std::size_t n_drawn = 0;
+            try {
+                for(; n_drawn <= DEFAULT_ARRAY_SIZE; ++n_drawn) {
+                    std::ignore = proxy();
+                }
+            }
+            catch(Gem::Common::GException const &e) {
+                const std::string what = e.what();
+                return n_drawn == DEFAULT_ARRAY_SIZE - 1 && what.contains("forked") &&
+                               what.contains("exec()")
+                         ? CHILD_PASSED
+                         : CHILD_FAILED;
+            }
+            return CHILD_FAILED;
+        },
+        std::chrono::seconds(20)
+    );
+    CHECK(Gem::Common::Testing::passed(status));
+
+    // The parent goes on drawing
+    for(std::size_t i = 0; i < 2 * DEFAULT_ARRAY_SIZE; ++i) {
+        std::ignore = proxy();
+    }
+}
+
+TEST_CASE("A forked process gets seeds of its own", "[fork-seeds]") {
+    // Without a draw from the factory nothing but the batch of seeds is shared with the child
+    std::ignore = randomFactory()->getSeed();
+    std::array<int, 2> ends{};
+    REQUIRE(::pipe(ends.data()) == 0);
+    const int status = Gem::Common::Testing::inChild([&ends] {
+        const seed_type seed = randomFactory()->getSeed();
+        return ::write(ends[1], &seed, sizeof(seed)) == sizeof(seed)
+                 ? Gem::Common::Testing::CHILD_PASSED
+                 : Gem::Common::Testing::CHILD_FAILED;
+    });
+    REQUIRE(Gem::Common::Testing::passed(status));
+    seed_type of_child{};
+    REQUIRE(::read(ends[0], &of_child, sizeof(of_child)) == sizeof(of_child));
+    ::close(ends[0]);
+    ::close(ends[1]);
+    CHECK(of_child != randomFactory()->getSeed());
 }

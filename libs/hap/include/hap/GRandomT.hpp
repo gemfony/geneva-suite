@@ -66,6 +66,8 @@ class GRandomT;
  * factory for refilling, and the proxy takes a full one. A draw costs an array read, and one queue
  * operation per package. The proxy is used by one thread at a time; all synchronization lives in the
  * factory's buffers. A copy takes a package of its own; a moved-from proxy is given a new one.
+ * In a forked process a proxy can be used until its package is empty, with the same words as in the
+ * parent; then a draw throws (see GRandomFactory).
  */
 template <>
 class GRandomT<Gem::Hap::RandomSource::QUEUE> : public Gem::Hap::GRandomBase {

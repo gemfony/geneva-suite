@@ -55,6 +55,8 @@
 #include <utility>
 #include <vector>
 
+#include <unistd.h> // getpid()
+
 namespace Gem::Hap {
 
 /******************************************************************************/
@@ -256,7 +258,8 @@ seed_type GRandomFactory::getSeed() {
     // the very same values into seed_collection_ on every refill, so the seeds handed out
     // would repeat with a period of seed_collection_.size() -- two RNGs seeded that far
     // apart would produce identical streams.
-    if(seed_cit_ == seed_collection_.end()) {
+    // A process forked from this one has a copy of the batch, and so makes one of its own.
+    if(seed_cit_ == seed_collection_.end() || seed_process_ != ::getpid()) {
         std::array<std::random_device::result_type, SEED_SEQ_ENTROPY_WORDS> entropy{};
         for(auto &entropy_word : entropy) {
             entropy_word = nondet_rng_();
@@ -272,6 +275,7 @@ seed_type GRandomFactory::getSeed() {
             seed_collection_[i] = static_cast<seed_type>(seed);
         }
         seed_cit_ = seed_collection_.begin();
+        seed_process_ = ::getpid();
     }
 
     seed_type const result = *seed_cit_;
@@ -297,8 +301,9 @@ void GRandomFactory::returnUsedPackage(std::unique_ptr<GRandomContainer> &&p) {
         p != nullptr,
         "GRandomFactory::returnUsedPackage(): the package handed back is empty"
     );
-    // We try to add the item to the p_ret_bfr_ queue.
-    if(not p_ret_bfr_.try_push(std::move(p))) {
+    // We try to add the item to the p_ret_bfr_ queue. In a forked process its lock may be held for
+    // ever, by a producer that was not taken along.
+    if(startedInOtherProcess() || not p_ret_bfr_.try_push(std::move(p))) {
         p.reset();
     }
 }
@@ -370,7 +375,8 @@ void GRandomFactory::setNRandomNumberThreads(const std::uint16_t &n_producer_thr
  * @return A unique_ptr to a filled container, or a null pointer if none came within
  *   DEFAULT_FACTORY_GET_WAIT milliseconds
  * @throws GException if none came and no producer thread is left (each has ended with an error),
- *   so that a caller does not wait for ever
+ *   so that a caller does not wait for ever, or if this process was forked from the one that
+ *   started the producers
  */
 std::unique_ptr<GRandomContainer> GRandomFactory::getNewRandomContainer() {
     // Start the producer threads upon first access to this function
@@ -386,6 +392,7 @@ std::unique_ptr<GRandomContainer> GRandomFactory::getNewRandomContainer() {
                 start = startProducers(n_producer_threads_.load());
                 //---------------------------------------------------------
 
+                start_process_ = ::getpid();
                 threads_started_.store(true);
             }
         }
@@ -393,6 +400,15 @@ std::unique_ptr<GRandomContainer> GRandomFactory::getNewRandomContainer() {
             awaitStart(*start);
         }
     }
+
+    // One system call per package, not per number; before any lock, which a forked process may have
+    // inherited locked
+    Gem::Common::checkThat(
+        not startedInOtherProcess(),
+        "This process was forked from the one that started the random-number factory. It has no\n",
+        "producer threads, and the packages it inherited would repeat the numbers of its parent.\n",
+        "Draw what it needs before the fork, or let it start a program with exec()."
+    );
 
     std::unique_ptr<GRandomContainer> p; // empty
     if(auto popped = p_fresh_bfr_.pop_wait(std::chrono::milliseconds(DEFAULT_FACTORY_GET_WAIT))) {
@@ -425,6 +441,16 @@ std::unique_ptr<GRandomContainer> GRandomFactory::getNewRandomContainer() {
     }
 
     return p;
+}
+
+/******************************************************************************/
+/**
+ * @brief Whether this process was forked from the one that started the producer threads.
+ *
+ * @return true if the producers were started, but in another process
+ */
+bool GRandomFactory::startedInOtherProcess() const {
+    return threads_started_.load() && start_process_ != ::getpid();
 }
 
 /******************************************************************************/

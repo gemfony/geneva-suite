@@ -3109,6 +3109,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   counts, once the producers run, those that live, and `setNRandomNumberThreads()` compares its request
   with them: asking for the same number again starts new ones for those that ended with an error, for
   example for want of memory. It started nothing before.
+- **A forked process that draws gets an error.** If the producers ran before a `fork()`, a request for
+  random numbers in the child throws and says what to do (draw before the fork, or `exec()`); the child
+  repeated the numbers of its parent and then waited for ever. A package that a proxy held at the fork
+  can still be used up in the child, with the same numbers as in the parent. `getSeed()`, and with it a
+  new `LOCAL` proxy, gives the child seeds of its own.
 - **The meta-optimizer's process mode reads the recorded best fitness as the recorder wrote it**, through
   `readCsvRow()`: also with a decimal comma in the program's locale, for a value close to 0 such as
   1e-310 (its evaluation failed) and with a comma in a quoted text. A last row cut before its line
