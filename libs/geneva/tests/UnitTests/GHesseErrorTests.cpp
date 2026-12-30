@@ -870,6 +870,30 @@ TEST_CASE("GHesseError: a step beyond the measured one marks no bound", "[geneva
 
 /******************************************************************************/
 
+TEST_CASE("GHesseError: a small negative curvature may be noise", "[geneva][hesse]") {
+    // A parabola with the error 1 and a ripple of 1e-5 UP, a thousandth of the rise aimed at. At the
+    // first step the ripple falls by more than the parabola rises. Guards against the parameter being
+    // reported as without a minimum by that one measurement, before the step has grown to the rise.
+    auto const rippled = [](double sign) {
+        return [sign](std::vector<double> const &p) {
+            return (sign * p[0] * p[0]) + (1e-5 * std::cos(p[0] * std::numbers::pi / 1e-3));
+        };
+    };
+    auto const minimum = GHesseError::estimate(batchOf(rippled(1.)), {0.}, 1e-5, {1e-3});
+    CHECK(minimum.valid);
+    CHECK(std::abs(minimum.parameter_errors[0] - 1.) < 0.01);
+
+    // A maximum stays one, however small the first step is
+    for(double const first_step : {1e-3, 1e-5}) {
+        CAPTURE(first_step);
+        auto const maximum = GHesseError::estimate(batchOf(rippled(-1.)), {0.}, 1e-5, {first_step});
+        CHECK_FALSE(maximum.valid);
+        CHECK(maximum.parameter_errors[0] == 0.);
+    }
+}
+
+/******************************************************************************/
+
 TEST_CASE("GHesseError: a mixed curvature made of rounding is none", "[geneva][hesse]") {
     // Errors 0.1768 and covariance -0.01875 for the correlation -0.6, on top of the value f0. In the
     // quadrant x, y > 0 the objective has values up to x + y = e only, so that the pair is measured with

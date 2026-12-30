@@ -673,7 +673,8 @@ struct StepState {
 /**
  * @brief Takes a second difference and decides whether it stands, or with which step the next one is
  * made (GHesseError::computeDiagonalHessian()). A difference within the rounding is no measurement;
- * the last measurement stands where no better one follows.
+ * the last measurement stands where no better one follows. A fall far smaller than the target may be
+ * noise of the objective, as a rise may, so that it settles nothing either.
  * @param s The state @param st How the difference was taken
  * @param curvature The second difference; nothing if the objective has no value at a probe
  * @param target The rise of the objective aimed at @param rounding The rounding of the objective
@@ -700,9 +701,9 @@ void adaptStep(
     }
     s.curvature = *curvature;
     s.measured_with = st;
-    s.settled = s.curvature < 0. || (rise >= target / 4. && rise <= 4. * target);
+    s.settled = std::abs(rise) >= target / 4. && rise <= 4. * target;
     if(not s.settled) {
-        s.step = h * std::clamp(std::sqrt(target / rise), 0.1, 10.);
+        s.step = h * std::clamp(std::sqrt(target / std::abs(rise)), 0.1, 10.);
     }
 }
 
@@ -1072,7 +1073,8 @@ GHesseErrorResult GHesseError::estimate(
  * / h^2 towards the side s with room (at_bound). The step is adapted in rounds, all parameters of a
  * round evaluated as one batch: a step whose rise f - f_min (half the sum of the two differences) is
  * not within a factor 4 of step_target UP is scaled by sqrt(target / rise) (at most by 10 either
- * way), at most MAX_STEP_ROUNDS times. A negative curvature ends the adaption of its parameter at once.
+ * way), at most MAX_STEP_ROUNDS times. A negative curvature ends the adaption of its parameter as soon as
+ * f falls by a quarter of the target or more; a smaller fall enlarges the step as a rise of that size does.
  * A step without a measurement (GHesseError says what one is) is made larger where the difference lies
  * within the rounding and smaller where the objective has no value; a parameter that stays without one
  * has no curvature, and is named in result.problem if the objective had no value beside the point.
