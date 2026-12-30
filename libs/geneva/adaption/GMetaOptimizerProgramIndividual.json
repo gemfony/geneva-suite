@@ -16,7 +16,7 @@
       "sigma_sigma": { "value": 0.2 },
       "min_sigma": { "value": "auto" },
       "max_sigma": { "value": 0.5 },
-      "adaption_probability": { "value": 1.0 }
+      "adaption_probability": { "value": "auto" }
     }
   }
 }

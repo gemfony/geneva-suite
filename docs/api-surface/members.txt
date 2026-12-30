@@ -894,7 +894,7 @@ Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable std::uint3
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable AdaptionMode mode = AdaptionMode::WITH_PROBABILITY
-Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double adaption_probability = 0.05
+Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable GNumberOrAuto adaption_probability = AUTOMATIC
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double adaption_probability_rate = 0.
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double max_adaption_probability = 1.
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double min_adaption_probability = 0.
@@ -1559,9 +1559,9 @@ Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public variable st
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable AdaptionMode mode = AdaptionMode::WITH_PROBABILITY
+Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable GNumberOrAuto adaption_probability = AUTOMATIC
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable GNumberOrAuto min_sigma = AUTOMATIC
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable GNumberOrAuto sigma_sigma = AUTOMATIC
-Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double adaption_probability = 1.0
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double adaption_probability_rate = 0.
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double max_adaption_probability = 1.
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double max_sigma = 1

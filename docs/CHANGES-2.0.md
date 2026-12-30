@@ -242,6 +242,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   converged. One group for all parameters and given rates search as before. A `learning_rate_c` that is not
   above 0 is refused. *Migration:* none; for the former rule, `GAdaptionConfig::applyScaledSelfAdaptionRate(c)`
   with your `learning_rate_c` as `c` (1 by default) writes its rates as given numbers.
+- **An integer changes with the probability 1/n by default** (a behaviour change of every algorithm that
+  adapts). `adaption_probability` of `GaussSettings`, `Int32GaussSettings` and `FlipSettings` is a number or
+  automatic, and automatic by default (`OA::AUTOMATIC`, `"auto"` in an adaption file): 1/n for int32 groups,
+  n the number of adapted int32 values of the genome with an automatic probability; 1 for double and float
+  groups and 0.05 for bool groups, as before. The start of a run states the value. A changed integer moves by
+  1 at least, so with the former default of 1 every child changed all integers, and ten integers with ten
+  values each were practically never solved. The adaption file of `GMetaOptimizerProgramIndividual` has the
+  automatic value for its integers, and the post-optimizer uses it. *Migration:* `.adaption_probability = 1.`
+  gives the former behaviour of `int32Gauss()`, 0.05 that of `flip()` on integers.
 - **OA state removed from the individual.** The per-individual best-known-fitness and
   stall counters are gone (that bookkeeping lives only on the algorithm). The
   adaption-retry limits `max_unsuccessful_adaptions` / `max_retries_until_valid` **moved

@@ -6969,7 +6969,7 @@ TEST_CASE(
         auto const [cfg, log] =
             run([](auto &) {}, {"-a", "ea(settings=" + settings.string() + ")"});
         CHECK(cfg.doubleGroups().at(0).start_sigma == OA::GaussSettings{}.sigma);
-        CHECK(cfg.doubleGroups().at(0).start_ad_prob == OA::GaussSettings{}.adaption_probability);
+        CHECK(cfg.doubleGroups().at(0).start_ad_prob == 1.); // automatic: 1 for a double
         CHECK(log->messagesWith({from_file}).empty());
         CHECK(
             log->messagesWith({"no adaption configuration was given, so the default is derived",
