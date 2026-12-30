@@ -34,7 +34,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <limits>
 #include <vector>
 
 #include "common/GChecks.hpp"
@@ -205,26 +204,17 @@ void GSepCmaEvolutionStrategy::learnCovariance_(
  * rounding error as its standard deviation, half to one unit in the last place: enough to go on.
  */
 void GSepCmaEvolutionStrategy::rescaleDistribution() {
-    const auto least_width = []<typename T>(T mean) {
-        using limits = std::numeric_limits<T>;
-        return static_cast<double>((std::max)(limits::epsilon() / 2 * std::abs(mean),
-                                              limits::min()));
-    };
-
     std::vector<double> width(n_);
     for(std::size_t j = 0; j < n_; ++j) {
-        width[j] =
-            (std::max)(sigma_ * std::sqrt(c_diag_[j]),
-                       isDouble_(j) ? least_width(m_[j]) : least_width(static_cast<float>(m_[j])));
+        width[j] = (std::max)(sigma_ * std::sqrt(c_diag_[j]), leastWidth_(j));
     }
 
     const double widest = std::ranges::max(width);
     for(std::size_t j = 0; j < n_; ++j) {
         const double ratio = width[j] / widest;
         c_diag_[j] = (std::max)(ratio * ratio, 1.e-300); // sqrt(C) stays well-defined
-        p_c_[j] *= sigma_ / widest;
     }
-    sigma_ = widest;
+    setStepSize_(widest);
 }
 
 /******************************************************************************/

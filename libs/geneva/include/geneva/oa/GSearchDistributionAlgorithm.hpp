@@ -235,6 +235,13 @@ protected:
     [[nodiscard]] std::vector<std::size_t> rankPopulation();
     /** @brief Performs the mean / sigma / C / path updates from the ranked offspring */
     void updateDistribution(const std::vector<std::size_t> &ranked);
+    /**
+     * @brief Sets sigma and scales the path p_c_, which is measured in it, so that the two mean what they did.
+     * For a derived algorithm that takes a factor out of C, so that sigma and C do not drift apart
+     */
+    void setStepSize_(double sigma);
+    /** @brief The rounding error of coordinate j of the mean in its type; narrower samples all equal the mean */
+    [[nodiscard]] double leastWidth_(std::size_t j) const;
     /** @brief Whether the parameter at position j is a double, else a float @return Whether it is */
     [[nodiscard]] bool isDouble_(std::size_t j) const;
     /** @brief Whether a slot of the outcome holds a copy instead of the sample whose evaluation failed */

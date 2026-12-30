@@ -33,6 +33,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <numeric>
 #include <optional>
@@ -149,8 +150,8 @@ void GSearchDistributionAlgorithm::setUpStrategyParameters() {
  * Sizes the population to lambda offspring. Runs at setup, BEFORE setIndividualPersonalities() and
  * init(), so every slot (including the freshly cloned ones) receives a personality.
  *
- * No parameter bounds are needed: the strategy works in the normalized internal coordinate, and an
- * out-of-range sample is folded back into range by the genome on assignment.
+ * The strategy works in the normalized internal coordinate. A sample out of range is folded back into it by
+ * the genome on assignment, or stands on the bound if the algorithm learns from the draws (sampleOffspring()).
  */
 void GSearchDistributionAlgorithm::adjustPopulation_() {
     n_ = this->requireFloatingPointGenome_(this->algorithmName());
@@ -270,6 +271,24 @@ void GSearchDistributionAlgorithm::evaluatePopulation_() {
  */
 bool GSearchDistributionAlgorithm::isFilled_(std::size_t slot) const {
     return slot < outcome_.slots.size() && outcome_.slots[slot].filled;
+}
+
+/** @brief Sets sigma and scales the path p_c_, which is measured in it @param sigma The new step size */
+void GSearchDistributionAlgorithm::setStepSize_(double sigma) {
+    for(double &p : p_c_) {
+        p *= sigma_ / sigma;
+    }
+    sigma_ = sigma;
+}
+
+/** @brief The rounding error of coordinate j of the mean in the type of its parameter @param j The coordinate */
+double GSearchDistributionAlgorithm::leastWidth_(std::size_t j) const {
+    const auto of = []<typename T>(T mean) {
+        using limits = std::numeric_limits<T>;
+        return static_cast<double>((std::max)(limits::epsilon() / 2 * std::abs(mean),
+                                              limits::min()));
+    };
+    return isDouble_(j) ? of(m_[j]) : of(static_cast<float>(m_[j]));
 }
 
 /** @brief Whether the parameter at position j is a double, else a float @param j The position */

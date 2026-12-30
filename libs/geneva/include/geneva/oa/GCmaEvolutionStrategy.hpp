@@ -42,7 +42,6 @@
 // Boost headers go here
 
 // Geneva headers go here
-#include "common/GCommonEnums.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSearchDistributionAlgorithm.hpp"
@@ -57,7 +56,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
     /**
      * @brief The defaults. There is no limit on iterations without improvement: the search learns for longer
-     * than the 20 of the other algorithms without a better value, and it ends by itself (searchEnd())
+     * than the 20 of the other algorithms without a better value, and it ends by itself (whySearchEnds())
      */
     GCmaEvolutionStrategySettings() {
         max_stall_iterations = 0;
@@ -79,18 +78,6 @@ struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
 
 /******************************************************************************/
 ////////////////////////////////////////////////////////////////////////////////
-/******************************************************************************/
-/**
- * @brief Why a search of GCmaEvolutionStrategy cannot go on (section B.3 of Hansen's tutorial)
- */
-enum class SearchEnd : Gem::Common::ENUMBASETYPE {
-    COORDINATE_STEP_TOO_SMALL, ///< A step no longer changes one of the parameters (NoEffectCoord)
-    AXIS_STEP_TOO_SMALL,       ///< A step along a principal axis changes nothing (NoEffectAxis)
-    WIDTHS_TOO_SMALL,          ///< The search has converged to 1e-12 of its start width (TolX)
-    MATRIX_TOO_NARROW,         ///< The condition number of the matrix exceeds 1e14 (ConditionCov)
-    EQUAL_VALUES ///< The best values of the last iterations are the same (EqualFunValues)
-};
-
 /******************************************************************************/
 /**
  * @brief The CMA evolution strategy with the full covariance matrix: it learns how the parameters
@@ -146,9 +133,10 @@ enum class SearchEnd : Gem::Common::ENUMBASETYPE {
  * (NoEffectAxis), when all widths of the distribution have fallen below \f$10^{-12}\f$ of the initial one
  * (TolX; near the middle of a range, where a coordinate is 0, a step always changes it), when the condition number of \f$\mathbf{C}\f$ exceeds \f$10^{14}\f$ (ConditionCov), and when
  * the best values of the last \f$10+\lceil 30n/\lambda\rceil\f$ iterations are all the same
- * (EqualFunValues). searchEnd() says which of them holds, so that a program can tell a search that has come to
- * its end, and is best started again, from one that a limit has cut off. If min_iterations keeps the run going
- * and rounding then makes an eigenvalue of \f$\mathbf{C}\f$ negative or 0, the algorithm ends early.
+ * (EqualFunValues), or when the medians of the best and of the median values have not improved over the last
+ * fifth of the iterations, at least \f$120+30n/\lambda\f$ and at most 20000 (Stagnation). The log says which
+ * of them holds. If min_iterations or min_duration keeps the run going, the search goes on
+ * from the last matrix that was positive definite.
  *
  * @par Bounds
  * A sample beyond a bound is evaluated at the point of the range closest to it, on the bound, but the update takes
@@ -156,6 +144,8 @@ enum class SearchEnd : Gem::Common::ENUMBASETYPE {
  * to its value, \f$\frac{1}{n}\sum_i\gamma_i\,(x_i^{\mathrm{feas}}-x_i)^2\f$ (Hansen et al. 2009, eq. 12). The
  * weights \f$\gamma_i\f$ are 0 until the mean leaves the range; they then follow the spread of the values
  * (addendum of 2011). The mean may lie beyond a bound.
+ *
+ * Where many parameters end on their bounds and do not depend on each other, sepcma needs far fewer evaluations.
  *
  * The start individual is treated as in GSepCmaEvolutionStrategy.
  * Parameters of other types than double and float stay as they are.
@@ -207,7 +197,8 @@ private:
             Gem::Common::makeMember("C_", self.c_),
             Gem::Common::makeMember("gamma_", self.gamma_),
             Gem::Common::makeMember("value_spreads_", self.value_spreads_),
-            Gem::Common::makeMember("best_values_", self.best_values_)
+            Gem::Common::makeMember("best_values_", self.best_values_),
+            Gem::Common::makeMember("median_values_", self.median_values_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
@@ -231,13 +222,6 @@ public:
     [[nodiscard]] const settings_type &settings() const override {
         return settings_;
     }
-
-    /**
-     * @brief Why the search cannot go on, looked at in its present state: after a run, whether it came to
-     * its end or was cut off by a limit
-     * @return The reason; not set while it can go on, and before the first run
-     */
-    [[nodiscard]] std::optional<SearchEnd> searchEnd() const;
 
     /**
      * @brief Changes this algorithm for the standard tests: the base's change and the initial sigma
@@ -272,8 +256,10 @@ private:
     [[nodiscard]] std::vector<double> whiten_(const std::vector<double> &y) const override;
     /** @brief The penalties of the samples beyond a bound; adapts their weights first */
     [[nodiscard]] std::vector<double> penalties_() override;
-    /** @brief The iterations whose best values searchEnd() compares @return Their number */
+    /** @brief The iterations whose best values whySearchEnds() compares @return Their number */
     [[nodiscard]] std::size_t nComparedValues() const;
+    /** @brief The iterations a search has made at least before it can stagnate @return Their number */
+    [[nodiscard]] std::size_t nStagnationValues() const;
     /** @brief The median of the spreads of the values in the last iterations, this one included */
     std::optional<double> medianSpread();
     /** @brief Adapts the weights of the penalties to the values and to where the mean lies */
@@ -285,7 +271,12 @@ private:
     /** @brief The rank-one and rank-mu update of the matrix */
     void learnCovariance_(const std::vector<std::vector<double>> &steps, double delta_h) override;
 
-    /** @brief Whether the search cannot go on (searchEnd()); logs the reason @return Whether it cannot */
+    /**
+     * @brief Why the search cannot get any further (section B.3 of the tutorial): it stood still, no limit cut
+     * it off @return The reason in words; not set while it can go on
+     */
+    [[nodiscard]] std::optional<std::string_view> whySearchEnds() const;
+    /** @brief Whether the search cannot go on (whySearchEnds()); logs the reason @return Whether it cannot */
     [[nodiscard]] bool customHalt_() const override;
 
     /**
@@ -293,6 +284,8 @@ private:
      * @return Whether the matrix is positive definite; if not, the axes and widths stay as they were
      */
     bool decompose();
+    /** @brief Goes back to the matrix that was decomposed last */
+    void restoreMatrix();
     /** @brief Whether a step changes a coordinate of the mean in its type */
     [[nodiscard]] bool movesMean(std::size_t j, double step) const;
 
@@ -302,8 +295,9 @@ private:
     std::vector<double> gamma_; ///< The weights of the penalties, 0 until the mean leaves the range
     /// The spreads of the values in the last iterations, each in units of the variance of the samples
     std::vector<double> value_spreads_;
-    /// The best values of the last iterations, as many as searchEnd() compares
+    /// The best values of the last iterations, without penalties, for whySearchEnds()
     std::vector<double> best_values_;
+    std::vector<double> median_values_; ///< The median values of the same iterations
 
     /// transient: the eigenvectors of the matrix (columns of B, here rows), computed by decompose()
     std::vector<std::vector<double>> axes_;

@@ -38,11 +38,17 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
+#include <numbers>
 #include <numeric>
+#include <optional>
+#include <random>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -58,9 +64,12 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GCmaEvolutionStrategy.hpp"
+#include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
+#include "hap/GRandomT.hpp"
 
 #include "GArchiveNumbers.hpp"
+#include "GOptimizationAlgorithmBaseTestAccess.hpp"
 #include "GSphereTestIndividual.hpp"
 
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
@@ -75,6 +84,8 @@ struct GCmaEvolutionStrategyTestAccess {
         double c_1;
         double c_mu;
         double c_c;
+        double c_sigma;
+        double d_sigma;
         double mu_eff;
         std::size_t mu;
         std::size_t interval;
@@ -89,6 +100,8 @@ struct GCmaEvolutionStrategyTestAccess {
             .c_1 = cma.c_1_,
             .c_mu = cma.c_mu_,
             .c_c = cma.c_c_,
+            .c_sigma = cma.c_sigma_,
+            .d_sigma = cma.d_sigma_,
             .mu_eff = cma.mu_eff_,
             .mu = cma.mu_,
             .interval = cma.decomposition_interval_,
@@ -111,23 +124,84 @@ struct GCmaEvolutionStrategyTestAccess {
         cma.updateDistribution(cma.rankPopulation());
         return cma.c_;
     }
-    /**
-     * @brief The penalties of the samples @p drawn of @p cma, whose mean lies at @p mean with the step size
-     * 0.04 and the unit matrix
-     */
-    static std::vector<double> penalties(
-        GCmaEvolutionStrategy &cma,
-        std::vector<double> const &mean,
-        std::vector<std::vector<double>> const &drawn
-    ) {
+    /** Prepares @p cma for its population, with the unit matrix @param mean The mean @param sigma sigma */
+    static void prepare(GCmaEvolutionStrategy &cma, std::vector<double> const &mean, double sigma) {
         cma.settings_.lambda = cma.size();
         cma.adjustPopulation_();
         cma.initRunState_();
         cma.init();
         cma.m_ = mean;
-        cma.sigma_ = 0.04;
+        cma.sigma_ = sigma;
+        cma.outcome_.slots.resize(cma.size());
+    }
+    /** Takes slot @p slot of @p cma for that of a failed evaluation */
+    static void setFailed(GCmaEvolutionStrategy &cma, std::size_t slot) {
+        cma.outcome_.slots.at(slot).filled = true;
+    }
+    /** The penalties of the samples @p drawn of @p cma, after an adaption of their weights */
+    static std::vector<double>
+    penalties(GCmaEvolutionStrategy &cma, std::vector<std::vector<double>> const &drawn) {
         cma.drawn_ = drawn;
         return cma.penalties_();
+    }
+    static std::vector<double> const &penaltyWeights(GCmaEvolutionStrategy const &cma) {
+        return cma.gamma_;
+    }
+    static void setPaths(
+        GCmaEvolutionStrategy &cma,
+        std::vector<double> const &p_sigma,
+        std::vector<double> const &p_c
+    ) {
+        cma.p_sigma_ = p_sigma;
+        cma.p_c_ = p_c;
+    }
+    /**
+     * What an update makes of the distribution. sigma and C count by their product alone, as sigma and p_c do,
+     * so the products stand here: the covariances sigma^2 C and the path sigma p_c
+     */
+    struct Updated {
+        std::vector<double> mean;
+        std::vector<double> p_sigma;
+        std::vector<double> path;
+        std::vector<std::vector<double>> covariance;
+    };
+    /** One update of @p cma from the samples @p drawn */
+    static Updated
+    update(GCmaEvolutionStrategy &cma, std::vector<std::vector<double>> const &drawn) {
+        cma.drawn_ = drawn;
+        cma.updateDistribution(cma.rankPopulation());
+        Updated u{.mean = cma.m_, .p_sigma = cma.p_sigma_, .path = cma.p_c_, .covariance = cma.c_};
+        for(double &p : u.path) {
+            p *= cma.sigma_;
+        }
+        for(auto &row : u.covariance) {
+            for(double &c : row) {
+                c *= cma.sigma_ * cma.sigma_;
+            }
+        }
+        return u;
+    }
+    /** Why @p cma ended, or cannot go on; empty if it can */
+    static std::string whyItEnds(GCmaEvolutionStrategy const &cma) {
+        return std::string(cma.whySearchEnds().value_or(""));
+    }
+    /** The same with the matrix @p c */
+    static std::string
+    whyItEnds(GCmaEvolutionStrategy &cma, std::vector<std::vector<double>> const &c) {
+        cma.c_ = c;
+        REQUIRE(cma.decompose());
+        return whyItEnds(std::as_const(cma));
+    }
+    /** The matrix and sigma after an update without a step, from the matrix @p c and @p sigma */
+    static std::pair<std::vector<std::vector<double>>, double> afterRestFrom(
+        GCmaEvolutionStrategy &cma,
+        std::vector<std::vector<double>> const &c,
+        double sigma
+    ) {
+        cma.c_ = c;
+        cma.sigma_ = sigma;
+        cma.learnCovariance_({}, 0.);
+        return {cma.c_, cma.sigma_};
     }
 };
 } /* namespace Gem::Geneva::OptimizationAlgorithms */
@@ -308,6 +382,51 @@ protected:
     }
 };
 
+/** Two parameters of which nothing is known but noise */
+class GPureNoise : public Gem::Geneva::Genome::GGenomeT<GPureNoise> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "CmaPureNoise";
+
+    GPureNoise() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(2, Gem::Geneva::Genome::Bounds{-5., 5.}).init(1.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        Gem::Hap::GRandom gr;
+        return {std::uniform_real_distribution<double>(0., 1.)(gr)};
+    }
+};
+
+/** An ellipsoid of two parameters across the axes, with the condition number 1e6, from the start 3 */
+class GSmallEllipsoid : public Gem::Geneva::Genome::GGenomeT<GSmallEllipsoid> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "CmaSmallEllipsoid";
+
+    /** @param optimum Both parameters of the minimum */
+    explicit GSmallEllipsoid(double optimum = 1.)
+      : optimum_(optimum) {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(2, Gem::Geneva::Genome::Bounds{-5., 5.}).init(3.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const x = this->parameterValues<double>();
+        double const sum = x[0] + x[1] - (2. * optimum_);
+        double const difference = x[0] - x[1];
+        return {(1e6 * sum * sum) + (difference * difference)};
+    }
+
+private:
+    double optimum_; ///< transient: the evaluations of these tests stay in this process
+};
+
 /** @brief A strategy without a limit on stalls that reports nothing @param iterations Its iterations */
 template <typename algorithm_type>
 std::unique_ptr<algorithm_type> quiet(std::uint32_t iterations) {
@@ -389,32 +508,169 @@ TEST_CASE("CMA-ES runs into the corner of a slope", "[geneva][cmaes]") {
           }) < 1e-8);
 }
 
+namespace {
+/** x0^2 + 10 x1^2 in [-5, 5), times a factor */
+class GWorkedExample : public Gem::Geneva::Genome::GGenomeT<GWorkedExample> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "CmaWorkedExample";
+    static inline std::atomic<double> factor{1.};
+
+    GWorkedExample() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(2, Gem::Geneva::Genome::Bounds{-5., 5.}).init(0.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const x = this->parameterValues<double>();
+        return {factor * ((x[0] * x[0]) + (10. * x[1] * x[1]))};
+    }
+};
+
+/** @brief A strategy that holds four evaluated points @param points They, in internal coordinates */
+std::unique_ptr<OA::GCmaEvolutionStrategy> holding(std::vector<std::vector<double>> const &points) {
+    auto cma = quiet<OA::GCmaEvolutionStrategy>(0);
+    for(auto const &x : points) {
+        auto p = std::make_unique<GWorkedExample>();
+        p->setInternalFpValues(x);
+        p->process();
+        cma->push_back(std::move(p));
+    }
+    return cma;
+}
+
+/** Points with the values 1, 2, 4 and 9 times GWorkedExample::factor */
+std::vector<std::vector<double>> const
+    POINTS_1249{{0.1, 0.}, {std::numbers::sqrt2 / 10., 0.}, {0.2, 0.}, {0.3, 0.}};
+} // namespace
+
 TEST_CASE("the penalties of CMA-ES follow the spread of the values", "[geneva][cmaes]") {
     // By hand: the values 1, 2, 4, 9 have the interquartile range 3.5, in units of the variance 0.0016 that
     // is 2187.5, so the weights are set to 4375; that of the first coordinate, whose mean lies 5 standard
-    // deviations outside, grows by exp(0.036495 tanh(2/3)).
-    auto const penalties_of = [](std::vector<double> const &mean) {
-        OA::GCmaEvolutionStrategy cma;
-        for(double const value : {1., 2., 4., 9.}) {
-            auto p = std::make_unique<GFlatSphereT<2>>();
-            p->setInternalFpValues(std::vector<double>{std::sqrt(value) / 10., 0.});
-            p->process();
-            cma.push_back(std::move(p));
+    // deviations outside, grows by exp(0.036495 tanh(2/3)) = 1.0214963.
+    using Access = GCmaEvolutionStrategyTestAccess;
+    Gem::Common::GScopeExitT const reset([] { GWorkedExample::factor = 1.; });
+    std::vector<std::vector<double>> const
+        drawn{{0.74, -0.55}, {0.74, 0.}, {0.2, -0.55}, {0.2, 0.}};
+    auto const evaluate =
+        [](OA::GCmaEvolutionStrategy &cma, double factor, std::uint32_t iteration) {
+            GWorkedExample::factor = factor;
+            for(auto const &p : OA::GOptimizationAlgorithmBaseTestAccess::population(cma)) {
+                p->mark_as_due_for_processing();
+                p->process();
+            }
+            OA::GOptimizationAlgorithmBaseTestAccess::setIteration(cma, iteration);
+        };
+    auto const close = [](std::vector<double> const &found, std::vector<double> const &expected) {
+        REQUIRE(found.size() == expected.size());
+        for(std::size_t i = 0; i < found.size(); ++i) {
+            CAPTURE(i, found[i], expected[i]);
+            CHECK(std::abs(found[i] - expected[i]) <= 1e-5 * std::abs(expected[i]));
         }
-        return GCmaEvolutionStrategyTestAccess::penalties(
-            cma,
-            mean,
-            {{0.74, -0.55}, {0.74, 0.}, {0.2, -0.55}, {0.2, 0.}}
-        );
     };
-    auto const outside = penalties_of({0.7, 0.});
-    REQUIRE(outside.size() == 4);
-    CHECK(std::abs(outside[0] - 134.178) < 1e-2);
-    CHECK(std::abs(outside[1] - 128.709) < 1e-2);
-    CHECK(std::abs(outside[2] - 5.469) < 1e-2);
-    CHECK(outside[3] == 0.); // within the bounds
-    // While the mean lies within the bounds there is no weight yet
-    CHECK(penalties_of({0.4, 0.}) == std::vector<double>(4, 0.));
+    auto const cma = holding(POINTS_1249);
+
+    SECTION("over three iterations") {
+        Access::prepare(*cma, {0.7, 0.}, 0.04);
+        close(Access::penalties(*cma, drawn), {134.1773, 128.7085, 5.46875, 0.});
+        close(Access::penaltyWeights(*cma), {4469.0464, 4375.});
+        // The second iteration sets them anew, to twice the median of 2187.5 and 218.75
+        evaluate(*cma, 0.1, 1);
+        Access::penalties(*cma, drawn);
+        close(Access::penaltyWeights(*cma), {2457.9755, 2406.25});
+        // The median is 218.75 now: weights above five times that fall by exp(-0.024330) = 0.9759637
+        evaluate(*cma, 1e-6, 2);
+        Access::penalties(*cma, drawn);
+        close(Access::penaltyWeights(*cma), {2450.466, 2348.4126});
+    }
+    SECTION("the copy in a failed slot has no part in the spread") {
+        // 1, 2, 4 have the interquartile range 1.5
+        Access::prepare(*cma, {0.7, 0.}, 0.04);
+        Access::setFailed(*cma, 3);
+        Access::penalties(*cma, drawn);
+        close(Access::penaltyWeights(*cma), {1915.3056, 1875.});
+    }
+    SECTION("while the mean lies within the bounds there is no weight") {
+        Access::prepare(*cma, {0.4, 0.}, 0.04);
+        CHECK(Access::penalties(*cma, drawn) == std::vector<double>(4, 0.));
+    }
+    SECTION("values near the largest double give no weight that is infinite") {
+        // Their spread is 1.2e308, twice that no double. A weight of infinity made the penalty of a
+        // coordinate within its bounds 0 * infinity, and the ranking sorted NaN
+        Access::prepare(*cma, {0.7, 0.}, 0.04);
+        evaluate(*cma, 1.92e305 / 3.5, 0);
+        auto const penalties = Access::penalties(*cma, drawn);
+        CHECK(std::ranges::none_of(penalties, [](double p) { return std::isnan(p); }));
+        CHECK(penalties[3] == 0.);
+        CHECK(std::ranges::all_of(Access::penaltyWeights(*cma), [](double g) {
+            return std::isfinite(g);
+        }));
+    }
+}
+
+TEST_CASE("an update of CMA-ES gives the numbers of the equations", "[geneva][cmaes]") {
+    // One iteration computed apart from this code: mean (0.4, -0.2), sigma 0.3, the unit matrix, four draws, of
+    // which the first two lie beyond the bound of the first parameter
+    using Access = GCmaEvolutionStrategyTestAccess;
+    std::vector<std::vector<double>> const
+        drawn{{0.55, -0.5}, {0.7, -0.08}, {0.16, -0.11}, {0.34, 0.16}};
+    auto const cma = holding(
+        {{std::nextafter(0.5, 0.), -0.5}, {std::nextafter(0.5, 0.), -0.08}, drawn[2], drawn[3]}
+    );
+    Access::prepare(*cma, {0.4, -0.2}, 0.3);
+    auto const near = [](double found, double expected) {
+        CAPTURE(found, expected);
+        CHECK(std::abs(found - expected) < 2e-6);
+    };
+    auto const check = [&near](
+                           Access::Updated const &u,
+                           double sigma,
+                           std::array<double, 2> const &p_sigma,
+                           std::array<double, 2> const &p_c,
+                           std::array<double, 3> const &c
+                       ) {
+        near(u.mean[0], 0.265752);
+        near(u.mean[1], -0.104125);
+        near(u.p_sigma[0], p_sigma[0]);
+        near(u.p_sigma[1], p_sigma[1]);
+        near(u.path[0], sigma * p_c[0]);
+        near(u.path[1], sigma * p_c[1]);
+        near(u.covariance[0][0], sigma * sigma * c[0]);
+        near(u.covariance[0][1], sigma * sigma * c[1]);
+        near(u.covariance[1][1], sigma * sigma * c[2]);
+    };
+    SECTION("the first iteration") {
+        check(
+            Access::update(*cma, drawn),
+            0.254054,
+            {-0.436130, 0.311469},
+            {-0.503166, 0.359343},
+            {0.927968, 0.024901, 0.756424}
+        );
+    }
+    SECTION("the fourth point has no value") {
+        Access::setFailed(*cma, 3);
+        check(
+            Access::update(*cma, drawn),
+            0.254054,
+            {-0.436130, 0.311469},
+            {-0.503166, 0.359343},
+            {0.880887, -0.014567, 0.803505}
+        );
+    }
+    SECTION("a long path of the step size stops the path of the matrix") {
+        OA::GOptimizationAlgorithmBaseTestAccess::setIteration(*cma, 5);
+        Access::setPaths(*cma, {-3., 2.}, {-1., 1.});
+        check(
+            Access::update(*cma, drawn),
+            0.415983,
+            {-2.209224, 1.493531},
+            {-0.365948, 0.365948},
+            {1.048913, 0.032494, 0.897458}
+        );
+    }
 }
 
 TEST_CASE("CMA-ES follows the curved valley of Rosenbrock's function", "[geneva][cmaes]") {
@@ -513,6 +769,15 @@ TEST_CASE(
     CHECK(
         std::abs(r.c_mu - (2. * (r.mu_eff - 1.75 + (1. / r.mu_eff)) / (144. + r.mu_eff))) < 1e-15
     );
+    CHECK(std::abs(r.c_sigma - ((r.mu_eff + 2.) / (15. + r.mu_eff))) < 1e-15);
+    CHECK(std::abs(r.d_sigma - (1. + r.c_sigma)) < 1e-15);
+    // A population large beside n: the damping has its second summand
+    auto const large = GCmaEvolutionStrategyTestAccess::rates(10, 1000);
+    CHECK(
+        std::abs(
+            large.d_sigma - (1. + 2. * (std::sqrt((large.mu_eff - 1.) / 11.) - 1.) + large.c_sigma)
+        ) < 1e-12
+    );
     // Eq. 50: the negative weights take as much from the matrix as the others add, so it does not decay
     double const sum = std::accumulate(r.weights.begin(), r.weights.end(), 0.);
     CHECK(std::abs(r.c_1 + (r.c_mu * sum)) < 1e-15);
@@ -606,9 +871,7 @@ TEST_CASE("CMA-ES solves a hard problem with its shipped settings", "[geneva][cm
 /******************************************************************************/
 
 TEST_CASE("CMA-ES ends when it cannot go on and says why", "[geneva][cmaes]") {
-    auto const end_of = [](Gem::Geneva::Genome::GGenome const &problem,
-                           std::string const &reason,
-                           std::vector<OA::SearchEnd> const &ends) {
+    auto const end_of = [](Gem::Geneva::Genome::GGenome const &problem, std::string const &reason) {
         auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
         GEM_LOGGER.addLogTarget(log);
         const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
@@ -619,42 +882,33 @@ TEST_CASE("CMA-ES ends when it cannot go on and says why", "[geneva][cmaes]") {
         CHECK(cma->iteration() < 20000);
         CHECK_FALSE(cma->earlyEnd().has_value());
         CHECK(log->messagesWith({reason}).size() == 1);
-        REQUIRE(cma->searchEnd().has_value());
-        CHECK(std::ranges::contains(ends, *cma->searchEnd()));
         return std::pair(cma->bestGlobalFitness().raw, cma->iteration());
     };
-    using enum OA::SearchEnd;
     SECTION("a converged search ends at 1e-12 of its start width") {
-        CHECK(end_of(GRotatedEllipsoid(), "converged to 1e-12", {WIDTHS_TOO_SMALL}).first < 1e-15);
+        CHECK(end_of(GRotatedEllipsoid(), "converged to 1e-12").first < 1e-15);
     }
     SECTION("also one whose optimum lies in the middle of the range") {
         // There the mean shrinks with the steps, so that a step changes it for ever
-        auto const [best, iterations] =
-            end_of(GRotatedEllipsoid(0.), "converged to 1e-12", {WIDTHS_TOO_SMALL});
+        auto const [best, iterations] = end_of(GRotatedEllipsoid(0.), "converged to 1e-12");
         CHECK(best < 1e-15);
         CHECK(iterations < 1000);
     }
     SECTION("a search in single precision ends when a step changes no parameter") {
-        end_of(
-            GMixedTypes(),
-            "too small to change a parameter",
-            {COORDINATE_STEP_TOO_SMALL, AXIS_STEP_TOO_SMALL}
-        );
+        end_of(GMixedTypes(), "too small to change a parameter");
     }
     SECTION("a valley narrower than the numbers can tell ends it") {
-        end_of(GTooNarrow(), "condition number", {MATRIX_TOO_NARROW});
+        end_of(GTooNarrow(), "condition number");
     }
     SECTION("a search on a plain ends after 10 + ceil(30 n / lambda) equal values") {
         // Three parameters and the default population of 7
-        CHECK(end_of(GPlain(), "all the same", {EQUAL_VALUES}).second == 23);
+        CHECK(end_of(GPlain(), "all the same").second == 23);
     }
     SECTION("a search cut off by a limit has no reason to end") {
         auto const cma = quiet<OA::GCmaEvolutionStrategy>(5);
-        CHECK_FALSE(cma->searchEnd().has_value());
         cma->push_back(GRotatedEllipsoid().clone());
         cma->optimize();
         CHECK(cma->iteration() == 5);
-        CHECK_FALSE(cma->searchEnd().has_value());
+        CHECK(GCmaEvolutionStrategyTestAccess::whyItEnds(*cma).empty());
     }
     SECTION("min_iterations keeps a converged search going without harm") {
         auto const cma = quiet<OA::GCmaEvolutionStrategy>(0);
@@ -662,6 +916,129 @@ TEST_CASE("CMA-ES ends when it cannot go on and says why", "[geneva][cmaes]") {
         cma->push_back(GRotatedEllipsoid().clone());
         CHECK_NOTHROW(cma->optimize());
         CHECK(cma->bestGlobalFitness().raw < 1e-15);
+    }
+}
+
+TEST_CASE("CMA-ES tells the reasons to end a search apart", "[geneva][cmaes]") {
+    // Near 0.25 the doubles are 5.6e-17 apart
+    using Access = GCmaEvolutionStrategyTestAccess;
+    auto const cma = holding(POINTS_1249);
+    auto const end =
+        [&cma](double sigma, std::vector<std::vector<double>> const &c, std::uint32_t it) {
+            Access::prepare(*cma, {0.25, 0.25}, sigma);
+            OA::GOptimizationAlgorithmBaseTestAccess::setIteration(*cma, it);
+            return Access::whyItEnds(*cma, c);
+        };
+    std::vector<std::vector<double>> const unit{{1., 0.}, {0., 1.}};
+    CHECK(end(1e-12, unit, 0).empty());
+    CHECK(end(1e-17, unit, 0) == "its steps have become too small to change a parameter");
+    CHECK(
+        end(1e-15, unit, 0) == "it has converged to 1e-12 of its initial width"
+    ); // 0.2 of it still moves the mean
+    // Widths of 1 along (1, 1) and 1e-6 along (1, -1): the second one is looked at in every other iteration
+    double const c = (1. - 1e-12) / 2.;
+    std::vector<std::vector<double>> const narrow{{(1. + 1e-12) / 2., c}, {c, (1. + 1e-12) / 2.}};
+    CHECK(
+        end(1e-11, narrow, 0) ==
+        "its steps along one axis have become too small to change a parameter"
+    );
+    CHECK(end(1e-11, narrow, 1).empty());
+    CHECK(
+        end(0.3, {{1., 0.}, {0., 1e-15}}, 0) ==
+        "the condition number of the covariance matrix exceeds 1e14"
+    );
+}
+
+TEST_CASE("CMA-ES keeps its distribution usable far beyond convergence", "[geneva][cmaes]") {
+    // An update without a step only lets the matrix fade by a factor. Guards against a matrix that is no longer
+    // positive definite, and against a sigma or a matrix that runs out of the numbers
+    using Access = GCmaEvolutionStrategyTestAccess;
+    auto const cma = holding(POINTS_1249);
+    Access::prepare(*cma, {0.25, 0.25}, 0.1);
+    std::vector<std::vector<double>> const unit{{1., 0.}, {0., 1.}};
+    double const keep = 1. - Access::rates(2, 4).c_1;
+
+    SECTION("a matrix with a negative eigenvalue gives way to the last one without") {
+        auto const [c, sigma] = Access::afterRestFrom(*cma, {{1., 2.}, {2., 1.}}, 0.1);
+        CHECK(c == unit);
+        CHECK(sigma == 0.1);
+    }
+    SECTION("the largest variance is taken into sigma") {
+        auto const [c, sigma] = Access::afterRestFrom(*cma, {{1e200, 0.}, {0., 1e198}}, 1e-101);
+        CHECK(c[0][0] == 1.);
+        CHECK(std::abs(c[1][1] - 0.01) < 1e-15);
+        CHECK(std::abs(sigma - (0.1 * std::sqrt(keep))) < 1e-12);
+    }
+    SECTION("sigma stays above the rounding of the mean") {
+        // Below it every sample equals the mean, and sigma would fall for ever
+        auto const [c, sigma] = Access::afterRestFrom(*cma, unit, 1e-300);
+        CHECK(sigma == std::numeric_limits<double>::epsilon() / 2 * 0.25);
+    }
+}
+
+TEST_CASE("a search of CMA-ES in pure noise ends as stagnating", "[geneva][cmaes]") {
+    // With 2 parameters and 6 offspring not before 130 iterations. Guards against a search that goes on for ever
+    // where nothing improves
+    auto const cma = quiet<OA::GCmaEvolutionStrategy>(20000);
+    cma->push_back(std::make_unique<GPureNoise>());
+    cma->optimize();
+    CHECK(cma->iteration() >= 130);
+    CHECK(cma->iteration() < 20000);
+    CHECK(
+        GCmaEvolutionStrategyTestAccess::whyItEnds(*cma) ==
+        "the values have become no better over many iterations"
+    );
+}
+
+TEST_CASE("CMA-ES keeps its result where a minimum keeps the run going", "[geneva][cmaes]") {
+    // The search has converged after some 100 iterations. Guards against a matrix or a sigma that breaks then, and
+    // against an end that costs the program its result
+    for(std::size_t const lambda : {0, 100, 1000}) {
+        for(double const optimum : {1., 5.}) {
+            CAPTURE(lambda, optimum);
+            auto const cma = quiet<OA::GCmaEvolutionStrategy>(0);
+            cma->settings().lambda = lambda;
+            cma->settings().min_iterations = 400;
+            cma->settings().on_unresolved = OA::OnUnresolved::END_RUN;
+            cma->push_back(std::make_unique<GSmallEllipsoid>(optimum));
+            REQUIRE_NOTHROW(cma->optimize());
+            CHECK_FALSE(cma->earlyEnd().has_value());
+            CHECK(cma->iteration() >= 400);
+            CHECK_FALSE(GCmaEvolutionStrategyTestAccess::whyItEnds(*cma).empty());
+            CHECK(cma->bestGlobalFitness().raw < 1e-15);
+        }
+    }
+}
+
+TEST_CASE("CMA-ES improves a good start with its shipped settings", "[geneva][cmaes]") {
+    // The first steps are wide, so the first hundreds of iterations find nothing better than the start. Guards
+    // against a limit that ends the run by then
+    auto const solves = [](OA::GCmaEvolutionStrategy &cma) {
+        cma.settings().report_interval = 0;
+        cma.settings().emit_termination_reason = false;
+        cma.optimize();
+        return cma.bestGlobalFitness().raw;
+    };
+    SECTION("alone") {
+        CHECK(bestOfThree(1e-8, [&solves] {
+                  OA::GCmaEvolutionStrategy cma;
+                  auto start = std::make_unique<GRotatedEllipsoid>();
+                  start->setInternalFpValues(std::vector<double>(N, 0.102));
+                  cma.push_back(std::move(start));
+                  return solves(cma);
+              }) < 1e-8);
+    }
+    SECTION("behind the evolutionary algorithm") {
+        CHECK(bestOfThree(1e-8, [&solves] {
+                  auto const ea = quiet<OA::GEvolutionaryAlgorithm>(50);
+                  ea->push_back(GRotatedEllipsoid().clone());
+                  ea->optimize();
+                  OA::GCmaEvolutionStrategy cma;
+                  for(auto const &p : Gem::Tests::populationOf(*ea)) {
+                      cma.push_back(p->clone());
+                  }
+                  return solves(cma);
+              }) < 1e-8);
     }
 }
 

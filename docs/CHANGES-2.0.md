@@ -1706,7 +1706,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   *Settings:* `lambda` (0: 4 + floor(3 ln n); where evaluations run in parallel, at least as many as can run at
   once), `initial_sigma`, and those of every algorithm. `max_stall_iterations` is 0 by default, unlike that of the
   other algorithms: the search learns for long without a better value, and it ends by itself.
-  `searchEnd()` says why a search could not go on, and is not set where a limit has cut it off.
+  The log says why.
   `cmaes` and `sepcma` share the new base class `GSearchDistributionAlgorithm`. *Migration for `sepcma`:* none for
   programs and configuration files, whose keys keep their names (`mu` and `use_diagonal_cma` are written behind
   `submission` now); a checkpoint written before does not load.
