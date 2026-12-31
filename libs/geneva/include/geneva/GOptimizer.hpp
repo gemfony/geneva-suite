@@ -178,7 +178,7 @@ public:
      * @brief Why the last run ended: the halt of the last algorithm that ran
      * (GOptimizationAlgorithmBase::lastHalt()); after one with the action END_RUN the algorithms
      * behind it did not run. Each algorithm of getRegisteredAlgorithms() has its own, also one that
-     * the limit on the evaluations of the whole run passed over
+     * the limits of the whole run passed over
      * @return The halt; not set if that algorithm ended early (earlyEnds())
      */
     [[nodiscard]] const std::optional<OA::Halt> &lastHalt() const;

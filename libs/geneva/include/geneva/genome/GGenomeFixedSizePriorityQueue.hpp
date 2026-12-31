@@ -65,9 +65,10 @@ namespace Gem::Geneva::Genome {
  *
  * Only individuals that have actually been processed are admitted; that rule lives
  * in the isValid() override, which is the base class's single admission gate. Two
- * individuals with equal parameter values are one entry, of which the archive keeps
- * one (isSameEntry()): a parent that survives several iterations, or an individual that
- * went on from one algorithm of a chain to the next, is recorded once.
+ * individuals with equal parameter values and equal fitness count as one entry, of which
+ * the archive keeps one (isSameEntry()): a parent that survives several iterations, or an
+ * individual that went on from one algorithm of a chain to the next, is recorded once. A point
+ * that was evaluated again with another result, as with a noisy objective, is another entry.
  */
 class GGenomeFixedSizePriorityQueue // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::GReflectiveInterfaceT<
@@ -125,7 +126,8 @@ protected:
      */
     [[nodiscard]] bool isValid(const std::unique_ptr<GGenome> &item_ptr) const override;
     /**
-     * @brief The archive's identity rule: equal parameter values are the same entry
+     * @brief The archive's identity rule: equal parameter values are the same entry; the queue asks
+     * it for individuals of equal fitness only
      */
     [[nodiscard]] bool isSameEntry(
         const std::unique_ptr<GGenome> &kept,

@@ -116,7 +116,7 @@ inline constexpr auto GFSPQ_DEF_SORT_ORDER = Gem::Common::SortOrder::LOWER_IS_BE
  * Every candidate passes isValid() first; an item that fails is skipped. The
  * default rejects an empty handle (and accepts every value for value storage), and a
  * derived class narrows it further (e.g. "only already-evaluated items").
- * The queue keeps one item of each set of items that are the same entry
+ * The queue keeps one item of each set of items of equal evaluation that are the same entry
  * (isSameEntry()): for the pointer policies by default the *same object* inserted
  * twice; value storage has no object identity, so two equal values are two legitimate
  * entries there. A derived class may widen the rule, as it narrows isValid().
@@ -728,8 +728,8 @@ protected:
      *
      * The default is the same object (pointer storage); for value storage no two items are
      * the same entry. A derived class may widen the rule (e.g. "equal content"). Only items
-     * of equal evaluation (two NaN count as equal) are compared: the rule must not hold for
-     * items that differ in it.
+     * of equal evaluation (two NaN count as equal) are compared: two that differ in it are two
+     * entries, whatever the rule says.
      *
      * @param kept The handle of an item the queue keeps: a stored one, or the caller's handle of an
      * item kept from the same insertion, before it is taken

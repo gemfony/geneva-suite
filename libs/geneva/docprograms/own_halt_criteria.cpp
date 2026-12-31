@@ -156,7 +156,7 @@ int main() {
                       << algorithm->nEvaluations() << " evaluations: " << halt->why() << '\n';
         }
         else {
-            std::cout << "did not run\n";
+            std::cout << (algorithm->earlyEnd() ? "ended early" : "did not run") << '\n';
         }
     }
     std::cout << "Best value of the run: " << std::format("{:.3g}", best->rawFitness(0)) << '\n';

@@ -1860,7 +1860,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   iteration archive kept 10 whatever the key said, and a run resumed from a checkpoint had 10 as
   well. In code it is `settings().n_record_best_individuals`.
 - **The archives of best individuals hold each candidate once** (behaviour change):
-  `GGenomeFixedSizePriorityQueue` treats individuals with equal parameter values as one entry.
+  `GGenomeFixedSizePriorityQueue` treats individuals with equal parameter values and equal fitness as one entry.
   Under plus selection a surviving parent was recorded again in every iteration, so
   `getBestGlobalIndividuals()` could return the same individual several times (and GOptimizer's merge of a
   chain's archives, too). `GFixedSizePriorityQueueT` has a hook `isSameEntry()` for this, by default
