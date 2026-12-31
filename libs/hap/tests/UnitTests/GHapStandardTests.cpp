@@ -3,7 +3,7 @@
  *
  * The unit tests of hap's public API: the factory (seeds, the producer count, its counters and
  * sizes), the proxies of the four sources (integer draws over a range, copy and move), the
- * distributions (parameters, reset(), certain outcomes) and the lease pool. Each case is either
+ * distributions (parameters, reset(), certain outcomes) and the pool of proxies. Each case is either
  * deterministic or compares with a band that a sound source never leaves (Invariant 18); a red
  * names the behaviour the case states.
  */
@@ -61,7 +61,7 @@
 #include "hap/GRandomDefines.hpp"
 #include "hap/GRandomDistributionsT.hpp"
 #include "hap/GRandomFactory.hpp"
-#include "hap/GRandomLeasePool.hpp"
+#include "hap/GRandomProxyPool.hpp"
 #include "hap/GRandomT.hpp"
 
 using namespace Gem::Hap;
@@ -450,7 +450,7 @@ TEMPLATE_TEST_CASE(
 TEST_CASE("GHap a moved lease returns its proxy to the pool once", "[hap][standard]") {
     // A lease moved into another hands the proxy on; the one moved from returns nothing, so the pool
     // gets exactly one proxy back: the next lease receives it, the one after that a new proxy.
-    Gem::Hap::GRandomLeasePool pool;
+    Gem::Hap::GRandomProxyPool pool;
     GRandomBase const *leased = nullptr;
     {
         auto lease = pool.acquire();

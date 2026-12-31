@@ -86,7 +86,7 @@
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 #include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
-#include "hap/GRandomLeasePool.hpp"
+#include "hap/GRandomProxyPool.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp" // isParent()
@@ -365,7 +365,7 @@ TEST_CASE("fault injector: what get() returned stays usable after a clear", "[fa
     CHECK(GFaultInjectorRegistry::get() == nullptr);
 
     GFISphere const ind;
-    auto const lease = Gem::Hap::randomLeasePool().acquire();
+    auto const lease = Gem::Hap::randomProxyPool().acquire();
     CHECK(held->evaluate(ind, *lease) == GFaultInjector::Fault::FLAG_ERROR);
 }
 

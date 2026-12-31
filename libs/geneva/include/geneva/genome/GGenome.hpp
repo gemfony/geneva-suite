@@ -1712,7 +1712,7 @@ protected:
     /***************************************************************************/
     // A candidate carries NO random-number state of its own -- it is pure data. Every external
     // operation that needs randomness on it (adaption, random-init, cross-over position) leases a
-    // proxy from the process-global Gem::Hap::randomLeasePool() for the duration of the operation, so
+    // proxy from the process-global Gem::Hap::randomProxyPool() for the duration of the operation, so
     // the number of live proxies is bounded by peak concurrency (O(worker threads)), not by the
     // population size.
 

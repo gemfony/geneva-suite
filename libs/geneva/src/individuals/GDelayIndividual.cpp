@@ -38,7 +38,7 @@
 #include "common/GParserBuilder.hpp"
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
-#include "hap/GRandomLeasePool.hpp"
+#include "hap/GRandomProxyPool.hpp"
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -70,7 +70,7 @@ GDelayIndividual::GDelayIndividual() = default;
  */
 std::vector<double> GDelayIndividual::evaluate() const {
     // The candidate holds no RNG of its own -- lease a proxy for this evaluation's random draws.
-    const auto gr_lease = Gem::Hap::randomLeasePool().acquire();
+    const auto gr_lease = Gem::Hap::randomProxyPool().acquire();
     Gem::Hap::GRandomBase &gr = *gr_lease;
 
     std::uniform_real_distribution<double> uniform_real_distribution;

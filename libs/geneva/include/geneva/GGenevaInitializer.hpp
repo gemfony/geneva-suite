@@ -66,7 +66,7 @@ namespace Gem::Geneva {
  *     the fatal report, the modules (each registers its consumer providers and types), then the
  *     consumer, which it registers in GConsumerRegistryT.
  *  3. On first use: the logger, the recorder and its streams, the factory's producer threads (at
- *     the first draw), the lease pool of random-number proxies, the pools of the STAGED and
+ *     the first draw), the pool of random-number proxies, the pools of the STAGED and
  *     QUARANTINE sources with their refill threads, the MPI environment, the training data of the
  *     neural-network individual.
  *
