@@ -151,7 +151,8 @@ public:
  * At most n_orchestration_threads umbrellas (0: the hardware threads) are evaluated at once, and
  * no more than an umbrella's GMetaUmbrellaI::maxConcurrentEvaluations(). With max_duration set, a
  * meta-iteration that would end beyond it does not start: the estimate is the time of the last
- * meta-iteration, scaled by the growth of GMetaUmbrellaI::iterationCost().
+ * meta-iteration, scaled by the rounds the orchestration pool needs for the candidates of either and
+ * by the growth of GMetaUmbrellaI::iterationCost().
  *
  * It derives from GEvolutionaryAlgorithm to reuse all of the evolutionary machinery (selection, adaption,
  * sorting, personality traits -- its individuals are evolved exactly like an EA's, hence the EA's
@@ -279,14 +280,20 @@ private:
      * @return The time; not set without the limit
      */
     [[nodiscard]] std::optional<std::chrono::duration<double>> timeLeft_(HaltScope scope) const;
+    /**
+     * @brief The rounds in which the orchestration pool evaluates candidates, each at most as many as it
+     * has threads
+     * @param n_candidates Their number @return The rounds
+     */
+    [[nodiscard]] double poolRounds_(std::uint64_t n_candidates) const;
 
     /***************************************************************************/
     std::unique_ptr<Gem::Common::Concurrency::GThreadPool>
         orchestration_pool_; ///< transient: a run-time resource, built on first use
     /// transient: the time the meta-iterations of this job took (a resumed job measures its own)
     std::chrono::duration<double> job_time_{0.};
-    /// transient: the time of the last meta-iteration
-    std::chrono::duration<double> last_iteration_{0.};
+    /// transient: the time of the last meta-iteration per round of the orchestration pool
+    std::chrono::duration<double> round_time_{0.};
     unsigned int n_orchestration_threads_ =
         0; ///< Orchestration-pool size (0: the hardware threads assigned to the process)
 };

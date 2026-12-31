@@ -1917,6 +1917,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   checkpoint and found nothing better deleted the new file as the one it replaces.
 - **A second `optimize()` of one meta-EA object is a run of its own**: the look-ahead of `max_duration` counted
   the time of the runs before, and the number of orchestration threads stayed that of the first run.
+- **The look-ahead of `max_duration` of the meta-EA counts the candidates of the next meta-iteration** (behaviour
+  change): the first one evaluates the parents too, the later ones only the children, so after the first the
+  estimate was too long and a run could end one meta-iteration too early.
 - **`ONE_FIFTH` and `CSA` leave the step width of an iteration without a measurable child as it is** (behaviour
   change): with cross-over alone (`amalgamation_probability` 1) it shrank in every iteration.
 - **Settings that were corrected or ignored are refused** (behaviour change): a `lambda` of 1 to 3 and a `mu`

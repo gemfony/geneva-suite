@@ -112,7 +112,7 @@ void GMetaEvolutionaryAlgorithm::init() {
     GEvolutionaryAlgorithm::init();
 
     job_time_ = {};
-    last_iteration_ = {};
+    round_time_ = {};
     orchestration_pool_.reset();
 }
 
@@ -215,16 +215,27 @@ void GMetaEvolutionaryAlgorithm::evaluateDue_(
 
 /******************************************************************************/
 /**
- * One iteration of the EA. Its time is kept for the look-ahead (GDurationLookAhead).
+ * One iteration of the EA. Its time is kept for the look-ahead (GDurationLookAhead), divided by the
+ * rounds in which the pool evaluated its candidates.
  *
  * @return The best fitness of the iteration
  */
 Fitness GMetaEvolutionaryAlgorithm::cycleLogic_() {
     Gem::Common::GStopwatch const stopwatch;
+    std::uint64_t const evaluations_before = this->nEvaluations();
     Fitness const best = GEvolutionaryAlgorithm::cycleLogic_();
-    last_iteration_ = stopwatch.elapsed();
-    job_time_ += last_iteration_;
+    std::chrono::duration<double> const elapsed = stopwatch.elapsed();
+    job_time_ += elapsed;
+    round_time_ = elapsed / std::max(poolRounds_(this->nEvaluations() - evaluations_before), 1.);
     return best;
+}
+
+/******************************************************************************/
+/** @brief The rounds in which the orchestration pool evaluates so many candidates (see the header) */
+double GMetaEvolutionaryAlgorithm::poolRounds_(std::uint64_t n_candidates) const {
+    return std::ceil(
+        static_cast<double>(n_candidates) / static_cast<double>(orchestration_pool_->nThreads())
+    );
 }
 
 /******************************************************************************/
@@ -253,26 +264,28 @@ bool GMetaEvolutionaryAlgorithm::GDurationLookAhead::isOff_(
 /******************************************************************************/
 /**
  * The look-ahead of a time limit: the run ends before a meta-iteration whose estimated end lies
- * beyond it. The estimate is the time of the last one, scaled
- * by the growth of the umbrellas' cost (GMetaUmbrellaI::iterationCost()). The base class ends the
- * run once the time has passed, as for every algorithm.
+ * beyond it. The estimate is the time a round of the pool took in the last one, times the rounds the
+ * next one needs (the first of a run evaluates the parents too, the later ones only the children) and
+ * the growth of the umbrellas' cost (GMetaUmbrellaI::iterationCost()). The base class ends the run once
+ * the time has passed, as for every algorithm.
  *
- * @param meta The algorithm @return The halt; not set if the next meta-iteration fits
+ * @param meta The algorithm @param now The state of the run @return The halt; not set if the next meta-iteration fits
  */
 std::optional<Halt> GMetaEvolutionaryAlgorithm::GDurationLookAhead::checkAlgorithm_(
     GMetaEvolutionaryAlgorithm const &meta,
-    HaltContext const & /*now*/
+    HaltContext const &now
 ) {
     auto const left = meta.timeLeft_(scope_);
     std::uint32_t const next = meta.iteration();
-    if(not left or meta.last_iteration_.count() <= 0. or next == 0 or meta.empty()) {
+    if(not left or meta.round_time_.count() <= 0. or next == 0 or meta.empty()) {
         return std::nullopt;
     }
     double growth = 1.;
     if(auto const *umbrella = dynamic_cast<GMetaUmbrellaI const *>(meta.population().at(0).get())) {
         growth = umbrella->iterationCost(next) / umbrella->iterationCost(next - 1);
     }
-    std::chrono::duration<double> const estimate = meta.last_iteration_ * growth;
+    std::chrono::duration<double> const estimate =
+        meta.round_time_ * meta.poolRounds_(now.next_evaluations.value()) * growth;
     if(estimate <= *left) {
         return std::nullopt;
     }
