@@ -300,8 +300,6 @@ private:
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    class GErrorsEstimated;
-
     /** @brief The default constructor */
     GErrorEstimation();
     /** @brief A standard copy constructor */
@@ -351,6 +349,7 @@ private:
 
     /** @brief Evaluates the population and makes the estimate at its best individual */
     Fitness cycleLogic_() override;
+    class GErrorsEstimated;
     /** @brief Evaluates the individuals of the population that are due */
     void evaluatePopulation_() override;
     /**
@@ -383,9 +382,13 @@ private:
 class GErrorEstimation::GErrorsEstimated final
   : public GActionCriterionT<GErrorsEstimated, GHaltCriterionT<GErrorEstimation>> {
 public:
-    /** @brief The constructor @param action What ends */
-    explicit GErrorsEstimated(HaltAction action = HaltAction::END_ALGORITHM)
-      : GActionCriterionT(action, "errors_estimated", HaltKind::WORK_DONE) { /* nothing */
+    /** @brief The constructor */
+    GErrorsEstimated()
+      : GActionCriterionT(
+            HaltAction::END_ALGORITHM,
+            "errors_estimated",
+            HaltKind::WORK_DONE
+        ) { /* nothing */
     }
 
 private:

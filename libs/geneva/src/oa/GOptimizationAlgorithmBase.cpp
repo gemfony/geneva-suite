@@ -817,17 +817,10 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     bool iteration_dropped = false;
     // The population of an iteration a halt broke off, when the state before it took its place
     std::vector<std::unique_ptr<Genome::GGenome>> broken_off;
+    // The evaluations of that iteration, which the final checkpoint does not count
+    std::uint64_t n_broken_off = 0;
 
-    // A run resumed from a checkpoint goes on only while its halt criteria allow it: one resumed
-    // from the final checkpoint of a run that has ended, under the limits it ended by, does no
-    // further iteration
-    if(continues_run_) {
-        haltIfReached_();
-    }
-    else if(chain_place_ && chain_place_->position > 0) {
-        // Nor does a later algorithm of a chain begin when the limits of the whole run leave it no iteration
-        haltBecause_(this->runLimit_(this->haltContext_()));
-    }
+    this->haltBeforeStart_();
 
     //! [geneva.oa.cycle]
     while(not halted_) {
@@ -860,7 +853,10 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
         }
         catch(GAlgorithmEndsEarly const &ends) {
             if(ends.stopped) {
+                std::uint64_t const n_requested = n_evaluations_;
                 iteration_dropped = this->haltMidIteration_(before_iteration, broken_off);
+                n_broken_off = n_requested - n_evaluations_;
+                n_evaluations_ = n_requested;
                 last_halt_ = this->withCriteria_(std::exchange(last_halt_, {}), haltContext_());
                 break;
             }
@@ -942,7 +938,9 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // run that was told to count from 0 and halts at once has no iteration to name.
     if(not early_end_ && not iteration_dropped && iteration_ != 0) {
         --iteration_;
+        n_evaluations_ -= n_broken_off;
         checkpoint(progress());
+        n_evaluations_ += n_broken_off;
         ++iteration_;
     }
     halted_ = true;
@@ -2383,6 +2381,15 @@ void GOptimizationAlgorithmBase::setConfiguredPopulationSize(
 }
 
 /******************************************************************************/
+/** @brief The time the limit of the whole run leaves (see the header) */
+std::optional<std::chrono::duration<double>> GOptimizationAlgorithmBase::runTimeLeft_() const {
+    if(not chain_place_ || chain_place_->time_limit.limit().count() <= 0.) {
+        return std::nullopt;
+    }
+    return chain_place_->time_limit.remaining();
+}
+
+/******************************************************************************/
 /** @brief The halt of the algorithm before this one in the chain (see the header) */
 std::optional<Halt> GOptimizationAlgorithmBase::previousHalt_() const {
     return chain_place_ ? chain_place_->previous_halt : std::nullopt;
@@ -2631,16 +2638,20 @@ std::optional<Halt> GOptimizationAlgorithmBase::waitEndHalt_(HaltContext const &
 
 /******************************************************************************/
 /**
- * The limits of the whole run (GOptimizer::setMaxRunEvaluations(), setMaxRunDuration()).
+ * The limits of the whole run (GOptimizer::setMaxRunEvaluations(), setMaxRunDuration()): its evaluations are used
+ * up, or its time has passed.
  *
- * @return The halt that ends the run; not set while it is within them
+ * @return The halt that ends the run; not set while something is left
  */
 std::optional<Halt> GOptimizationAlgorithmBase::runLimit_(HaltContext const &now) const {
     if(not chain_place_) {
         return std::nullopt;
     }
+    HaltContext used_up = now;
+    used_up.next_evaluations
+        .reset(); // what this algorithm would need says nothing about the others
     auto reached = askLimit<GEvaluationCriterion>(
-        now,
+        used_up,
         chain_place_->max_evaluations,
         HaltScope::RUN,
         HaltAction::END_RUN
@@ -2658,12 +2669,47 @@ std::optional<Halt> GOptimizationAlgorithmBase::runLimit_(HaltContext const &now
 
 /******************************************************************************/
 /**
+ * The look-ahead of the limit on the evaluations of the whole run. It ends this algorithm alone: one behind it may
+ * need fewer.
+ *
+ * @return The halt; not set if the next iteration fits
+ */
+std::optional<Halt> GOptimizationAlgorithmBase::runLookAhead_(HaltContext const &now) const {
+    return chain_place_
+             ? askLimit<GEvaluationCriterion>(now, chain_place_->max_evaluations, HaltScope::RUN)
+             : std::nullopt;
+}
+
+/******************************************************************************/
+/**
  * Asks the halt criteria after an iteration (and before the first one of a resumed run): the run ends if one
- * has been reached.
+ * has been reached. The look-ahead of the limit of the whole run comes last, so that an algorithm that has reached
+ * its own end says so.
  */
 void GOptimizationAlgorithmBase::haltIfReached_() {
     HaltContext const now = this->haltContext_();
-    haltBecause_(this->withCriteria_(this->settingsHalt_(now), now));
+    std::optional<Halt> reached = this->withCriteria_(this->settingsHalt_(now), now);
+    if(not reached && this->minimaPassed_()) {
+        reached = this->runLookAhead_(now);
+    }
+    haltBecause_(std::move(reached));
+}
+
+/******************************************************************************/
+/**
+ * Asks before the first iteration whether there is to be one. A run resumed from a checkpoint goes on only while its
+ * halt criteria allow it: one resumed from the final checkpoint of a run that has ended, under the limits it ended
+ * by, does no further iteration. Nor does a resumed algorithm, or a later one of a chain, when the limits of the whole
+ * run leave it none, whatever its minima say.
+ */
+void GOptimizationAlgorithmBase::haltBeforeStart_() {
+    if(continues_run_) {
+        haltIfReached_();
+    }
+    if(not halted_ && chain_place_ && (continues_run_ || chain_place_->position > 0)) {
+        HaltContext const now = this->haltContext_();
+        haltBecause_(this->runLimit_(now).or_else([&] { return this->runLookAhead_(now); }));
+    }
 }
 
 /******************************************************************************/
@@ -2688,8 +2734,9 @@ void GOptimizationAlgorithmBase::warnIfNothingEndsRun_() const {
         s.max_duration.value.count() != 0 || s.quality_threshold || s.termination_file ||
         (chain_place_ &&
          (chain_place_->max_evaluations != 0 || chain_place_->time_limit.limit().count() > 0.));
-    if(has_limit ||
-       std::ranges::any_of(asked_criteria_, [](auto const &c) { return not c->isOff(); })) {
+    if(has_limit || std::ranges::any_of(asked_criteria_, [this](auto const &c) {
+           return not c->isOff_(*this);
+       })) {
         return;
     }
     GEM_LOGGER << "Nothing but a stop request can end this run of the algorithm "

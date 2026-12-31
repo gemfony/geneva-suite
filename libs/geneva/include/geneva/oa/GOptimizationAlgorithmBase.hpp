@@ -736,8 +736,8 @@ public:
     }
 
     /**
-     * @brief Whether a halt criterion (a stop request, the termination file, max_duration) ended
-     * the wait for a submission of the last run while individuals were without a result, and what
+     * @brief Whether a halt criterion (a stop request, the termination file, max_duration, the
+     * time limit of the whole run) ended the wait for a submission of the last run while individuals were without a result, and what
      * is known about it: the iteration, and the errors that evaluations had reported before
      * @return The text, or nothing if no submission was broken off that way
      */
@@ -1113,7 +1113,7 @@ protected:
 
     /**
      * @brief Whether a halt criterion ended the wait for a submission (a stop request, the
-     * termination file, max_duration): the run then halts after the iteration, and a slot without a
+     * termination file, max_duration, the time limit of the whole run): the run then halts after the iteration, and a slot without a
      * result is no sign of trouble with its evaluation
      */
     [[nodiscard]] static bool haltEnds_(const Gem::Courtier::GBatchOutcome &outcome);
@@ -1307,8 +1307,16 @@ protected:
     virtual void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals);
 
     /**
+     * @brief What the time limit of the whole run (GOptimizer::setMaxRunDuration()) leaves, for an algorithm that
+     * looks ahead because the wait for its iteration cannot be broken off
+     * @return The time, 0 once it has passed; not set without such a limit
+     */
+    [[nodiscard]] std::optional<std::chrono::duration<double>> runTimeLeft_() const;
+
+    /**
      * @brief The halt of the algorithm that ran before this one in the chain, for an algorithm whose search depends
-     * on how the last one ended (a criterion reads it from RunStatus::previous_halt)
+     * on how the last one ended: after a standstill it begins from another start, say, and after a limit it goes on
+     * from the best (a criterion reads it from RunStatus::previous_halt)
      * @return The halt; not set for the first algorithm, for one that runs alone and after an early end
      */
     [[nodiscard]] std::optional<Halt> previousHalt_() const;
@@ -1629,6 +1637,9 @@ private:
     /** @brief The halt by a limit of the whole run @param now The state of the run @return It; not set: none */
     [[nodiscard]] std::optional<Halt> runLimit_(HaltContext const &now) const;
 
+    /** @brief The halt if the next iteration does not fit into the whole run @param now The state @return It */
+    [[nodiscard]] std::optional<Halt> runLookAhead_(HaltContext const &now) const;
+
     /**
      * @brief The first halt criterion of the settings, or limit of the whole run, that has been reached
      * @param now The state of the run @return The reason; not set: none
@@ -1654,6 +1665,8 @@ private:
 
     /** @brief Asks the halt criteria and ends the run if one is reached */
     void haltIfReached_();
+    /** @brief Ends a resumed run, or a later algorithm of a chain, that is to make no iteration at all */
+    void haltBeforeStart_();
     /**
      * @brief Ends the run for a reason, which lastHalt() names and the log, if the settings ask for it
      * @param reached The reason; not set: the run goes on
@@ -1781,7 +1794,7 @@ private:
         std::vector<std::shared_ptr<GHaltCriterion>> criteria; ///< The halt criteria of the chain
         std::size_t position = 0;          ///< The position of the algorithm (from 0)
         bool has_next = false;             ///< Whether another algorithm follows
-        std::optional<Halt> previous_halt; ///< The halt of the algorithm before, if it has one
+        std::optional<Halt> previous_halt; ///< That of the last algorithm that ran, if it has one
     };
     /// transient: set by GOptimizer while its chain runs the algorithm; not set: it runs alone
     std::optional<ChainPlace> chain_place_;
@@ -1793,8 +1806,8 @@ private:
      */
     /**
      * @brief What ends the wait for a submission besides its policy: the halt criteria that end a
-     * run at once (the termination file; a stop request always) and the end of max_duration once
-     * the run may halt by it
+     * run at once (the termination file; a stop request always) and the end of max_duration or of
+     * the time limit of the whole run once the run may halt by it
      * @return The wait end, for the policy of a submission
      */
     [[nodiscard]] Gem::Common::WaitEnd waitEnd_() const;

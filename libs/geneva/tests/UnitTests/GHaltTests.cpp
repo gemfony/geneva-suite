@@ -78,6 +78,7 @@
 #include "geneva/oa/GHaltCriteria.hpp"
 #include "geneva/oa/GHaltCriterion.hpp"
 #include "geneva/oa/GHaltCriterionT.hpp"
+#include "geneva/oa/GHesseError.hpp"
 #include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GParameterScan.hpp"
@@ -137,6 +138,46 @@ private:
         }
     }
 };
+
+/** Does something in every iteration, after its evaluations and before the halt criteria are asked */
+class GActingMonitor final
+  : public Gem::Common::GReflectiveInterfaceT<GActingMonitor, OA::GMonitorBase> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "HaltTestsActingMonitor";
+
+    std::function<void()> action; ///< What it does
+
+private:
+    void observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &) override {
+        if(when == Gem::Geneva::InfoMode::ITERATION) {
+            action();
+        }
+    }
+};
+
+/** @brief Has an algorithm do something in every iteration @param alg It @param action What */
+void doInIterations(OA::GOptimizationAlgorithmBase &alg, std::function<void()> action) {
+    auto const monitor = std::make_shared<GActingMonitor>();
+    monitor->action = std::move(action);
+    alg.settings().report_interval = 1;
+    alg.registerMonitor(monitor);
+}
+
+/** @brief Modifies a file, as if an hour from now @param file It; made if there is none */
+void touchLater(std::filesystem::path const &file) {
+    Gem::Common::touchTime(file);
+    std::filesystem::last_write_time(
+        file,
+        std::filesystem::file_time_type::clock::now() + std::chrono::hours(1)
+    );
+}
 
 /** @brief An algorithm without a limit but on iterations @param iterations It (0: none) */
 template <typename algorithm_type>
@@ -319,12 +360,7 @@ TEST_CASE("every limit of the settings gives a halt with its name", "[oa][halt]"
     SECTION("termination file") {
         Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt");
         auto const file = scratch.path() / "stop";
-        Gem::Common::touchTime(file);
-        // As if it were modified after the start of the run
-        std::filesystem::last_write_time(
-            file,
-            std::filesystem::file_time_type::clock::now() + std::chrono::hours(1)
-        );
+        touchLater(file);
         auto const alg = quiet<OA::GSepCmaEvolutionStrategy>(0);
         alg->settings().termination_file = file;
         auto const halt = haltOf(*alg);
@@ -528,11 +564,7 @@ TEST_CASE("END_RUN counts when a halt breaks off an iteration", "[oa][goptimizer
             return OA::Halt{.action = HaltAction::END_RUN, .reason = "it ends"};
         }
         if(now.algorithm.iteration() == 1) { // the next iteration breaks off
-            Gem::Common::touchTime(file);
-            std::filesystem::last_write_time(
-                file,
-                std::filesystem::file_time_type::clock::now() + std::chrono::hours(1)
-            );
+            touchLater(file);
         }
         return std::nullopt;
     };
@@ -953,7 +985,6 @@ TEST_CASE("the criteria for a stall and a quality", "[oa][halt]") {
                     std::make_shared<OA::GEvaluationCriterion>(0, scope),
                     std::make_shared<OA::GDurationCriterion>(std::chrono::seconds(0), scope)
                 }) {
-                CHECK(criterion->isOff());
                 alg->registerHaltCriterion(criterion);
             }
         }
@@ -1183,30 +1214,106 @@ TEST_CASE("a limit on the evaluations of the whole run is kept", "[oa][goptimize
         go.optimize();
         CHECK(nameOf(first->lastHalt()) == "max_evaluations");
         CHECK(first->nEvaluations() == 13);
+        auto const halt = second->lastHalt().value_or(OA::Halt{});
+        CHECK(halt.name == "max_run_evaluations");
+        CHECK(halt.action == HaltAction::END_ALGORITHM); // one evaluation is left
+        CHECK(second->nEvaluations() == 36);
+    }
+    SECTION("evaluations that are used up end the run") {
+        go.setMaxRunEvaluations(49); // 7 + 6 + 6, and five times 6
+        go.optimize();
+        CHECK(second->nEvaluations() == 30);
         auto const halt = go.lastHalt().value_or(OA::Halt{});
         CHECK(halt.name == "max_run_evaluations");
         CHECK(halt.action == HaltAction::END_RUN);
-        CHECK(second->nEvaluations() == 36);
         CHECK_FALSE(third->lastHalt().has_value());
     }
-    SECTION("an algorithm for which nothing is left does not begin") {
-        go.setMaxRunEvaluations(26); // the first one takes 19, and its next 6 would fit
+    SECTION("what the next iteration would need says nothing about the next algorithm") {
+        // The first one has done its iterations; 40 evaluations more would not fit, the others do
+        first->settings().lambda = 40;
+        second->settings().max_iterations = 2;
+        go.setMaxRunEvaluations(121 + 30);
+        go.optimize();
+        CHECK(first->nEvaluations() == 121);
+        CHECK(nameOf(first->lastHalt()) == "max_iterations");
+        CHECK(second->nEvaluations() == 12);
+        CHECK(nameOf(go.lastHalt()) == "max_iterations");
+        CHECK(third->nEvaluations() > 0);
+    }
+    SECTION("an algorithm that does not fit is passed over") {
+        auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+        GEM_LOGGER.addLogTarget(log);
+        Gem::Common::GScopeExitT const reset([] { GEM_LOGGER.resetLogTargets(); });
+        go.setMaxRunEvaluations(30); // the first one takes 19
         second->settings().lambda = 12;
         second->settings().min_iterations = 5;
+        third->settings().max_iterations = 1;
+        std::string before_third;
+        third->registerHaltCriterion(
+            std::make_shared<GTestCriterion>(
+                [&before_third](OA::HaltContext const &now) -> std::optional<OA::Halt> {
+                    before_third = nameOf(now.run.previous_halt);
+                    return std::nullopt;
+                }
+            )
+        );
         go.optimize();
-        CHECK(nameOf(first->lastHalt()) == "max_iterations");
         CHECK(second->nEvaluations() == 0);
         CHECK(nameOf(second->lastHalt()) == "max_run_evaluations");
-        CHECK_FALSE(third->lastHalt().has_value());
-        CHECK(go.iteration() == 3);
-        CHECK(
-            go.getBestGlobalIndividual<GSphere>()->rawFitness(0) == first->bestGlobalFitness().raw
-        );
+        CHECK(log->messagesWith({"sepcma (position 1", "passed over"}).size() == 1);
+        CHECK(third->iteration() == 1);
+        CHECK(before_third == "max_iterations"); // of the algorithm before that ran
+        CHECK(nameOf(go.lastHalt()) == "max_iterations");
+        CHECK(go.iteration() == 4);
         CHECK(go.earlyEnds().empty());
+    }
+    SECTION("the results come from the last algorithm that ran") {
+        go.setMaxRunEvaluations(26);
+        second->settings().lambda = 12;
+        Gem::Geneva::GOptimizer chain;
+        chain.addAlgorithm(first);
+        chain.addAlgorithm(second);
+        chain.push_back(std::make_unique<GSphere>());
+        chain.setMaxRunEvaluations(26);
+        chain.optimize();
+        CHECK(second->nEvaluations() == 0);
+        CHECK(nameOf(chain.lastHalt()) == "max_iterations");
+        CHECK(
+            chain.getBestGlobalIndividual<GSphere>()->rawFitness(0) ==
+            first->bestGlobalFitness().raw
+        );
+        CHECK_NOTHROW(chain.getBestIterationIndividual<GSphere>());
+        CHECK_FALSE(chain.getBestIterationIndividuals<GSphere>().empty());
+    }
+    SECTION("work that is done is reported as such") {
+        auto const errors = quiet<OA::GErrorEstimation>(0);
+        errors->settings().result_file.reset();
+        Gem::Geneva::GOptimizer chain;
+        chain.addAlgorithm(errors);
+        chain.push_back(std::make_unique<GSphere>());
+        // Room for the most that two parameters can need, once
+        chain.setMaxRunEvaluations(1 + (4 * OA::GHesseError::MAX_STEP_ROUNDS) + 4);
+        chain.optimize();
+        CHECK(nameOf(chain.lastHalt()) == "errors_estimated");
     }
     SECTION("without room for the first iteration at all the run is refused") {
         go.setMaxRunEvaluations(5);
+        first->settings().max_evaluations = 1000; // the narrower one counts here as well
         CHECK_THROWS_WITH(go.optimize(), ContainsSubstring("max_run_evaluations 5"));
+        go.setMaxRunEvaluations(1000);
+        first->settings().max_evaluations = 5;
+        CHECK_THROWS_WITH(go.optimize(), ContainsSubstring("max_evaluations 5"));
+    }
+    SECTION("the termination file does not hide evaluations that are used up") {
+        Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-file-and-limit");
+        auto const file = scratch.path() / "stop";
+        first->settings().termination_file = file;
+        doInIterations(*first, [file] { touchLater(file); });
+        go.setMaxRunEvaluations(7);
+        go.optimize();
+        CHECK(first->iteration() == 1);
+        CHECK(nameOf(go.lastHalt()) == "max_run_evaluations");
+        CHECK_FALSE(second->lastHalt().has_value());
     }
     SECTION("an algorithm that cannot say what it needs is not refused") {
         auto const errors = quiet<OA::GErrorEstimation>(0);
@@ -1316,6 +1423,216 @@ TEST_CASE(
 
 /******************************************************************************/
 
+namespace {
+/** @brief A GOptimizer that goes on from the final checkpoint in a directory */
+std::unique_ptr<Gem::Geneva::GOptimizer> resumedFrom(std::filesystem::path const &directory) {
+    Gem::Geneva::GOptimizationDescription description;
+    Gem::Common::GParserBuilder gpb;
+    description.addOptions(gpb);
+    Gem::Common::Testing::GCommandLine command_line(
+        {"--checkpoint", finalCheckpointIn(directory).string()}
+    );
+    (void)gpb.parseCommandLine(command_line.argc(), command_line.argv());
+    return std::make_unique<Gem::Geneva::GOptimizer>(description);
+}
+} // namespace
+
+TEST_CASE("a resumed run without room for an iteration ends in order", "[oa][goptimizer][halt]") {
+    // Guards against an exception instead of the result the checkpoint holds
+    Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-resume-no-room");
+    auto const started = quiet<OA::GSepCmaEvolutionStrategy>(3);
+    started->settings().checkpoint_interval = 1000;
+    started->settings().checkpoint_directory = scratch.path();
+    haltOf(*started);
+    auto const go = resumedFrom(scratch.path());
+    auto const resumed = quiet<OA::GSepCmaEvolutionStrategy>(0);
+    resumed->settings().min_iterations = 10;
+    go->addAlgorithm(resumed);
+    go->setMaxRunEvaluations(GENERATE(19, 22)); // used up, or too few for the 6 of an iteration
+    REQUIRE_NOTHROW(go->optimize());
+    CHECK(nameOf(go->lastHalt()) == "max_run_evaluations");
+    CHECK(resumed->nEvaluations() == 19);
+    CHECK(go->getBestGlobalIndividual<GSphere>()->is_processed());
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "the algorithms behind a resumed one count what the earlier chain used",
+    "[oa][goptimizer][halt]"
+) {
+    // The checkpoint comes from the second algorithm of a chain: 19 evaluations before it, 18 of its own
+    Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-resumed-chain");
+    auto const before = quiet<OA::GSepCmaEvolutionStrategy>(3);
+    auto const written = quiet<OA::GSepCmaEvolutionStrategy>(3);
+    written->settings().checkpoint_interval = 1000;
+    written->settings().checkpoint_directory = scratch.path();
+    {
+        Gem::Geneva::GOptimizer go;
+        go.addAlgorithm(before);
+        go.addAlgorithm(written);
+        go.push_back(std::make_unique<GSphere>());
+        go.optimize();
+    }
+    REQUIRE(before->nEvaluations() == 19);
+    REQUIRE(written->nEvaluations() == 18);
+
+    auto const go = resumedFrom(scratch.path());
+    auto const resumed = quiet<OA::GSepCmaEvolutionStrategy>(4);
+    auto const last = quiet<OA::GSepCmaEvolutionStrategy>(0);
+    go->addAlgorithm(resumed);
+    go->addAlgorithm(last);
+    go->setMaxRunEvaluations(60);
+    go->optimize();
+    CHECK(resumed->nEvaluations() == 24);
+    CHECK(last->nEvaluations() == 12); // 19 + 24 + 12, and no further 6
+}
+
+/******************************************************************************/
+
+TEST_CASE("an algorithm that did not run has no halt of an earlier run", "[oa][goptimizer][halt]") {
+    auto const first = quiet<OA::GNelderMead>(2);
+    auto const second = quiet<OA::GNelderMead>(2);
+    Gem::Geneva::GOptimizer go;
+    go.addAlgorithm(first);
+    go.addAlgorithm(second);
+    go.push_back(std::make_unique<GSphere>());
+    go.optimize();
+    REQUIRE(nameOf(second->lastHalt()) == "max_iterations");
+    go.registerHaltCriterion(afterIterations(1, HaltAction::END_RUN, "run"));
+    go.optimize();
+    CHECK(nameOf(go.lastHalt()) == "run");
+    CHECK_FALSE(second->lastHalt().has_value());
+}
+
+/******************************************************************************/
+
+TEST_CASE("a broken-off iteration counts as evaluations of the run", "[oa][goptimizer][halt]") {
+    // The termination file ends the wait for the second batch of a scan, which goes back to the state before
+    // it, for its checkpoint. Its evaluations were requested all the same
+    Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-dropped");
+    auto const file = scratch.path() / "stop";
+    auto const scan = quiet<OA::GParameterScan>(0);
+    scan->settings().parameter_options = "s(100)";
+    scan->settings().population_size = 10;
+    scan->settings().termination_file = file;
+    scan->settings().checkpoint_interval = 1000;
+    scan->settings().checkpoint_directory = scratch.path();
+    auto const second = quiet<OA::GNelderMead>(1);
+    std::uint64_t seen = 0;
+    Gem::Geneva::GOptimizer go;
+    go.addAlgorithm(scan);
+    go.addAlgorithm(second);
+    go.push_back(std::make_unique<GSphere>());
+    go.registerHaltCriterion(
+        std::make_shared<GTestCriterion>(
+            [&](OA::HaltContext const &now) -> std::optional<OA::Halt> {
+                seen = now.run.evaluations;
+                if(now.run.position == 0 and not std::filesystem::exists(file)) {
+                    touchLater(file);
+                }
+                return std::nullopt;
+            }
+        )
+    );
+    go.optimize();
+    REQUIRE(scan->haltedWithinIteration().has_value());
+    CHECK(scan->nEvaluations() == 20);
+    CHECK(seen == 20 + second->nEvaluations());
+
+    // A resumed run evaluates that batch: the checkpoint does not count it
+    OA::GParameterScan resumed;
+    resumed.loadCheckpoint(finalCheckpointIn(scratch.path()));
+    CHECK(resumed.nEvaluations() == 10);
+}
+
+/******************************************************************************/
+
+TEST_CASE("the time limit of the run waits for min_duration and is the widest", "[oa][halt]") {
+    // Both limits have passed when the wait is asked for its reason; a scan drops the iteration, so that the
+    // reason of the wait is all there is
+    auto const scan = quiet<OA::GParameterScan>(0);
+    scan->settings().parameter_options = "s(5000)";
+    scan->settings().population_size = 5000;
+    Gem::Geneva::GOptimizer go;
+    go.addAlgorithm(scan);
+    go.push_back(std::make_unique<GSlowHaltSphere>());
+    auto const start = std::chrono::steady_clock::now();
+    SECTION("over the time limit of the algorithm") {
+        Gem::Common::GHmsDuration const limit{std::chrono::milliseconds(200)};
+        scan->settings().max_duration = limit;
+        go.setMaxRunDuration(limit);
+        go.optimize();
+        CHECK(nameOf(go.lastHalt()) == "max_run_duration");
+        CHECK(go.lastHalt().value_or(OA::Halt{}).action == HaltAction::END_RUN);
+    }
+    SECTION("not before min_duration") {
+        scan->settings().min_duration = Gem::Common::GHmsDuration{std::chrono::milliseconds(700)};
+        go.setMaxRunDuration(Gem::Common::GHmsDuration{std::chrono::milliseconds(100)});
+        go.optimize();
+        CHECK(std::chrono::steady_clock::now() - start >= std::chrono::milliseconds(700));
+        CHECK(nameOf(go.lastHalt()) == "max_run_duration");
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("a quality of the run includes what was handed on", "[oa][goptimizer][halt]") {
+    // The scan evaluates random points alone, none of them near the value the first algorithm found
+    bool const of_run = GENERATE(false, true);
+    CAPTURE(of_run);
+    auto const first = quiet<OA::GSepCmaEvolutionStrategy>(60);
+    auto const scan = quiet<OA::GParameterScan>(3);
+    scan->settings().parameter_options = "s(1000)";
+    scan->settings().population_size = 5;
+    scan->registerHaltCriterion(
+        std::make_shared<OA::GQualityCriterion>(
+            1e-6,
+            of_run ? OA::HaltScope::RUN : OA::HaltScope::ALGORITHM
+        )
+    );
+    Gem::Geneva::GOptimizer go;
+    go.addAlgorithm(first);
+    go.addAlgorithm(scan);
+    go.push_back(std::make_unique<GSphere>());
+    go.optimize();
+    REQUIRE(first->bestGlobalFitness().raw < 1e-6);
+    CHECK(nameOf(scan->lastHalt()) == (of_run ? "quality_threshold" : "max_iterations"));
+}
+
+/******************************************************************************/
+
+TEST_CASE("a halt has a reason and the kind of what it was reached by", "[oa][halt]") {
+    SECTION("a criterion that gives no reason") {
+        auto const alg = quiet<OA::GNelderMead>(5);
+        alg->registerHaltCriterion(
+            std::make_shared<GTestCriterion>(
+                [](OA::HaltContext const &) -> std::optional<OA::Halt> { return OA::Halt{}; }
+            )
+        );
+        CHECK(haltOf(*alg).why() == "the criterion mine is reached");
+    }
+    SECTION("a combination that begins with another one") {
+        auto const alg = quiet<OA::GNelderMead>(5);
+        using enum OA::HaltScope;
+        alg->registerHaltCriterion(
+            OA::allOf(
+                {OA::anyOf(
+                     {std::make_shared<OA::GIterationCriterion>(1000, ALGORITHM),
+                      std::make_shared<OA::GQualityCriterion>(1000.)},
+                     HaltAction::END_ALGORITHM
+                 ),
+                 std::make_shared<OA::GIterationCriterion>(2, ALGORITHM)},
+                HaltAction::END_ALGORITHM
+            )
+        );
+        CHECK(haltOf(*alg).kind == HaltKind::GOAL_REACHED);
+        CHECK(alg->iteration() == 2);
+    }
+}
+
+/******************************************************************************/
+
 TEST_CASE("one criterion object has one place", "[oa][goptimizer][halt]") {
     // Guards against counters that run at double speed
     auto const calls = std::make_shared<GCallLimit>(1000);
@@ -1347,40 +1664,13 @@ TEST_CASE("one criterion object has one place", "[oa][goptimizer][halt]") {
 
 /******************************************************************************/
 
-namespace {
-/** Gives a run a limit in its first iteration */
-class GLateLimit final : public Gem::Common::GReflectiveInterfaceT<GLateLimit, OA::GMonitorBase> {
-    friend struct Gem::Common::GReflectiveInterfaceAccess;
-
-    template <typename self_type>
-    auto localMembers_(this self_type &) {
-        return std::make_tuple();
-    }
-
-public:
-    static constexpr std::string_view class_name = "HaltTestsLateLimit";
-
-    OA::GOptimizationAlgorithmSettings *settings = nullptr; ///< Those of the algorithm
-
-private:
-    void observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &) override {
-        if(when == Gem::Geneva::InfoMode::ITERATION) {
-            settings->max_iterations = 2;
-        }
-    }
-};
-} // namespace
-
 TEST_CASE("a run that nothing ends begins with a warning", "[oa][goptimizer][halt]") {
     auto const warnings_of = [](std::shared_ptr<OA::GOptimizationAlgorithmBase> const &alg,
                                 std::function<void(Gem::Geneva::GOptimizer &)> const &set_up = {}) {
         auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
         GEM_LOGGER.addLogTarget(log);
         Gem::Common::GScopeExitT const reset([] { GEM_LOGGER.resetLogTargets(); });
-        auto const limit = std::make_shared<GLateLimit>();
-        limit->settings = &alg->settings();
-        alg->settings().report_interval = 1;
-        alg->registerMonitor(limit);
+        doInIterations(*alg, [&s = alg->settings()] { s.max_iterations = 2; });
         Gem::Geneva::GOptimizer go;
         go.addAlgorithm(alg);
         go.push_back(std::make_unique<GSphere>());
@@ -1397,6 +1687,9 @@ TEST_CASE("a run that nothing ends begins with a warning", "[oa][goptimizer][hal
               go.registerHaltCriterion(std::make_shared<OA::GStallCriterion>(0));
           }) == 1);
     CHECK(warnings_of(quiet<OA::GNelderMead>(5)) == 0);
+    auto const with_file = quiet<OA::GNelderMead>(0);
+    with_file->settings().termination_file = "no-such-file";
+    CHECK(warnings_of(with_file) == 0);
     CHECK(warnings_of(quiet<OA::GSepCmaEvolutionStrategy>(0)) == 0); // it ends by itself
     CHECK(warnings_of(quiet<OA::GNelderMead>(0), [](GO &go) {
               go.setMaxRunEvaluations(1000);

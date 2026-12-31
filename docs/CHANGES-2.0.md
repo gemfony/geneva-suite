@@ -1758,18 +1758,18 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GQualityCriterion`, and the combinations `allOf()`, `anyOf()` and `notReached()`. The settings use the same classes;
   0 switches a limit off in both. The criteria by which an algorithm ends itself are public classes as well, for
   combinations: `GTolX`, `GEqualFunValues` and `GStagnation` of `GCmaEvolutionStrategy` and
-  `GSepCmaEvolutionStrategy`, `GNoEffectCoord`, `GNoEffectAxis` and `GConditionCov` of the first,
-  `GConjugateGradientDescent::GNoDescent`, `GParameterScan::GScanComplete`, `GErrorEstimation::GErrorsEstimated` and
-  `GMetaEvolutionaryAlgorithm::GDurationLookAhead`.
+  `GSepCmaEvolutionStrategy`, `GNoEffectCoord`, `GNoEffectAxis` and `GConditionCov` of the first, and
+  `GConjugateGradientDescent::GNoDescent`.
   *Behaviour change:* a stop request ends the chain; before, each later algorithm still started and halted after
   at most one iteration. `GOptimizer::lastHalt()` and the results come from the last algorithm that ran.
   `chainOffset()` of an algorithm is 0 again after the run of its chain. Checkpoints written before do not load.
 - **Limits of the whole run** (since 2.0.0-beta2): the keys `max_run_evaluations` and `max_run_duration` of
   `GOptimizer.json`, the options `--max_run_evaluations` and `--max_run_duration`, and `setMaxRunEvaluations()` and
   `setMaxRunDuration()` of `GOptimizer` hold for all algorithms of a chain together; `max_evaluations` and
-  `max_duration` limit one algorithm as before. 0, the default, means none. The run ends with its result; an iteration
-  that could exceed the number of evaluations is not begun, nor is an algorithm for which nothing is left, and the
-  time limit also ends the wait for evaluations. A resumed run counts the evaluations before its checkpoint and has the
+  `max_duration` limit one algorithm as before. 0, the default, means none. An iteration that could exceed the
+  number of evaluations is not begun: its algorithm ends, one behind it that does not fit is passed over, and one that
+  needs fewer may still run; once they are used up, the run ends with its result. The time limit ends the run, also
+  while it waits for evaluations. `min_iterations` and `min_duration` of the running algorithm come first. A resumed run counts the evaluations before its checkpoint and has the
   whole time again.
 - **A warning at the start of a run that nothing ends** (since 2.0.0-beta2): no limit is set, neither for the
   algorithm nor for the whole run, and there is no halt criterion, so that only a stop request ends it.

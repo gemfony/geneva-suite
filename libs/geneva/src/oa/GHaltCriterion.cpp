@@ -84,6 +84,9 @@ std::optional<Halt> GHaltCriterion::check(HaltContext const &now) {
     if(halt) {
         halt->name = name_;
         halt->kind = kind_;
+        if(halt->reason.empty()) {
+            halt->reason = "the criterion " + name_ + " is reached";
+        }
     }
     return halt;
 }
@@ -114,9 +117,8 @@ GHaltCriterion::clonesOf(std::vector<std::shared_ptr<GHaltCriterion>> const &cri
 }
 
 /******************************************************************************/
-namespace {
-/** @brief Enters criteria and their parts into a set; throws at a repeated one @param criteria They @param seen It */
-void enterEach(
+/** @brief Enters criteria and their parts into a set; throws at a repeated one (see the header) */
+void GHaltCriterion::enterEach(
     std::vector<std::shared_ptr<GHaltCriterion>> const &criteria,
     std::set<GHaltCriterion const *> &seen
 ) {
@@ -129,10 +131,9 @@ void enterEach(
             "place: make "
             "another object for the second one"
         );
-        enterEach(criterion->parts(), seen);
+        enterEach(criterion->parts_, seen);
     }
 }
-} /* namespace */
 
 /** @brief Refuses an object that occurs twice (see the header) */
 void GHaltCriterion::refuseRepeated(std::vector<std::shared_ptr<GHaltCriterion>> const &criteria) {

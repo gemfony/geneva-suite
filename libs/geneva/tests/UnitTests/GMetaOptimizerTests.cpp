@@ -63,6 +63,9 @@
 #include "common/GCommonHelperFunctions.hpp"
 #include "common/GFileExchangeRun.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/GLogger.hpp"
+#include "common/GReflectiveInterfaceT.hpp"
+#include "common/GScopeExitT.hpp"
 #include "common/GSettings.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/record/GCsvSink.hpp"
@@ -83,6 +86,7 @@
 #include "weft/testing/GDecimalCommaLocale.hpp"
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
+#include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GCapturedStream.hpp"
 
 using Gem::Tests::populationOf;
@@ -1096,6 +1100,69 @@ protected:
     }
 };
 } // namespace
+
+TEST_CASE("Meta-EA: the time limit of the whole run is looked ahead as well", "[geneva][meta]") {
+    // The first iteration takes 0.3 s, and one more would end beyond 0.45 s. Guards against a run that is late by a
+    // whole iteration, which nothing can break off
+    auto const meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
+    meta->settings().population_size = 3;
+    meta->settings().n_parents = 1;
+    meta->settings().max_iterations = 4;
+    meta->settings().max_stall_iterations = 0;
+    meta->settings().report_interval = 0;
+    meta->setNOrchestrationThreads(1);
+    Gem::Geneva::GOptimizer go;
+    go.addAlgorithm(meta);
+    go.push_back(std::make_unique<GSlowSphere>());
+    go.setMaxRunDuration(Gem::Common::GHmsDuration{std::chrono::milliseconds(450)});
+    go.optimize();
+    CHECK(meta->iteration() == 1);
+    CHECK(go.lastHalt().value_or(OA::Halt{}).name == "max_run_duration");
+}
+
+namespace {
+/** Gives a run a limit in its first iteration */
+class GLateMetaLimit final
+  : public Gem::Common::GReflectiveInterfaceT<GLateMetaLimit, OA::GMonitorBase> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &) {
+        return std::make_tuple();
+    }
+
+public:
+    static constexpr std::string_view class_name = "MetaTestsLateLimit";
+
+    OA::GOptimizationAlgorithmSettings *settings = nullptr; ///< Those of the algorithm
+
+private:
+    void observe_(Gem::Geneva::InfoMode when, OA::GOptimizationAlgorithmBase const &) override {
+        if(when == Gem::Geneva::InfoMode::ITERATION) {
+            settings->max_iterations = 1;
+        }
+    }
+};
+} // namespace
+
+TEST_CASE("Meta-EA: a run that nothing ends begins with a warning", "[geneva][meta]") {
+    // Its look-ahead of a time limit ends nothing where there is no such limit
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    Gem::Common::GScopeExitT const reset([] { GEM_LOGGER.resetLogTargets(); });
+    OA::GMetaEvolutionaryAlgorithm meta;
+    auto const limit = std::make_shared<GLateMetaLimit>();
+    limit->settings = &meta.settings();
+    meta.settings().population_size = 2;
+    meta.settings().n_parents = 1;
+    meta.settings().max_iterations = 0;
+    meta.settings().max_stall_iterations = 0;
+    meta.setNOrchestrationThreads(1);
+    meta.registerMonitor(limit);
+    meta.push_back(std::make_unique<GSlowSphere>());
+    meta.optimize();
+    CHECK(log->messagesWith({"Nothing but a stop request can end"}).size() == 1);
+}
 
 TEST_CASE("Meta-EA: a second run of the same object behaves as the first", "[geneva][meta]") {
     // A run of four iterations with two children takes 0.8 to 0.9 s, so that max_duration ends none

@@ -52,6 +52,7 @@
 #include "courtier/GSlotOutcome.hpp"
 #include "geneva/oa/GActionCriterionT.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GHaltCriteria.hpp" // HaltScope
 #include "geneva/oa/GHaltCriterionT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 
@@ -192,8 +193,6 @@ public:
     static constexpr std::string_view class_name = "GMetaEvolutionaryAlgorithm";
     static constexpr std::string_view oa_algorithm_name = "Meta Evolutionary Algorithm";
 
-    class GDurationLookAhead;
-
     /** @brief The default constructor */
     GMetaEvolutionaryAlgorithm();
     /**
@@ -274,6 +273,14 @@ private:
      */
     void evaluateDue_(std::size_t start, Gem::Courtier::GBatchOutcome &outcome);
 
+    class GDurationLookAhead;
+    /**
+     * @brief The time a limit leaves for further meta-iterations
+     * @param scope Whose limit: the setting max_duration, or that of the whole run
+     * @return The time; not set without the limit
+     */
+    [[nodiscard]] std::optional<std::chrono::duration<double>> timeLeft_(HaltScope scope) const;
+
     /***************************************************************************/
     std::unique_ptr<Gem::Common::Concurrency::GThreadPool>
         orchestration_pool_; ///< transient: a run-time resource, built on first use
@@ -291,18 +298,30 @@ private:
 };
 
 /******************************************************************************/
-/** The next meta-iteration would end beyond the setting max_duration ("max_duration", LIMIT) */
+/**
+ * The next meta-iteration would end beyond the setting max_duration, or beyond the time limit of the whole run, by the
+ * time the last one took ("max_duration", "max_run_duration"; LIMIT). Either ends the algorithm alone: what is left of
+ * the run may do for a later one
+ */
 class GMetaEvolutionaryAlgorithm::GDurationLookAhead final
   : public GActionCriterionT<GDurationLookAhead, GHaltCriterionT<GMetaEvolutionaryAlgorithm>> {
 public:
-    /** @brief The constructor @param action What ends */
-    explicit GDurationLookAhead(HaltAction action = HaltAction::END_ALGORITHM)
-      : GActionCriterionT(action, "max_duration", HaltKind::LIMIT) { /* nothing */
+    /** @brief The constructor @param scope Whose time limit is looked at */
+    explicit GDurationLookAhead(HaltScope scope)
+      : GActionCriterionT(
+            HaltAction::END_ALGORITHM,
+            scope == HaltScope::RUN ? "max_run_duration" : "max_duration",
+            HaltKind::LIMIT
+        )
+      , scope_(scope) { /* nothing */
     }
 
 private:
     [[nodiscard]] std::optional<Halt>
     checkAlgorithm_(GMetaEvolutionaryAlgorithm const &meta, HaltContext const &now) override;
+    [[nodiscard]] bool isOff_(GOptimizationAlgorithmBase const &algorithm) const override;
+
+    HaltScope scope_; ///< Whose time limit is looked at
 };
 
 /******************************************************************************/

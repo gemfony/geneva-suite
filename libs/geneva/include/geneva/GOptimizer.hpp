@@ -164,8 +164,8 @@ public:
     /**
      * @brief The algorithms of the last run's chain that ended early, in the order of the chain:
      * each handed its bests on (to the next algorithm, or as the result) instead of running to its
-     * halt criteria. An algorithm that a halt criterion ended within an iteration (max_duration,
-     * the termination file; not a stop request) before it evaluated anything is among them. After
+     * halt criteria. An algorithm that a halt criterion ended within an iteration (max_duration, the
+     * time limit of the whole run, the termination file; not a stop request) before it evaluated anything is among them. After
      * one that evaluated nothing the chain went on with the individuals it was given. The run's
      * final report names them as well.
      * @return The early ends; empty if every algorithm ran to its end
@@ -177,7 +177,8 @@ public:
     /**
      * @brief Why the last run ended: the halt of the last algorithm that ran
      * (GOptimizationAlgorithmBase::lastHalt()); after one with the action END_RUN the algorithms behind it
-     * did not run. Each algorithm of getRegisteredAlgorithms() has its own
+     * did not run. Each algorithm of getRegisteredAlgorithms() has its own, also one that the limit on the evaluations
+     * of the whole run passed over
      * @return The halt; not set if that algorithm ended early (earlyEnds())
      */
     [[nodiscard]] const std::optional<OA::Halt> &lastHalt() const;
@@ -260,10 +261,14 @@ public:
     /**
      * @brief Limits the evaluations of the whole run, through all algorithms of the chain. As with the setting
      * max_evaluations of an algorithm an iteration that could exceed the limit is not begun, and the narrower of the
-     * two limits counts; an algorithm for which nothing is left does not begin either. The run then ends in order,
-     * with its result (lastHalt(): "max_run_evaluations"). A run resumed from a checkpoint counts what it used
-     * before. An algorithm that cannot say what its next iteration needs (errors in the mode MINOS) may exceed the
-     * limit.
+     * two limits counts. The algorithm then ends ("max_run_evaluations"). One behind it whose first iteration does not
+     * fit is passed over, which the log says, and a later one that needs fewer may still run. Once the evaluations are
+     * used up, the run ends, in order and with its result. A limit without room for the first iteration of a new run
+     * is refused.
+     *
+     * A run resumed from a checkpoint counts what it used before. An iteration that a halt broke off counts with all
+     * the evaluations it requested; a checkpoint does not count them, as a resumed run evaluates them again. An algorithm
+     * that cannot say what its next iteration needs (errors in the mode MINOS) may exceed the limit.
      *
      * The limit is taken from the option --max_run_evaluations or the key max_run_evaluations; one set here
      * replaces it. It waits for min_iterations and min_duration of the running algorithm.
@@ -276,6 +281,8 @@ public:
      * @brief Limits the time of the whole run, through all algorithms of the chain. As the setting max_duration of an
      * algorithm it also ends the wait for the evaluations of an iteration. The run then ends in order, with its
      * result (lastHalt(): "max_run_duration"). A job that resumes a run from a checkpoint has the whole time again.
+     * The meta-optimization runs whole optimizations in this process, for which it waits; it does not begin an
+     * iteration that would end too late by its estimate.
      * Otherwise as setMaxRunEvaluations(), with the option --max_run_duration and the key max_run_duration.
      * @param max_run_duration The time (0: no limit); a negative one is refused
      */
@@ -414,17 +421,23 @@ private:
      * @brief Runs the registered algorithms in sequence, threading the individuals between them.
      */
     void runAlgorithmChain(std::uint32_t first_algorithm_offset);
-    /** @brief Gives an algorithm the monitors and halt criteria of the chain and its place in it */
+    /** @brief Gives an algorithm the individuals, monitors and criteria of the chain and its place */
     void joinChain_(
         OA::GOptimizationAlgorithmBase &alg,
         OA::GOptimizationAlgorithmBase::ChainPlace &place
     );
-    /** @brief Refuses a halt criterion that has two places in the chain */
-    void refuseRepeatedCriteria_() const;
+    /** @brief Refuses a halt criterion with two places in the chain, and starts those of the whole run */
+    void startHaltCriteria_() const;
     /** @brief Warns of a halt criterion that no algorithm of the chain fits */
     void warnIfNeverAsked_(OA::GHaltCriterion const &criterion) const;
+    /** @brief Clears what the algorithms of the chain and this object say about the end of an earlier run */
+    void forgetLastEnds_();
+    /** @brief Whether the limits of the whole run left an algorithm no iteration, so that it did not run */
+    [[nodiscard]] static bool
+    leftOut_(OA::GOptimizationAlgorithmBase const &alg, std::size_t position);
     /** @brief Whether an algorithm that has ended ends the whole run, which the log then says */
-    [[nodiscard]] bool endsRun_(OA::GOptimizationAlgorithmBase const &alg) const;
+    [[nodiscard]] bool
+    endsRun_(OA::GOptimizationAlgorithmBase const &alg, std::size_t position) const;
     /**
      * @brief Makes what an ended algorithm of the chain hands on the individuals of the run, and
      * records an early end

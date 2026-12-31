@@ -87,7 +87,9 @@ std::uint32_t GMetaBudget::iterations(std::uint32_t meta_iteration) const {
 /******************************************************************************/
 /** @brief The default constructor: registers the halt criteria of the algorithm */
 GMetaEvolutionaryAlgorithm::GMetaEvolutionaryAlgorithm() {
-    this->registerOwnHaltCriterion_(std::make_shared<GDurationLookAhead>());
+    for(auto const scope : {HaltScope::ALGORITHM, HaltScope::RUN}) {
+        this->registerOwnHaltCriterion_(std::make_shared<GDurationLookAhead>(scope));
+    }
 }
 
 /******************************************************************************/
@@ -308,11 +310,30 @@ void GMetaEvolutionaryAlgorithm::updateIterationBestsPQ_(
 }
 
 /******************************************************************************/
+/** @brief The time a limit leaves for further meta-iterations (see the header) */
+std::optional<std::chrono::duration<double>>
+GMetaEvolutionaryAlgorithm::timeLeft_(HaltScope scope) const {
+    if(scope == HaltScope::RUN) {
+        return this->runTimeLeft_();
+    }
+    std::chrono::duration<double> const max_duration = this->settings().max_duration.value;
+    return max_duration.count() > 0. ? std::optional(max_duration - job_time_) : std::nullopt;
+}
+
+/******************************************************************************/
+/** @brief Without the limit there is nothing to look at @param algorithm The meta-EA @return Whether that is so */
+bool GMetaEvolutionaryAlgorithm::GDurationLookAhead::isOff_(
+    GOptimizationAlgorithmBase const &algorithm
+) const {
+    return not dynamic_cast<GMetaEvolutionaryAlgorithm const &>(algorithm).timeLeft_(scope_);
+}
+
+/******************************************************************************/
 /**
- * The look-ahead of max_duration: the run ends before a meta-iteration whose estimated end lies
- * beyond it. The estimate is the time this job's meta-iterations took plus the last one's, scaled
+ * The look-ahead of a time limit: the run ends before a meta-iteration whose estimated end lies
+ * beyond it. The estimate is the time of the last one, scaled
  * by the growth of the umbrellas' cost (GMetaUmbrellaI::iterationCost()). The base class ends the
- * run once max_duration has passed, as for every algorithm.
+ * run once the time has passed, as for every algorithm.
  *
  * @param meta The algorithm @return The halt; not set if the next meta-iteration fits
  */
@@ -320,27 +341,26 @@ std::optional<Halt> GMetaEvolutionaryAlgorithm::GDurationLookAhead::checkAlgorit
     GMetaEvolutionaryAlgorithm const &meta,
     HaltContext const & /*now*/
 ) {
-    std::chrono::duration<double> const max_duration = meta.settings().max_duration.value;
+    auto const left = meta.timeLeft_(scope_);
     std::uint32_t const next = meta.iteration();
-    if(max_duration.count() <= 0. or meta.last_iteration_.count() <= 0. or next == 0 or
-       meta.empty()) {
+    if(not left or meta.last_iteration_.count() <= 0. or next == 0 or meta.empty()) {
         return std::nullopt;
     }
     double growth = 1.;
     if(auto const *umbrella = dynamic_cast<GMetaUmbrellaI const *>(meta.population().at(0).get())) {
         growth = umbrella->iterationCost(next) / umbrella->iterationCost(next - 1);
     }
-    std::chrono::duration<double> const projected = meta.job_time_ + meta.last_iteration_ * growth;
-    if(projected <= max_duration) {
+    std::chrono::duration<double> const estimate = meta.last_iteration_ * growth;
+    if(estimate <= *left) {
         return std::nullopt;
     }
     return this->endWithAction(
         std::format(
-            "the meta-iteration {} would end after about {:g} s,\nbeyond the maximum duration of "
-            "{:g} s",
+            "the meta-iteration {} would take about {:g} s, and {:g} s are left {}",
             next,
-            projected.count(),
-            max_duration.count()
+            estimate.count(),
+            (std::max)(left->count(), 0.),
+            scope_ == HaltScope::RUN ? "for the whole run" : "of the maximum duration"
         )
     );
 }

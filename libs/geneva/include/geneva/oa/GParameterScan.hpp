@@ -436,8 +436,6 @@ private:
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    class GScanComplete;
-
     /** @brief The default constructor */
     GParameterScan();
     /** @brief A standard copy constructor */
@@ -534,6 +532,7 @@ private:
     /** @brief The bests of an iteration: none if none of its points has a value */
     void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
 
+    class GScanComplete;
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;
     /** @brief The nominal size of the population: the setting population_size @return It */
@@ -613,9 +612,13 @@ private:
 class GParameterScan::GScanComplete final
   : public GActionCriterionT<GScanComplete, GHaltCriterionT<GParameterScan>> {
 public:
-    /** @brief The constructor @param action What ends */
-    explicit GScanComplete(HaltAction action = HaltAction::END_ALGORITHM)
-      : GActionCriterionT(action, "scan_complete", HaltKind::WORK_DONE) { /* nothing */
+    /** @brief The constructor */
+    GScanComplete()
+      : GActionCriterionT(
+            HaltAction::END_ALGORITHM,
+            "scan_complete",
+            HaltKind::WORK_DONE
+        ) { /* nothing */
     }
 
 private:

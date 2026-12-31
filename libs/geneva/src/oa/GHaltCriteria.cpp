@@ -198,18 +198,26 @@ std::optional<Halt> GQualityCriterion::check_(HaltContext const &now) {
 
 /******************************************************************************/
 namespace {
-/**
- * @brief Refuses a combination without parts, or with an empty one. The name and the kind of a combination both ask
- * it, since the order in which the arguments of a constructor are evaluated is not specified
- * @param what What the combination does with the parts @param parts The parts @return The parts
- */
-std::vector<std::shared_ptr<GHaltCriterion>> const &
-checkedParts(std::string const &what, std::vector<std::shared_ptr<GHaltCriterion>> const &parts) {
+/** @brief Refuses a combination without parts, or with an empty one @param what Its function @param parts The parts */
+void checkParts(
+    std::string const &what,
+    std::vector<std::shared_ptr<GHaltCriterion>> const &parts
+) {
     Gem::Common::checkThat(not parts.empty(), what, "() needs at least one halt criterion");
     for(auto const &part : parts) {
         Gem::Common::checkThat(part != nullptr, what, "() was given an empty halt criterion");
     }
-    return parts;
+}
+
+/**
+ * @brief The kind of the first part. It asks checkParts() as combinedName() does, since the order in which the
+ * arguments of a constructor are evaluated is not specified
+ * @param what The function of the combination @param parts The parts @return The kind
+ */
+HaltKind
+firstKind(std::string const &what, std::vector<std::shared_ptr<GHaltCriterion>> const &parts) {
+    checkParts(what, parts);
+    return parts.front()->kind();
 }
 
 /**
@@ -218,8 +226,9 @@ checkedParts(std::string const &what, std::vector<std::shared_ptr<GHaltCriterion
  */
 std::string
 combinedName(std::string const &what, std::vector<std::shared_ptr<GHaltCriterion>> const &parts) {
+    checkParts(what, parts);
     std::string names;
-    for(auto const &part : checkedParts(what, parts)) {
+    for(auto const &part : parts) {
         names += names.empty() ? "" : ", ";
         names += part->name();
     }
@@ -243,55 +252,70 @@ std::string joinedReasons(std::vector<Halt> const &halts) {
     return halts | std::views::transform(&Halt::reason) |
            std::views::join_with(std::string(", and ")) | std::ranges::to<std::string>();
 }
-} /* namespace */
+
+/** The criterion of allOf() */
+class GAllOfCriterion final : public GActionCriterionT<GAllOfCriterion> {
+public:
+    /** @brief The constructor @param parts The parts @param action What ends */
+    GAllOfCriterion(std::vector<std::shared_ptr<GHaltCriterion>> parts, HaltAction action)
+      : GActionCriterionT(
+            action,
+            combinedName("all_of", parts),
+            firstKind("all_of", parts),
+            std::move(parts)
+        ) { /* nothing */
+    }
+
+private:
+    [[nodiscard]] std::optional<Halt> check_(HaltContext const &now) override;
+};
+
+/** The criterion of anyOf() */
+class GAnyOfCriterion final : public GActionCriterionT<GAnyOfCriterion> {
+public:
+    /** @brief The constructor @param parts The parts @param action What ends */
+    GAnyOfCriterion(std::vector<std::shared_ptr<GHaltCriterion>> parts, HaltAction action)
+      : GActionCriterionT(
+            action,
+            combinedName("any_of", parts),
+            firstKind("any_of", parts),
+            std::move(parts)
+        ) { /* nothing */
+    }
+
+private:
+    [[nodiscard]] std::optional<Halt> check_(HaltContext const &now) override;
+};
+
+/** The criterion of notReached() */
+class GNotReachedCriterion final : public GActionCriterionT<GNotReachedCriterion> {
+public:
+    /** @brief The constructor @param part The part */
+    explicit GNotReachedCriterion(std::shared_ptr<GHaltCriterion> const &part)
+      : GActionCriterionT(
+            HaltAction::END_ALGORITHM,
+            combinedName("not", {part}),
+            HaltKind::LIMIT,
+            std::vector{part}
+        ) { /* nothing */
+    }
+
+private:
+    [[nodiscard]] std::optional<Halt> check_(HaltContext const &now) override;
+};
 
 /******************************************************************************/
-/** @brief The constructor (see the header) */
-GAllOfCriterion::GAllOfCriterion(
-    std::vector<std::shared_ptr<GHaltCriterion>> parts,
-    HaltAction action
-)
-  : GActionCriterionT(
-        action,
-        combinedName("all_of", parts),
-        checkedParts("all_of", parts).front()->kind(),
-        std::move(parts)
-    ) { /* nothing */
-}
-
-/******************************************************************************/
-/** @brief Asks every part; reached if all are @param now The run @return The halt */
+/** @brief Asks every part; reached if all are @param now The run @return The halt, of the kind of the first */
 std::optional<Halt> GAllOfCriterion::check_(HaltContext const &now) {
     auto const halts = haltsOf(this->parts(), now);
     if(halts.size() < this->parts().size()) {
         return std::nullopt;
     }
+    this->setKind(halts.front().kind);
     return this->endWithAction(joinedReasons(halts));
 }
 
-/******************************************************************************/
-/** @brief Makes a GAllOfCriterion (see the header) */
-std::shared_ptr<GHaltCriterion>
-allOf(std::vector<std::shared_ptr<GHaltCriterion>> parts, HaltAction action) {
-    return std::make_shared<GAllOfCriterion>(std::move(parts), action);
-}
-
-/******************************************************************************/
-/** @brief The constructor (see the header) */
-GAnyOfCriterion::GAnyOfCriterion(
-    std::vector<std::shared_ptr<GHaltCriterion>> parts,
-    HaltAction action
-)
-  : GActionCriterionT(
-        action,
-        combinedName("any_of", parts),
-        checkedParts("any_of", parts).front()->kind(),
-        parts
-    ) { /* nothing */
-}
-
-/******************************************************************************/
-/** @brief Asks every part; reached if one is @param now The run @return The halt */
+/** @brief Asks every part; reached if one is @param now The run @return The halt, of the kind of that one */
 std::optional<Halt> GAnyOfCriterion::check_(HaltContext const &now) {
     auto const halts = haltsOf(this->parts(), now);
     if(halts.empty()) {
@@ -301,28 +325,6 @@ std::optional<Halt> GAnyOfCriterion::check_(HaltContext const &now) {
     return this->endWithAction(joinedReasons(halts));
 }
 
-/******************************************************************************/
-/** @brief Makes a GAnyOfCriterion (see the header) */
-std::shared_ptr<GHaltCriterion>
-anyOf(std::vector<std::shared_ptr<GHaltCriterion>> parts, HaltAction action) {
-    return std::make_shared<GAnyOfCriterion>(std::move(parts), action);
-}
-
-/******************************************************************************/
-/** @brief The constructor (see the header) */
-GNotReachedCriterion::GNotReachedCriterion(
-    std::shared_ptr<GHaltCriterion> const &part,
-    HaltAction action
-)
-  : GActionCriterionT(
-        action,
-        combinedName("not", {part}),
-        HaltKind::LIMIT,
-        std::vector{part}
-    ) { /* nothing */
-}
-
-/******************************************************************************/
 /** @brief Asks the part; reached if that is not @param now The run @return The halt */
 std::optional<Halt> GNotReachedCriterion::check_(HaltContext const &now) {
     auto const &part = this->parts().front();
@@ -331,9 +333,22 @@ std::optional<Halt> GNotReachedCriterion::check_(HaltContext const &now) {
     }
     return this->endWithAction(part->name() + " is not reached");
 }
+} /* namespace */
 
 /******************************************************************************/
-/** @brief Makes a GNotReachedCriterion (see the header) */
+/** @brief All parts are reached (see the header) */
+std::shared_ptr<GHaltCriterion>
+allOf(std::vector<std::shared_ptr<GHaltCriterion>> parts, HaltAction action) {
+    return std::make_shared<GAllOfCriterion>(std::move(parts), action);
+}
+
+/** @brief At least one part is reached (see the header) */
+std::shared_ptr<GHaltCriterion>
+anyOf(std::vector<std::shared_ptr<GHaltCriterion>> parts, HaltAction action) {
+    return std::make_shared<GAnyOfCriterion>(std::move(parts), action);
+}
+
+/** @brief The part is not reached (see the header) */
 std::shared_ptr<GHaltCriterion> notReached(std::shared_ptr<GHaltCriterion> const &part) {
     return std::make_shared<GNotReachedCriterion>(part);
 }

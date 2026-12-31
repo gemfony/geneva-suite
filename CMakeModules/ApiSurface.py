@@ -244,8 +244,7 @@ MONITORS = ["GRecordingMonitor", "GPlottingMonitor", "GStandardMonitor", "GFitne
 OWN_CRITERIA = ["GSearchDistributionAlgorithm::GTolX", "GSearchDistributionAlgorithm::GEqualFunValues",
                 "GSearchDistributionAlgorithm::GStagnation", "GCmaEvolutionStrategy::GNoEffectCoord",
                 "GCmaEvolutionStrategy::GNoEffectAxis", "GCmaEvolutionStrategy::GConditionCov",
-                "GConjugateGradientDescent::GNoDescent", "GParameterScan::GScanComplete",
-                "GErrorEstimation::GErrorsEstimated", "GMetaEvolutionaryAlgorithm::GDurationLookAhead"]
+                "GConjugateGradientDescent::GNoDescent"]
 ENTRIES = {
     f"{GENEVA}::GOptimizer": None, f"{GENEVA}::Interface::GOptimizerIT": None,
     f"{GENEVA}::OptimizationSteps": None, f"{GENEVA}::GOptimizationCall": None,
@@ -273,8 +272,7 @@ ENTRIES = {
     f"{OA}::GHaltCriterion": None, f"{OA}::GHaltCriterionT": None, f"{OA}::GStallCriterion": None,
     f"{OA}::GActionCriterionT": None, f"{OA}::GIterationCriterion": None,
     f"{OA}::GEvaluationCriterion": None, f"{OA}::GDurationCriterion": None,
-    f"{OA}::GAnyOfCriterion": None, f"{OA}::GNotReachedCriterion": None,
-    f"{OA}::GQualityCriterion": None, f"{OA}::GAllOfCriterion": None,
+    f"{OA}::GQualityCriterion": None,
     f"{OA}::GOptimizationAlgorithmBase": None, f"{OA}::GOptimizationAlgorithmSettings": None,
     f"{OA}::GParentChildSettings": None, f"{OA}::GAdaptionConfig": None,
     f"{OA}::GaussSettings": None, f"{OA}::BiGaussSettings": None, f"{OA}::FlipSettings": None,
@@ -318,8 +316,7 @@ ROLES = {
                                        "GGroupSelectionHandle", "GStandaloneAdaptor", "Halt", "HaltContext",
                                        "RunStatus", "GHaltCriterion", "GHaltCriterionT", "GStallCriterion",
                                        "GActionCriterionT", "GEvaluationCriterion", "GDurationCriterion",
-                                       "GAnyOfCriterion", "GNotReachedCriterion",
-                                       "GIterationCriterion", "GQualityCriterion", "GAllOfCriterion",
+                                       "GIterationCriterion", "GQualityCriterion",
                                        *OWN_CRITERIA, *ALGORITHMS,
                                        *(f"{a}Settings" for a in ALGORITHMS))},
     f"{OA}::GOptimizationAlgorithmBase": ALGORITHMIST,

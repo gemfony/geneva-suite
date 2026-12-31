@@ -916,18 +916,13 @@ Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: base public Gem::Geneva:
 Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: protected GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: protected endAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: protected endRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
+Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: protected parts (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: protected setKind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public check (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public clone (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public clonesOf (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public isOff (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public kind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public missingAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public name (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public operator= (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public parts (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public refuseRepeated (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public requireFits (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public startRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public ~GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: protected void initFrom(const GGenomeLayout&)
@@ -964,25 +959,6 @@ Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptionRules(const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptionRules(const std::filesystem::path&)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public GAdaptorSettings settingsFor(const std::string&, const std::string&, const std::string&) const
 Gem::Geneva::OptimizationAlgorithms::GAdaptionRules: public const std::filesystem::path& file() const
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: base public Gem::Geneva::OptimizationAlgorithms::GActionCriterionT<GAllOfCriterion>
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: protected GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: protected endAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: protected endRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: protected setKind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: public GAllOfCriterion(std::vector<std::shared_ptr<GHaltCriterion>>, HaltAction)
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: public check (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: public clone (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: public clonesOf (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: public isOff (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: public kind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: public missingAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: public name (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: public operator= (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: public parts (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: public refuseRepeated (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: public requireFits (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: public startRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAllOfCriterion: public ~GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GAntColonyOptimization>
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: public static variable std::string_view class_name = "GAntColonyOptimization"
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: public static variable std::string_view oa_algorithm_name = "Ant Colony Optimization (continuous)"
@@ -1017,25 +993,6 @@ Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public vari
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public variable std::size_t archive_size = 50
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public variable std::size_t n_ants = 10
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public void check() const
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: base public Gem::Geneva::OptimizationAlgorithms::GActionCriterionT<GAnyOfCriterion>
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: protected GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: protected endAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: protected endRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: protected setKind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: public GAnyOfCriterion(std::vector<std::shared_ptr<GHaltCriterion>>, HaltAction)
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: public check (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: public clone (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: public clonesOf (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: public isOff (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: public kind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: public missingAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: public name (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: public operator= (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: public parts (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: public refuseRepeated (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: public requireFits (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: public startRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GAnyOfCriterion: public ~GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategy: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GCmaEvolutionStrategy, GSearchDistributionAlgorithm>
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategy: public static variable std::string_view class_name = "GCmaEvolutionStrategy"
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategy: public static variable std::string_view oa_algorithm_name = "CMA Evolution Strategy (full matrix, up to 200 parameters)"
@@ -1118,40 +1075,28 @@ Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: base public Gem::Geneva
 Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: protected GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: protected endAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: protected endRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
+Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: protected parts (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: protected setKind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public GDurationCriterion(std::chrono::duration<double>, HaltScope, HaltAction = HaltAction::END_ALGORITHM)
 Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public check (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public clone (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public clonesOf (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public isOff (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public kind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public missingAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public name (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public operator= (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public parts (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public refuseRepeated (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public requireFits (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public startRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public ~GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GErrorEstimation::GErrorsEstimated: base public Gem::Geneva::OptimizationAlgorithms::GActionCriterionT<GErrorsEstimated, GHaltCriterionT<GErrorEstimation>>
-Gem::Geneva::OptimizationAlgorithms::GErrorEstimation::GErrorsEstimated: public GErrorsEstimated(HaltAction = HaltAction::END_ALGORITHM)
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: base public Gem::Geneva::OptimizationAlgorithms::GActionCriterionT<GEvaluationCriterion>
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: protected GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: protected endAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: protected endRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
+Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: protected parts (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: protected setKind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public GEvaluationCriterion(std::uint64_t, HaltScope, HaltAction = HaltAction::END_ALGORITHM)
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public check (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public clone (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public clonesOf (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public isOff (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public kind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public missingAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public name (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public operator= (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public parts (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public refuseRepeated (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public requireFits (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public startRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public ~GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithm: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GEvolutionaryAlgorithm, GParentChildAlgorithm>
@@ -1249,28 +1194,23 @@ Gem::Geneva::OptimizationAlgorithms::GGroupSelectionHandle: public GGroupSelecti
 Gem::Geneva::OptimizationAlgorithms::GGroupSelectionHandle: public GGroupSelectionHandle& int32Gauss(const Int32GaussSettings&)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: hook private pure-virtual std::optional<Halt> check_(HaltContext const&) =0
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: hook private pure-virtual std::unique_ptr<GHaltCriterion> clone_() const =0
-Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: hook private virtual bool isOff_() const
+Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: hook private virtual bool isOff_(GOptimizationAlgorithmBase const&) const
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: hook private virtual std::string missingAlgorithm_(GOptimizationAlgorithmBase const&) const
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: hook private virtual void startRun_()
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: protected GHaltCriterion(GHaltCriterion const&)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: protected GHaltCriterion(GHaltCriterion&&) =default
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: protected GHaltCriterion(std::string, HaltKind, std::vector<std::shared_ptr<GHaltCriterion>> = {})
+Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: protected const std::vector<std::shared_ptr<GHaltCriterion>>& parts() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: protected static Halt endAlgorithm(std::string)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: protected static Halt endRun(std::string)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: protected void setKind(HaltKind) noexcept
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public GHaltCriterion& operator=(GHaltCriterion const&) =delete
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public GHaltCriterion& operator=(GHaltCriterion&&) =delete
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public HaltKind kind() const noexcept
-Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public bool isOff() const
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public const std::string& name() const noexcept
-Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public const std::vector<std::shared_ptr<GHaltCriterion>>& parts() const noexcept
-Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public static std::vector<std::shared_ptr<GHaltCriterion>> clonesOf(std::vector<std::shared_ptr<GHaltCriterion>> const&)
-Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public static void refuseRepeated(std::vector<std::shared_ptr<GHaltCriterion>> const&)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public std::optional<Halt> check(HaltContext const&)
-Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public std::string missingAlgorithm(GOptimizationAlgorithmBase const&) const
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public std::unique_ptr<GHaltCriterion> clone() const
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public virtual ~GHaltCriterion() =default
-Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public void requireFits(GOptimizationAlgorithmBase const&) const
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public void startRun()
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: base public Gem::Geneva::OptimizationAlgorithms::GHaltCriterion
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: hook private pure-virtual std::optional<Halt> checkAlgorithm_(algorithm_type const&, HaltContext const&) =0
@@ -1279,41 +1219,29 @@ Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: protected GHaltCriterion(G
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: protected GHaltCriterion(std::string, HaltKind, std::vector<std::shared_ptr<GHaltCriterion>> = {})
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: protected endAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: protected endRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
+Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: protected parts (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: protected setKind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public check (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public clone (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public clonesOf (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public isOff (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public kind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public missingAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public name (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public operator= (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public parts (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public refuseRepeated (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public requireFits (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public startRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public ~GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: base public Gem::Geneva::OptimizationAlgorithms::GActionCriterionT<GIterationCriterion>
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: protected GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: protected endAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: protected endRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
+Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: protected parts (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: protected setKind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public GIterationCriterion(std::uint32_t, HaltScope, HaltAction = HaltAction::END_ALGORITHM)
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public check (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public clone (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public clonesOf (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public isOff (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public kind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public missingAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public name (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public operator= (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public parts (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public refuseRepeated (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public requireFits (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public startRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public ~GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GMetaEvolutionaryAlgorithm::GDurationLookAhead: base public Gem::Geneva::OptimizationAlgorithms::GActionCriterionT<GDurationLookAhead, GHaltCriterionT<GMetaEvolutionaryAlgorithm>>
-Gem::Geneva::OptimizationAlgorithms::GMetaEvolutionaryAlgorithm::GDurationLookAhead: public GDurationLookAhead(HaltAction = HaltAction::END_ALGORITHM)
 Gem::Geneva::OptimizationAlgorithms::GMonitorBase: base public Gem::Common::GReflectiveInterfaceBaseT<GMonitorBase, Gem::Common::GCommonInterfaceT<GMonitorBase>>
 Gem::Geneva::OptimizationAlgorithms::GMonitorBase: hook private pure-virtual void observe_(InfoMode, GOptimizationAlgorithmBase const&) =0
 Gem::Geneva::OptimizationAlgorithms::GMonitorBase: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
@@ -1396,25 +1324,6 @@ Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable double
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable std::size_t n_simplices = 1
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable std::uint32_t restart_threshold = 0
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public void check() const
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: base public Gem::Geneva::OptimizationAlgorithms::GActionCriterionT<GNotReachedCriterion>
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: protected GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: protected endAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: protected endRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: protected setKind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: public GNotReachedCriterion(std::shared_ptr<GHaltCriterion> const&, HaltAction = HaltAction::END_ALGORITHM)
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: public check (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: public clone (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: public clonesOf (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: public isOff (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: public kind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: public missingAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: public name (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: public operator= (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: public parts (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: public refuseRepeated (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: public requireFits (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: public startRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GNotReachedCriterion: public ~GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: base public Gem::Common::GReflectiveInterfaceBaseT<GOptimizationAlgorithmBase, Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>>
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: base public Gem::Geneva::Interface::GOptimizerIT<GOptimizationAlgorithmBase>
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pure-virtual Fitness cycleLogic_() =0
@@ -1453,6 +1362,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected stati
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected static void endEarly_(std::string)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected static void fillSlot_(std::unique_ptr<Genome::GGenome>&, const Genome::GGenome&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::optional<Halt> previousHalt_() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::optional<std::chrono::duration<double>> runTimeLeft_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::size_t nGiven_() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::size_t requireFloatingPointGenome_(const std::string&) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::unique_ptr<GPersonalityTraits> makePersonalityTraits() const
@@ -1593,8 +1503,6 @@ Gem::Geneva::OptimizationAlgorithms::GParameterScan: public static variable std:
 Gem::Geneva::OptimizationAlgorithms::GParameterScan: public static variable std::string_view oa_algorithm_name = "Parameter Scan"
 Gem::Geneva::OptimizationAlgorithms::GParameterScan: public static variable std::string_view oa_mnemonic = "ps"
 Gem::Geneva::OptimizationAlgorithms::GParameterScan: public typedef GParameterScanSettings settings_type
-Gem::Geneva::OptimizationAlgorithms::GParameterScan::GScanComplete: base public Gem::Geneva::OptimizationAlgorithms::GActionCriterionT<GScanComplete, GHaltCriterionT<GParameterScan>>
-Gem::Geneva::OptimizationAlgorithms::GParameterScan::GScanComplete: public GScanComplete(HaltAction = HaltAction::END_ALGORITHM)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public bool operator==(const GParameterScanSettings&) const =default
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1661,19 +1569,14 @@ Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: base public Gem::Geneva:
 Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: protected GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: protected endAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: protected endRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
+Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: protected parts (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: protected setKind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public GQualityCriterion(double, HaltScope = HaltScope::RUN, HaltAction = HaltAction::END_ALGORITHM)
 Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public check (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public clone (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public clonesOf (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public isOff (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public kind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public missingAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public name (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public operator= (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public parts (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public refuseRepeated (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public requireFits (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public startRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public ~GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GSearchDistributionAlgorithm::GEqualFunValues: base public Gem::Geneva::OptimizationAlgorithms::GActionCriterionT<GEqualFunValues, GHaltCriterionT<GSearchDistributionAlgorithm>>
@@ -1722,19 +1625,14 @@ Gem::Geneva::OptimizationAlgorithms::GStallCriterion: base public Gem::Geneva::O
 Gem::Geneva::OptimizationAlgorithms::GStallCriterion: protected GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GStallCriterion: protected endAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GStallCriterion: protected endRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
+Gem::Geneva::OptimizationAlgorithms::GStallCriterion: protected parts (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GStallCriterion: protected setKind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public GStallCriterion(std::uint32_t, HaltAction = HaltAction::END_ALGORITHM)
 Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public check (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public clone (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public clonesOf (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public isOff (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public kind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public missingAlgorithm (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public name (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public operator= (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public parts (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public refuseRepeated (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
-Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public requireFits (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public startRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public ~GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GStandaloneAdaptor: public GStandaloneAdaptor(const Genome::GGenome&, GAdaptionConfig)

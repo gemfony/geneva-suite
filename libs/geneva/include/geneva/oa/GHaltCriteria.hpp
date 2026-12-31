@@ -77,7 +77,7 @@ public:
 
 private:
     [[nodiscard]] std::optional<Halt> check_(HaltContext const &now) override;
-    [[nodiscard]] bool isOff_() const override {
+    [[nodiscard]] bool isOff_(GOptimizationAlgorithmBase const & /*algorithm*/) const override {
         return iterations_ == 0;
     }
 
@@ -89,7 +89,10 @@ private:
 /**
  * The next iteration could take the evaluations beyond a limit, so that the limit is kept ("max_evaluations", of the
  * whole run "max_run_evaluations"; LIMIT). In an algorithm that cannot say what its next iteration needs, the limit
- * must have been reached
+ * must have been reached.
+ *
+ * It is asked after an iteration, so the first one of a later algorithm of the chain can exceed a limit of the whole
+ * run. The setting max_run_evaluations (GOptimizer::setMaxRunEvaluations()) covers that as well
  */
 class GEvaluationCriterion final : public GActionCriterionT<GEvaluationCriterion> {
 public:
@@ -106,7 +109,7 @@ public:
 
 private:
     [[nodiscard]] std::optional<Halt> check_(HaltContext const &now) override;
-    [[nodiscard]] bool isOff_() const override {
+    [[nodiscard]] bool isOff_(GOptimizationAlgorithmBase const & /*algorithm*/) const override {
         return evaluations_ == 0;
     }
 
@@ -117,7 +120,7 @@ private:
 /******************************************************************************/
 /**
  * A time has passed since the start of the algorithm, or of the chain in this job ("max_duration", of the whole run
- * "max_run_duration"; LIMIT). It is asked between two iterations; the settings max_duration and max_run_duration
+ * "max_run_duration"; LIMIT). It is asked after an iteration; the settings max_duration and max_run_duration
  * end the wait for the evaluations of an iteration as well
  */
 class GDurationCriterion final : public GActionCriterionT<GDurationCriterion> {
@@ -135,7 +138,7 @@ public:
 
 private:
     [[nodiscard]] std::optional<Halt> check_(HaltContext const &now) override;
-    [[nodiscard]] bool isOff_() const override {
+    [[nodiscard]] bool isOff_(GOptimizationAlgorithmBase const & /*algorithm*/) const override {
         return duration_.count() == 0.;
     }
 
@@ -161,7 +164,7 @@ public:
 
 private:
     [[nodiscard]] std::optional<Halt> check_(HaltContext const &now) override;
-    [[nodiscard]] bool isOff_() const override {
+    [[nodiscard]] bool isOff_(GOptimizationAlgorithmBase const & /*algorithm*/) const override {
         return iterations_ == 0;
     }
 
@@ -196,79 +199,34 @@ private:
 
 /******************************************************************************/
 /**
- * Several criteria, its parts, are reached in the same iteration; allOf() makes it. All parts are asked every time,
- * so that one with a counter misses no iteration. The name is made of theirs ("all_of(max_stall_iterations,
- * quality_threshold)"), why() joins their reasons, and what ends is the action of the combination, not that of a
- * part. The kind is that of the first part: which condition decides, only the program knows, and it writes that one
- * first. It fits the algorithms all its parts fit. With a part that is switched off it is never reached.
- */
-class GAllOfCriterion final : public GActionCriterionT<GAllOfCriterion> {
-public:
-    /**
-     * @brief The constructor
-     * @param parts The parts; at least one @param action What ends
-     */
-    GAllOfCriterion(std::vector<std::shared_ptr<GHaltCriterion>> parts, HaltAction action);
-
-private:
-    [[nodiscard]] std::optional<Halt> check_(HaltContext const &now) override;
-};
-
-/**
- * @brief A criterion that is reached when all its parts are reached in the same iteration (GAllOfCriterion)
- * @param parts The parts; each belongs to this combination alone @param action What ends @return The criterion
+ * @brief A criterion that is reached when several others, its parts, are reached in the same iteration. All parts are
+ * asked every time, so that one with a counter misses no iteration. The name is made of theirs
+ * ("all_of(max_stall_iterations, quality_threshold)"), why() joins their reasons, and what ends is the action of the
+ * combination, not that of a part. The kind is that of the first part: which condition decides, only the program knows,
+ * and it writes that one first. The combination fits the algorithms all its parts fit. With a part that is switched off
+ * it is never reached
+ * @param parts The parts, at least one; each belongs to this combination alone @param action What ends
+ * @return The criterion
  */
 [[nodiscard]] std::shared_ptr<GHaltCriterion>
 allOf(std::vector<std::shared_ptr<GHaltCriterion>> parts, HaltAction action);
 
-/******************************************************************************/
 /**
- * At least one of several criteria, its parts, is reached; anyOf() makes it. It is of use within a combination, or
- * where the parts are to end the same thing: criteria registered one by one are asked each for itself anyway. The
- * name is made of theirs ("any_of(tol_x, stagnation)"); why() joins the reasons of the parts that are reached, and
- * the kind is that of the first of them.
- */
-class GAnyOfCriterion final : public GActionCriterionT<GAnyOfCriterion> {
-public:
-    /**
-     * @brief The constructor
-     * @param parts The parts; at least one @param action What ends
-     */
-    GAnyOfCriterion(std::vector<std::shared_ptr<GHaltCriterion>> parts, HaltAction action);
-
-private:
-    [[nodiscard]] std::optional<Halt> check_(HaltContext const &now) override;
-};
-
-/**
- * @brief A criterion that is reached when at least one of its parts is (GAnyOfCriterion)
- * @param parts The parts; each belongs to this combination alone @param action What ends @return The criterion
+ * @brief A criterion that is reached when at least one of several others, its parts, is. It is of use within a
+ * combination, or where the parts are to end the same thing: criteria registered one by one are asked each for itself
+ * anyway. The name is made of theirs ("any_of(tol_x, stagnation)"); why() joins the reasons of the parts that are
+ * reached, and the kind is that of the first of them. Otherwise as allOf()
+ * @param parts The parts, at least one; each belongs to this combination alone @param action What ends
+ * @return The criterion
  */
 [[nodiscard]] std::shared_ptr<GHaltCriterion>
 anyOf(std::vector<std::shared_ptr<GHaltCriterion>> parts, HaltAction action);
 
-/******************************************************************************/
 /**
- * A criterion, its part, is not reached; notReached() makes it, for a combination ("converged, but not good enough").
- * By itself it is reached after the first iteration as a rule, and always with a part that is switched off. The name
- * is "not(quality_threshold)", and why() says that the part is not reached. The kind is LIMIT, since what is not
- * reached says nothing about the search: in allOf() it stands behind the part that does.
- */
-class GNotReachedCriterion final : public GActionCriterionT<GNotReachedCriterion> {
-public:
-    /** @brief The constructor @param part The part @param action What ends */
-    explicit GNotReachedCriterion(
-        std::shared_ptr<GHaltCriterion> const &part,
-        HaltAction action = HaltAction::END_ALGORITHM
-    );
-
-private:
-    [[nodiscard]] std::optional<Halt> check_(HaltContext const &now) override;
-};
-
-/**
- * @brief A criterion that is reached while another one is not (GNotReachedCriterion). As a part of a combination it
- * needs no action
+ * @brief A criterion that is reached while another one, its part, is not, for a combination ("converged, but not good
+ * enough"). By itself it ends the algorithm, after the first iteration as a rule, and always with a part that is
+ * switched off. The name is "not(quality_threshold)", and why() says that the part is not reached. The kind is LIMIT,
+ * since what is not reached says nothing about the search: in allOf() it stands behind the part that does
  * @param part The other one; it belongs to this one alone @return The criterion
  */
 [[nodiscard]] std::shared_ptr<GHaltCriterion>
