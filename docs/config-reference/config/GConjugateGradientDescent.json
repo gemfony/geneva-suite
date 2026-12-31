@@ -184,6 +184,29 @@
         "default": "END_ALGORITHM",
         "value": "END_ALGORITHM"
     },
+    "restarts": {
+        "max_restarts": {
+            "comment": [
+                "0: none. How often the algorithm begins anew from a random start when its",
+                "search stands still (max_stall_iterations, or a criterion of its own). There",
+                "is no restart after a limit, a reached quality or a stop. All attempts share",
+                "max_iterations, max_evaluations and max_duration: set one of them, and as",
+                "many restarts (e.g. 9) as may fit; one that does not fit is not begun. Only",
+                "cmaes, sepcma and ea can restart, and only without checkpoints"
+            ],
+            "default": 0,
+            "value": 0
+        },
+        "population_growth": {
+            "comment": [
+                "The factor by which the population grows with each restart, at least 1.",
+                "1: it stays. A larger population finds the better ones of many optima,",
+                "but needs more evaluations"
+            ],
+            "default": 2E0,
+            "value": 2E0
+        }
+    },
     "n_starting_points": {
         "comment": [
             "The number of simultaneous conjugate gradient descents"

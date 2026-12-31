@@ -715,7 +715,9 @@ TEST_CASE("Each key of the algorithms' settings holds its member", "[oa][setting
             std::pair("max_duration", &S::max_duration),
             std::pair("min_duration", &S::min_duration),
             std::pair("emit_termination_reason", &S::emit_termination_reason),
-            std::pair("on_unresolved", &S::on_unresolved)
+            std::pair("on_unresolved", &S::on_unresolved),
+            std::pair("restarts/max_restarts", &S::max_restarts),
+            std::pair("restarts/population_growth", &S::population_growth)
         );
     }
     {

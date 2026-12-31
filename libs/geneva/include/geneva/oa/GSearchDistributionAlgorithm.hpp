@@ -331,6 +331,16 @@ private:
     [[nodiscard]] bool keepsStateBefore_() const override {
         return true;
     }
+    /** @brief The number of offspring in an attempt @param growth Its growth @return The number */
+    [[nodiscard]] std::size_t lambdaFor(double growth) const;
+    /**
+     * @brief The evaluations of the first iteration of a new attempt
+     * @param growth The growth of its population
+     * @return The offspring and the start
+     */
+    [[nodiscard]] std::optional<std::uint64_t> attemptEvaluations_(double growth) const override;
+    /** @brief Draws the floating-point parameters of a new start @param start It */
+    void drawStart_(Genome::GGenome &start) const override;
     /** @brief Samples lambda offspring from the current distribution into the population */
     void sampleOffspring();
     /** @brief The steps (x - m) / sigma of the offspring, best first, one for each weight */

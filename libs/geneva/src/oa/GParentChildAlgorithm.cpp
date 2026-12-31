@@ -91,6 +91,15 @@ void GParentChildSettings::check() const {
         population_size,
         "), so that the population could not grow"
     );
+    checkThat(
+        growth_rate == 0 || max_restarts == 0,
+        "restarts.max_restarts is ",
+        max_restarts,
+        " and population_growth.growth_rate ",
+        growth_rate,
+        ", but the size a new attempt begins with is not defined for a population that grows "
+        "within an attempt as well. Set one of the two to 0"
+    );
 }
 
 /******************************************************************************/
@@ -103,7 +112,7 @@ void GParentChildSettings::check() const {
  * @return The number of parents in the population
  */
 std::size_t GParentChildAlgorithm::nParents() const {
-    return (std::min)(this->size(), this->settings().n_parents);
+    return (std::min)(this->size(), this->runParents_());
 }
 
 /******************************************************************************/
@@ -114,22 +123,22 @@ std::size_t GParentChildAlgorithm::nParents() const {
  * @return The number of children in the population
  */
 std::size_t GParentChildAlgorithm::nChildren() const {
-    if(this->size() <= this->settings().n_parents) {
+    if(this->size() <= this->runParents_()) {
         // This will happen, when only the default population size has been set,
         // but no individuals have been added yet
         return 0;
     }
-    return this->size() - this->settings().n_parents;
+    return this->size() - this->runParents_();
 }
 
 /******************************************************************************/
 /**
- * @brief The nominal size of the population: the setting population_size
+ * @brief The nominal size of the population: the setting population_size, grown by the restarts
  *
  * @return The nominal size of the population
  */
 std::size_t GParentChildAlgorithm::configuredPopulationSize_() const {
-    return this->settings().population_size;
+    return grownSize_(this->settings().population_size, this->attemptGrowth_());
 }
 
 /******************************************************************************/
@@ -141,7 +150,7 @@ std::size_t GParentChildAlgorithm::configuredPopulationSize_() const {
  * @return The expected number of children
  */
 std::size_t GParentChildAlgorithm::defaultNChildren() const {
-    return this->settings().population_size - this->settings().n_parents;
+    return this->configuredPopulationSize() - this->runParents_();
 }
 
 /**************************************************************************/
@@ -160,7 +169,7 @@ void GParentChildAlgorithm::doRecombine() {
  * @return Its position
  */
 std::size_t GParentChildAlgorithm::firstMadeChild_() const {
-    const std::size_t n_parents = this->settings().n_parents;
+    const std::size_t n_parents = this->runParents_();
     return this->inFirstIteration() ? std::clamp(this->nGiven_(), n_parents, this->size())
                                     : n_parents;
 }
@@ -180,7 +189,7 @@ std::size_t GParentChildAlgorithm::firstMadeChild_() const {
  */
 std::vector<GParentChildAlgorithm::Origin>
 GParentChildAlgorithm::drawOrigins_(double amalgamation_probability) {
-    const std::size_t n_parents = this->settings().n_parents;
+    const std::size_t n_parents = this->runParents_();
     const bool by_rank = ParentChoice::BY_RANK == this->settings().parent_choice &&
                          not GOptimizationAlgorithmBase::inFirstIteration();
     std::vector<double> weights(n_parents, 1.);
@@ -442,9 +451,9 @@ void GParentChildAlgorithm::recombine() {
     // children is present. If individuals can get lost in your setting,
     // you must add mechanisms to "repair" the population.
     checkThat(
-        this->size() - this->settings().n_parents >= this->defaultNChildren(),
+        this->size() - this->runParents_() >= this->defaultNChildren(),
         "Too few children: ",
-        this->size() - this->settings().n_parents,
+        this->size() - this->runParents_(),
         " < ",
         this->defaultNChildren()
     );
@@ -473,7 +482,7 @@ std::tuple<std::size_t, std::size_t> GParentChildAlgorithm::adaptionRange() cons
  */
 void GParentChildAlgorithm::markParents() {
     std::vector<std::unique_ptr<Genome::GGenome>>::iterator it;
-    for(it = population().begin(); it != population().begin() + this->settings().n_parents; ++it) {
+    for(it = population().begin(); it != population().begin() + this->runParents_(); ++it) {
         (*it)->template personalityTraits<GParentChildPersonalityTraits>().setIsParent();
     }
 }
@@ -483,7 +492,7 @@ void GParentChildAlgorithm::markParents() {
  * @brief This helper function marks the individuals behind the parents as children
  */
 void GParentChildAlgorithm::markChildren() {
-    for(auto const &child : population() | std::views::drop(this->settings().n_parents)) {
+    for(auto const &child : population() | std::views::drop(this->runParents_())) {
         child->template personalityTraits<GParentChildPersonalityTraits>().setIsChild();
     }
 }
@@ -599,7 +608,7 @@ void GParentChildAlgorithm::adjustPopulation_() {
         "The population size is 0; it must be set (key population.size)"
     );
 
-    this->leaveOutRepeatedGiven_(this->settings().n_parents);
+    this->leaveOutRepeatedGiven_(this->runParents_());
 
     // Fill up with random individuals. Of more than fit a new run uses the first ones
     if(this->size() < GOptimizationAlgorithmBase::configuredPopulationSize() ||
@@ -608,6 +617,9 @@ void GParentChildAlgorithm::adjustPopulation_() {
             GOptimizationAlgorithmBase::configuredPopulationSize(),
             SlotFill::RANDOM
         );
+    }
+    if(this->isRestart_()) {
+        return; // the adaption configuration belongs to the run
     }
 
     // Adopt the OA-owned adaption configuration for this run (all individuals share the same genome

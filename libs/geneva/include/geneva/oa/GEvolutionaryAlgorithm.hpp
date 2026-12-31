@@ -537,6 +537,14 @@ protected:
      * @return Whether an iteration can be worse than the best so far
      */
     [[nodiscard]] bool iterationCanBeWorse_() const override;
+    /**
+     * @brief The evaluations of the first iteration of a new attempt
+     * @param growth The growth of its population
+     * @return The size of the population, all of which is drawn or made anew
+     */
+    [[nodiscard]] std::optional<std::uint64_t> attemptEvaluations_(double growth) const override {
+        return grownSize_(settings_.population_size, growth);
+    }
     /** @brief How many individuals, from the first on, stand for an iteration in the archives */
     [[nodiscard]] std::size_t nReported_() const;
 

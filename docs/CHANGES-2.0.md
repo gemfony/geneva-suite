@@ -1770,6 +1770,21 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `cmaes` and `sepcma` share the new base class `GSearchDistributionAlgorithm`. *Migration for `sepcma`:* none for
   programs and configuration files, whose keys keep their names (`mu` and `use_diagonal_cma` are written behind
   `submission` now); a checkpoint written before does not load.
+- **Restarts at a standstill** (since 2.0.0-beta3): `cmaes`, `sepcma` and `ea` can begin a new attempt from a
+  random start inside the initialization ranges when a halt of the kind STANDSTILL would end them, after A. Auger
+  and N. Hansen, "A Restart CMA Evolution Strategy With Increasing Population Size", CEC 2005.
+  *Settings,* a block `restarts` in every algorithm's file: `max_restarts` (0: none, the default) and
+  `population_growth` (2: each attempt has twice the population of the one before; 1: it stays; for `ea` the
+  parents grow in proportion). All attempts share the limits of the algorithm and of the run, and one whose first
+  iteration does not fit is not begun; after a limit, a reached quality or a stop there is none. The best of all
+  attempts is the result.
+  *Reading it:* `attempts()` of an algorithm returns for each attempt its halt, iterations, evaluations,
+  population size and best (`Attempt`, `geneva/oa/GHalt.hpp`); a halt criterion sees the running one in
+  `HaltContext::attempt`. `stallCounter()` counts within the attempt, `iteration()` and `nEvaluations()` through all.
+  A criterion of the kind STANDSTILL is set back for each attempt by its `startRun_()`, any other goes on
+  counting; `startAttempt_()` changes that.
+  *Refused* with a message: restarts of any other algorithm, together with checkpoints or in a run resumed from
+  one, and together with `population_growth.growth_rate` of `ea`.
 - **A run says why it ended** (since 2.0.0-beta2; source-breaking for algorithms of one's own):
   `GOptimizationAlgorithmBase::lastHalt()`, and `GOptimizer::lastHalt()` for the last algorithm of a chain, return
   a `Halt` (`geneva/oa/GHalt.hpp`): the name of the criterion (`max_duration`), its kind (`HaltKind`: STANDSTILL,

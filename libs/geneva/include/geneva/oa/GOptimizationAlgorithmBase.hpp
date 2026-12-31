@@ -189,6 +189,13 @@ struct GOptimizationAlgorithmSettings {
     bool emit_termination_reason = true;
     /// What happens when the algorithm cannot go on with a submission (HaltAction)
     HaltAction on_unresolved = HaltAction::END_ALGORITHM;
+    /**
+     * How often the algorithm begins anew from a random start when its search stands still (0:
+     * never). All attempts share the limits of the run
+     */
+    std::uint32_t max_restarts = 0;
+    /// The factor by which the population grows with each restart, at least 1 (1: it stays)
+    double population_growth = 2.;
 
     /**
      * @brief The description of the settings (the keys of the configuration file)
@@ -335,6 +342,26 @@ struct GOptimizationAlgorithmSettings {
                 "could be evaluated). Options\n"
                 "END_ALGORITHM: the algorithm ends early and hands its best on\n"
                 "END_RUN: the run ends with an error that says what was observed"
+            ),
+            settingGroup(
+                "restarts",
+                setting(
+                    "max_restarts",
+                    &S::max_restarts,
+                    "0: none. How often the algorithm begins anew from a random start when its\n"
+                    "search stands still (max_stall_iterations, or a criterion of its own). There\n"
+                    "is no restart after a limit, a reached quality or a stop. All attempts share\n"
+                    "max_iterations, max_evaluations and max_duration: set one of them, and as\n"
+                    "many restarts (e.g. 9) as may fit; one that does not fit is not begun. Only\n"
+                    "cmaes, sepcma and ea can restart, and only without checkpoints"
+                ),
+                setting(
+                    "population_growth",
+                    &S::population_growth,
+                    "The factor by which the population grows with each restart, at least 1.\n"
+                    "1: it stays. A larger population finds the better ones of many optima,\n"
+                    "but needs more evaluations"
+                )
             )
         );
     }
@@ -522,6 +549,8 @@ private:
             settings.report_interval,
             settings.emit_termination_reason,
             settings.on_unresolved,
+            settings.max_restarts,
+            settings.population_growth,
             self.submissionPolicy_(),
             self.pluggable_monitors_cnt_
         );
@@ -731,6 +760,15 @@ public:
     }
 
     /**
+     * @brief The attempts of the last run of this algorithm that have ended, in their order; lastHalt()
+     * is the halt of the last one. A run without restarts (the setting restarts.max_restarts) has one
+     * @return They; while a run goes on, those before the running one
+     */
+    [[nodiscard]] const std::vector<Attempt> &attempts() const noexcept {
+        return attempts_;
+    }
+
+    /**
      * @brief Why the last run of this algorithm ended early -- a submission, in an iteration or in
      * the work after the last one, that it could not go on with (see the setting on_unresolved) --
      * in the words of the outcome. A halt criterion that ends the wait for evaluations is a halt,
@@ -849,7 +887,8 @@ public:
     [[nodiscard]] std::uint32_t chainOffset() const;
 
     /**
-     * @brief Retrieves the current number of failed optimization attempts.
+     * @brief The number of iterations without improvement: since the running attempt found its best
+     * value, or in a run without restarts the run
      */
     [[nodiscard]] std::uint32_t stallCounter() const;
 
@@ -899,13 +938,13 @@ public:
     /***************************************************************************/
 
     /**
-     * @brief Whether this is the first iteration of the run as a whole (never in a run resumed from
-     * a checkpoint).
+     * @brief Whether this is the first iteration of the running attempt, in a run without restarts
+     * that of the run as a whole (never in a run resumed from a checkpoint).
      */
     [[nodiscard]] bool inFirstIteration() const;
     /**
-     * @brief Whether the run as a whole is past its first iteration (always in a run resumed from a
-     * checkpoint).
+     * @brief Whether the running attempt, in a run without restarts the run as a whole, is past its
+     * first iteration (always in a run resumed from a checkpoint).
      */
     [[nodiscard]] bool afterFirstIteration() const;
 
@@ -956,7 +995,7 @@ protected:
     /**
      * @brief The individuals a new run was given: they stand first in the population until the first
      * iteration changes it, and are set before adjustPopulation_()
-     * @return Their number, 0 for a run resumed from a checkpoint
+     * @return Their number, 0 for a run resumed from a checkpoint and in an attempt after the first
      */
     [[nodiscard]] std::size_t nGiven_() const noexcept {
         return n_given_;
@@ -995,14 +1034,18 @@ protected:
      * The rule for the author of an algorithm: what carries a run from one iteration to the next is
      * a member of the member list, so the checkpoint holds it; what a new run starts it with is built
      * here; init() does what every start needs, a resumed one as well (sizes, pools, checks). The setup
-     * calls adjustPopulation_(), then this function on a fresh start, then init(). The default does
+     * calls adjustPopulation_(), then this function on a fresh start, then init(). A new attempt
+     * (the setting restarts.max_restarts) calls the three in the same order. The default does
      * nothing.
      */
     virtual void initRunState_() {
         // nothing: an algorithm without a run state of its own builds none
     }
 
-    /** @brief Initialization code to be run before the optimization cycle */
+    /**
+     * @brief Initialization code to be run before the optimization cycle, and again before each
+     * restart (isRestart_())
+     */
     virtual void init();
     /** @brief Finalization code to be run after the optimization cycle */
     virtual void finalize();
@@ -1382,6 +1425,33 @@ protected:
     /** @brief Allows derived classes to reset the stall counter. */
     void resetStallCounter();
 
+    /** @brief Whether the running attempt is not the first one of the run @return true if so */
+    [[nodiscard]] bool isRestart_() const noexcept {
+        return not attempts_.empty();
+    }
+    /**
+     * @brief The iterations the running attempt has completed, for an algorithm whose search counts
+     * its iterations; iteration() counts those of the run
+     * @return Their number
+     */
+    [[nodiscard]] std::uint32_t attemptIteration_() const noexcept {
+        return iteration_ - attempt_start_iteration_;
+    }
+    /**
+     * @brief The size of the population of the running attempt as a multiple of that of the first one
+     * @return The factor, at least 1
+     */
+    [[nodiscard]] double attemptGrowth_() const noexcept {
+        return attempt_growth_;
+    }
+    /**
+     * @brief A size of the settings times a growth, rounded down: a population that holds twice its
+     * parents does so after it as well
+     * @param size The size @param growth The factor, at least 1
+     * @return The size, at most 2^53
+     */
+    [[nodiscard]] static std::size_t grownSize_(std::size_t size, double growth);
+
     /** @brief Lets individuals know about the current iteration of the optimization cycle. */
     void markIteration();
 
@@ -1618,6 +1688,24 @@ private:
         return true;
     }
 
+    /**
+     * @brief What an algorithm that can begin a new attempt (the setting restarts.max_restarts) says
+     * about it. Such an algorithm sizes its population by attemptGrowth_()
+     * @param growth The size of the population of the attempt as a multiple of that of the first one
+     * @return The evaluations of the first iteration of the attempt, or an upper bound; not set, the
+     * default: the algorithm cannot be restarted and refuses the setting
+     */
+    [[nodiscard]] virtual std::optional<std::uint64_t>
+    attemptEvaluations_([[maybe_unused]] double growth) const {
+        return std::nullopt;
+    }
+    /**
+     * @brief Draws the start of a new attempt, by default all adapted parameters inside their
+     * initialization ranges; an algorithm that leaves some parameters as they are overrides it
+     * @param start An individual of the attempt before, which becomes the start
+     */
+    virtual void drawStart_(Genome::GGenome &start) const;
+
     /** @brief The check() of the most derived settings struct (checkSettings()) */
     virtual void checkSettings_() const = 0;
 
@@ -1729,8 +1817,32 @@ private:
     [[nodiscard]] std::optional<Halt>
     withCriteria_(std::optional<Halt> reached, HaltContext const &now) const;
 
-    /** @brief Asks the halt criteria and ends the run if one is reached */
+    /**
+     * @brief Asks the halt criteria and ends the run if one is reached, or begins a new attempt
+     * (restartAfter_())
+     */
     void haltIfReached_();
+    /**
+     * @brief Begins a new attempt in place of the end of the run, if the search stands still, a
+     * restart is left and nothing speaks against it (againstRestart_())
+     * @param halt What would end the run @return Whether a new attempt has begun
+     */
+    [[nodiscard]] bool restartAfter_(Halt const &halt);
+    /**
+     * @brief The limit, quality or stop that has been reached as well, or that the first iteration of
+     * a new attempt would exceed
+     * @param growth The growth of the population of the new attempt
+     * @return It; not set: the attempt can begin
+     */
+    [[nodiscard]] std::optional<Halt> againstRestart_(double growth);
+    /** @brief Lays out the population anew and builds the state of a new attempt */
+    void beginAttempt_(double growth);
+    /**
+     * @brief The running attempt so far
+     * @param halt Why it ends, if it does
+     * @return It
+     */
+    [[nodiscard]] Attempt attempt_(std::optional<Halt> halt = {}) const;
     /**
      * @brief Ends a resumed run, or a later algorithm of a chain, that is to make no iteration at
      * all
@@ -1817,7 +1929,21 @@ private:
     Fitness best_known_primary_fitness_;   ///< The best primary fitness found so far
     Fitness best_current_primary_fitness_; ///< The best primary fitness of the current iteration
 
-    std::uint32_t stall_counter_ = 0; ///< Counts the number of iterations without improvement
+    /// Counts the number of iterations of the running attempt without improvement
+    std::uint32_t stall_counter_ = 0;
+
+    // The attempts of a run. A run with restarts writes no checkpoint, and one that is resumed has
+    // none (optimize()), so that a checkpoint holds a run of one attempt, whose figures are the run's
+    std::vector<Attempt> attempts_; ///< transient: those that have ended (attempts())
+    /// transient: the iteration the running attempt began with
+    std::uint32_t attempt_start_iteration_ = DEFAULT_OFFSET;
+    /// transient: the evaluations of the run before the running attempt
+    std::uint64_t attempt_start_evaluations_ = 0;
+    /// transient: the best fitness of the running attempt, which the stall counter compares with
+    Fitness attempt_best_;
+    double attempt_growth_ = 1.; ///< transient: see attemptGrowth_()
+    /// transient: whether the last iteration improved the best fitness of the run (progress())
+    bool improved_run_ = true;
 
     /// transient: whether progressLine() shows the transformed fitness; chosen at the start of a run
     bool shows_transformed_ = true;

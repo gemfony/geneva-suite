@@ -84,6 +84,7 @@ GEM_ADD_PROGRAM(GenevaStandardTests LIBRARY geneva INSTALL tests/geneva/UnitTest
 		GSepCmaEvolutionStrategyTests.cpp
 		GCmaEvolutionStrategyTests.cpp
 		GHaltTests.cpp
+		GRestartTests.cpp
 		GTestIndividualsTests.cpp
 		GIndividualSettingsTests.cpp
 		GBenchmarkFunctionsTests.cpp

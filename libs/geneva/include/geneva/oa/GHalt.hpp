@@ -76,9 +76,13 @@ constexpr auto gem_enum_names(HaltAction) {
 }
 
 /******************************************************************************/
-/** @brief What a halt says about the search, for a reader or a statistic; it steers nothing */
+/**
+ * @brief What a halt says about the search, for a reader or a statistic. It steers one thing: after a
+ * STANDSTILL alone an algorithm with restarts begins a new attempt
+ */
 enum class HaltKind : Gem::Common::ENUMBASETYPE {
-    STANDSTILL = 0,   ///< The search gets no further; a new one from another start may
+    /// The search gets no further; a new one from another start may (the settings restarts)
+    STANDSTILL = 0,
     LIMIT = 1,        ///< A limit cut the search off
     GOAL_REACHED = 2, ///< A value as good as asked for was found
     STOPPED = 3,      ///< The user stopped the run, by a signal, a call or the termination file
@@ -145,6 +149,20 @@ struct RunStatus {
 
 /******************************************************************************/
 /**
+ * @brief One attempt of an algorithm: its search from one start until it halts. A run without restarts
+ * (the setting restarts.max_restarts) is one attempt
+ */
+struct Attempt {
+    std::uint32_t number = 1;        ///< Its number in the run, from 1
+    std::uint32_t iterations = 0;    ///< The iterations it ran
+    std::uint64_t evaluations = 0;   ///< The evaluations it requested
+    std::size_t population_size = 0; ///< The nominal size of its population
+    Fitness best;                    ///< The best fitness it found itself
+    std::optional<Halt> halt;        ///< Why it ended; not set while it runs and after an early end
+};
+
+/******************************************************************************/
+/**
  * @brief What a halt criterion of a program (GHaltCriterion) sees, read only and valid during its
  * call. The algorithm says the rest about its own search: iteration(), stallCounter(),
  * nEvaluations(), bestGlobalFitness(), settings()
@@ -157,7 +175,8 @@ struct HaltContext {
      * for an algorithm that cannot say
      */
     std::optional<std::uint64_t> next_evaluations;
-    RunStatus run; ///< The whole run
+    Attempt attempt; ///< The running attempt of the algorithm
+    RunStatus run;   ///< The whole run
 };
 
 /******************************************************************************/

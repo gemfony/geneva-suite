@@ -261,6 +261,15 @@ protected:
     [[nodiscard]] bool keepsStateBefore_() const override {
         return true;
     }
+    /**
+     * @brief The meta-EA cannot be restarted: whether a new search over whole optimization runs is of
+     * use has not been looked at, and its look-ahead on the time knows no attempts
+     * @return Nothing
+     */
+    [[nodiscard]] std::optional<std::uint64_t>
+    attemptEvaluations_([[maybe_unused]] double growth) const override {
+        return std::nullopt;
+    }
 
 private:
     /**

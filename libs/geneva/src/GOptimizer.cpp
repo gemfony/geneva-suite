@@ -925,6 +925,7 @@ void GOptimizer::forgetLastEnds_() {
         alg_ptr->last_halt_.reset();
         alg_ptr->early_end_.reset();
         alg_ptr->halted_within_.reset();
+        alg_ptr->attempts_.clear();
     }
 }
 

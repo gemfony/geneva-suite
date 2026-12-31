@@ -282,6 +282,15 @@ public:
     }
 
 protected:
+    /**
+     * @brief The number of parents the running attempt works with: that of the settings, grown with
+     * the population by the restarts
+     * @return The number
+     */
+    [[nodiscard]] std::size_t runParents_() const {
+        return grownSize_(this->settings().n_parents, this->attemptGrowth_());
+    }
+
     /***************************************************************************/
     // Virtual or overridden protected functions
 
@@ -475,7 +484,7 @@ private:
     std::string getAlgorithmName_() const override = 0;
 
     /**
-     * @brief The nominal size of the population: the setting population_size
+     * @brief The nominal size of the population: the setting population_size, grown by the restarts
      * @return The nominal size
      */
     [[nodiscard]] std::size_t configuredPopulationSize_() const override;
