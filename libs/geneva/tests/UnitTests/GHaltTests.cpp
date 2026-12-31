@@ -1301,7 +1301,7 @@ TEST_CASE("a limit on the evaluations of the whole run is kept", "[oa][goptimize
         chain.addAlgorithm(errors);
         chain.push_back(std::make_unique<GSphere>());
         // Room for the most that two parameters can need, once
-        chain.setMaxRunEvaluations(1 + (4 * OA::GHesseError::MAX_STEP_ROUNDS) + 4);
+        chain.setMaxRunEvaluations(1 + (4 * OA::GHesseError::MAX_STEP_ROUNDS) + 4 + 4);
         chain.optimize();
         CHECK(nameOf(chain.lastHalt()) == "errors_estimated");
     }

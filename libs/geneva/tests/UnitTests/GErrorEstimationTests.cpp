@@ -467,14 +467,15 @@ TEST_CASE(
 
 TEST_CASE("The error estimation counts its evaluations and keeps a limit on them", "[oa][errors]") {
     // One unevaluated start individual and n = 3 parameters: the iteration announces an upper bound,
-    // 1 + 2n per round of the step adaption (at most MAX_STEP_ROUNDS) and 2n(n-1) more for the full
-    // Hessian. With the limit set to that bound the run counts the start and every probe; a limit
-    // below it leaves no room for the one iteration; MINOS, whose profiles are not bounded, refuses a
-    // limit. Above max_full_dimension FULL computes the diagonal only. A red means that the count or
-    // the announcement is wrong.
+    // 1 + 2n per round of the step adaption (at most MAX_STEP_ROUNDS), 2n(n-1) more for the full
+    // Hessian and 2n for the ellipse check, which is on by default. With the limit set to that
+    // bound the run counts the start and every probe; a limit below it leaves no room for the one
+    // iteration; MINOS, whose profiles are not bounded, refuses a limit. Above max_full_dimension
+    // FULL computes the diagonal only. A red means that the count or the announcement is wrong.
     using EM = OA::ErrorEstimationMode;
     constexpr std::uint64_t N = N_SPHERE;
-    constexpr std::uint64_t DIAGONAL_BOUND = 1 + (2 * N * OA::GHesseError::MAX_STEP_ROUNDS);
+    constexpr std::uint64_t DIAGONAL_BOUND =
+        1 + (2 * N * OA::GHesseError::MAX_STEP_ROUNDS) + (2 * N);
     constexpr std::uint64_t FULL_BOUND = DIAGONAL_BOUND + (2 * N * (N - 1));
     const auto run = [](EM mode, std::uint64_t limit, std::size_t max_full_dimension = 64) {
         auto errors = errorsOf(mode);
@@ -1126,6 +1127,7 @@ TEST_CASE(
 
     // Without the options the result holds neither
     auto const plain = errorsOf(OA::ErrorEstimationMode::FULL);
+    plain->settings().ellipse_check = false;
     REQUIRE(runChain(sphereCGD(), plain));
     CHECK(plain->errorEstimate().ellipse_axes.empty());
     CHECK(plain->errorEstimate().contours.empty());
@@ -1162,12 +1164,51 @@ protected:
 };
 } /* anonymous namespace */
 
+TEST_CASE("The ellipse check takes no result away", "[oa][errors][ellipse]") {
+    // The check, on by default, looks where the estimate itself does not
+    using EM = OA::ErrorEstimationMode;
+    const auto warnings = [](OA::GErrorEstimation &errors) {
+        const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+        GEM_LOGGER.addLogTarget(log);
+        errors.optimize();
+        GEM_LOGGER.resetLogTargets();
+        return log->messagesWith({"The ellipse check finds"}).size();
+    };
+    for(EM const mode : {EM::DIAGONAL, EM::FULL}) {
+        // The constraint x0 >= 0 lies within the error of 1, but beyond the probes of the
+        // curvature: the errors are those of the sphere, and the check says that they reach where
+        // there is no value
+        auto const near = errorsOf(mode);
+        auto sphere = std::make_unique<GPolicySphere>(
+            Gem::Geneva::EvaluationPolicy::WORST_CASE_FOR_INVALID,
+            Gem::Geneva::MaxMode::MINIMIZE,
+            true
+        );
+        std::vector<double> x(N_SPHERE, 0.);
+        x[0] = 0.5;
+        sphere->setParameterValues<double>(x);
+        near->push_back(std::move(sphere));
+        CHECK(warnings(*near) == 1);
+        REQUIRE(near->errorEstimate().valid);
+        CHECK(std::abs(near->errorEstimate().parameter_errors[0] - 1.) < 1e-6);
+        CHECK_FALSE(near->errorEstimate().ellipse_holds);
+
+        // Errors wider than the ranges: no end can be measured, and there is nothing to warn about
+        auto const wide = errorsOf(mode);
+        wide->settings().error_definition = 1e4;
+        wide->push_back(std::make_unique<GErrorSphere>());
+        CHECK(warnings(*wide) == 0);
+        CHECK(wide->errorEstimate().valid);
+    }
+}
+
+/******************************************************************************/
+
 TEST_CASE("The error estimation warns when its ellipse check fails", "[oa][errors][ellipse]") {
     // f = x^2 + y^2 + x^4 is not quadratic within the errors: the check fails, the log says that the
     // HESSE errors are not to be trusted and names MINOS and the contours, and the table says that the
     // model does not hold. A red means a failed check that a command-line user is not told about.
     auto const errors = errorsOf(OA::ErrorEstimationMode::FULL);
-    errors->settings().ellipse_check = true;
     errors->push_back(std::make_unique<GQuarticBowl>());
     const auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);

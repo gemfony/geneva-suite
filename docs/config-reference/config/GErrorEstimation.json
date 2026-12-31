@@ -232,10 +232,13 @@
         "comment": [
             "Whether the quadratic model behind the errors is checked: at both ends of",
             "each axis of the error ellipsoid, where the model predicts a rise of UP,",
-            "the objective is evaluated (2n evaluations; an end outside a range is not)"
+            "the objective is evaluated (2n evaluations, n the number of parameters; an",
+            "end outside a range is not). It finds errors that are wrong because the",
+            "objective is noisy or far from quadratic, and may warn as well where an",
+            "error is off by less than 20 %"
         ],
-        "default": false,
-        "value": false
+        "default": true,
+        "value": true
     },
     "ellipse_tolerance": {
         "comment": [
