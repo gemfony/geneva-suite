@@ -1912,6 +1912,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   the scan they copy themselves before every iteration while checkpoints are on. An algorithm of one's own that
   submits its whole population asks for the same with `keepsStateBefore_()`. The log gives the reason of a halt
   within an iteration, too.
+- **A checkpoint whose name is that of the last one is kept**: an algorithm object that went on from its own final
+  checkpoint and found nothing better deleted the new file as the one it replaces.
 - **A second `optimize()` of one meta-EA object is a run of its own**: the look-ahead of `max_duration` counted
   the time of the runs before, and the number of orchestration threads stayed that of the first run.
 - **`ONE_FIFTH` and `CSA` leave the step width of an iteration without a measurable child as it is** (behaviour

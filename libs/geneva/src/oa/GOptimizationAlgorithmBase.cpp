@@ -423,6 +423,7 @@ void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
 
         // Remove the last checkoint file if requested by the user
         if(this->settings().checkpoint_overwrite && not cp_last_.empty() &&
+           cp_last_ != output_file.string() &&
            std::filesystem::exists(std::filesystem::path(cp_last_))) {
             std::filesystem::remove(std::filesystem::path(cp_last_));
         }

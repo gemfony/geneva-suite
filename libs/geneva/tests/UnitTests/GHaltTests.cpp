@@ -1875,3 +1875,22 @@ TEMPLATE_TEST_CASE(
     CHECK(resumed->nEvaluations() == 19);
     CHECK(resumed->sigma() == alg->sigma());
 }
+
+/******************************************************************************/
+
+TEST_CASE("a final checkpoint of the name of the last one stays", "[oa][halt][resume]") {
+    // An algorithm goes on from its own final checkpoint and finds nothing better: the new file has
+    // the name of the last one. Guards against its removal as the file it replaces
+    Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-same-name");
+    auto const alg = quiet<OA::GNelderMead>(3);
+    alg->settings().checkpoint_interval = 1000;
+    alg->settings().checkpoint_directory = scratch.path();
+    haltOf(*alg, GPlain());
+    auto const file = finalCheckpointIn(scratch.path());
+    REQUIRE_FALSE(file.empty());
+    alg->loadCheckpoint(file);
+    alg->settings().max_iterations = 5;
+    alg->optimize();
+    CHECK(alg->iteration() == 5);
+    CHECK(finalCheckpointIn(scratch.path()) == file);
+}
