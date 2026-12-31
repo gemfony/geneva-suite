@@ -79,7 +79,7 @@ enum class MetaOptimizationTarget : Gem::Common::ENUMBASETYPE {
     BEST_FITNESS = 0,
     MIN_SOLVER_CALLS = 1,
     MC_MIN_SOLVER_BEST_FITNESS =
-        2 // Multi-criterion optimization with least number of solver calls and best average fitness as targets
+        2 // Two criteria: the mean best fitness, then the mean number of solver calls
 };
 
 /**
