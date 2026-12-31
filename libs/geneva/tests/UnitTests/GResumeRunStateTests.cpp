@@ -56,6 +56,7 @@
 
 #include "GAdaptionFiles.hpp"
 #include "GArchiveNumbers.hpp"
+#include "GOptimizationAlgorithmBaseTestAccess.hpp"
 #include "GPositionInjector.hpp"
 #include "common/GCommonEnums.hpp"
 #include "common/GScopeExitT.hpp"
@@ -65,6 +66,7 @@
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/individuals/GLineFitIndividual.hpp"
+#include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GErrorEstimation.hpp"
@@ -1117,4 +1119,60 @@ TEST_CASE("CGD goes on from a checkpoint loaded after a run that ended by itself
     CHECK(cgd.startIteration() == 4);
     CHECK(cgd.iteration() == 6);
     CHECK(cgd.nEvaluations() > interrupted.nEvaluations());
+}
+
+/******************************************************************************/
+
+namespace {
+/** @brief Four integers in [0, 9]; the fitness is their sum */
+class GFourIntegers : public Gem::Geneva::Genome::GGenomeT<GFourIntegers> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "GFourIntegersResume";
+
+    GFourIntegers() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<std::int32_t>(4, Gem::Geneva::Genome::Bounds{0, 9});
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {std::ranges::fold_left(this->parameterValues<std::int32_t>(), 0., std::plus{})};
+    }
+};
+} // namespace
+
+TEST_CASE("A resumed run goes on with the probability its integers had reached", "[oa][resume]") {
+    // The probability starts at 1/4 and adapts itself; a resumed run must not start at 1/4 again
+    auto const adapting = [](OA::GEvolutionaryAlgorithm &ea) {
+        ea.setAdaptionConfig(
+            OA::defaultAdaptionConfig(GFourIntegers(), {.adaption_probability_rate = 0.3})
+        );
+    };
+    auto const probabilities = [](OA::GEvolutionaryAlgorithm &ea) {
+        std::vector<double> found;
+        for(auto const &slot : Gem::Tests::populationOf(ea)) {
+            found.push_back(slot->scratch()
+                                .metaRecords<Gem::Geneva::Genome::GaussState<double>>(
+                                    Gem::Geneva::Genome::AUX_KEY_GAUSS_INT
+                                )
+                                .front()
+                                .ad_prob);
+        }
+        return found;
+    };
+    OA::GEvolutionaryAlgorithm run;
+    adapting(run);
+    auto const cp = runToCheckpoint(run, std::make_unique<GFourIntegers>());
+    CHECK(run.adaptionConfig()->int32Groups().front().start_ad_prob == 0.25);
+    OA::GEvolutionaryAlgorithm loaded; // what the checkpoint holds
+    loaded.loadCheckpoint(cp);
+    GSetupProbeT<OA::GEvolutionaryAlgorithm> resumed; // read itself: a copy has no adaption state
+    resumed.loadCheckpoint(cp);
+    adapting(resumed);
+    static_cast<void>(setupOf(resumed, resumed.iteration() + 1));
+    CHECK(resumed.adaptionConfig()->int32Groups().front().start_ad_prob == 0.25);
+    CHECK(probabilities(resumed) == probabilities(loaded));
+    CHECK(std::ranges::any_of(probabilities(resumed), [](double p) { return p != 0.25; }));
 }

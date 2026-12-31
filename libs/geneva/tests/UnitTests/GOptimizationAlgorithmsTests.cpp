@@ -3121,6 +3121,53 @@ TEST_CASE("Swarm: no particle moves farther than the velocity cap in one iterati
 
 /******************************************************************************/
 
+namespace {
+/** @brief A sphere of five doubles and five floats whose minimum 0 lies on the lower bound of each */
+class GSphereAtBound final : public Gem::Geneva::Genome::GGenomeT<GSphereAtBound> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "GSphereAtBound";
+
+    GSphereAtBound() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(5, Gem::Geneva::Genome::Bounds{-5., 5.}).init(3.);
+        b.add<float>(5, Gem::Geneva::Genome::Bounds{-5.F, 5.F}).init(3.F);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double sum = 0.;
+        for(double const x : this->parameterValues<double>()) {
+            sum += (x + 5.) * (x + 5.);
+        }
+        for(float const x : this->parameterValues<float>()) {
+            sum += (static_cast<double>(x) + 5.) * (static_cast<double>(x) + 5.);
+        }
+        return {sum};
+    }
+};
+} // namespace
+
+TEST_CASE("Swarm converges to an optimum on the bounds", "[flat][oa]") {
+    // A position beyond a bound is folded back. With the velocity kept, the particles leave the range
+    // again and again: the best value after 1000 iterations was between 0.02 and 0.2 then, and it is 0 when the
+    // velocity along a folded parameter becomes 0. The best of three runs, as the search is random.
+    double best = std::numeric_limits<double>::max();
+    for(int run = 0; run < 3; ++run) {
+        auto const pop = std::make_unique<OA::GSwarmAlgorithm>();
+        pop->settings().max_iterations = 1000;
+        pop->settings().max_stall_iterations = 0;
+        pop->settings().report_interval = 0;
+        pop->push_back(GSphereAtBound().clone());
+        pop->optimize();
+        best = std::min(best, pop->bestGlobalFitness().raw);
+    }
+    CHECK(best < 1e-6);
+}
+
+/******************************************************************************/
+
 TEST_CASE(
     "Swarm: the member count of each neighborhood survives load() and a BINARY or JSON round trip",
     "[flat][oa][serialization]"
@@ -6955,7 +7002,7 @@ TEST_CASE(
         auto const [cfg, log] =
             run([](auto &) {}, {"-a", "ea(settings=" + settings.string() + ")"});
         CHECK(cfg.doubleGroups().at(0).start_sigma == OA::GaussSettings{}.sigma);
-        CHECK(cfg.doubleGroups().at(0).start_ad_prob == OA::GaussSettings{}.adaption_probability);
+        CHECK(cfg.doubleGroups().at(0).start_ad_prob == 1.); // automatic: 1 for a double
         CHECK(log->messagesWith({from_file}).empty());
         CHECK(
             log->messagesWith({"no adaption configuration was given, so the default is derived",

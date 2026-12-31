@@ -534,6 +534,16 @@ void GSwarmAlgorithm::updateIndividualPositions(
         ); // attraction - walk towards best known individuals
     }
 
+    // The genome folds a position beyond a bound back into its range, but the velocity would go on
+    // pointing outwards and the particle never settle on an optimum at the bound. It loses the
+    // velocity along that parameter; the bests go on pulling it.
+    auto const limits = internalFpLimits(ind, ActivityMode::ADAPTED);
+    for(std::size_t i = 0; i < ind_vec.size(); i++) {
+        if(ind_vec[i] < limits[i].lower || ind_vec[i] > limits[i].upper) {
+            vel_vec[i] = 0.;
+        }
+    }
+
     // Write the updated velocity back into the slot's POD block
     std::ranges::copy(vel_vec, velocity.begin());
 

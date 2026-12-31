@@ -38,8 +38,10 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <functional>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <ranges>
@@ -54,6 +56,7 @@
 
 #include "common/GExceptions.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
+#include "common/GSettings.hpp"
 #include "common/concurrency/GCompletionLatch.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GConstraint.hpp"
@@ -1492,4 +1495,122 @@ TEST_CASE(
     OA::GAdaptionConfig both = floats;
     both.groupDouble(1).gauss({.sigma = 0.1, .max_sigma = 0.375});
     CHECK(OA::readRepresentativeMaxSigma(both, 0.625) == 0.375); // doubles come first
+}
+
+/******************************************************************************/
+// The automatic adaption probability
+
+namespace {
+/** Three doubles, int32 groups of 4, 2 (labelled "own"), 5 (fixed) and 1 values, and three bools */
+class GIntegerGroups : public GGenomeT<GIntegerGroups> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "GIntegerGroups";
+
+    GIntegerGroups() {
+        GGenomeBuilder b;
+        b.add<double>(3, Genome::Bounds{-5., 5.});
+        b.add<std::int32_t>(4, Genome::Bounds{0, 9});
+        b.add<std::int32_t>(2, Genome::Bounds{0, 9}).label("own");
+        b.add<std::int32_t>(5, Genome::Bounds{0, 9}).fixed();
+        b.add<std::int32_t>(1, Genome::Bounds{0, 9});
+        b.add<bool>(3);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {0.};
+    }
+};
+
+/** The start probabilities of the int32 groups 0, 1 and 3 of GIntegerGroups in a run with @p cfg */
+std::tuple<double, double, double> integerProbabilities(OA::GAdaptionConfig cfg) {
+    OA::resolveAutomaticRates(cfg);
+    auto const &groups = cfg.int32Groups();
+    return {groups.at(0).start_ad_prob, groups.at(1).start_ad_prob, groups.at(3).start_ad_prob};
+}
+} // namespace
+
+TEST_CASE("the automatic adaption probability of n integers is 1/n", "[flat][adaptcfg]") {
+    // With a probability of 1 every child changes every integer, by 1 at least, and the search never
+    // keeps those its parent already has right
+    GIntegerGroups const ind;
+    OA::GAdaptionConfig const automatic = OA::defaultAdaptionConfig(ind);
+
+    SECTION("all adapted integers count, over the groups; other types keep their own number") {
+        CHECK(integerProbabilities(automatic) == std::tuple(1. / 7., 1. / 7., 1. / 7.));
+        OA::GAdaptionConfig cfg = automatic;
+        auto const counts = OA::resolveAutomaticRates(cfg);
+        CHECK(counts.automatic_probability_values == 7);
+        CHECK(counts.bounded_probability_groups == 0);
+        CHECK(cfg.doubleGroups().at(0).start_ad_prob == 1.);
+        CHECK(cfg.boolGroups().at(0).start_ad_prob == OA::DEFAULT_BOOL_FLIP_PROBABILITY);
+        OA::GAdaptionConfig again = cfg; // the mark stays: a second run finds the same number
+        OA::resolveAutomaticRates(again);
+        CHECK(again == cfg);
+    }
+    SECTION("a group with a number of its own does not count and keeps it") {
+        OA::GAdaptionConfig cfg = automatic;
+        cfg.forLabel("own").int32Gauss({.adaption_probability = 0.3});
+        CHECK(integerProbabilities(cfg) == std::tuple(0.2, 0.3, 0.2));
+    }
+    SECTION("nor does one that is never changed, or always") {
+        OA::GAdaptionConfig cfg = automatic;
+        cfg.forLabel("own").adaptionMode(AdaptionMode::NEVER);
+        cfg.groupInt32(3).adaptionMode(AdaptionMode::ALWAYS);
+        CHECK(std::get<0>(integerProbabilities(cfg)) == 0.25);
+    }
+    SECTION("a single integer has the probability 1") {
+        OA::GAdaptionConfig cfg = automatic;
+        cfg.groupInt32(0).adaptionMode(AdaptionMode::NEVER);
+        cfg.forLabel("own").int32Gauss({.adaption_probability = 0.3});
+        CHECK(std::get<2>(integerProbabilities(cfg)) == 1.);
+    }
+    SECTION("the integers of flip() count with those of int32Gauss()") {
+        OA::GAdaptionConfig cfg = OA::makeAdaptionConfig(ind);
+        cfg.groupInt32(0).int32Gauss({});
+        cfg.groupInt32(1).flip({});
+        cfg.groupInt32(3).flip({.adaption_probability = 0.05});
+        CHECK(integerProbabilities(cfg) == std::tuple(1. / 6., 1. / 6., 0.05));
+    }
+    SECTION("where the bounds of a group do not allow 1/n, the nearer bound is used") {
+        OA::GAdaptionConfig cfg = automatic;
+        cfg.groupInt32(0).int32Gauss({.min_adaption_probability = 0.5});
+        cfg.groupInt32(3).int32Gauss({.max_adaption_probability = 0.01});
+        CHECK(integerProbabilities(cfg) == std::tuple(0.5, 1. / 7., 0.01));
+        CHECK(OA::resolveAutomaticRates(cfg).bounded_probability_groups == 2);
+        cfg.groupDouble(0).gauss({.max_adaption_probability = 0.5});
+        CHECK(cfg.doubleGroups().at(0).start_ad_prob == 0.5);
+    }
+}
+
+TEST_CASE(
+    "an adaption file writes and reads an automatic probability",
+    "[adaptcfg][adaptionfile]"
+) {
+    GIntegerGroups const ind;
+    auto const text_of = [](auto const &settings) {
+        auto const path = Gem::Common::Testing::scratchPath("probability.json");
+        Gem::Common::writeSettings(path, settings);
+        std::ifstream in(path);
+        return std::string(std::istreambuf_iterator<char>(in), {});
+    };
+    auto const integers = [&ind](std::string const &entry) {
+        return OA::GAdaptionRules(
+                   adaptionFile("integers.json", R"({ "defaults": { "int32": )" + entry + " } }")
+        )
+            .resolve(ind);
+    };
+    std::string const written = text_of(OA::Int32GaussSettings{});
+    CHECK_THAT(written, Catch::Matchers::ContainsSubstring("\"auto\""));
+    CHECK(integers(written) == OA::defaultAdaptionConfig(ind));
+    CHECK(
+        integers(R"({ "adaption_probability": { "value": "auto" } })") ==
+        OA::defaultAdaptionConfig(ind)
+    );
+    auto const given = integers(text_of(OA::Int32GaussSettings{.adaption_probability = 0.3}));
+    CHECK(integerProbabilities(given) == std::tuple(0.3, 0.3, 0.3));
+    auto const flip = integers(R"({ "adaptor": { "value": "flip" } })");
+    CHECK(integerProbabilities(flip) == std::tuple(1. / 7., 1. / 7., 1. / 7.));
 }
