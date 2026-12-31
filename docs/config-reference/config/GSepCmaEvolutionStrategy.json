@@ -34,7 +34,11 @@
     "max_stall_iterations": {
         "comment": [
             "0: none. The maximum number of iterations without improvement, after",
-            "which the run stops"
+            "which the run stops. A small limit may end a run before it has found what it",
+            "could; a large one costs evaluations while nothing improves. Where one",
+            "evaluation takes minutes or hours, a small limit saves computing time",
+            "No limit is needed: the search ends by itself. From a start near the optimum",
+            "its first wide samples may find nothing better for long"
         ],
         "default": 0,
         "value": 0

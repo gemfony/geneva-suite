@@ -75,7 +75,12 @@ struct GSepCmaEvolutionStrategySettings : GSearchDistributionSettings {
         using S = GSepCmaEvolutionStrategySettings;
         using Gem::Common::setting;
         return std::tuple_cat(
-            GSearchDistributionSettings::keys(),
+            Gem::Common::addToComment(
+                GSearchDistributionSettings::keys(),
+                "max_stall_iterations",
+                "No limit is needed: the search ends by itself. From a start near the optimum\n"
+                "its first wide samples may find nothing better for long"
+            ),
             std::make_tuple(
                 setting(
                     "mu",

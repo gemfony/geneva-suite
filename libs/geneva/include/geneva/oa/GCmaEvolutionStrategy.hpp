@@ -69,6 +69,19 @@ struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
         max_stall_iterations = 0;
     }
 
+    /**
+     * @brief The description of the settings: the base's, with what this algorithm says about one
+     * @return A tuple of the entries
+     */
+    static auto keys() {
+        return Gem::Common::addToComment(
+            GSearchDistributionSettings::keys(),
+            "max_stall_iterations",
+            "No limit is needed: the search ends by itself. It may learn for long without\n"
+            "a better value, the longer the more parameters there are"
+        );
+    }
+
     /** @brief Refuses settings that do not fit (the base's check() first) */
     // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
     void check() const;

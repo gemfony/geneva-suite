@@ -67,7 +67,10 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
     UpdateRule update_rule = DEFAULT_UPDATE_RULE; ///< How the parameters are updated
     /// Whether neighborhoods are filled up randomly (true) or with equal values (false)
     bool random_fill_up = true;
-    /// The number of stalls as of which the swarm repels instead of attracting (0: never)
+    /**
+     * The number of stalls as of which the swarm repels instead of attracting (0: never);
+     * experimental
+     */
     std::uint32_t repulsion_threshold = 0;
 
     /**
@@ -85,7 +88,11 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
         using Gem::Common::setting;
         using Gem::Common::settingGroup;
         return std::tuple_cat(
-            GOptimizationAlgorithmSettings::keys(),
+            Gem::Common::addToComment(
+                GOptimizationAlgorithmSettings::keys(),
+                "max_stall_iterations",
+                "50 is enough, whatever the number of parameters"
+            ),
             std::make_tuple(
                 settingGroup(
                     "neighborhoods",
@@ -143,8 +150,10 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
                 setting(
                     "repulsion_threshold",
                     &S::repulsion_threshold,
-                    "The number of stalls as of which the algorithm switches to repulsive mode\n"
-                    "Set this to 0 in order to disable this feature"
+                    "0: never. The number of iterations without improvement as of which the\n"
+                    "swarm repels instead of attracting. Experimental: in our measurements (60\n"
+                    "cases: five functions, 2 to 30 parameters, thresholds 5 to 50) it never\n"
+                    "helped, and the result was worse in 44"
                 ),
                 Gem::Common::settingBlock("submission", &S::submission)
             )

@@ -88,7 +88,8 @@
  * The key is a string of the entry, never derived from the member's name: a key is a format
  * contract that a user's files and command lines hold. The struct stays an aggregate; a struct may
  * derive from another and join the base's description, `std::tuple_cat(base::keys(),
- * std::make_tuple(...))`, and an instance whose values differ from the initializers (a derived
+ * std::make_tuple(...))` (addToComment() adds what the struct has to say about a setting of the
+ * base), and an instance whose values differ from the initializers (a derived
  * class's own defaults) registers its values as the defaults. An optional member function
  * @c void @c check() @c const of the struct refuses values that do not fit (it throws; it never
  * corrects them), and runs after readSettings() has read the file.
@@ -227,6 +228,17 @@ public:
     [[nodiscard]] GSettingT formerly(std::string former) const {
         GSettingT entry = *this;
         entry.former_ = std::move(former);
+        return entry;
+    }
+    /**
+     * @brief The same entry with more text behind its comment, on a line of its own (see
+     * addToComment())
+     * @param text The text
+     * @return The entry
+     */
+    [[nodiscard]] GSettingT withMoreComment(std::string_view text) const {
+        GSettingT entry = *this;
+        entry.comment_.append("\n").append(text);
         return entry;
     }
     /**
@@ -440,6 +452,35 @@ template <typename struct_type, typename value_type>
 [[nodiscard]] GSettingT<struct_type, value_type>
 setting(std::string key, value_type struct_type::*member, std::string comment) {
     return GSettingT<struct_type, value_type>(std::move(key), member, std::move(comment));
+}
+
+/******************************************************************************/
+/**
+ * @brief A description with more text behind the comment of one of its entries, for a struct that
+ * joins the description of its base and has something of its own to say about a setting of the
+ * base: `std::tuple_cat(addToComment(base::keys(), "limit", "Here 50 suffices"),
+ * std::make_tuple(...))`
+ * @param description The description, a tuple of entries
+ * @param key The key of the entry, a plain setting() entry
+ * @param text The text, put on a line of its own
+ * @return The description
+ * @throws GException if no entry has the key
+ */
+template <typename... entries_type>
+[[nodiscard]] std::tuple<entries_type...>
+addToComment(std::tuple<entries_type...> description, std::string_view key, std::string_view text) {
+    bool found = false;
+    const auto add = [&](auto &entry) {
+        if constexpr(requires { entry.withMoreComment(text); }) {
+            if(entry.key() == key) {
+                entry = entry.withMoreComment(text);
+                found = true;
+            }
+        }
+    };
+    std::apply([&add](auto &...entry) { (add(entry), ...); }, description);
+    checkThat(found, "addToComment(): the description has no setting \"", key, "\"");
+    return description;
 }
 
 /******************************************************************************/

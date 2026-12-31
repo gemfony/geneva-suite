@@ -176,7 +176,12 @@ struct GAntColonyOptimizationSettings : GOptimizationAlgorithmSettings {
         using S = GAntColonyOptimizationSettings;
         using Gem::Common::setting;
         return std::tuple_cat(
-            GOptimizationAlgorithmSettings::keys(),
+            Gem::Common::addToComment(
+                GOptimizationAlgorithmSettings::keys(),
+                "max_stall_iterations",
+                "100 to 200 suits most problems: an iteration is only n_ants evaluations,\n"
+                "so many of them pass without an improvement"
+            ),
             std::make_tuple(
                 setting(
                     "archive_size",

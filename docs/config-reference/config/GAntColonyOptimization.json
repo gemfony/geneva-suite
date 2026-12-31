@@ -34,7 +34,11 @@
     "max_stall_iterations": {
         "comment": [
             "0: none. The maximum number of iterations without improvement, after",
-            "which the run stops"
+            "which the run stops. A small limit may end a run before it has found what it",
+            "could; a large one costs evaluations while nothing improves. Where one",
+            "evaluation takes minutes or hours, a small limit saves computing time",
+            "100 to 200 suits most problems: an iteration is only n_ants evaluations,",
+            "so many of them pass without an improvement"
         ],
         "default": 20,
         "value": 20

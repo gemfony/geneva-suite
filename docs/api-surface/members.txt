@@ -15,6 +15,7 @@ Gem::Common::GSettingT: public GSettingT formerly(std::string) const
 Gem::Common::GSettingT: public GSettingT hidden() const
 Gem::Common::GSettingT: public GSettingT implicitValue(value_type) const
 Gem::Common::GSettingT: public GSettingT secondary() const
+Gem::Common::GSettingT: public GSettingT withMoreComment(std::string_view) const
 Gem::Common::GSettingT: public GSettingT(std::string, value_type struct_type::*, std::string)
 Gem::Common::GSettingT: public bool isHidden() const
 Gem::Common::GSettingT: public bool isSecondary() const
@@ -1014,7 +1015,6 @@ Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public check
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public checkpoint_overwrite (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public emit_termination_reason (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public initial_sigma (from Gem::Geneva::OptimizationAlgorithms::GSearchDistributionSettings)
-Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public keys (from Gem::Geneva::OptimizationAlgorithms::GSearchDistributionSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public lambda (from Gem::Geneva::OptimizationAlgorithms::GSearchDistributionSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1029,6 +1029,7 @@ Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public opera
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GSearchDistributionSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public submission (from Gem::Geneva::OptimizationAlgorithms::GSearchDistributionSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)

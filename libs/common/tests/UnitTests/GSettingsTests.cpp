@@ -1615,3 +1615,36 @@ TEST_CASE("A number or auto survives an archive", "[common][settings]") {
         }
     }
 }
+
+/******************************************************************************/
+
+namespace {
+
+/** A struct with a limit, whose entry a derived struct says more about */
+struct Limited {
+    int limit = 20;
+    int other = 1;
+
+    static auto keys() {
+        return std::make_tuple(
+            setting("limit", &Limited::limit, "0: none. A limit").secondary(),
+            setting("other", &Limited::other, "Another number")
+        );
+    }
+};
+
+} // namespace
+
+TEST_CASE("A derived struct adds to the comment of a setting of its base", "[common][settings]") {
+    const auto more = Gem::Common::addToComment(Limited::keys(), "limit", "Here 50 is enough");
+    CHECK(std::get<0>(more).comment() == "0: none. A limit\nHere 50 is enough");
+    CHECK(std::get<0>(more).key() == "limit");
+    CHECK(std::get<0>(more).isSecondary()); // the rest of the entry stays
+    CHECK(std::get<1>(more).comment() == "Another number");
+    CHECK(std::get<0>(Limited::keys()).comment() == "0: none. A limit");
+    // A key that the base has renamed is noticed
+    CHECK_THROWS_AS(
+        Gem::Common::addToComment(Limited::keys(), "limt", "text"),
+        Gem::Common::GException
+    );
+}

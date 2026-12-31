@@ -245,7 +245,12 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
         using Gem::Common::setting;
         using Gem::Common::settingGroup;
         return std::tuple_cat(
-            GOptimizationAlgorithmSettings::keys(),
+            Gem::Common::addToComment(
+                GOptimizationAlgorithmSettings::keys(),
+                "max_stall_iterations",
+                "No limit is needed: the scan ends when its points are evaluated. A limit\n"
+                "would leave points out"
+            ),
             std::make_tuple(
                 settingGroup(
                     "population",

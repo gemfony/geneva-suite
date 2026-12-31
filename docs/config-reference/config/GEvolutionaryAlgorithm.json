@@ -34,7 +34,12 @@
     "max_stall_iterations": {
         "comment": [
             "0: none. The maximum number of iterations without improvement, after",
-            "which the run stops"
+            "which the run stops. A small limit may end a run before it has found what it",
+            "could; a large one costs evaluations while nothing improves. Where one",
+            "evaluation takes minutes or hours, a small limit saves computing time",
+            "From a random start 50 is enough. A start near the optimum needs about",
+            "50 + 10*n (n: the number of adapted parameters), as sigma has to shrink first,",
+            "or a smaller start sigma in the adaption configuration"
         ],
         "default": 20,
         "value": 20

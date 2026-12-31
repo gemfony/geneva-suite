@@ -218,7 +218,9 @@ struct GOptimizationAlgorithmSettings {
                 "max_stall_iterations",
                 &S::max_stall_iterations,
                 "0: none. The maximum number of iterations without improvement, after\n"
-                "which the run stops"
+                "which the run stops. A small limit may end a run before it has found what it\n"
+                "could; a large one costs evaluations while nothing improves. Where one\n"
+                "evaluation takes minutes or hours, a small limit saves computing time"
             ),
             setting(
                 "max_evaluations",

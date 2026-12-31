@@ -118,7 +118,11 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
         using S = GErrorEstimationSettings;
         using Gem::Common::setting;
         return std::tuple_cat(
-            GOptimizationAlgorithmSettings::keys(),
+            Gem::Common::addToComment(
+                GOptimizationAlgorithmSettings::keys(),
+                "max_stall_iterations",
+                "The limit has no effect here: the estimate is made in one iteration"
+            ),
             std::make_tuple(
                 setting(
                     "mode",

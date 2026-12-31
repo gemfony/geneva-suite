@@ -122,7 +122,12 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
         using S = GConjugateGradientDescentSettings;
         using Gem::Common::setting;
         return std::tuple_cat(
-            GOptimizationAlgorithmSettings::keys(),
+            Gem::Common::addToComment(
+                GOptimizationAlgorithmSettings::keys(),
+                "max_stall_iterations",
+                "The limit is a safeguard here: the algorithm ends by itself when no starting\n"
+                "point finds a descent any more"
+            ),
             std::make_tuple(
                 setting(
                     "n_starting_points",

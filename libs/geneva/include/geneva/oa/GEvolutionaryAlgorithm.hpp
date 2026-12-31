@@ -82,7 +82,13 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
         using S = GEvolutionaryAlgorithmSettings;
         using Gem::Common::setting;
         return std::tuple_cat(
-            GParentChildSettings::keys(),
+            Gem::Common::addToComment(
+                GParentChildSettings::keys(),
+                "max_stall_iterations",
+                "From a random start 50 is enough. A start near the optimum needs about\n"
+                "50 + 10*n (n: the number of adapted parameters), as sigma has to shrink first,\n"
+                "or a smaller start sigma in the adaption configuration"
+            ),
             std::make_tuple(
                 setting(
                     "sorting_mode",
