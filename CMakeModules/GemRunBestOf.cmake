@@ -1,7 +1,10 @@
 # Copyright (c) Gemfony scientific UG (haftungsbeschraenkt)
 #
 # Runs a stochastic test program up to ATTEMPTS times and succeeds as soon as one run exits with 0 --
-# and, with BEST_BELOW, reports a best result no larger than BEST_BELOW. Invoked with `cmake -P`:
+# and, with BEST_BELOW, reports a best result no larger than BEST_BELOW. A program that checks its own
+# result exits with 75 if the search did not reach it this time: only that, and a run that exits with
+# 0 but misses a check of this script, is tried again. Any other exit code and a crash end the test at
+# once. Invoked with `cmake -P`:
 #
 #   cmake -DPROGRAM=<path> -DATTEMPTS=<n> [-DARGS=<a;b;...>] [-DBEST_BELOW=<value>] [-DIMPROVES=ON]
 #         [-DEXPECT=<text;text;...>] [-DFILES=<path;path;...>] [-DHANDS_OVER=ON] -P GemRunBestOf.cmake
@@ -33,6 +36,9 @@
 if(NOT DEFINED PROGRAM OR NOT DEFINED ATTEMPTS)
 	message(FATAL_ERROR "GemRunBestOf.cmake: PROGRAM and ATTEMPTS must be set")
 endif()
+
+# The exit code by which a program says that its search did not reach the expected result this time
+set(_missed_this_time 75)
 
 set(_start_text "Starting an optimization run with algorithm")
 set(_end_text "End of optimization reached")
@@ -78,6 +84,10 @@ foreach(_attempt RANGE 1 ${ATTEMPTS})
 	execute_process(COMMAND ${PROGRAM} ${ARGS} RESULT_VARIABLE _rc
 		OUTPUT_VARIABLE _out ERROR_VARIABLE _out ECHO_OUTPUT_VARIABLE ECHO_ERROR_VARIABLE)
 	set(_why "exit ${_rc}")
+	if(NOT _rc STREQUAL "0" AND NOT _rc STREQUAL "${_missed_this_time}")
+		message(FATAL_ERROR "GemRunBestOf: attempt ${_attempt} of ${ATTEMPTS} of ${PROGRAM} ended with "
+			"\"${_rc}\"; only the exit code ${_missed_this_time} is tried again")
+	endif()
 	# Each text is looked for behind the one before it
 	set(_rest "${_out}")
 	foreach(_text IN LISTS EXPECT)

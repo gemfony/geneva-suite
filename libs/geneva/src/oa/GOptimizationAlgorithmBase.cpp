@@ -2577,6 +2577,7 @@ std::optional<Halt> askLimit(HaltContext const &now, args_type... limit) {
 /**
  * How the user ends a run and the wait for its submissions at any time: by a stop request, or by
  * the termination file (modified after the start of the run; a file that does not exist was not).
+ * Both end the whole run, a chain included.
  *
  * @return The reason; not set if neither has happened
  */
@@ -2595,6 +2596,7 @@ std::optional<Halt> GOptimizationAlgorithmBase::userHalt_() const {
         };
     case Gem::Common::WaitEndCause::TERMINATION_FILE:
         return Halt{
+            .action = HaltAction::END_RUN,
             .kind = HaltKind::STOPPED,
             .name = "termination_file",
             .reason = s.termination_file.value_or(std::filesystem::path()).string() +
@@ -2609,14 +2611,13 @@ std::optional<Halt> GOptimizationAlgorithmBase::userHalt_() const {
 
 /******************************************************************************/
 /**
- * What has ended the wait for a submission (waitEnd_()): the user, or one of the two time limits.
- * Of what has happened the widest action counts, as after an iteration.
+ * What has ended the wait for a submission (waitEnd_()): the user, or one of the two time limits,
+ * that of the whole run first.
  *
  * @return The reason; not set if none of them has happened
  */
 std::optional<Halt> GOptimizationAlgorithmBase::waitEndHalt_(HaltContext const &now) const {
-    std::optional<Halt> user = this->userHalt_();
-    if(user && user->action == HaltAction::END_RUN) {
+    if(std::optional<Halt> user = this->userHalt_()) {
         return user;
     }
     if(chain_place_) {
@@ -2628,9 +2629,6 @@ std::optional<Halt> GOptimizationAlgorithmBase::waitEndHalt_(HaltContext const &
            )) {
             return of_run;
         }
-    }
-    if(user) {
-        return user;
     }
     return askLimit<GDurationCriterion>(
         now,
@@ -2852,19 +2850,16 @@ std::optional<Halt> GOptimizationAlgorithmBase::withCriteria_(
  */
 std::optional<Halt> GOptimizationAlgorithmBase::settingsHalt_(HaltContext const &now) const {
     const auto &s = this->settings();
-    std::optional<Halt> user = this->userHalt_();
-    if(not user && not this->minimaPassed_()) {
-        return std::nullopt;
-    }
-    if(user && user->action == HaltAction::END_RUN) {
+    if(std::optional<Halt> user = this->userHalt_()) {
         return user;
     }
-    std::optional<Halt> reached = this->runLimit_(now);
-    if(reached || user) {
-        return reached ? reached : user;
+    if(not this->minimaPassed_()) {
+        return std::nullopt;
     }
-
-    reached = askLimit<GIterationCriterion>(now, s.max_iterations, HaltScope::ALGORITHM);
+    std::optional<Halt> reached = this->runLimit_(now);
+    if(not reached) {
+        reached = askLimit<GIterationCriterion>(now, s.max_iterations, HaltScope::ALGORITHM);
+    }
     if(not reached) {
         reached = askLimit<GEvaluationCriterion>(now, s.max_evaluations, HaltScope::ALGORITHM);
     }

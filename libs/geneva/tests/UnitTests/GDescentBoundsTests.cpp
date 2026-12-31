@@ -155,6 +155,9 @@ auto everyDescent() {
     );
 }
 
+/// The step of the difference quotients, per mill of the range: small, as positions are compared
+constexpr double FINITE_STEP = 0.001;
+
 /**
  * @brief Runs a descent on a problem and records what it evaluates
  * @param p The problem @param descent The rule and the kind of difference
@@ -165,6 +168,7 @@ point_type run(Problem const &p, Descent const &descent, std::uint32_t iteration
     problem = p;
     evaluated.clear();
     OA::GConjugateGradientDescent cgd;
+    cgd.settings().finite_step = FINITE_STEP;
     cgd.settings().direction_rule = descent.method;
     cgd.settings().central_differences = descent.central;
     cgd.settings().max_iterations = iterations;
@@ -530,7 +534,7 @@ TEST_CASE("the difference quotient next to a bound is right", "[oa][cgd][bounds]
     // another distance and the other sign, so that the first steps would not follow the gradient.
     auto const descent = everyDescent();
     CAPTURE(static_cast<int>(descent.method), descent.central);
-    double const quarter = 0.25 * 20. * OA::GConjugateGradientDescentSettings{}.finite_step / 1000.;
+    double const quarter = 0.25 * 20. * FINITE_STEP / 1000.;
     Problem const p{
         .name = "next to the bound",
         .parameters = {{.start = 10. - quarter}, {.start = -4.}},

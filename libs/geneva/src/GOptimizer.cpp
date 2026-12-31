@@ -963,11 +963,12 @@ bool GOptimizer::leftOut_(OA::GOptimizationAlgorithmBase const &alg, std::size_t
  * an iteration, before it evaluated anything itself has nothing to hand on: the next one gets the
  * individuals this one was given, and a warning says so (not after a stop request).
  *
- * A halt with the action END_RUN (a stop request, a limit of the whole run or a criterion) ends the
- * chain: the algorithms behind it do not run, and the bests of the run are the result. One whose
- * first iteration needs more evaluations than the limit of the run leaves is passed over. An
- * algorithm that a stop request ended before it evaluated anything ends the chain without a result:
- * no individual is copied back, and the run ends regularly with an empty GOptimizer.
+ * A halt with the action END_RUN (a stop request, the termination file, a limit of the whole run or
+ * a criterion) ends the chain: the algorithms behind it do not run, and the bests of the run are
+ * the result. One whose first iteration needs more evaluations than the limit of the run leaves is
+ * passed over. An algorithm that a stop request ended before it evaluated anything ends the chain
+ * without a result: no individual is copied back, and the run ends regularly with an empty
+ * GOptimizer.
  *
  * @param first_algorithm_offset The iteration offset at which the first algorithm in the chain should start
  */

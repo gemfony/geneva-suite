@@ -81,7 +81,7 @@ enum class HaltKind : Gem::Common::ENUMBASETYPE {
     STANDSTILL = 0,   ///< The search gets no further; a new one from another start may
     LIMIT = 1,        ///< A limit cut the search off
     GOAL_REACHED = 2, ///< A value as good as asked for was found
-    STOPPED = 3,      ///< The user stopped it, by a signal, a call or the termination file
+    STOPPED = 3,      ///< The user stopped the run, by a signal, a call or the termination file
     WORK_DONE = 4     ///< The algorithm has done all it had to do (a scan, an error estimate)
 };
 

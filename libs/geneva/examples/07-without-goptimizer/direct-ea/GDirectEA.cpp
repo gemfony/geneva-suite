@@ -287,7 +287,6 @@ int main(int argc, char **argv) {
     for(std::size_t g = 0; g < adaption_config.doubleGroups().size(); ++g) {
         adaption_config.groupDouble(g).gauss(
             {.sigma = 0.1,
-             .min_sigma = 0.001,
              .max_sigma = 1.,
              .adaption_probability_rate = 0.1,
              .min_adaption_probability = 0.05}

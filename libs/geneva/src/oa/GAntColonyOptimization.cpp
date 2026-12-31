@@ -276,10 +276,11 @@ void GAntColonyOptimization::constructAnts() {
             }
             // The mean-distance bandwidth, floored against a dimensionless fraction of
             // the (normalized) range so a collapsed archive cannot drive sigma to zero
-            // and stall the search prematurely.
+            // and stall the search prematurely. The floor limits how close the search comes to
+            // an optimum; for a float parameter its resolution, up to 6e-8 of the range, does.
             const double sigma = std::max(
                 settings_.xi * sum_dist / static_cast<double>(settings_.archive_size - 1),
-                1.e-4
+                1.e-8
             );
 
             // 3. Sample the new coordinate ~ N(mu, sigma).

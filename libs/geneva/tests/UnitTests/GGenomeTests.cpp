@@ -4193,6 +4193,51 @@ TEST_CASE(
 }
 
 /******************************************************************************/
+namespace Gem::Tests {
+/** @brief Thirty bools; the fitness is the number of those that differ from true */
+class GThirtyBools : public GGenomeT<GThirtyBools> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "GThirtyBoolsPostOptimizer";
+
+    GThirtyBools() {
+        GGenomeBuilder b;
+        b.add<bool>(30);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {static_cast<double>(std::ranges::count(this->parameterValues<bool>(), false))};
+    }
+};
+} // namespace Gem::Tests
+
+TEST_CASE(
+    "GEvolutionaryAlgorithmPostOptimizer finds the values of several bools",
+    "[flat][postprocessing][regression]"
+) {
+    // Guards against children that flip every bool of their parent: from any start they reach only
+    // that start and its complement. Best of 3 runs
+    auto const config = Gem::Common::Testing::scratchPath("GPostOptimizeBools.json");
+    std::ofstream(config) << R"({ "max_iterations": { "value": 60 } })" << '\n';
+    GEvolutionaryAlgorithmPostOptimizer post(config.string());
+    std::vector<bool> half(30, false);
+    std::fill_n(half.begin(), 15, true);
+    double best = 30.;
+    for(int attempt = 0; attempt < 3 && best > 0.; ++attempt) {
+        Gem::Tests::GThirtyBools ind;
+        ind.setParameterValues<bool>(half);
+        ind.process();
+        REQUIRE(ind.rawFitness(0) == 15.);
+        post(ind);
+        best = std::min(best, ind.rawFitness(0));
+    }
+    CHECK(best == 0.);
+    std::filesystem::remove(config);
+}
+
+/******************************************************************************/
 TEST_CASE(
     "GGenomeFixedSizePriorityQueue: the archive owns its individuals outright",
     "[flat][pq][regression]"

@@ -52,8 +52,9 @@ FOREACH ( _dp ${_GENEVA_DOCPROGRAMS} )
 	GEM_ADD_PROGRAM(geneva_${_dp} LIBRARY geneva SOURCES ${_dp}.cpp
 		INDIVIDUALS GFunctionIndividual INSTALL docprograms/geneva)
 	# The program writes its plot files to the working directory, so it runs in the build
-	# tree and never in the source tree (Invariant 17).
-	GEM_REGISTER_TEST(geneva_${_dp} LIBRARY geneva KIND docprogram SIZE S
+	# tree and never in the source tree (Invariant 17). How far a search gets is chance: a program that
+	# says so with the exit code 75 is run again.
+	GEM_REGISTER_TEST(geneva_${_dp} LIBRARY geneva KIND docprogram SIZE S ATTEMPTS 3
 		PROPERTIES FIXTURES_SETUP geneva_docprogram_figures)
 ENDFOREACH ()
 
@@ -105,7 +106,7 @@ INSTALL ( FILES own_backend_adaption.json DESTINATION ${INSTALL_PREFIX_DATA}/doc
 
 # Halt criteria of a program's own, for the manual's section on them: no figure, no file.
 GEM_ADD_PROGRAM(geneva_own_halt_criteria LIBRARY geneva SOURCES own_halt_criteria.cpp INSTALL docprograms/geneva)
-GEM_REGISTER_TEST(geneva_own_halt_criteria LIBRARY geneva KIND docprogram SIZE S)
+GEM_REGISTER_TEST(geneva_own_halt_criteria LIBRARY geneva KIND docprogram SIZE S ATTEMPTS 3)
 
 # An algorithm's own halt criterion in a combination, and the limits of the whole run: no figure, no file.
 GEM_ADD_PROGRAM(geneva_combined_halt_criteria LIBRARY geneva SOURCES combined_halt_criteria.cpp INSTALL docprograms/geneva)

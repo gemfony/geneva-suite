@@ -57,6 +57,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -68,8 +69,8 @@
 #include "common/concurrency/GThreadPool.hpp"
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GTestSupport.hpp"
+#include "courtier/GBaseConsumerT.hpp"
 #include "courtier/GConsumerRegistry.hpp"
-#include "courtier/consumers/GStdThreadConsumerT.hpp"
 #include "geneva/GFaultInjector.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
@@ -1893,28 +1894,60 @@ TEST_CASE(
 
 /******************************************************************************/
 
+namespace {
+/** Longer than the time limit of one second that the test sets */
+constexpr std::chrono::milliseconds BEYOND_LIMIT{1100};
+
+/**
+ * Evaluates one item after the other, and none once the wait of the submission has ended; if asked,
+ * it lets the time limit pass before its first submission
+ */
+class GOneByOneConsumer final : public Gem::Courtier::GBaseConsumerT<Genome::GGenome> {
+public:
+    explicit GOneByOneConsumer(bool pauses)
+      : pauses_(pauses) {
+    }
+
+private:
+    void dispatch_(
+        std::span<item_ptr> items,
+        const Gem::Courtier::GSubmissionPolicy &policy,
+        std::span<Gem::Courtier::GSlotReport> /* reports */
+    ) override {
+        if(std::exchange(pauses_, false)) {
+            std::this_thread::sleep_for(BEYOND_LIMIT);
+        }
+        for(auto &item : items) {
+            if(policy.wait_end.reached()) {
+                return;
+            }
+            if(item->is_due_for_processing()) {
+                try {
+                    item->process();
+                }
+                // NOLINTNEXTLINE(bugprone-empty-catch): the item holds the error
+                catch(std::exception const &) { /* nothing */
+                }
+            }
+        }
+    }
+
+    bool pauses_;
+};
+} // namespace
+
 TEST_CASE(
     "a chain goes on with what an algorithm was given if a halt came before any evaluation",
     "[oa][population][handover][goptimizer]"
 ) {
-    // A termination file ends the first algorithm in its first submission. It holds two bests and is
-    // given five individuals. Guards against a chain that goes on with the archive of an
+    // The time limit of the first algorithm ends it in its first submission. It holds two bests and
+    // is given five individuals. Guards against a chain that goes on with the archive of an
     // algorithm that did nothing and loses the rest, against a halt that nobody reports, and
     // against a failure of the evaluation that hides behind the halt.
     auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
     Gem::Common::GScopeExitT const reset_log([] { GEM_LOGGER.resetLogTargets(); });
-    std::filesystem::path const file = haltFile();
-    Gem::Common::GScopeExitT const remove_file([&file] { std::filesystem::remove(file); });
-    // One worker: the first one to look at the file finds out before it begins an evaluation, while
-    // others would evaluate in the meantime
     auto &registry = Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance();
-    registry.clear();
-    registry.setConsumer(
-        std::make_shared<Gem::Courtier::GStdThreadConsumerT<Genome::GGenome>>(
-            Gem::Courtier::GStdThreadConsumerConfig{.n_threads = 1}
-        )
-    );
     Gem::Common::GScopeExitT const clear_registry([&registry] { registry.clear(); });
 
     auto const monitor = std::make_shared<GHandOverMonitor>();
@@ -1930,7 +1963,9 @@ TEST_CASE(
         }
         go.push_back(std::move(ind));
     }
-    auto const run = [&](auto const &halted) {
+    auto const run = [&](auto const &halted, bool pauses) {
+        registry.clear();
+        registry.setConsumer(std::make_shared<GOneByOneConsumer>(pauses));
         halted->settings().n_record_best_individuals = 2;
         go.addAlgorithm(halted);
         auto const next = shortRun<OA::GEvolutionaryAlgorithm>(1);
@@ -1941,33 +1976,34 @@ TEST_CASE(
         CHECK_FALSE(halted->evaluatedAnything());
         CHECK_FALSE(halted->earlyEnd().has_value());
     };
+    auto const limit = [](auto &alg) {
+        alg.settings().max_duration = Gem::Common::GHmsDuration{std::chrono::seconds(1)};
+    };
     auto const cgd = shortRun<OA::GConjugateGradientDescent>(3);
     bool errors = false;
 
     SECTION("in an algorithm that needs every value") {
-        writeHaltFile(file);
-        cgd->settings().termination_file = file.string();
-        run(cgd);
+        limit(*cgd);
+        run(cgd, true);
     }
     SECTION("in an algorithm that fills its open slots") {
         auto const ea = shortRun<OA::GEvolutionaryAlgorithm>(3);
-        writeHaltFile(file);
-        ea->settings().termination_file = file.string();
+        limit(*ea);
         ea->settings().population_size = 8;
         ea->settings().n_parents = 2;
-        run(ea);
+        run(ea, true);
     }
     SECTION("while its evaluations fail") {
         errors = true;
-        cgd->settings().termination_file = file.string();
+        limit(*cgd);
         auto const injected = failWhen([&](Genome::GGenome const & /* item */) {
             if(monitor->starts.size() != 1) {
                 return false;
             }
-            writeHaltFile(file);
+            std::this_thread::sleep_for(BEYOND_LIMIT);
             return true;
         });
-        run(cgd);
+        run(cgd, false);
     }
 
     REQUIRE(monitor->starts.size() == 2);

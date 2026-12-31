@@ -138,7 +138,10 @@ struct GOptimizationAlgorithmSettings {
      * on, beyond this limit if need be
      */
     std::uint64_t max_evaluations = 0;
-    /// A file which, when modified after the start of the run, ends it (not set: none)
+    /**
+     * A file which, when modified after the start of the algorithm, ends the whole run, later
+     * algorithms of a chain included (not set: none)
+     */
     std::optional<std::filesystem::path> termination_file;
     /// The number of iterations after which a report is issued (0: none)
     std::uint32_t report_interval = 1;
@@ -218,7 +221,9 @@ struct GOptimizationAlgorithmSettings {
                 "max_stall_iterations",
                 &S::max_stall_iterations,
                 "0: none. The maximum number of iterations without improvement, after\n"
-                "which the run stops"
+                "which the run stops. A small limit may end a run before it has found what it\n"
+                "could; a large one costs evaluations while nothing improves. Where one\n"
+                "evaluation takes minutes or hours, a small limit saves computing time"
             ),
             setting(
                 "max_evaluations",
@@ -233,8 +238,9 @@ struct GOptimizationAlgorithmSettings {
                 "termination_file",
                 &S::termination_file,
                 "null: no such file. The name of a file which, when modified after the\n"
-                "start of an optimization run, ends the run after the current iteration\n"
-                "(\"touch\" the file to end the run)"
+                "start of the algorithm, ends the whole run with the best so far, as a stop\n"
+                "request does: later algorithms of a chain do not start (\"touch\" the file\n"
+                "to end the run)"
             ),
             setting(
                 "report_interval",
@@ -1640,7 +1646,10 @@ private:
      */
     [[nodiscard]] std::optional<std::uint64_t> evaluationLimit_() const;
 
-    /** @brief The reason to halt if a stop was requested or the termination file was modified */
+    /**
+     * @brief The reason to end the whole run if a stop was requested or the termination file was
+     * modified
+     */
     [[nodiscard]] std::optional<Halt> userHalt_() const;
 
     /**

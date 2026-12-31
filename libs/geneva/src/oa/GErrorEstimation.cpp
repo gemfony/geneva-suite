@@ -104,13 +104,20 @@ std::string ellipseLines(const GHesseErrorResult &e, double tolerance) {
     if(e.ellipse_axes.empty()) {
         return {};
     }
+    std::string_view verdict = "THE QUADRATIC MODEL DOES NOT HOLD";
+    if(e.ellipse_holds) {
+        verdict = "the quadratic model holds";
+    }
+    else if(e.ellipse_max_deviation <= tolerance) {
+        verdict = "no end lies within the ranges, nothing is checked";
+    }
     std::string text = std::format(
         "  ellipse check along {}: largest deviation of a rise from UP {:.3g} (tolerance {:.3g}): "
         "{}\n",
         e.ellipse_from_covariance ? "the principal axes of the covariance" : "the parameter axes",
         e.ellipse_max_deviation,
         tolerance,
-        e.ellipse_holds ? "the quadratic model holds" : "THE QUADRATIC MODEL DOES NOT HOLD"
+        verdict
     );
     const auto end = [](EllipseEndStatus status, double rise) {
         switch(status) {
@@ -413,8 +420,10 @@ std::optional<std::uint64_t> GErrorEstimation::nextIterationEvaluations_() const
  * The objective is the raw value of the main criterion, negated for a maximized one: what the user's
  * evaluate() returns, never what an evaluation policy made of it (a sigmoid would change every
  * curvature). A probe that violates a constraint of the individual has a raw value under the policy
- * SIMPLE only; under WORST_CASE_FOR_INVALID and SIGMOID it has none, and the estimate ends without a
- * result, saying so (the minimum lies at a constraint).
+ * SIMPLE only; under WORST_CASE_FOR_INVALID and SIGMOID it has none. Where the curvature cannot be
+ * measured for that reason, the estimate ends without a result, saying so (the minimum lies at a
+ * constraint); an end of an axis of the ellipse check beyond a constraint counts as an infinite
+ * rise.
  *
  * @return The best fitness of the population (the centre's)
  */
@@ -428,31 +437,37 @@ Fitness GErrorEstimation::cycleLogic_() {
     const double sign = maximized ? -1. : 1.;
     const EvaluationPolicy policy = centre_ind.settings().eval_policy;
 
-    /// Thrown when a probe violates a constraint and has no raw value
-    struct GConstraintReached : std::exception {};
+    // A probe that violates a constraint may have no raw value. Beside the minimum there is no
+    // curvature then; away from it (the ellipse check, MINOS, contours) only that point is without
+    // one
+    bool constraint_reached = false;
     const std::vector<double> x_internal = centre_ind.internalFpValues(ActivityMode::ADAPTED);
     const std::vector<double> steps(x_internal.size(), settings_.first_step / 1000.);
-    GHesseErrorResult estimate;
-    try {
-        estimate = GHesseError::estimate(
-            [this, centre, sign, policy](std::vector<std::vector<double>> const &points) {
-                std::vector<double> values;
-                for(const auto &probe : this->evaluateCopies_(centre, points)) {
-                    if(policy != EvaluationPolicy::SIMPLE && not probe->isValid()) {
-                        throw GConstraintReached{};
-                    }
+    GHesseErrorResult estimate = GHesseError::estimate(
+        [this, centre, sign, policy, &constraint_reached](
+            std::vector<std::vector<double>> const &points
+        ) {
+            std::vector<double> values;
+            for(const auto &probe : this->evaluateCopies_(centre, points)) {
+                if(policy != EvaluationPolicy::SIMPLE && not probe->isValid()) {
+                    constraint_reached = true;
+                    values.push_back(std::numeric_limits<double>::infinity());
+                }
+                else {
                     values.push_back(sign * probe->rawFitness(0));
                 }
-                return values;
-            },
-            x_internal,
-            sign * centre_ind.rawFitness(0),
-            steps,
-            hesseOptions_(centre_ind)
-        );
+            }
+            return values;
+        },
+        x_internal,
+        sign * centre_ind.rawFitness(0),
+        steps,
+        hesseOptions_(centre_ind)
+    );
+    if(estimate.problem.empty() or not constraint_reached) {
         toUserUnits_(estimate, centre_ind);
     }
-    catch(const GConstraintReached &) {
+    else {
         estimate = GHesseErrorResult{};
         estimate.up = settings_.error_definition;
         estimate.parameters = centre_ind.fpParameterValues(ActivityMode::ADAPTED);
@@ -620,7 +635,9 @@ void GErrorEstimation::logEstimate_() const {
                    << '\n'
                    << GEM_WARNING;
     }
-    if(not e.ellipse_axes.empty() && not e.ellipse_holds) {
+    // Where every end lies outside the ranges nothing was measured, and there is nothing to warn
+    // about
+    if(not e.ellipse_holds && e.ellipse_max_deviation > settings_.ellipse_tolerance) {
         // Away from the minimum the slope of the objective alone moves the rises at the two ends of
         // an axis apart, by the same amount up and down
         GEM_LOGGER << std::format(

@@ -33,11 +33,13 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <filesystem>
 #include <format>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include <boost/json.hpp>
@@ -68,7 +70,9 @@
 #include "geneva/individuals/GParetoBenchmarkIndividual.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
+#include "geneva/oa/GNelderMead.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "geneva/oa/GOptimizationAlgorithmFactoryT.hpp"
 
 namespace Individuals = Gem::Geneva::Individuals;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
@@ -142,6 +146,35 @@ void checkIndividual(const std::string &tag, std::vector<std::string> &found) {
 }
 
 } // namespace
+
+TEST_CASE("A new file of an algorithm says which stall limit suits it", "[geneva][settings]") {
+    // Guards against advice that stands in the documentation only, or that is the same for all
+    const auto advice =
+        []<typename factory_type>(std::type_identity<factory_type>, std::string const &tag) {
+            const auto path = scratchPath("stall-" + tag + ".json");
+            std::filesystem::remove(path);
+            factory_type(path).writeConfigFile("");
+            const auto file = Gem::Common::parseJsonFile(path);
+            std::string text;
+            for(const auto &line : file.at("max_stall_iterations").at("comment").as_array()) {
+                text += std::string(line.as_string()) + " ";
+            }
+            return text;
+        };
+    using Catch::Matchers::ContainsSubstring;
+    const std::string ea = advice(
+        std::type_identity<OA::GOptimizationAlgorithmFactoryT<OA::GEvolutionaryAlgorithm>>{},
+        "ea"
+    );
+    const std::string nm =
+        advice(std::type_identity<OA::GOptimizationAlgorithmFactoryT<OA::GNelderMead>>{}, "nm");
+    for(const auto &text : {ea, nm}) {
+        CHECK_THAT(text, ContainsSubstring("a small limit saves computing time"));
+    }
+    CHECK_THAT(ea, ContainsSubstring("From a random start 50 is enough"));
+    CHECK_THAT(nm, ContainsSubstring("n+1 vertices"));
+    CHECK_THAT(nm, not ContainsSubstring("random start"));
+}
 
 // ---------------------------------------------------------------------------
 // Every description the library registers -- the algorithms' (all of the registry), the

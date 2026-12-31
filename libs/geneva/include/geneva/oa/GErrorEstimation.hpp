@@ -97,7 +97,7 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
     /// The JSON file the estimate is written to (not set: none)
     std::optional<std::filesystem::path> result_file = "./records/errors.json";
     /// Whether the quadratic model is checked at the ends of the axes of the error ellipsoid
-    bool ellipse_check = false;
+    bool ellipse_check = true;
     /// The largest deviation of a rise from UP, as a fraction of UP, for which it holds (> 0)
     double ellipse_tolerance = 0.1;
     /// The pairs of parameters whose profile contours are computed, each "i,j" (empty: none)
@@ -118,7 +118,11 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
         using S = GErrorEstimationSettings;
         using Gem::Common::setting;
         return std::tuple_cat(
-            GOptimizationAlgorithmSettings::keys(),
+            Gem::Common::addToComment(
+                GOptimizationAlgorithmSettings::keys(),
+                "max_stall_iterations",
+                "The limit has no effect here: the estimate is made in one iteration"
+            ),
             std::make_tuple(
                 setting(
                     "mode",
@@ -163,7 +167,10 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
                     &S::ellipse_check,
                     "Whether the quadratic model behind the errors is checked: at both ends of\n"
                     "each axis of the error ellipsoid, where the model predicts a rise of UP,\n"
-                    "the objective is evaluated (2n evaluations; an end outside a range is not)"
+                    "the objective is evaluated (2n evaluations, n the number of parameters; an\n"
+                    "end outside a range is not). It finds errors that are wrong because the\n"
+                    "objective is noisy or far from quadratic, and may warn as well where an\n"
+                    "error is off by less than 20 %"
                 ),
                 setting(
                     "ellipse_tolerance",

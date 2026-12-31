@@ -33,14 +33,14 @@
 #     COMMAND <program> [<argument>...])
 #
 #   The test of an example, run in the build directory of the caller, that checks the example's
-#   result, not only its exit code: one of <n> runs must end with 0 and report a best result of at
-#   most <value> -- or, for a run too short to come near an optimum, a best result below that of its
-#   first iteration --, contain every EXPECT text in the order given and leave every one of FILES
-#   (relative to that directory) with more than one line, and with HANDS_OVER let each algorithm of a
-#   chain begin no worse than the best the one before it reached; CMakeModules/GemRunBestOf.cmake says
-#   how the result is read. The search is stochastic, hence several runs (Invariant 18). A program
-#   given as a target name is run from its target file. SIZE, TIMEOUT and PROPERTIES are those of
-#   GEM_REGISTER_TEST (CMakeModules/GemPrograms.cmake).
+#   result, not only its exit code (another one than 0 and 75 is red at once): one of <n> runs must
+#   end with 0 and report a best result of at most <value> -- or, for a run too short to come near an
+#   optimum, a best result below that of its first iteration --, contain every EXPECT text in the
+#   order given and leave every one of FILES (relative to that directory) with more than one line, and
+#   with HANDS_OVER let each algorithm of a chain begin no worse than the best the one before it
+#   reached; CMakeModules/GemRunBestOf.cmake says how the result is read. The search is stochastic,
+#   hence several runs (Invariant 18). A program given as a target name is run from its target file.
+#   SIZE, TIMEOUT and PROPERTIES are those of GEM_REGISTER_TEST (CMakeModules/GemPrograms.cmake).
 FUNCTION(GEM_ADD_BEST_OF_TEST)
 	CMAKE_PARSE_ARGUMENTS(_t "IMPROVES;HANDS_OVER" "NAME;SIZE;ATTEMPTS;BEST_BELOW;TIMEOUT"
 		"PROPERTIES;COMMAND;EXPECT;FILES" ${ARGN})

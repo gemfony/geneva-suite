@@ -75,7 +75,11 @@ struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
         using S = GStandardPSO2011Settings;
         using Gem::Common::setting;
         return std::tuple_cat(
-            GOptimizationAlgorithmSettings::keys(),
+            Gem::Common::addToComment(
+                GOptimizationAlgorithmSettings::keys(),
+                "max_stall_iterations",
+                "50 is enough, whatever the number of parameters"
+            ),
             std::make_tuple(
                 setting(
                     "swarm_size",

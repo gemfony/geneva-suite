@@ -137,6 +137,10 @@ GEM_ADD_CONVENTION_TEST(RunWrittenConfigRemovedChecked SCRIPT CheckRunConfigRemo
 GEM_ADD_CONVENTION_TEST(BuildTypeCached SCRIPT CheckBuildTypeCached.cmake SIZE S
 	ARGS -DBUILD_DIR=${CMAKE_BINARY_DIR} -DSOURCE_DIR=${PROJECT_SOURCE_DIR})
 
+# A test with several attempts repeats only what is chance, no crash (GemRunBestOf.cmake)
+GEM_ADD_CONVENTION_TEST(RunBestOfRetries SCRIPT CheckRunBestOf.cmake SIZE S
+	ARGS -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DWORK_DIR=${CMAKE_BINARY_DIR}/RunBestOfRetries)
+
 # Configure removes from the build tree the modules no target builds (GemRemoveStaleModules.cmake)
 GEM_ADD_CONVENTION_TEST(StaleModulesRemoved SCRIPT CheckStaleModulesRemoved.cmake SIZE S
 	ARGS -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -DWORK_DIR=${CMAKE_BINARY_DIR}/StaleModulesRemoved

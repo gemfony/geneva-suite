@@ -2032,8 +2032,9 @@ TEST_CASE("the start of a run states the automatic adaption probability", "[ea][
         REQUIRE(stated.size() == 1);
         CHECK(
             stated.front() ==
-            "Algorithm \"ea\": the automatic adaption_probability of the int32 groups is 0.1 (1/n, "
-            "n = 10 adapted values). A number given in the adaption configuration is used as "
+            "Algorithm \"ea\": the automatic adaption_probability of the int32 and bool groups "
+            "is 0.1 (1/n, n = 10 adapted int32 + 0 bool values). A number given in the adaption "
+            "configuration is used as "
             "written.\n"
         );
     }
@@ -2044,4 +2045,67 @@ TEST_CASE("the start of a run states the automatic adaption probability", "[ea][
         ContainsSubstring("the bounds given on 1 group(s) do not allow it")
     );
     CHECK(lines(StepControl::SELF_ADAPT, {.adaption_probability = 0.5}).empty());
+}
+
+namespace {
+/** Keeps the least adaption probability an individual of the run had */
+class GLeastProbabilityProbe : public OA::GEvolutionaryAlgorithm {
+public:
+    double least = 1.; ///< The least probability of an int32 group seen
+
+private:
+    Gem::Geneva::Fitness cycleLogic_() override {
+        auto const fitness = OA::GEvolutionaryAlgorithm::cycleLogic_();
+        for(auto const &individual : *this) {
+            for(auto const &state : individual->scratch().metaRecords<Genome::GaussState<double>>(
+                    Genome::AUX_KEY_GAUSS_INT
+                )) {
+                least = std::min(least, state.ad_prob);
+            }
+        }
+        return fitness;
+    }
+};
+} // namespace
+
+// Guards against a probability that falls to nothing in a stagnation: once the ten integers are
+// right the best children are those that change least, so without a bound it falls from one
+// iteration to the next, and each child then takes a thousand passes
+TEST_CASE("a self-adapting probability stays above a tenth of 1/n", "[ea][oa]") {
+    GLeastProbabilityProbe ea;
+    ea.settings().max_iterations = 150;
+    ea.settings().max_stall_iterations = 0;
+    ea.settings().report_interval = 0;
+    ea.setInlineEvaluation(true);
+    ea.setAdaptionConfig(
+        OA::defaultAdaptionConfig(GTenIntegers(), {.adaption_probability_rate = 0.2})
+    );
+    ea.push_back(std::make_unique<GTenIntegers>());
+    ea.optimize();
+    CHECK(ea.least >= 0.01);
+    CHECK(ea.least < 0.1); // it did adapt itself
+}
+
+TEST_CASE("the start of a run states the bound of a self-adapting probability", "[ea][oa]") {
+    auto const run = [](OA::GaussSettings const &settings) {
+        auto const ea = eaOfTenIntegers(1);
+        ea->setAdaptionConfig(OA::defaultAdaptionConfig(GTenIntegers(), settings));
+        auto log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+        GEM_LOGGER.addLogTarget(log);
+        const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
+        ea->optimize();
+        return log;
+    };
+    auto const automatic = run({.adaption_probability_rate = 0.1});
+    auto const lines = automatic->messagesWith({"automatic min_adaption_probability"});
+    REQUIRE(lines.size() == 1);
+    CHECK_THAT(lines.front(), ContainsSubstring("is 0.01 (0.1/n, n = 10)"));
+    CHECK(automatic->messagesWith({"can fall to nothing"}).empty());
+
+    auto const zero = run({.adaption_probability_rate = 0.1, .min_adaption_probability = 0.});
+    CHECK(zero->messagesWith({"automatic min_adaption_probability"}).empty());
+    CHECK(zero->messagesWith({"min_adaption_probability 0", "can fall to nothing"}).size() == 1);
+
+    auto const fixed = run({.min_adaption_probability = 0.}); // nothing adapts itself
+    CHECK(fixed->messagesWith({"min_adaption_probability"}).empty());
 }

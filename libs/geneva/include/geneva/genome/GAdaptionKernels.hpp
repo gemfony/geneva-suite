@@ -76,7 +76,7 @@ struct GaussConfig {
      * 0: sigma adapts itself log-normally (adaptGaussGroup())
      */
     T common_rate = T(0.);
-    T min_sigma = T(0.001); ///< the lower bound of sigma
+    T min_sigma = T(1e-6);  ///< the lower bound of sigma
     T max_sigma = T(2.);    ///< the upper bound of sigma
     T min_ad_prob = T(0.);  ///< the lower bound of the adaption probability
     T max_ad_prob = T(1.);  ///< the upper bound of the adaption probability

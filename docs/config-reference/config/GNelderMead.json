@@ -34,7 +34,11 @@
     "max_stall_iterations": {
         "comment": [
             "0: none. The maximum number of iterations without improvement, after",
-            "which the run stops"
+            "which the run stops. A small limit may end a run before it has found what it",
+            "could; a large one costs evaluations while nothing improves. Where one",
+            "evaluation takes minutes or hours, a small limit saves computing time",
+            "About 50 + 10*n is enough (n: the number of parameters), as an iteration",
+            "replaces one of the n+1 vertices of a simplex"
         ],
         "default": 20,
         "value": 20
@@ -53,8 +57,9 @@
     "termination_file": {
         "comment": [
             "null: no such file. The name of a file which, when modified after the",
-            "start of an optimization run, ends the run after the current iteration",
-            "(\"touch\" the file to end the run)"
+            "start of the algorithm, ends the whole run with the best so far, as a stop",
+            "request does: later algorithms of a chain do not start (\"touch\" the file",
+            "to end the run)"
         ],
         "default": null,
         "value": null
