@@ -1900,6 +1900,13 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `trimByHypervolume()` did not return.
 - **A finished parameter scan is not repeated when it is resumed** (behaviour change): a run resumed from the
   final checkpoint of a grid scan made the whole scan again.
+- **An algorithm that has done all its work ends, whatever its minima say** (behaviour change): a halt of the
+  kind WORK_DONE of a criterion of the algorithm's own does not wait for `min_iterations` and `min_duration`. A
+  finished parameter scan began again until they had passed, and with a limit on evaluations its run ended with
+  an exception. The error estimation accepts both settings now.
+- **A resumed run keeps its minima beyond a limit on evaluations** (behaviour change), as the run without a break
+  does: until `min_iterations` and `min_duration` have passed it goes on, beyond `max_evaluations` and
+  `max_run_evaluations` if need be. It ended with an exception ("leaves no room") or at once.
 - **A second `optimize()` of one meta-EA object is a run of its own**: the look-ahead of `max_duration` counted
   the time of the runs before, and the number of orchestration threads stayed that of the first run.
 - **`ONE_FIFTH` and `CSA` leave the step width of an iteration without a measurable child as it is** (behaviour

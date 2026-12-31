@@ -435,13 +435,6 @@ TEST_CASE(
             [](S &s) { s.max_full_dimension = 0; },
             "max_full_dimension is 0; it must be at least 1"
         );
-        // The estimate is one iteration; a minimum of more would repeat it
-        refused(S{}, [](S &s) { s.min_iterations = 2; }, "min_iterations (2) must be at most 1");
-        refused(
-            S{},
-            [](S &s) { s.min_duration = GHmsDuration{std::chrono::seconds(1)}; },
-            "min_duration 0"
-        );
         refused(
             S{},
             [](S &s) { s.ellipse_tolerance = 0.; },

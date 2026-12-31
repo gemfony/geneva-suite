@@ -26,7 +26,8 @@
             "0: none. The minimum number of iterations. It comes first: until it is",
             "reached, only a stop request and the termination file end the run; the",
             "maxima of iterations, evaluations and duration, the stall limit and the",
-            "quality threshold wait for it"
+            "quality threshold wait for it. An algorithm that has done all its work (a",
+            "scan, the error estimation) ends before it"
         ],
         "default": 0,
         "value": 0
@@ -153,7 +154,9 @@
             "hours:minutes:seconds. It comes first: until it has passed, only a stop",
             "request and the termination file end the run; the maxima of iterations,",
             "evaluations and duration, the stall limit and the quality threshold wait",
-            "for it"
+            "for it. It starts anew in every job, so a run resumed at its limits goes on",
+            "until it has passed. An algorithm that has done all its work (a scan, the",
+            "error estimation) ends before it"
         ],
         "default": "00:00:00",
         "value": "00:00:00"

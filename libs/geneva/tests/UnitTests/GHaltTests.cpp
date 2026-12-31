@@ -1497,8 +1497,12 @@ std::unique_ptr<Gem::Geneva::GOptimizer> resumedFrom(std::filesystem::path const
 }
 } // namespace
 
-TEST_CASE("a resumed run without room for an iteration ends in order", "[oa][goptimizer][halt]") {
-    // Guards against an exception instead of the result the checkpoint holds
+TEST_CASE(
+    "a resumed run keeps its minima beyond a limit on evaluations",
+    "[oa][goptimizer][halt]"
+) {
+    // As the run without a break does: it goes on until its minima have passed and ends with its
+    // result. Guards against an exception because the limit leaves its first iteration no room
     Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-resume-no-room");
     auto const started = quiet<OA::GSepCmaEvolutionStrategy>(3);
     started->settings().checkpoint_interval = 1000;
@@ -1506,12 +1510,21 @@ TEST_CASE("a resumed run without room for an iteration ends in order", "[oa][gop
     haltOf(*started);
     auto const go = resumedFrom(scratch.path());
     auto const resumed = quiet<OA::GSepCmaEvolutionStrategy>(0);
-    resumed->settings().min_iterations = 10;
+    std::uint32_t const at_least = GENERATE(0, 10);
+    std::uint64_t const limit = GENERATE(19, 22); // used up, or too few for the 6 of an iteration
+    bool const of_run = GENERATE(true, false);
+    resumed->settings().min_iterations = at_least;
     go->addAlgorithm(resumed);
-    go->setMaxRunEvaluations(GENERATE(19, 22)); // used up, or too few for the 6 of an iteration
+    if(of_run) {
+        go->setMaxRunEvaluations(limit);
+    }
+    else {
+        resumed->settings().max_evaluations = limit;
+    }
     REQUIRE_NOTHROW(go->optimize());
-    CHECK(nameOf(go->lastHalt()) == "max_run_evaluations");
-    CHECK(resumed->nEvaluations() == 19);
+    CHECK(nameOf(go->lastHalt()) == (of_run ? "max_run_evaluations" : "max_evaluations"));
+    CHECK(resumed->iteration() == (at_least == 0 ? 3 : 10));
+    CHECK(resumed->nEvaluations() == (at_least == 0 ? 19 : 19 + (7 * 6)));
     CHECK(go->getBestGlobalIndividual<GSphere>()->is_processed());
 }
 
@@ -1767,4 +1780,27 @@ TEST_CASE("a run that nothing ends begins with a warning", "[oa][goptimizer][hal
             }
         ) == 0
     );
+}
+
+/******************************************************************************/
+
+TEST_CASE("an algorithm that has done all its work ends before its minima", "[oa][halt]") {
+    // Guards against a scan that begins again behind its last point, and against a limit on
+    // evaluations that it then breaks
+    auto const scan = quiet<OA::GParameterScan>(0);
+    scan->settings().parameter_options = "d(0, -4., 4., 3)";
+    scan->settings().scan_mode = OA::ScanMode::GRID;
+    scan->settings().population_size = 3;
+    scan->settings().min_iterations = 5;
+    scan->settings().max_evaluations = GENERATE(0, 1000);
+    auto const halt = haltOf(*scan);
+    CHECK(halt.name == "scan_complete");
+    CHECK(halt.kind == HaltKind::WORK_DONE);
+    CHECK(scan->iteration() == 1);
+    CHECK(scan->nEvaluations() == 3);
+
+    auto const errors = quiet<OA::GErrorEstimation>(0);
+    errors->settings().min_iterations = 5;
+    CHECK(haltOf(*errors).name == "errors_estimated");
+    CHECK(errors->iteration() == 1);
 }

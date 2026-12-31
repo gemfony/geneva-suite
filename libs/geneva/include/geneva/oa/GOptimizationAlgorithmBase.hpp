@@ -126,7 +126,8 @@ struct GOptimizationAlgorithmSettings {
     /**
      * The minimum number of iterations (0: none). It comes first: until it is reached, only a stop
      * request and the termination file end the run; the maxima of iterations, evaluations and
-     * duration, the stall limit and the quality threshold wait for it
+     * duration, the stall limit and the quality threshold wait for it. An algorithm that has done
+     * all its work (HaltKind::WORK_DONE) ends before it
      */
     std::uint32_t min_iterations = 0;
     /// The maximum number of iterations without improvement, after which the run stops (0: none)
@@ -178,7 +179,9 @@ struct GOptimizationAlgorithmSettings {
     /**
      * The minimum duration of the run (0: none). It comes first: until it has passed, only a stop
      * request and the termination file end the run; the maxima of iterations, evaluations and
-     * duration, the stall limit and the quality threshold wait for it
+     * duration, the stall limit and the quality threshold wait for it. It starts anew in every job,
+     * so a run resumed at its limits goes on until it has passed. An algorithm that has done all its
+     * work (HaltKind::WORK_DONE) ends before it
      */
     Gem::Common::GHmsDuration min_duration{};
     /// Whether the reason for the end of a run is emitted
@@ -215,7 +218,8 @@ struct GOptimizationAlgorithmSettings {
                 "0: none. The minimum number of iterations. It comes first: until it is\n"
                 "reached, only a stop request and the termination file end the run; the\n"
                 "maxima of iterations, evaluations and duration, the stall limit and the\n"
-                "quality threshold wait for it"
+                "quality threshold wait for it. An algorithm that has done all its work (a\n"
+                "scan, the error estimation) ends before it"
             ),
             setting(
                 "max_stall_iterations",
@@ -311,7 +315,9 @@ struct GOptimizationAlgorithmSettings {
                 "hours:minutes:seconds. It comes first: until it has passed, only a stop\n"
                 "request and the termination file end the run; the maxima of iterations,\n"
                 "evaluations and duration, the stall limit and the quality threshold wait\n"
-                "for it"
+                "for it. It starts anew in every job, so a run resumed at its limits goes on\n"
+                "until it has passed. An algorithm that has done all its work (a scan, the\n"
+                "error estimation) ends before it"
             ),
             setting(
                 "emit_termination_reason",
@@ -779,8 +785,9 @@ public:
      * @brief Registers a halt criterion of the program (GHaltCriterion). It is asked in the thread
      * of optimize() after every iteration, and before the first one of a resumed run; what it gives
      * counts once min_iterations and min_duration have passed, or if another criterion ends the
-     * algorithm. The criteria of the settings and of the algorithm come first, then the registered
-     * ones in their order, then those of GOptimizer. The halt with the widest action counts, among
+     * algorithm (one of its own that says that all its work is done does not wait for them). The
+     * criteria of the settings and of the algorithm come first, then the registered ones in their
+     * order, then those of GOptimizer. The halt with the widest action counts, among
      * equal ones the first: END_RUN of a registered criterion is not hidden by a limit reached in
      * the same iteration. An exception of a criterion leaves optimize(), as one of a monitor does.
      *
@@ -1628,10 +1635,10 @@ private:
 
     /**
      * @brief The evaluations the next iteration announces; throws when a limit on evaluations is
-     * set that this algorithm cannot keep, or that leaves no room for the first iteration of the
-     * job.
+     * set that this algorithm cannot keep, or that leaves no room for the first iteration of a new
+     * run.
      */
-    [[nodiscard]] std::optional<std::uint64_t> announcedEvaluations_(bool first_of_job) const;
+    [[nodiscard]] std::optional<std::uint64_t> announcedEvaluations_() const;
 
     /***************************************************************************/
 
