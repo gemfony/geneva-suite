@@ -178,9 +178,12 @@ inline constexpr const char *PROBABILITY_RATE_COMMENT =
 /// What an adaption file says about the key min_adaption_probability, of every adaptor
 inline constexpr const char *MIN_PROBABILITY_COMMENT =
     "The lower bound of adaption_probability, or \"auto\": with an adaption_probability_rate\n"
-    "above 0 it is 0.1/n, n the number of adapted values of the kind (int32 and bool\n"
-    "together, double and float together) whose probability is automatic or adapts\n"
-    "itself. With 0 a probability that adapts itself can fall to nothing";
+    "above 0 it is 0.1/n, n the number of all adapted values of the genome. With 0 a\n"
+    "probability that adapts itself can fall to nothing";
+/// What an adaption file says about the automatic 1/n of the int32 and bool groups
+inline constexpr const char *ONE_OF_N_COMMENT =
+    "1/n, n the number of all adapted values of the genome. Give a larger one where many\n"
+    "real values depend on integers that have a long way to go";
 
 /**
  * @brief Refuses a value of an adaptor's settings outside [lower, upper], naming the field
@@ -291,8 +294,9 @@ struct GaussSettings {
     double max_sigma = 1; ///< the upper bound of sigma (fraction of the range)
     /**
      * the probability that a value is changed, or automatic: 1 for a floating-point group; for an int32
-     * group 1/n, n the number of adapted int32 and bool values of the genome whose probability is
-     * automatic, so that one of them changes per child on average. An automatic probability outside
+     * group 1/n, n the number of all adapted values of the genome, of every type. An integer moves
+     * by 1 at least and so loses a right value, whereas the real values between two changes of an
+     * integer can improve. An automatic probability outside
      * [min_adaption_probability, max_adaption_probability] starts at the nearer of the two
      */
     GNumberOrAuto adaption_probability = AUTOMATIC;
@@ -309,9 +313,8 @@ struct GaussSettings {
     AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with probability / never
     /**
      * the lower bound of the adaption probability, or automatic: 0 for a probability that stays
-     * fixed, 0.1/n for one that adapts itself (LEAST_SHARE_OF_PROBABILITY), n the number of adapted
-     * values of its kind -- int32 and bool together, or double and float together -- whose
-     * probability is automatic or adapts itself; the start value if that is smaller. With a given 0
+     * fixed, 0.1/n for one that adapts itself (LEAST_SHARE_OF_PROBABILITY), n the number of all
+     * adapted values of the genome; the start value if that is smaller. With a given 0
      * a self-adapting probability can fall to nothing: the search then stands still, and each child
      * takes many passes
      */
@@ -371,9 +374,10 @@ struct GaussSettings {
             setting(
                 "adaption_probability",
                 &S::adaption_probability,
-                "The probability that a value is changed, or \"auto\": 1 for double and float\n"
-                "groups; for int32 groups 1/n, n the number of adapted int32 and bool values\n"
-                "of the genome whose probability is automatic"
+                std::string(
+                    "The probability that a value is changed, or \"auto\": 1 for double and\n"
+                    "float groups; for int32 groups "
+                ) + Detail::ONE_OF_N_COMMENT
             ),
             setting(
                 "adaption_probability_rate",
@@ -521,9 +525,8 @@ struct BiGaussSettings {
  */
 struct FlipSettings {
     /**
-     * the probability that a value is flipped, or automatic: 1/n, n the number of adapted int32 and
-     * bool values of the genome whose probability is automatic (see
-     * GaussSettings::adaption_probability)
+     * the probability that a value is flipped, or automatic: 1/n, n the number of all adapted values
+     * of the genome (see GaussSettings::adaption_probability)
      */
     GNumberOrAuto adaption_probability = AUTOMATIC;
     double adaption_probability_rate =
@@ -556,8 +559,8 @@ struct FlipSettings {
             setting(
                 "adaption_probability",
                 &S::adaption_probability,
-                "The probability that a value is flipped, or \"auto\": 1/n, n the number of\n"
-                "adapted int32 and bool values of the genome whose probability is automatic"
+                std::string("The probability that a value is flipped, or \"auto\": ") +
+                    Detail::ONE_OF_N_COMMENT
             ),
             setting(
                 "adaption_probability_rate",

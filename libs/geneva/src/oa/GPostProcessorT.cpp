@@ -137,8 +137,8 @@ bool GEvolutionaryAlgorithmPostOptimizer::raw_processing_(Genome::GGenome &p) {
     // takes the configuration derived from the genome's own structure (Gauss on every FP group, integer
     // Gauss on every int32 group, flip on every bool group), with numbers of its own: a wide start sigma,
     // as a refiner of a single individual wants, whose self-adaption rate the EA chooses (automatic), as
-    // the least sigma and the adaption probability (1 for floating-point values, 1/n for n int32
-    // and bool values: a child then differs from its parent in one of them on average).
+    // the least sigma and the adaption probability (1 for floating-point values, 1/n for int32
+    // and bool values, n the number of all of them).
     auto const adaption_config =
         OA::defaultAdaptionConfig(*p_unopt_ptr, {.sigma = 0.5, .max_sigma = 2.});
 

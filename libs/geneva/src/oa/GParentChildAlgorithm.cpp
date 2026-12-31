@@ -686,7 +686,7 @@ void GParentChildAlgorithm::logAutomaticRates_(
     std::optional<double> scaled_c,
     std::string_view rule
 ) const {
-    if(counts.automatic_probability_ints + counts.automatic_probability_bools > 0) {
+    if(counts.automatic_probability_groups > 0) {
         std::string const bounded =
             counts.bounded_probability_groups > 0
                 ? std::format(
@@ -698,32 +698,28 @@ void GParentChildAlgorithm::logAutomaticRates_(
         GEM_LOGGER << "Algorithm \"" << algorithmMnemonic()
                    << "\": the automatic adaption_probability of the int32 and bool groups is "
                    << std::format(
-                          "{:.4g} (1/n, n = {} adapted int32 + {} bool values)",
-                          counts.automaticProbability(),
-                          counts.automatic_probability_ints,
-                          counts.automatic_probability_bools
+                          "{:.4g} (1/n, n = {} adapted values of all types)",
+                          counts.probabilityOfOne(),
+                          counts.adapted_values
                       )
                    << bounded
                    << ". A number given in the adaption configuration is used as written." << '\n'
                    << GEM_LOGGING;
     }
-    const auto state_bound = [this](const auto &bound, std::string_view kind) {
-        if(bound.groups > 0) {
-            GEM_LOGGER << "Algorithm \"" << algorithmMnemonic()
-                       << "\": the automatic min_adaption_probability of " << bound.groups << " "
-                       << kind << " group(s) whose adaption probability adapts itself is "
-                       << std::format(
-                              "{:.4g} ({}/n, n = {})",
-                              bound.value(),
-                              LEAST_SHARE_OF_PROBABILITY,
-                              bound.n
-                          )
-                       << ", or the start value where that is smaller." << '\n'
-                       << GEM_LOGGING;
-        }
-    };
-    state_bound(counts.discrete_bound, "int32 and bool");
-    state_bound(counts.floating_bound, "double and float");
+    if(counts.automatic_bound_groups > 0) {
+        GEM_LOGGER << "Algorithm \"" << algorithmMnemonic()
+                   << "\": the automatic min_adaption_probability of "
+                   << counts.automatic_bound_groups
+                   << " group(s) whose adaption probability adapts itself is "
+                   << std::format(
+                          "{:.4g} ({}/n, n = {} adapted values of all types)",
+                          counts.leastProbability(),
+                          LEAST_SHARE_OF_PROBABILITY,
+                          counts.adapted_values
+                      )
+                   << ", or the start value where that is smaller." << '\n'
+                   << GEM_LOGGING;
+    }
     if(counts.zero_bound_groups > 0) {
         GEM_LOGGER
             << "Algorithm \"" << algorithmMnemonic() << "\": the adaption probability of "

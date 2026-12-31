@@ -245,8 +245,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **An integer or bool changes with the probability 1/n by default** (a behaviour change of every algorithm that
   adapts). `adaption_probability` of `GaussSettings`, `Int32GaussSettings` and `FlipSettings` is a number or
   automatic, and automatic by default (`OA::AUTOMATIC`, `"auto"` in an adaption file): 1/n for int32 and
-  bool groups, n the number of adapted int32 and bool values of the genome with an automatic probability,
-  counted together; 1 for double and float groups, as before. The start of a run states the value. A changed
+  bool groups, n the number of all adapted values of the genome, of every type; 1 for double and float groups, as
+  before. The start of a run states the value. A changed
   integer moves by 1 at least, so with the former default of 1 every child changed all integers, and ten
   integers with ten values each were practically never solved; with the former 0.05 a genome of 100 bools or
   more did not get near its optimum. The adaption file of `GMetaOptimizerProgramIndividual` has the
@@ -254,8 +254,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   gives the former behaviour of `int32Gauss()`, 0.05 that of `flip()`.
 - **An adaption probability that adapts itself has a lower bound by default** (behaviour change).
   `min_adaption_probability` of all adaptors is a number or automatic, and automatic by default: 0.1/n where
-  an `adaption_probability_rate` above 0 is given, with n the adapted values of the kind (int32 and bool,
-  or double and float) whose probability is automatic or adapts itself. With the former 0 the probability fell
+  an `adaption_probability_rate` above 0 is given, with the same n. With the former 0 the probability fell
   to nothing in a stagnation, and an iteration took up to a thousand times as long. The start of a run states
   the bound, and warns where 0 is given. *Migration:* none; code that reads the field takes
   `min_adaption_probability.valueOr(0.)`.
