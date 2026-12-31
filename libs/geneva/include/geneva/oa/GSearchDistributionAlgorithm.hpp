@@ -130,9 +130,9 @@ protected:
  * whether the samples come in mirrored pairs (samplesInPairs_()).
  *
  * @par The end of a search (section B.3 of the tutorial)
- * Three halt criteria are ready for a derived algorithm, whose constructor registers those that suit it
- * (registerOwnHaltCriterion_()): GTolX, GEqualFunValues and GStagnation. The values they compare are kept here
- * and are part of a checkpoint.
+ * Three halt criteria are ready for a derived algorithm, whose constructor registers those that
+ * suit it (registerOwnHaltCriterion_()): GTolX, GEqualFunValues and GStagnation. The values they
+ * compare are kept here and are part of a checkpoint.
  */
 class GSearchDistributionAlgorithm // NOLINT(cppcoreguidelines-special-member-functions)
   : public Gem::Common::
@@ -210,7 +210,11 @@ protected:
     [[nodiscard]] virtual std::vector<double> spread_(const std::vector<double> &z) const = 0;
     /** @brief The inverse of spread_() but for a rotation, C^(-1/2) y @param y A step @return It */
     [[nodiscard]] virtual std::vector<double> whiten_(const std::vector<double> &y) const = 0;
-    /** @brief The variance of coordinate j, an entry of the diagonal of C @param j It @return The variance */
+    /**
+     * @brief The variance of coordinate j, an entry of the diagonal of C
+     * @param j It
+     * @return The variance
+     */
     [[nodiscard]] virtual double variance_(std::size_t j) const = 0;
     /**
      * @brief Whether the update takes the samples as they were drawn, also beyond a bound, instead of the
@@ -264,11 +268,15 @@ protected:
     [[nodiscard]] bool isFilled_(std::size_t slot) const;
     /**
      * @brief The min-only transformed values of this iteration's samples, without penalties
-     * @return The values, sorted; an invalid candidate has none, and a copy in the slot of a failed evaluation
-     * is no sample
+     * @return The values, sorted; an invalid candidate has none, and a copy in the slot of a failed
+     * evaluation is no sample
      */
     [[nodiscard]] std::vector<double> sampleValues_() const;
-    /** @brief The value below which a share of the numbers lies @param v They, sorted, at least one @param share It */
+    /**
+     * @brief The value below which a share of the numbers lies
+     * @param v They, sorted, at least one
+     * @param share It
+     */
     [[nodiscard]] static double quantile_(std::vector<double> const &v, double share);
     /** @brief The value of coordinate j moved to the bound it lies beyond, if there is one */
     [[nodiscard]] double withinBounds_(std::size_t j, double value) const;
@@ -325,7 +333,10 @@ private:
     void recordValues();
     /** @brief The iterations whose best values GEqualFunValues compares @return Their number */
     [[nodiscard]] std::size_t nComparedValues() const;
-    /** @brief The iterations a search has made at least before it can stagnate @return Their number */
+    /**
+     * @brief The iterations a search has made at least before it can stagnate
+     * @return Their number
+     */
     [[nodiscard]] std::size_t nStagnationValues() const;
     /** @brief Updates both evolution paths and the step size with the step of the mean */
     bool updatePaths(const std::vector<double> &y_w);
@@ -342,8 +353,8 @@ private:
 
 /******************************************************************************/
 /**
- * TolX of the tutorial: the standard deviations of all coordinates and the steps of the path p_c are below 1e-12 of
- * the initial width ("tol_x", STANDSTILL)
+ * TolX of the tutorial: the standard deviations of all coordinates and the steps of the path p_c
+ * are below 1e-12 of the initial width ("tol_x", STANDSTILL)
  */
 class GSearchDistributionAlgorithm::GTolX final
   : public GActionCriterionT<GTolX, GHaltCriterionT<GSearchDistributionAlgorithm>> {
@@ -360,8 +371,8 @@ private:
 
 /******************************************************************************/
 /**
- * EqualFunValues of the tutorial: the best values of the last 10 + ceil(30 n / lambda) iterations are all the same
- * ("equal_fun_values", STANDSTILL)
+ * EqualFunValues of the tutorial: the best values of the last 10 + ceil(30 n / lambda) iterations
+ * are all the same ("equal_fun_values", STANDSTILL)
  */
 class GSearchDistributionAlgorithm::GEqualFunValues final
   : public GActionCriterionT<GEqualFunValues, GHaltCriterionT<GSearchDistributionAlgorithm>> {
@@ -378,9 +389,9 @@ private:
 
 /******************************************************************************/
 /**
- * Stagnation of the tutorial: over the last fifth of the iterations, at least 120 + 30 n / lambda and at most 20000,
- * neither the best nor the median values have improved: the median of the last 30 % of them is not better than that
- * of the first 30 % ("stagnation", STANDSTILL)
+ * Stagnation of the tutorial: over the last fifth of the iterations, at least 120 + 30 n / lambda
+ * and at most 20000, neither the best nor the median values have improved: the median of the last
+ * 30 % of them is not better than that of the first 30 % ("stagnation", STANDSTILL)
  */
 class GSearchDistributionAlgorithm::GStagnation final
   : public GActionCriterionT<GStagnation, GHaltCriterionT<GSearchDistributionAlgorithm>> {

@@ -56,8 +56,8 @@ class GOptimizationAlgorithmBase;
 /**
  * @brief What ends: the action of a halt criterion (Halt), and what the setting on_unresolved asks for when an
  * algorithm cannot go on with a submission, because one that needs every value has a slot without a result
- * after its retries and copies, or because nothing of a submission could be evaluated at all. The values rise
- * with what ends: of several halts the one with the larger action counts
+ * after its retries and copies, or because nothing of a submission could be evaluated at all. The
+ * values rise with what ends: of several halts the one with the larger action counts
  */
 enum class HaltAction : Gem::Common::ENUMBASETYPE {
     END_ALGORITHM = 0, ///< The algorithm ends and hands its best on (to the next of a chain)
@@ -99,8 +99,9 @@ constexpr auto gem_enum_names(HaltKind) {
 /******************************************************************************/
 /**
  * @brief What a halt criterion gives when it is reached: what is to end, what that says about the search, the
- * name of the criterion, and why() with the numbers of the case. It is a value of its own beside the criterion:
- * a criterion of the whole run can halt several algorithms, and each keeps its own halt
+ * name of the criterion, and why() with the numbers of the case. It is a value of its own beside
+ * the criterion: a criterion of the whole run can halt several algorithms, and each keeps its own
+ * halt
  */
 struct Halt {
     HaltAction action = HaltAction::END_ALGORITHM; ///< What ends
@@ -108,8 +109,8 @@ struct Halt {
     std::string name; ///< The name of the criterion; of a setting's limit its key ("max_duration")
     std::string reason; ///< The text of why()
     /**
-     * The criterion it comes from, whose type a program can ask for (dynamic_cast); also for a limit of the
-     * settings. Empty for a stop request and the termination file
+     * The criterion it comes from, whose type a program can ask for (dynamic_cast); also for a
+     * limit of the settings. Empty for a stop request and the termination file
      */
     std::shared_ptr<GHaltCriterion const> criterion;
 
@@ -120,33 +121,40 @@ struct Halt {
 };
 
 /******************************************************************************/
-/** @brief The whole run so far, through all algorithms of a chain; an algorithm that runs alone is the whole run */
+/**
+ * @brief The whole run so far, through all algorithms of a chain; an algorithm that runs alone is
+ * the whole run
+ */
 struct RunStatus {
     std::uint32_t iterations = 0;            ///< The iterations that ran
     std::uint64_t evaluations = 0;           ///< The evaluations requested
     std::chrono::duration<double> elapsed{}; ///< The time since the start of this job's run
     /**
-     * The fitness of the best individual of the run, which getBestGlobalIndividual() would return if the run
-     * ended now; it may have been given to the run evaluated
+     * The fitness of the best individual of the run, which getBestGlobalIndividual() would return
+     * if the run ended now; it may have been given to the run evaluated
      */
     Fitness best;
     std::size_t position = 0; ///< The position of the running algorithm in the chain (from 0)
     bool has_next = false;    ///< Whether another algorithm follows
-    /// The halt of the algorithm before in the chain; not set for the first one and after an early end
+    /**
+     * The halt of the last algorithm before it that ran; not set for the first one and after an
+     * early end
+     */
     std::optional<Halt> previous_halt;
 };
 
 /******************************************************************************/
 /**
- * @brief What a halt criterion of a program (GHaltCriterion) sees, read only and valid during its call. The algorithm says the rest about
- * its own search: iteration(), stallCounter(), nEvaluations(), bestGlobalFitness(), settings()
+ * @brief What a halt criterion of a program (GHaltCriterion) sees, read only and valid during its
+ * call. The algorithm says the rest about its own search: iteration(), stallCounter(),
+ * nEvaluations(), bestGlobalFitness(), settings()
  */
 struct HaltContext {
     GOptimizationAlgorithmBase const &algorithm; ///< The algorithm that runs
     std::chrono::duration<double> elapsed{}; ///< The time since its start, as max_duration counts
     /**
-     * The evaluations its next iteration requests at most, as max_evaluations looks ahead; not set for an
-     * algorithm that cannot say
+     * The evaluations its next iteration requests at most, as max_evaluations looks ahead; not set
+     * for an algorithm that cannot say
      */
     std::optional<std::uint64_t> next_evaluations;
     RunStatus run; ///< The whole run

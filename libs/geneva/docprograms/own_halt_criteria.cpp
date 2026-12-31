@@ -28,11 +28,12 @@
  ********************************************************************************/
 
 /**
- * A documentation program for the manual's section on halt criteria. A class of the program's own gives the whole run
- * a budget of evaluations; two ready-made criteria, combined with allOf(), end the coarse search as soon as it
- * stands still at a good value, so that a fine search goes on from there. Afterwards the program reads why each
- * algorithm of the chain ended, and asks whether the budget ended the run. Its test checks that both
- * criteria did their work and that the result is the best of the run.
+ * A documentation program for the manual's section on halt criteria. A class of the program's own
+ * gives the whole run a budget of evaluations; two ready-made criteria, combined with allOf(), end
+ * the coarse search as soon as it stands still at a good value, so that a fine search goes on from
+ * there. Afterwards the program reads why each algorithm of the chain ended, and asks whether the
+ * budget ended the run. Its test checks that both criteria did their work and that the result is
+ * the best of the run.
  */
 
 #include <cstddef>

@@ -142,7 +142,9 @@ void GHaltCriterion::refuseRepeated(std::vector<std::shared_ptr<GHaltCriterion>>
 }
 
 /******************************************************************************/
-/** @brief The type of algorithm the criterion is made for, if another one is given (see the header) */
+/**
+ * @brief The type of algorithm the criterion is made for, if another one is given (see the header)
+ */
 std::string GHaltCriterion::missingAlgorithm(GOptimizationAlgorithmBase const &algorithm) const {
     std::string missing = this->missingAlgorithm_(algorithm);
     for(auto part = parts_.begin(); missing.empty() and part != parts_.end(); ++part) {

@@ -321,7 +321,11 @@ GMetaEvolutionaryAlgorithm::timeLeft_(HaltScope scope) const {
 }
 
 /******************************************************************************/
-/** @brief Without the limit there is nothing to look at @param algorithm The meta-EA @return Whether that is so */
+/**
+ * @brief Without the limit there is nothing to look at
+ * @param algorithm The meta-EA
+ * @return Whether that is so
+ */
 bool GMetaEvolutionaryAlgorithm::GDurationLookAhead::isOff_(
     GOptimizationAlgorithmBase const &algorithm
 ) const {

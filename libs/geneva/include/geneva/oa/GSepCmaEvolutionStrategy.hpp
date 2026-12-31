@@ -57,10 +57,10 @@ struct GSepCmaEvolutionStrategySettings : GSearchDistributionSettings {
     bool use_diagonal_cma = true; ///< Whether to run the diagonal covariance update
 
     /**
-     * @brief The defaults. There is no limit on the iterations, neither on all of them nor on those without
-     * improvement: from a start near the optimum the first wide samples find nothing better for longer than the 20 of
-     * the other algorithms, and the search ends by itself (see "The end of a search" below). Where evaluations
-     * are expensive, set max_evaluations or max_duration
+     * @brief The defaults. There is no limit on the iterations, neither on all of them nor on those
+     * without improvement: from a start near the optimum the first wide samples find nothing better
+     * for longer than the 20 of the other algorithms, and the search ends by itself (see "The end
+     * of a search" below). Where evaluations are expensive, set max_evaluations or max_duration
      */
     GSepCmaEvolutionStrategySettings() {
         max_iterations = 0;
@@ -178,23 +178,26 @@ struct GSepCmaEvolutionStrategySettings : GSearchDistributionSettings {
  * shrinks. No standard deviation falls below the rounding error of its mean value in the type of the
  * parameter: a coordinate whose samples all equal the mean would never move again, and as a step of 0 in
  * \f$\mathbf{p}_{\sigma}\f$ it would shrink \f$\sigma\f$ for ever. Hansen's tutorial ends a run in that
- * state (criterion NoEffectCoord); here the coordinate goes on in steps of the last digits, since the others may
- * still have a long way to go. With @c use_diagonal_cma = @c false there is one width for
- * all coordinates and no such limit. A sample
+ * state (criterion NoEffectCoord); here the coordinate goes on in steps of the last digits, since
+ * the others may still have a long way to go. With @c use_diagonal_cma = @c false there is one
+ * width for all coordinates and no such limit. A sample
  * of a parameter without bounds that would lie beyond what its type holds is held shortly before the end.
  *
  * @par The end of a search (section B.3 of the tutorial)
- * Besides the halt criteria of every algorithm the run ends when all widths of the distribution have fallen below
+ * Besides the halt criteria of every algorithm the run ends when all widths of the distribution
+ * have fallen below
  * \f$10^{-12}\f$ of the initial one (TolX), when the best values of the last
- * \f$10+\lceil 30n/\lambda\rceil\f$ iterations are all the same (EqualFunValues), and when the medians of the
- * best and of the median values have not improved over the last fifth of the iterations, at least
- * \f$120+30n/\lambda\f$ and at most 20000 (Stagnation). The first ends most searches; in single precision, where
- * the widths cannot become that small, and with a noisy function the others do. lastHalt() says which of them
- * holds; each is a class of its own (GTolX, GEqualFunValues, GStagnation), of which a program can combine an object with
- * other criteria. Two more criteria of the tutorial are left out: NoEffectCoord holds as soon as one coordinate has
- * its least width, often long before the search has converged, and ConditionCov guards the decomposition
- * of a full matrix, which is not needed here. A search that still finds better values goes on, however
- * slowly: where evaluations are expensive, a limit belongs into the settings.
+ * \f$10+\lceil 30n/\lambda\rceil\f$ iterations are all the same (EqualFunValues), and when the
+ * medians of the best and of the median values have not improved over the last fifth of the
+ * iterations, at least \f$120+30n/\lambda\f$ and at most 20000 (Stagnation). The first ends most
+ * searches; in single precision, where
+ * the widths cannot become that small, and with a noisy function the others do. lastHalt() says
+ * which of them holds; each is a class of its own (GTolX, GEqualFunValues, GStagnation), of which a
+ * program can combine an object with other criteria. Two more criteria of the tutorial are left
+ * out: NoEffectCoord holds as soon as one coordinate has its least width, often long before the
+ * search has converged, and ConditionCov guards the decomposition of a full matrix, which is not
+ * needed here. A search that still finds better values goes on, however slowly: where evaluations
+ * are expensive, a limit belongs into the settings.
  *
  * @par Covariance update (rank-1 + optional rank-\f$\mu\f$, diagonal)
  * With the Heaviside stall switch \f$h_{\sigma}\f$ on \f$\lVert\mathbf{p}_{\sigma}\rVert\f$,

@@ -299,9 +299,9 @@ private:
 
 /******************************************************************************/
 /**
- * The next meta-iteration would end beyond the setting max_duration, or beyond the time limit of the whole run, by the
- * time the last one took ("max_duration", "max_run_duration"; LIMIT). Either ends the algorithm alone: what is left of
- * the run may do for a later one
+ * The next meta-iteration would end beyond the setting max_duration, or beyond the time limit of
+ * the whole run, by the time the last one took ("max_duration", "max_run_duration"; LIMIT). Either
+ * ends the algorithm alone: what is left of the run may do for a later one
  */
 class GMetaEvolutionaryAlgorithm::GDurationLookAhead final
   : public GActionCriterionT<GDurationLookAhead, GHaltCriterionT<GMetaEvolutionaryAlgorithm>> {

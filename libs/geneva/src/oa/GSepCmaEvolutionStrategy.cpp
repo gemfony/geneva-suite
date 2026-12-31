@@ -209,8 +209,8 @@ void GSepCmaEvolutionStrategy::learnCovariance_(
  * A coordinate narrower than the rounding error of its mean has the mean as every sample. It then adds
  * nothing to p_sigma, which CSA takes for steps that are too short, so that sigma shrinks for ever; and
  * without a step of its own it never moves again, whatever the function asks for later. Hansen's
- * tutorial ends a run in that state (section B.3, NoEffectCoord), but the other coordinates may have a long way to
- * go. Here the coordinate keeps the
+ * tutorial ends a run in that state (section B.3, NoEffectCoord), but the other coordinates may
+ * have a long way to go. Here the coordinate keeps the
  * rounding error as its standard deviation, half to one unit in the last place: enough to go on.
  */
 void GSepCmaEvolutionStrategy::rescaleDistribution() {

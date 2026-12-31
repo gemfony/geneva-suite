@@ -44,9 +44,10 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * What the ready-made criteria and those of the algorithms have in common, so that each of them holds its name, its
- * kind and its rule alone: who makes the object says what ends, and a copy is made by the copy constructor. A
- * criterion of a program that always ends the same thing needs none of this and derives from GHaltCriterion.
+ * What the ready-made criteria and those of the algorithms have in common, so that each of them
+ * holds its name, its kind and its rule alone: who makes the object says what ends, and a copy is
+ * made by the copy constructor. A criterion of a program that always ends the same thing needs none
+ * of this and derives from GHaltCriterion.
  *
  * @tparam derived_type The class of the criterion (CRTP)
  * @tparam base_type GHaltCriterion, or GHaltCriterionT for one made for a type of algorithm
@@ -57,7 +58,8 @@ class GActionCriterionT : public base_type {
 
     /**
      * @brief The constructor
-     * @param action What ends @param for_base What the constructor of base_type takes: the name, the kind, the parts
+     * @param action What ends @param for_base What the constructor of base_type takes: the name,
+     * the kind, the parts
      */
     template <typename... args_type>
     explicit GActionCriterionT(HaltAction action, args_type &&...for_base)

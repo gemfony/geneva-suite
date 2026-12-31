@@ -737,8 +737,9 @@ public:
 
     /**
      * @brief Whether a halt criterion (a stop request, the termination file, max_duration, the
-     * time limit of the whole run) ended the wait for a submission of the last run while individuals were without a result, and what
-     * is known about it: the iteration, and the errors that evaluations had reported before
+     * time limit of the whole run) ended the wait for a submission of the last run while
+     * individuals were without a result, and what is known about it: the iteration, and the errors
+     * that evaluations had reported before
      * @return The text, or nothing if no submission was broken off that way
      */
     [[nodiscard]] std::optional<std::string> haltedWithinIteration() const {
@@ -769,26 +770,30 @@ public:
     [[nodiscard]] bool hasMonitors() const;
 
     /**
-     * @brief Registers a halt criterion of the program (GHaltCriterion). It is asked in the thread of optimize()
-     * after every iteration, and before the first one of a resumed run; what it gives counts once min_iterations and
-     * min_duration have passed, or if another criterion ends the algorithm. The criteria of the settings and of the
-     * algorithm come first, then the registered ones in their order, then those of GOptimizer. The halt with the
-     * widest action counts, among equal ones the first: END_RUN of a registered criterion is not hidden by
-     * a limit reached in the same iteration. An exception of a criterion leaves optimize(), as one of a monitor does.
+     * @brief Registers a halt criterion of the program (GHaltCriterion). It is asked in the thread
+     * of optimize() after every iteration, and before the first one of a resumed run; what it gives
+     * counts once min_iterations and min_duration have passed, or if another criterion ends the
+     * algorithm. The criteria of the settings and of the algorithm come first, then the registered
+     * ones in their order, then those of GOptimizer. The halt with the widest action counts, among
+     * equal ones the first: END_RUN of a registered criterion is not hidden by a limit reached in
+     * the same iteration. An exception of a criterion leaves optimize(), as one of a monitor does.
      *
      * An algorithm refuses a criterion made for another one (GHaltCriterionT).
      *
-     * One object has one place: a run refuses to start with one that is registered twice, or registered and a part
-     * of a combination.
+     * One object has one place: a run refuses to start with one that is registered twice, or
+     * registered and a part of a combination.
      *
-     * The object is shared, and a program can read from it after optimize() has returned. A run asks the criteria that
-     * are registered when it starts; one registered or removed while it goes on counts from the next run on.
-     * A checkpoint does not hold the criteria: a program that resumes a run registers them again. A copy of
-     * the algorithm gets clones of them; load() leaves them as they are.
+     * The object is shared, and a program can read from it after optimize() has returned. A run
+     * asks the criteria that are registered when it starts; one registered or removed while it goes
+     * on counts from the next run on. A checkpoint does not hold the criteria: a program that
+     * resumes a run registers them again. A copy of the algorithm gets clones of them; load()
+     * leaves them as they are.
      * @param criterion The criterion; an empty pointer is refused
      */
     void registerHaltCriterion(const std::shared_ptr<GHaltCriterion> &criterion);
-    /** @brief Removes the registered halt criteria; those of the settings and of the algorithm stay */
+    /**
+     * @brief Removes the registered halt criteria; those of the settings and of the algorithm stay
+     */
     void resetHaltCriteria();
     /** @brief Whether halt criteria were registered @return true if there is at least one */
     [[nodiscard]] bool hasHaltCriteria() const;
@@ -1113,8 +1118,8 @@ protected:
 
     /**
      * @brief Whether a halt criterion ended the wait for a submission (a stop request, the
-     * termination file, max_duration, the time limit of the whole run): the run then halts after the iteration, and a slot without a
-     * result is no sign of trouble with its evaluation
+     * termination file, max_duration, the time limit of the whole run): the run then halts after
+     * the iteration, and a slot without a result is no sign of trouble with its evaluation
      */
     [[nodiscard]] static bool haltEnds_(const Gem::Courtier::GBatchOutcome &outcome);
 
@@ -1307,30 +1312,34 @@ protected:
     virtual void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals);
 
     /**
-     * @brief What the time limit of the whole run (GOptimizer::setMaxRunDuration()) leaves, for an algorithm that
-     * looks ahead because the wait for its iteration cannot be broken off
+     * @brief What the time limit of the whole run (GOptimizer::setMaxRunDuration()) leaves, for an
+     * algorithm that looks ahead because the wait for its iteration cannot be broken off
      * @return The time, 0 once it has passed; not set without such a limit
      */
     [[nodiscard]] std::optional<std::chrono::duration<double>> runTimeLeft_() const;
 
     /**
-     * @brief The halt of the algorithm that ran before this one in the chain, for an algorithm whose search depends
-     * on how the last one ended: after a standstill it begins from another start, say, and after a limit it goes on
-     * from the best (a criterion reads it from RunStatus::previous_halt)
-     * @return The halt; not set for the first algorithm, for one that runs alone and after an early end
+     * @brief The halt of the algorithm that ran before this one in the chain, for an algorithm
+     * whose search depends on how the last one ended: after a standstill it begins from another
+     * start, say, and after a limit it goes on from the best (a criterion reads it from
+     * RunStatus::previous_halt)
+     * @return The halt; not set for the first algorithm, for one that runs alone and after an early
+     * end
      */
     [[nodiscard]] std::optional<Halt> previousHalt_() const;
 
     /**
-     * @brief Registers a halt criterion of the algorithm's own, in its constructor: an algorithm that finds that its
-     * search cannot get any further gives one of the kind STANDSTILL, one that has nothing left to do one of the
-     * kind WORK_DONE. It is asked behind those of the settings and before those of a program, by the rules of
-     * registerHaltCriterion(); resetHaltCriteria() leaves it, and a copy of the algorithm gets a clone.
+     * @brief Registers a halt criterion of the algorithm's own, in its constructor: an algorithm
+     * that finds that its search cannot get any further gives one of the kind STANDSTILL, one that
+     * has nothing left to do one of the kind WORK_DONE. It is asked behind those of the settings
+     * and before those of a program, by the rules of registerHaltCriterion(); resetHaltCriteria()
+     * leaves it, and a copy of the algorithm gets a clone.
      *
-     * It keeps no state: what the search needs in a resumed run belongs to the algorithm, whose checkpoint holds
-     * it. As a public nested class, defined behind the algorithm, it reads the private state, and a program
-     * can combine an object of its own with other criteria (allOf()).
-     * @param criterion The criterion; an empty pointer is refused, one made for another algorithm when a run starts
+     * It keeps no state: what the search needs in a resumed run belongs to the algorithm, whose
+     * checkpoint holds it. As a public nested class, defined behind the algorithm, it reads the
+     * private state, and a program can combine an object of its own with other criteria (allOf()).
+     * @param criterion The criterion; an empty pointer is refused, one made for another algorithm
+     * when a run starts
      */
     void registerOwnHaltCriterion_(const std::shared_ptr<GHaltCriterion> &criterion);
 
@@ -1625,23 +1634,39 @@ private:
      */
     void updateStallCounter(const Fitness &best_eval);
 
-    /** @brief The narrower of max_evaluations and what the limit of the whole run leaves; not set: none */
+    /**
+     * @brief The narrower of max_evaluations and what the limit of the whole run leaves; not set:
+     * none
+     */
     [[nodiscard]] std::optional<std::uint64_t> evaluationLimit_() const;
 
     /** @brief The reason to halt if a stop was requested or the termination file was modified */
     [[nodiscard]] std::optional<Halt> userHalt_() const;
 
-    /** @brief What has ended the wait for a submission (waitEnd_()) @param now The state of the run @return It */
+    /**
+     * @brief What has ended the wait for a submission (waitEnd_())
+     * @param now The state of the run
+     * @return It
+     */
     [[nodiscard]] std::optional<Halt> waitEndHalt_(HaltContext const &now) const;
 
-    /** @brief The halt by a limit of the whole run @param now The state of the run @return It; not set: none */
+    /**
+     * @brief The halt by a limit of the whole run
+     * @param now The state of the run
+     * @return It; not set: none
+     */
     [[nodiscard]] std::optional<Halt> runLimit_(HaltContext const &now) const;
 
-    /** @brief The halt if the next iteration does not fit into the whole run @param now The state @return It */
+    /**
+     * @brief The halt if the next iteration does not fit into the whole run
+     * @param now The state
+     * @return It
+     */
     [[nodiscard]] std::optional<Halt> runLookAhead_(HaltContext const &now) const;
 
     /**
-     * @brief The first halt criterion of the settings, or limit of the whole run, that has been reached
+     * @brief The first halt criterion of the settings, or limit of the whole run, that has been
+     * reached
      * @param now The state of the run @return The reason; not set: none
      */
     [[nodiscard]] std::optional<Halt> settingsHalt_(HaltContext const &now) const;
@@ -1656,8 +1681,10 @@ private:
     [[nodiscard]] HaltContext haltContext_() const;
 
     /**
-     * @brief Asks the criteria of the algorithm, of the program and of the chain as well (asked_criteria_)
-     * @param reached The halt of the settings' criteria, if one was reached @param now The state of the run
+     * @brief Asks the criteria of the algorithm, of the program and of the chain as well
+     * (asked_criteria_)
+     * @param reached The halt of the settings' criteria, if one was reached @param now The state of
+     * the run
      * @return The halt with the widest action, among equal ones the first; not set: the run goes on
      */
     [[nodiscard]] std::optional<Halt>
@@ -1665,10 +1692,14 @@ private:
 
     /** @brief Asks the halt criteria and ends the run if one is reached */
     void haltIfReached_();
-    /** @brief Ends a resumed run, or a later algorithm of a chain, that is to make no iteration at all */
+    /**
+     * @brief Ends a resumed run, or a later algorithm of a chain, that is to make no iteration at
+     * all
+     */
     void haltBeforeStart_();
     /**
-     * @brief Ends the run for a reason, which lastHalt() names and the log, if the settings ask for it
+     * @brief Ends the run for a reason, which lastHalt() names and the log, if the settings ask for
+     * it
      * @param reached The reason; not set: the run goes on
      */
     void haltBecause_(std::optional<Halt> reached);
@@ -1783,8 +1814,9 @@ private:
      */
     std::vector<std::shared_ptr<GHaltCriterion>> halt_criteria_;
     /**
-     * transient: the criteria the running algorithm asks behind those of the settings, taken at the start of the
-     * run: its own, the registered ones, then those of the chain that fit it. A list of its own, so that a registration or removal meanwhile cannot disturb it
+     * transient: the criteria the running algorithm asks behind those of the settings, taken at the
+     * start of the run: its own, the registered ones, then those of the chain that fit it. A list
+     * of its own, so that a registration or removal meanwhile cannot disturb it
      */
     std::vector<std::shared_ptr<GHaltCriterion>> asked_criteria_;
     /** @brief The place of a running algorithm in a chain, and what the chain brings to it */

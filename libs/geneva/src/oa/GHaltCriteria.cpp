@@ -160,7 +160,11 @@ GStallCriterion::GStallCriterion(std::uint32_t iterations, HaltAction action)
 }
 
 /******************************************************************************/
-/** @brief Reached once the algorithm has stalled often enough @param now The run @return The halt */
+/**
+ * @brief Reached once the algorithm has stalled often enough
+ * @param now The run
+ * @return The halt
+ */
 std::optional<Halt> GStallCriterion::check_(HaltContext const &now) {
     auto const stalls = now.algorithm.stallCounter();
     if(iterations_ == 0 or stalls < iterations_) {
@@ -198,7 +202,11 @@ std::optional<Halt> GQualityCriterion::check_(HaltContext const &now) {
 
 /******************************************************************************/
 namespace {
-/** @brief Refuses a combination without parts, or with an empty one @param what Its function @param parts The parts */
+/**
+ * @brief Refuses a combination without parts, or with an empty one
+ * @param what Its function
+ * @param parts The parts
+ */
 void checkParts(
     std::string const &what,
     std::vector<std::shared_ptr<GHaltCriterion>> const &parts
@@ -210,8 +218,8 @@ void checkParts(
 }
 
 /**
- * @brief The kind of the first part. It asks checkParts() as combinedName() does, since the order in which the
- * arguments of a constructor are evaluated is not specified
+ * @brief The kind of the first part. It asks checkParts() as combinedName() does, since the order
+ * in which the arguments of a constructor are evaluated is not specified
  * @param what The function of the combination @param parts The parts @return The kind
  */
 HaltKind
@@ -235,7 +243,12 @@ combinedName(std::string const &what, std::vector<std::shared_ptr<GHaltCriterion
     return std::format("{}({})", what, names);
 }
 
-/** @brief The halts of the parts that are reached; each is asked @param parts They @param now The run @return They */
+/**
+ * @brief The halts of the parts that are reached; each is asked
+ * @param parts They
+ * @param now The run
+ * @return They
+ */
 std::vector<Halt>
 haltsOf(std::vector<std::shared_ptr<GHaltCriterion>> const &parts, HaltContext const &now) {
     std::vector<Halt> halts;
@@ -305,7 +318,11 @@ private:
 };
 
 /******************************************************************************/
-/** @brief Asks every part; reached if all are @param now The run @return The halt, of the kind of the first */
+/**
+ * @brief Asks every part; reached if all are
+ * @param now The run
+ * @return The halt, of the kind of the first
+ */
 std::optional<Halt> GAllOfCriterion::check_(HaltContext const &now) {
     auto const halts = haltsOf(this->parts(), now);
     if(halts.size() < this->parts().size()) {
@@ -315,7 +332,11 @@ std::optional<Halt> GAllOfCriterion::check_(HaltContext const &now) {
     return this->endWithAction(joinedReasons(halts));
 }
 
-/** @brief Asks every part; reached if one is @param now The run @return The halt, of the kind of that one */
+/**
+ * @brief Asks every part; reached if one is
+ * @param now The run
+ * @return The halt, of the kind of that one
+ */
 std::optional<Halt> GAnyOfCriterion::check_(HaltContext const &now) {
     auto const halts = haltsOf(this->parts(), now);
     if(halts.empty()) {

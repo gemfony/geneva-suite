@@ -29,10 +29,10 @@
 
 /**
  * Tests of the halt of an algorithm's run: every built-in criterion gives a Halt with its name, its kind and its
- * text, a chain keeps one for each algorithm, and a run resumed from a checkpoint has one of its own. The
- * criteria a program registers, with an algorithm or with GOptimizer: what they see, when they are asked, and
- * what their two actions end. A stop request holds for the whole process, so its cases are in
- * GFailedEvaluationExerciser.cpp.
+ * text, a chain keeps one for each algorithm, and a run resumed from a checkpoint has one of its
+ * own. The criteria a program registers, with an algorithm or with GOptimizer: what they see, when
+ * they are asked, and what their two actions end. A stop request holds for the whole process, so
+ * its cases are in GFailedEvaluationExerciser.cpp.
  */
 
 #include <catch2/catch_test_macros.hpp>
@@ -195,7 +195,11 @@ std::string nameOf(std::optional<OA::Halt> const &halt) {
     return halt ? halt->name : "";
 }
 
-/** @brief The final checkpoint in a directory @param directory It @return Its path, empty if there is none */
+/**
+ * @brief The final checkpoint in a directory
+ * @param directory It
+ * @return Its path, empty if there is none
+ */
 std::filesystem::path finalCheckpointIn(std::filesystem::path const &directory) {
     for(auto const &entry : std::filesystem::directory_iterator(directory)) {
         if(entry.path().filename().string().contains("-final-")) {
@@ -295,7 +299,8 @@ private:
 
 /**
  * @brief A criterion that is reached once the running algorithm has done a number of iterations
- * @param iterations The number @param action What it ends @param name Its name @return The criterion
+ * @param iterations The number @param action What it ends @param name Its name @return The
+ * criterion
  */
 std::shared_ptr<GTestCriterion>
 afterIterations(std::uint32_t iterations, HaltAction action, std::string const &name) {
@@ -467,8 +472,8 @@ TEST_CASE("every algorithm of a chain keeps its halt", "[oa][goptimizer][halt]")
 /******************************************************************************/
 
 TEST_CASE("a registered criterion ends the algorithm or the run", "[oa][goptimizer][halt]") {
-    // Guards against an END_RUN that ends one algorithm only, and against a result or a halt read from an
-    // algorithm that did not run
+    // Guards against an END_RUN that ends one algorithm only, and against a result or a halt read
+    // from an algorithm that did not run
     bool const with_run = GENERATE(false, true);
     auto const action = GENERATE(HaltAction::END_ALGORITHM, HaltAction::END_RUN);
     CAPTURE(with_run, action);
@@ -545,7 +550,8 @@ TEST_CASE("the widest action of the halts reached together counts", "[oa][goptim
 /******************************************************************************/
 
 TEST_CASE("END_RUN counts when a halt breaks off an iteration", "[oa][goptimizer][halt]") {
-    // The termination file ends the wait of an algorithm that needs every value, within the iteration
+    // The termination file ends the wait of an algorithm that needs every value, within the
+    // iteration
     bool const with_checkpoints = GENERATE(false, true);
     CAPTURE(with_checkpoints);
     Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-within");
@@ -589,8 +595,8 @@ TEST_CASE("a registered criterion waits for the minima", "[oa][halt]") {
 /******************************************************************************/
 
 TEST_CASE("a criterion sees the algorithm and the whole run", "[oa][goptimizer][halt]") {
-    // Guards against totals that start anew with every algorithm, and against a best that is worse than the one
-    // an earlier algorithm found
+    // Guards against totals that start anew with every algorithm, and against a best that is worse
+    // than the one an earlier algorithm found
     auto const first = quiet<OA::GSepCmaEvolutionStrategy>(4);
     auto const second = quiet<OA::GNelderMead>(3);
     std::vector<OA::RunStatus> seen;
@@ -683,7 +689,8 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("a resumed run has the criteria registered again", "[oa][goptimizer][halt]") {
-    // The checkpoint comes from the second algorithm of a chain: a budget counts what the first one used
+    // The checkpoint comes from the second algorithm of a chain: a budget counts what the first one
+    // used
     Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-resumed-criteria");
     auto const first = quiet<OA::GNelderMead>(5);
     auto const second = quiet<OA::GSepCmaEvolutionStrategy>(5);
@@ -841,7 +848,8 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("GOptimizer asks a criterion only in the algorithms it fits", "[oa][goptimizer][halt]") {
-    // Guards against a cast to the wrong type of algorithm, and against a criterion that silently does nothing
+    // Guards against a cast to the wrong type of algorithm, and against a criterion that silently
+    // does nothing
     auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
     GEM_LOGGER.addLogTarget(log);
     Gem::Common::GScopeExitT const reset([] { GEM_LOGGER.resetLogTargets(); });
@@ -901,8 +909,8 @@ TEST_CASE("an algorithm keeps the criteria of its own", "[oa][halt]") {
 /******************************************************************************/
 
 TEST_CASE("a program combines a criterion of an algorithm with others", "[oa][goptimizer][halt]") {
-    // A search that has converged hands over; one that has converged at a good value ends the run. With GOptimizer
-    // the criterion stays when the chain of -a takes the place of the program's
+    // A search that has converged hands over; one that has converged at a good value ends the run.
+    // With GOptimizer the criterion stays when the chain of -a takes the place of the program's
     using Converged = OA::GCmaEvolutionStrategy::GTolX;
     auto const converged_well = [](double threshold) {
         return OA::allOf(
@@ -1046,7 +1054,8 @@ TEST_CASE(
     "criteria registered or removed in a run count from the next one",
     "[oa][goptimizer][halt]"
 ) {
-    // Guards against a list that changes while it is read, or that is cut to an old length at the end
+    // Guards against a list that changes while it is read, or that is cut to an old length at the
+    // end
     auto const first = quiet<OA::GSepCmaEvolutionStrategy>(4);
     Gem::Geneva::GOptimizer go;
     go.addAlgorithm(first);
@@ -1354,8 +1363,9 @@ protected:
 } // namespace
 
 TEST_CASE("a limit on the time of the whole run ends an iteration", "[oa][goptimizer][halt]") {
-    // Thousands of evaluations at once: more than fit into the time on any machine. The scan drops the iteration,
-    // the other one fills the open slots. Guards against a run that waits for all of them
+    // Thousands of evaluations at once: more than fit into the time on any machine. The scan drops
+    // the iteration, the other one fills the open slots. Guards against a run that waits for all of
+    // them
     std::shared_ptr<OA::GOptimizationAlgorithmBase> first;
     if(GENERATE(false, true)) {
         auto const scan = quiet<OA::GParameterScan>(0);
@@ -1461,7 +1471,8 @@ TEST_CASE(
     "the algorithms behind a resumed one count what the earlier chain used",
     "[oa][goptimizer][halt]"
 ) {
-    // The checkpoint comes from the second algorithm of a chain: 19 evaluations before it, 18 of its own
+    // The checkpoint comes from the second algorithm of a chain: 19 evaluations before it, 18 of
+    // its own
     Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-resumed-chain");
     auto const before = quiet<OA::GSepCmaEvolutionStrategy>(3);
     auto const written = quiet<OA::GSepCmaEvolutionStrategy>(3);
@@ -1508,8 +1519,8 @@ TEST_CASE("an algorithm that did not run has no halt of an earlier run", "[oa][g
 /******************************************************************************/
 
 TEST_CASE("a broken-off iteration counts as evaluations of the run", "[oa][goptimizer][halt]") {
-    // The termination file ends the wait for the second batch of a scan, which goes back to the state before
-    // it, for its checkpoint. Its evaluations were requested all the same
+    // The termination file ends the wait for the second batch of a scan, which goes back to the
+    // state before it, for its checkpoint. Its evaluations were requested all the same
     Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-dropped");
     auto const file = scratch.path() / "stop";
     auto const scan = quiet<OA::GParameterScan>(0);
@@ -1549,8 +1560,8 @@ TEST_CASE("a broken-off iteration counts as evaluations of the run", "[oa][gopti
 /******************************************************************************/
 
 TEST_CASE("the time limit of the run waits for min_duration and is the widest", "[oa][halt]") {
-    // Both limits have passed when the wait is asked for its reason; a scan drops the iteration, so that the
-    // reason of the wait is all there is
+    // Both limits have passed when the wait is asked for its reason; a scan drops the iteration, so
+    // that the reason of the wait is all there is
     auto const scan = quiet<OA::GParameterScan>(0);
     scan->settings().parameter_options = "s(5000)";
     scan->settings().population_size = 5000;

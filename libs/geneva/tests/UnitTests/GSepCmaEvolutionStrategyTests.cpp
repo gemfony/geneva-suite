@@ -525,10 +525,10 @@ TEMPLATE_TEST_CASE(
     (GSphereAroundT<double, false>),
     (GSphereAroundT<double, true>)
 ) {
-    // Far more iterations than the search needs: the minimum keeps it going when it would end. Guards against a step width
-    // that shrinks below what the parameters' type can tell apart: the rounding of the mean, divided by
-    // it, let the variances explode until a sample was infinite, and optimize() ended with that
-    // exception.
+    // Far more iterations than the search needs: the minimum keeps it going when it would end.
+    // Guards against a step width that shrinks below what the parameters' type can tell apart: the
+    // rounding of the mean, divided by it, let the variances explode until a sample was infinite,
+    // and optimize() ended with that exception.
     for(int run = 0; run < 3; ++run) {
         OA::GSepCmaEvolutionStrategy cma;
         cma.settings().min_iterations = 3000;
@@ -610,7 +610,11 @@ TEMPLATE_TEST_CASE(
 /******************************************************************************/
 
 namespace {
-/** @brief What the end of a run with the shipped settings is @param start The problem @return The algorithm */
+/**
+ * @brief What the end of a run with the shipped settings is
+ * @param start The problem
+ * @return The algorithm
+ */
 std::unique_ptr<OA::GSepCmaEvolutionStrategy>
 ranWithDefaults(Gem::Geneva::Genome::GGenome const &start, bool use_diagonal_cma = true) {
     auto cma = std::make_unique<OA::GSepCmaEvolutionStrategy>();
@@ -623,7 +627,10 @@ ranWithDefaults(Gem::Geneva::Genome::GGenome const &start, bool use_diagonal_cma
     return cma;
 }
 
-/** The sphere around (1, ..., 1) of 40 parameters in [-5, 5), started close to its middle, or noise alone */
+/**
+ * The sphere around (1, ..., 1) of 40 parameters in [-5, 5), started close to its middle, or noise
+ * alone
+ */
 template <bool IS_NOISE>
 class GCloseStartT : public Gem::Geneva::Genome::GGenomeT<GCloseStartT<IS_NOISE>> {
 public:
@@ -671,8 +678,8 @@ protected:
 } // namespace
 
 TEST_CASE("sep-CMA-ES ends by itself with its shipped settings", "[geneva][sepcma][halt]") {
-    // No limit on the iterations: guards against a run that never ends, and against one that a limit ends before
-    // its first wide samples have found anything better than the start
+    // No limit on the iterations: guards against a run that never ends, and against one that a
+    // limit ends before its first wide samples have found anything better than the start
     using Algorithm = OA::GSepCmaEvolutionStrategy;
     CHECK(OA::GSepCmaEvolutionStrategySettings().max_iterations == 0);
     CHECK(OA::GSepCmaEvolutionStrategySettings().max_stall_iterations == 0);
@@ -759,8 +766,8 @@ TEMPLATE_TEST_CASE(
     OA::GSepCmaEvolutionStrategy,
     OA::GCmaEvolutionStrategy
 ) {
-    // In single precision the widths never fall to 1e-12. Guards against a run that nothing ends. The number
-    // of iterations is a safety net
+    // In single precision the widths never fall to 1e-12. Guards against a run that nothing ends.
+    // The number of iterations is a safety net
     GFaultySphereT<float, FaultyPart::ALL>::n_evaluated = 0;
     TestType search;
     search.settings().max_iterations = 1000;
@@ -772,7 +779,8 @@ TEMPLATE_TEST_CASE(
 }
 
 TEST_CASE("a search ends in which too few evaluations succeed", "[geneva][sepcma][halt]") {
-    // Two of eight samples have a value, fewer than the four parents: the distribution stays as it is
+    // Two of eight samples have a value, fewer than the four parents: the distribution stays as it
+    // is
     using Problem = GFaultySphereT<double, FaultyPart::MOST_FAIL>;
     Problem::n_evaluated = 0;
     OA::GSepCmaEvolutionStrategy search;
@@ -830,7 +838,8 @@ TEST_CASE("a search stagnates only if best and median do", "[geneva][sepcma][hal
 }
 
 TEST_CASE("the values compared are those of the last fifth of a search", "[geneva][sepcma][halt]") {
-    // At least 120 + 30 n / lambda = 130 of them. Guards against a long search judged by its last moments
+    // At least 120 + 30 n / lambda = 130 of them. Guards against a long search judged by its last
+    // moments
     OA::GSepCmaEvolutionStrategy cma;
     cma.settings().min_iterations = 1000;
     cma.settings().max_iterations = 1001;

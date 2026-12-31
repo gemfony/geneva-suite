@@ -779,8 +779,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
 
     // A run is a submitter of its own: the consumer keeps return times and late returns per run
     submitter_ = Gem::Courtier::Detail::mintSubmissionUuid();
-    // When the run ends -- also by an exception -- the consumer forgets what it kept for it, and the
-    // algorithm lets go of the criteria of the chain
+    // When the run ends -- also by an exception -- the consumer forgets what it kept for it, and
+    // the algorithm lets go of the criteria of the chain
     const Gem::Common::GScopeExitT leave_run([this] {
         if(const auto consumer =
                Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance().consumer()) {
@@ -811,7 +811,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     file_start_time_ = std::chrono::file_clock::now();
 
     // With a limit on evaluations the first iteration must fit into it (the others are checked by
-    // settingsHalt_() before they start); throws if it does not, or if the algorithm cannot state its count
+    // settingsHalt_() before they start); throws if it does not, or if the algorithm cannot state
+    // its count
     bool first_of_job = true;
     // A halt dropped an incomplete iteration that no state before it could replace
     bool iteration_dropped = false;
@@ -2100,9 +2101,10 @@ Gem::Courtier::GBatchOutcome GOptimizationAlgorithmBase::workOn(
 /******************************************************************************/
 /**
  * What ends the wait for a submission of this run besides its policy (see the header): the
- * termination file, if set, modified after the run started, and the end of max_duration or of the time limit of
- * the whole run, the earlier one, once the minima of the run (min_iterations after this iteration, min_duration)
- * would let it halt; a stop request always (Gem::Common::WaitEnd::reached()).
+ * termination file, if set, modified after the run started, and the end of max_duration or of the
+ * time limit of the whole run, the earlier one, once the minima of the run (min_iterations after
+ * this iteration, min_duration) would let it halt; a stop request always
+ * (Gem::Common::WaitEnd::reached()).
  *
  * @return The wait end
  */
@@ -2483,8 +2485,8 @@ void GOptimizationAlgorithmBase::updateStallCounter(const Fitness &best_eval) {
 
 /******************************************************************************/
 /**
- * The limit on the evaluations of this run: the setting max_evaluations, or what the limit of the whole run leaves
- * behind the algorithms before, whichever is narrower.
+ * The limit on the evaluations of this run: the setting max_evaluations, or what the limit of the
+ * whole run leaves behind the algorithms before, whichever is narrower.
  *
  * @return The limit; not set if there is neither
  */
@@ -2505,11 +2507,12 @@ std::optional<std::uint64_t> GOptimizationAlgorithmBase::evaluationLimit_() cons
 /**
  * The evaluations the next iteration announces (nextIterationEvaluations_()), checked against the
  * limit on evaluations. Before the first iteration of a job, which always runs, a limit that leaves
- * no room for it is an error; so is the setting max_evaluations of an algorithm that cannot state its count.
+ * no room for it is an error; so is the setting max_evaluations of an algorithm that cannot state
+ * its count.
  *
  * @param first_of_job Whether the next iteration is the first of this job
- * @return The evaluations the next iteration will request, or an upper bound of them; not set without a limit, and
- * under that of the whole run alone if the algorithm cannot state them
+ * @return The evaluations the next iteration will request, or an upper bound of them; not set
+ * without a limit, and under that of the whole run alone if the algorithm cannot state them
  */
 std::optional<std::uint64_t>
 GOptimizationAlgorithmBase::announcedEvaluations_(bool first_of_job) const {
@@ -2572,8 +2575,8 @@ std::optional<Halt> askLimit(HaltContext const &now, args_type... limit) {
 
 /******************************************************************************/
 /**
- * How the user ends a run and the wait for its submissions at any time: by a stop request, or by the termination
- * file (modified after the start of the run; a file that does not exist was not).
+ * How the user ends a run and the wait for its submissions at any time: by a stop request, or by
+ * the termination file (modified after the start of the run; a file that does not exist was not).
  *
  * @return The reason; not set if neither has happened
  */
@@ -2606,8 +2609,8 @@ std::optional<Halt> GOptimizationAlgorithmBase::userHalt_() const {
 
 /******************************************************************************/
 /**
- * What has ended the wait for a submission (waitEnd_()): the user, or one of the two time limits. Of what has
- * happened the widest action counts, as after an iteration.
+ * What has ended the wait for a submission (waitEnd_()): the user, or one of the two time limits.
+ * Of what has happened the widest action counts, as after an iteration.
  *
  * @return The reason; not set if none of them has happened
  */
@@ -2638,8 +2641,8 @@ std::optional<Halt> GOptimizationAlgorithmBase::waitEndHalt_(HaltContext const &
 
 /******************************************************************************/
 /**
- * The limits of the whole run (GOptimizer::setMaxRunEvaluations(), setMaxRunDuration()): its evaluations are used
- * up, or its time has passed.
+ * The limits of the whole run (GOptimizer::setMaxRunEvaluations(), setMaxRunDuration()): its
+ * evaluations are used up, or its time has passed.
  *
  * @return The halt that ends the run; not set while something is left
  */
@@ -2669,8 +2672,8 @@ std::optional<Halt> GOptimizationAlgorithmBase::runLimit_(HaltContext const &now
 
 /******************************************************************************/
 /**
- * The look-ahead of the limit on the evaluations of the whole run. It ends this algorithm alone: one behind it may
- * need fewer.
+ * The look-ahead of the limit on the evaluations of the whole run. It ends this algorithm alone:
+ * one behind it may need fewer.
  *
  * @return The halt; not set if the next iteration fits
  */
@@ -2683,8 +2686,8 @@ std::optional<Halt> GOptimizationAlgorithmBase::runLookAhead_(HaltContext const 
 /******************************************************************************/
 /**
  * Asks the halt criteria after an iteration (and before the first one of a resumed run): the run ends if one
- * has been reached. The look-ahead of the limit of the whole run comes last, so that an algorithm that has reached
- * its own end says so.
+ * has been reached. The look-ahead of the limit of the whole run comes last, so that an algorithm
+ * that has reached its own end says so.
  */
 void GOptimizationAlgorithmBase::haltIfReached_() {
     HaltContext const now = this->haltContext_();
@@ -2697,10 +2700,10 @@ void GOptimizationAlgorithmBase::haltIfReached_() {
 
 /******************************************************************************/
 /**
- * Asks before the first iteration whether there is to be one. A run resumed from a checkpoint goes on only while its
- * halt criteria allow it: one resumed from the final checkpoint of a run that has ended, under the limits it ended
- * by, does no further iteration. Nor does a resumed algorithm, or a later one of a chain, when the limits of the whole
- * run leave it none, whatever its minima say.
+ * Asks before the first iteration whether there is to be one. A run resumed from a checkpoint goes
+ * on only while its halt criteria allow it: one resumed from the final checkpoint of a run that has
+ * ended, under the limits it ended by, does no further iteration. Nor does a resumed algorithm, or
+ * a later one of a chain, when the limits of the whole run leave it none, whatever its minima say.
  */
 void GOptimizationAlgorithmBase::haltBeforeStart_() {
     if(continues_run_) {
@@ -2725,7 +2728,8 @@ void GOptimizationAlgorithmBase::haltBecause_(std::optional<Halt> reached) {
 
 /******************************************************************************/
 /**
- * Warns at the start of a run that no limit and no criterion can end. A criterion that is switched off is none.
+ * Warns at the start of a run that no limit and no criterion can end. A criterion that is switched
+ * off is none.
  */
 void GOptimizationAlgorithmBase::warnIfNothingEndsRun_() const {
     const auto &s = this->settings();
@@ -2749,9 +2753,9 @@ void GOptimizationAlgorithmBase::warnIfNothingEndsRun_() const {
 
 /******************************************************************************/
 /**
- * Whether the minima of the run have passed. iteration_ is incremented before the halt criteria are asked, so
- * after the N-th cycle it is N: the minimum passes at exactly min_iterations cycles, as the maximum ends the run
- * at exactly max_iterations.
+ * Whether the minima of the run have passed. iteration_ is incremented before the halt criteria are
+ * asked, so after the N-th cycle it is N: the minimum passes at exactly min_iterations cycles, as
+ * the maximum ends the run at exactly max_iterations.
  *
  * @return true if they have
  */
@@ -2762,9 +2766,9 @@ bool GOptimizationAlgorithmBase::minimaPassed_() const {
 
 /******************************************************************************/
 /**
- * Takes the halt criteria a run asks behind those of the settings: the algorithm's own and the registered ones,
- * which are told that a run starts, then those of the chain, which GOptimizer told when the chain started. Of
- * these only those that fit this algorithm.
+ * Takes the halt criteria a run asks behind those of the settings: the algorithm's own and the
+ * registered ones, which are told that a run starts, then those of the chain, which GOptimizer told
+ * when the chain started. Of these only those that fit this algorithm.
  */
 void GOptimizationAlgorithmBase::takeHaltCriteria_() {
     asked_criteria_ = own_criteria_;
@@ -2787,8 +2791,8 @@ void GOptimizationAlgorithmBase::takeHaltCriteria_() {
 
 /******************************************************************************/
 /**
- * What the halt criteria see. The best of the run is that of the archive: it holds the bests a chain
- * handed on, and those a checkpoint brought. It is empty only before anything was evaluated.
+ * What the halt criteria see. The best of the run is that of the archive: it holds the bests a
+ * chain handed on, and those a checkpoint brought. It is empty only before anything was evaluated.
  *
  * @return The context, valid as long as this algorithm
  */
@@ -2814,9 +2818,9 @@ HaltContext GOptimizationAlgorithmBase::haltContext_() const {
 
 /******************************************************************************/
 /**
- * Asks the criteria of the algorithm, of the program and of the chain (see the header). They are asked before the
- * minima have passed as well, so that one with a counter misses no iteration; what they give counts then only if the
- * algorithm ends anyway, when there is no minimum left to keep.
+ * Asks the criteria of the algorithm, of the program and of the chain (see the header). They are
+ * asked before the minima have passed as well, so that one with a counter misses no iteration; what
+ * they give counts then only if the algorithm ends anyway, when there is no minimum left to keep.
  */
 std::optional<Halt> GOptimizationAlgorithmBase::withCriteria_(
     std::optional<Halt> reached,
@@ -2838,13 +2842,13 @@ std::optional<Halt> GOptimizationAlgorithmBase::withCriteria_(
 
 /******************************************************************************/
 /**
- * Asks the criteria of the settings and the limits of the whole run. A stop request and the termination
- * file end a run at once; every other criterion only once the minimum number of iterations and the minimum duration
- * have passed. A limit set to 0 (a quality threshold not set) is off. The settings are read anew every time, since a
- * monitor may change them.
+ * Asks the criteria of the settings and the limits of the whole run. A stop request and the
+ * termination file end a run at once; every other criterion only once the minimum number of
+ * iterations and the minimum duration have passed. A limit set to 0 (a quality threshold not set)
+ * is off. The settings are read anew every time, since a monitor may change them.
  *
- * @return The first criterion that has been reached, a limit of the whole run before one of the algorithm; not set
- * if none has
+ * @return The first criterion that has been reached, a limit of the whole run before one of the
+ * algorithm; not set if none has
  */
 std::optional<Halt> GOptimizationAlgorithmBase::settingsHalt_(HaltContext const &now) const {
     const auto &s = this->settings();

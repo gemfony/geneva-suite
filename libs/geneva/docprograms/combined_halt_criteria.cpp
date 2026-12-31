@@ -28,10 +28,11 @@
  ********************************************************************************/
 
 /**
- * A documentation program for the manual's section on halt criteria: a program asks for the reason by which an
- * algorithm ends itself. The CMA evolution strategy ends when its search has converged. If the value is good, the
- * whole run is over; if not, it is a local minimum, and the next algorithm of the chain goes on. Two limits hold for
- * the whole run. The test checks that the second algorithm ran in just one of the two cases.
+ * A documentation program for the manual's section on halt criteria: a program asks for the reason
+ * by which an algorithm ends itself. The CMA evolution strategy ends when its search has converged.
+ * If the value is good, the whole run is over; if not, it is a local minimum, and the next
+ * algorithm of the chain goes on. Two limits hold for the whole run. The test checks that the
+ * second algorithm ran in just one of the two cases.
  */
 
 #include <chrono>
@@ -55,7 +56,10 @@ using namespace Gem::Geneva;
 
 namespace {
 
-/** The Rosenbrock function of five parameters: the minimum 0 at (1, ..., 1), and a local one of 3.93 near (-1, 1, ..., 1) */
+/**
+ * The Rosenbrock function of five parameters: the minimum 0 at (1, ..., 1), and a local one of 3.93
+ * near (-1, 1, ..., 1)
+ */
 class GTwoValleys final : public Genome::GGenomeT<GTwoValleys> {
 public:
     static constexpr bool genome_only = true; // the genome is all the state there is

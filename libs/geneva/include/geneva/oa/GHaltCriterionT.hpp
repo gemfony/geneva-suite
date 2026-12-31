@@ -46,9 +46,10 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * The base class of a halt criterion made for one type of algorithm (or for all that derive from it): its hook gets
- * the algorithm as that type, read only. An algorithm of another type refuses it at once. GOptimizer takes it and
- * asks it only in those algorithms of its chain that fit; a warning says so if none does.
+ * The base class of a halt criterion made for one type of algorithm (or for all that derive from
+ * it): its hook gets the algorithm as that type, read only. An algorithm of another type refuses it
+ * at once. GOptimizer takes it and asks it only in those algorithms of its chain that fit; a
+ * warning says so if none does.
  *
  * @tparam algorithm_type The type of the algorithm
  */
@@ -70,7 +71,11 @@ private:
     [[nodiscard]] std::optional<Halt> check_(HaltContext const &now) final {
         return this->checkAlgorithm_(dynamic_cast<algorithm_type const &>(now.algorithm), now);
     }
-    /** @brief Only algorithm_type fits @param algorithm The algorithm @return Its name if it is missing */
+    /**
+     * @brief Only algorithm_type fits
+     * @param algorithm The algorithm
+     * @return Its name if it is missing
+     */
     [[nodiscard]] std::string
     missingAlgorithm_(GOptimizationAlgorithmBase const &algorithm) const final {
         return dynamic_cast<algorithm_type const *>(&algorithm) != nullptr

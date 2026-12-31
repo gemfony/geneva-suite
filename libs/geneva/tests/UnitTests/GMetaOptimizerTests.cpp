@@ -1102,8 +1102,8 @@ protected:
 } // namespace
 
 TEST_CASE("Meta-EA: the time limit of the whole run is looked ahead as well", "[geneva][meta]") {
-    // The first iteration takes 0.3 s, and one more would end beyond 0.45 s. Guards against a run that is late by a
-    // whole iteration, which nothing can break off
+    // The first iteration takes 0.3 s, and one more would end beyond 0.45 s. Guards against a run
+    // that is late by a whole iteration, which nothing can break off
     auto const meta = std::make_shared<OA::GMetaEvolutionaryAlgorithm>();
     meta->settings().population_size = 3;
     meta->settings().n_parents = 1;

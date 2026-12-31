@@ -61,7 +61,8 @@ struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
      * @brief The defaults. There is no limit on the iterations, neither on all of them nor on those without
      * improvement: the search learns for longer than the 20 of the other algorithms without a better value,
      * the iterations it needs grow with the number of parameters (thousands for 40), and it ends by itself
-     * (see "The end of a search" below). Where evaluations are expensive, set max_evaluations or max_duration
+     * (see "The end of a search" below). Where evaluations are expensive, set max_evaluations or
+     * max_duration
      */
     GCmaEvolutionStrategySettings() {
         max_iterations = 0;
@@ -140,11 +141,13 @@ struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
  * (TolX; near the middle of a range, where a coordinate is 0, a step always changes it), when the condition number of \f$\mathbf{C}\f$ exceeds \f$10^{14}\f$ (ConditionCov), and when
  * the best values of the last \f$10+\lceil 30n/\lambda\rceil\f$ iterations are all the same
  * (EqualFunValues), or when the medians of the best and of the median values have not improved over the last
- * fifth of the iterations, at least \f$120+30n/\lambda\f$ and at most 20000 (Stagnation). A growth of the step size by \f$10^4\f$ (TolXUp) is no reason: a search with a start width a
+ * fifth of the iterations, at least \f$120+30n/\lambda\f$ and at most 20000 (Stagnation). A growth
+ * of the step size by \f$10^4\f$ (TolXUp) is no reason: a search with a start width a
  * million times too small finds its width by itself. lastHalt() says which
- * of them holds; each is a class of its own (GNoEffectCoord, GNoEffectAxis, GTolX, GConditionCov, GEqualFunValues,
- * GStagnation), of which a program can combine an object with other criteria. If min_iterations or min_duration keeps the run going, the search goes on
- * from the last matrix that was positive definite.
+ * of them holds; each is a class of its own (GNoEffectCoord, GNoEffectAxis, GTolX, GConditionCov,
+ * GEqualFunValues, GStagnation), of which a program can combine an object with other criteria. If
+ * min_iterations or min_duration keeps the run going, the search goes on from the last matrix that
+ * was positive definite.
  *
  * @par Bounds
  * A sample beyond a bound is evaluated at the point of the range closest to it, on the bound, but the update takes
@@ -311,8 +314,8 @@ private:
 
 /******************************************************************************/
 /**
- * NoEffectCoord of the tutorial: a step of 0.2 standard deviations changes a coordinate of the mean no more, in the
- * type of its parameter ("no_effect_coord", STANDSTILL)
+ * NoEffectCoord of the tutorial: a step of 0.2 standard deviations changes a coordinate of the mean
+ * no more, in the type of its parameter ("no_effect_coord", STANDSTILL)
  */
 class GCmaEvolutionStrategy::GNoEffectCoord final
   : public GActionCriterionT<GNoEffectCoord, GHaltCriterionT<GCmaEvolutionStrategy>> {
@@ -329,8 +332,8 @@ private:
 
 /******************************************************************************/
 /**
- * NoEffectAxis of the tutorial: a step of 0.1 standard deviations along a principal axis, another one in each
- * iteration, changes no coordinate of the mean ("no_effect_axis", STANDSTILL)
+ * NoEffectAxis of the tutorial: a step of 0.1 standard deviations along a principal axis, another
+ * one in each iteration, changes no coordinate of the mean ("no_effect_axis", STANDSTILL)
  */
 class GCmaEvolutionStrategy::GNoEffectAxis final
   : public GActionCriterionT<GNoEffectAxis, GHaltCriterionT<GCmaEvolutionStrategy>> {
@@ -347,8 +350,8 @@ private:
 
 /******************************************************************************/
 /**
- * ConditionCov of the tutorial: the condition number of the covariance matrix exceeds 1e14 ("condition_cov",
- * STANDSTILL)
+ * ConditionCov of the tutorial: the condition number of the covariance matrix exceeds 1e14
+ * ("condition_cov", STANDSTILL)
  */
 class GCmaEvolutionStrategy::GConditionCov final
   : public GActionCriterionT<GConditionCov, GHaltCriterionT<GCmaEvolutionStrategy>> {

@@ -336,9 +336,10 @@ std::vector<double> GSearchDistributionAlgorithm::sampleValues_() const {
 
 /******************************************************************************/
 /**
- * Adds the best and the median value of this iteration to the histories GEqualFunValues and GStagnation look at,
- * which keep the last fifth of the iterations, within limits. Every iteration enters them, one without a valid value
- * with the worst value there is, so that a search that finds none ends as well.
+ * Adds the best and the median value of this iteration to the histories GEqualFunValues and
+ * GStagnation look at, which keep the last fifth of the iterations, within limits. Every iteration
+ * enters them, one without a valid value with the worst value there is, so that a search that finds
+ * none ends as well.
  */
 void GSearchDistributionAlgorithm::recordValues() {
     const std::vector<double> values = sampleValues_();
@@ -501,18 +502,28 @@ Fitness GSearchDistributionAlgorithm::cycleLogic_() {
 //! [algo-ea:sepcma-cycle]
 
 /******************************************************************************/
-/** @brief The iterations whose best values are compared, 10 + ceil(30 n / lambda) @return Their number */
+/**
+ * @brief The iterations whose best values are compared, 10 + ceil(30 n / lambda)
+ * @return Their number
+ */
 std::size_t GSearchDistributionAlgorithm::nComparedValues() const {
     return 10 + ((30 * n_) + lambda_ - 1) / lambda_;
 }
 
-/** @brief The iterations before a search can count as stagnating, 120 + 30 n / lambda @return Their number */
+/**
+ * @brief The iterations before a search can count as stagnating, 120 + 30 n / lambda
+ * @return Their number
+ */
 std::size_t GSearchDistributionAlgorithm::nStagnationValues() const {
     return 120 + ((30 * n_) / lambda_);
 }
 
 /******************************************************************************/
-/** @brief Reached when the distribution is that narrow @param search The algorithm @return The halt */
+/**
+ * @brief Reached when the distribution is that narrow
+ * @param search The algorithm
+ * @return The halt
+ */
 std::optional<Halt> GSearchDistributionAlgorithm::GTolX::checkAlgorithm_(
     GSearchDistributionAlgorithm const &search,
     HaltContext const & /*now*/
@@ -532,7 +543,11 @@ std::optional<Halt> GSearchDistributionAlgorithm::GTolX::checkAlgorithm_(
 }
 
 /******************************************************************************/
-/** @brief Reached when the last best values are the same @param search The algorithm @return The halt */
+/**
+ * @brief Reached when the last best values are the same
+ * @param search The algorithm
+ * @return The halt
+ */
 std::optional<Halt> GSearchDistributionAlgorithm::GEqualFunValues::checkAlgorithm_(
     GSearchDistributionAlgorithm const &search,
     HaltContext const & /*now*/
@@ -554,7 +569,8 @@ std::optional<Halt> GSearchDistributionAlgorithm::GEqualFunValues::checkAlgorith
 /******************************************************************************/
 namespace {
 /**
- * @brief The median of some numbers, without sorting them all: a long search asks for it in every iteration
+ * @brief The median of some numbers, without sorting them all: a long search asks for it in every
+ * iteration
  * @param v They, at least one @return It; between the two in the middle, if their number is even
  */
 double medianOf(std::vector<double> v) {
@@ -568,7 +584,8 @@ double medianOf(std::vector<double> v) {
 }
 
 /**
- * @brief Whether the median of the last 30 % of the values is not better than that of the first 30 %
+ * @brief Whether the median of the last 30 % of the values is not better than that of the first 30
+ * %
  * @param values The values of the last iterations, in their order @return Whether it is not
  */
 bool stagnates(std::vector<double> const &values) {

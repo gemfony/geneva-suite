@@ -50,18 +50,20 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * The base class of the halt criteria a program registers, with an algorithm or, for the whole run, with GOptimizer
- * (registerHaltCriterion()). A criterion gives its name and kind to the constructor and implements two hooks:
- * check_(), asked after every iteration, which returns endAlgorithm() or endRun() with the reason when the
- * criterion is reached, and clone_(). One that keeps counters sets them back in startRun_(). A program recognizes its
- * criterion by the type of Halt::criterion.
+ * The base class of the halt criteria a program registers, with an algorithm or, for the whole run,
+ * with GOptimizer (registerHaltCriterion()). A criterion gives its name and kind to the constructor
+ * and implements two hooks: check_(), asked after every iteration, which returns endAlgorithm() or
+ * endRun() with the reason when the criterion is reached, and clone_(). One that keeps counters
+ * sets them back in startRun_(). A program recognizes its criterion by the type of Halt::criterion.
  *
- * A criterion made for one type of algorithm, which it asks for more than every algorithm has, derives from
- * GHaltCriterionT. A combination of others gives them to the constructor as its parts and asks them in its check_(),
- * every one every time, so that one with a counter misses no iteration; all else that concerns them happens here.
+ * A criterion made for one type of algorithm, which it asks for more than every algorithm has,
+ * derives from GHaltCriterionT. A combination of others gives them to the constructor as its parts
+ * and asks them in its check_(), every one every time, so that one with a counter misses no
+ * iteration; all else that concerns them happens here.
  *
- * Threads: a criterion is called in the thread of optimize() only. One object is registered once, and it is not used
- * in two runs at the same time; a copy of an algorithm has clones of its criteria.
+ * Threads: a criterion is called in the thread of optimize() only. One object is registered once,
+ * and it is not used in two runs at the same time; a copy of an algorithm has clones of its
+ * criteria.
  */
 class GHaltCriterion {
 public:
@@ -75,27 +77,33 @@ public:
     }
     /**
      * @brief What a halt of the criterion says about the search
-     * @return The kind; of allOf() that of its first part, of anyOf() that of the part it was reached by
+     * @return The kind; of allOf() that of its first part, of anyOf() that of the part it was
+     * reached by
      */
     [[nodiscard]] HaltKind kind() const noexcept {
         return kind_;
     }
 
     /**
-     * @brief Tells the criterion and its parts that a run starts: a chain, for one registered with GOptimizer, else a
-     * run of its algorithm. A run resumed from a checkpoint is such a start as well, since the checkpoint holds no
-     * criteria: a counter begins anew, whereas the figures of the context go on
+     * @brief Tells the criterion and its parts that a run starts: a chain, for one registered with
+     * GOptimizer, else a run of its algorithm. A run resumed from a checkpoint is such a start as
+     * well, since the checkpoint holds no criteria: a counter begins anew, whereas the figures of
+     * the context go on
      */
     void startRun();
 
     /**
      * @brief Asks the criterion
      * @param now The state of the run
-     * @return The halt, with the name and the kind of the criterion; not set while it is not reached
+     * @return The halt, with the name and the kind of the criterion; not set while it is not
+     * reached
      */
     [[nodiscard]] std::optional<Halt> check(HaltContext const &now);
 
-    /** @brief A copy, with the same state @return The copy; throws if the class has no clone_() of its own */
+    /**
+     * @brief A copy, with the same state
+     * @return The copy; throws if the class has no clone_() of its own
+     */
     [[nodiscard]] std::unique_ptr<GHaltCriterion> clone() const;
 
 protected:
@@ -110,7 +118,10 @@ protected:
         HaltKind kind,
         std::vector<std::shared_ptr<GHaltCriterion>> parts = {}
     );
-    /** @brief For the clone_() of a derived class: the copy has copies of the parts @param cp The original */
+    /**
+     * @brief For the clone_() of a derived class: the copy has copies of the parts
+     * @param cp The original
+     */
     GHaltCriterion(GHaltCriterion const &cp);
     GHaltCriterion(GHaltCriterion &&) = default;
 
@@ -125,7 +136,10 @@ protected:
      */
     [[nodiscard]] static Halt endRun(std::string reason);
 
-    /** @brief The criteria a combination consists of @return They; empty for a criterion that is none */
+    /**
+     * @brief The criteria a combination consists of
+     * @return They; empty for a criterion that is none
+     */
     [[nodiscard]] const std::vector<std::shared_ptr<GHaltCriterion>> &parts() const noexcept {
         return parts_;
     }
@@ -140,7 +154,8 @@ private:
     friend class GOptimizationAlgorithmBase;
 
     /**
-     * @brief Whether the criterion is reached; asked once after every iteration, so it may keep counters
+     * @brief Whether the criterion is reached; asked once after every iteration, so it may keep
+     * counters
      * @param now The state of the run @return endAlgorithm() or endRun(), or nothing
      */
     [[nodiscard]] virtual std::optional<Halt> check_(HaltContext const &now) = 0;
@@ -150,35 +165,49 @@ private:
     virtual void startRun_() { /* nothing */
     }
     /**
-     * @brief Whether the criterion is switched off (a limit of 0), so that it is never reached. A combination never
-     * says so, whatever its parts
+     * @brief Whether the criterion is switched off (a limit of 0) for the algorithm that would ask
+     * it, so that it is never reached. A combination never says so, whatever its parts
      * @return true if it is
      */
     [[nodiscard]] virtual bool isOff_(GOptimizationAlgorithmBase const & /*algorithm*/) const {
         return false;
     }
-    /** @brief The hook of missingAlgorithm() @param algorithm The algorithm @return The name; empty: it fits */
+    /**
+     * @brief The hook of missingAlgorithm()
+     * @param algorithm The algorithm
+     * @return The name; empty: it fits
+     */
     [[nodiscard]] virtual std::string
     missingAlgorithm_(GOptimizationAlgorithmBase const &algorithm) const;
 
-    /** @brief Copies of several criteria (clone()) @param criteria They @return The copies, in their order */
+    /**
+     * @brief Copies of several criteria (clone())
+     * @param criteria They
+     * @return The copies, in their order
+     */
     [[nodiscard]] static std::vector<std::shared_ptr<GHaltCriterion>>
     clonesOf(std::vector<std::shared_ptr<GHaltCriterion>> const &criteria);
     /**
-     * @brief Refuses, with an exception that names it, an object that occurs twice, by itself or as a part of a
-     * combination: it would be asked twice in an iteration, and its counters would run at double speed
+     * @brief Refuses, with an exception that names it, an object that occurs twice, by itself or as
+     * a part of a combination: it would be asked twice in an iteration, and its counters would run
+     * at double speed
      * @param criteria The criteria of a run
      */
     static void refuseRepeated(std::vector<std::shared_ptr<GHaltCriterion>> const &criteria);
-    /** @brief Enters criteria and their parts into a set, for refuseRepeated() @param criteria They @param seen It */
+    /**
+     * @brief Enters criteria and their parts into a set, for refuseRepeated()
+     * @param criteria They
+     * @param seen It
+     */
     static void enterEach(
         std::vector<std::shared_ptr<GHaltCriterion>> const &criteria,
         std::set<GHaltCriterion const *> &seen
     );
     /**
-     * @brief The type of algorithm the criterion or a part of it is made for (GHaltCriterionT), if an algorithm is not
-     * of that type
-     * @param algorithm The algorithm @return The name of the type; empty: the criterion can be asked in the algorithm
+     * @brief The type of algorithm the criterion or a part of it is made for (GHaltCriterionT), if
+     * an algorithm is not of that type
+     * @param algorithm The algorithm @return The name of the type; empty: the criterion can be
+     * asked in the algorithm
      */
     [[nodiscard]] std::string missingAlgorithm(GOptimizationAlgorithmBase const &algorithm) const;
     /**

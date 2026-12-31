@@ -544,7 +544,10 @@ private:
 };
 
 /******************************************************************************/
-/** No starting point has anything left to try, neither a direction to descend in nor a step along it ("no_descent", STANDSTILL) */
+/**
+ * No starting point has anything left to try, neither a direction to descend in nor a step along it
+ * ("no_descent", STANDSTILL)
+ */
 class GConjugateGradientDescent::GNoDescent final
   : public GActionCriterionT<GNoDescent, GHaltCriterionT<GConjugateGradientDescent>> {
 public:

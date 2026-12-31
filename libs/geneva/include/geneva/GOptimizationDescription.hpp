@@ -220,7 +220,10 @@ public:
     [[nodiscard]] GIndividualFactoryPtr loadedIndividual() const;
 
 private:
-    /** @brief The options for the limits of the whole run (addOptions()) @param gpb The launcher's parser */
+    /**
+     * @brief The options for the limits of the whole run (addOptions())
+     * @param gpb The launcher's parser
+     */
     void addRunLimitOptions_(Gem::Common::GParserBuilder &gpb);
     /**
      * @brief The chain of algorithms as given, the command line before the file

@@ -749,8 +749,9 @@ int runChain() {
 
 /******************************************************************************/
 /**
- * A chain of two evolutionary algorithms whose first one a stop request ends in its second iteration: the
- * request ends the run in order, the second algorithm does not run, and the run has the best of the first
+ * A chain of two evolutionary algorithms whose first one a stop request ends in its second
+ * iteration: the request ends the run in order, the second algorithm does not run, and the run has
+ * the best of the first
  * @return The exit code
  */
 int runChainStop() {

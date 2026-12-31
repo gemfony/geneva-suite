@@ -203,7 +203,10 @@ void GOptimizer::resetHaltCriteria() {
 }
 
 /******************************************************************************/
-/** @brief Whether halt criteria were registered with this object. @return true if there is at least one */
+/**
+ * @brief Whether halt criteria were registered with this object.
+ * @return true if there is at least one
+ */
 bool GOptimizer::hasHaltCriteria() const {
     return not halt_criteria_.empty();
 }
@@ -237,9 +240,9 @@ Gem::Common::GHmsDuration GOptimizer::maxRunDuration() const noexcept {
 
 /******************************************************************************/
 /**
- * @brief Refuses a halt criterion that has two places in the chain, before its first algorithm begins (an algorithm
- * object that stands in the chain twice has its criteria once), warns of one that is never asked, and tells those of
- * the whole run that it starts.
+ * @brief Refuses a halt criterion that has two places in the chain, before its first algorithm
+ * begins (an algorithm object that stands in the chain twice has its criteria once), warns of one
+ * that is never asked, and tells those of the whole run that it starts.
  */
 void GOptimizer::startHaltCriteria_() const {
     auto criteria = halt_criteria_;
@@ -848,7 +851,8 @@ void GOptimizer::fillPopulationFromContentCreator() {
 
 /******************************************************************************/
 /**
- * @brief Gives an algorithm what the chain brings to it: the monitors, the halt criteria and its place.
+ * @brief Gives an algorithm what the chain brings to it: the individuals, monitors, halt criteria and its
+ * place.
  *
  * @param alg The algorithm that runs next
  * @param place Its place; whether another algorithm follows is filled in here
@@ -871,8 +875,8 @@ void GOptimizer::joinChain_(
 
 /******************************************************************************/
 /**
- * @brief Warns of a halt criterion that is made for a type of algorithm the chain does not hold, e.g. because the
- * chain of the command line has replaced that of the program.
+ * @brief Warns of a halt criterion that is made for a type of algorithm the chain does not hold,
+ * e.g. because the chain of the command line has replaced that of the program.
  *
  * @param criterion A criterion registered with this object
  */
@@ -890,8 +894,8 @@ void GOptimizer::warnIfNeverAsked_(OA::GHaltCriterion const &criterion) const {
 
 /******************************************************************************/
 /**
- * @brief Whether an algorithm that has ended ends the whole run (its halt has the action END_RUN); a log line
- * says so if others are left behind it.
+ * @brief Whether an algorithm that has ended ends the whole run (its halt has the action END_RUN);
+ * a log line says so if others are left behind it.
  *
  * @param alg The algorithm that ended last @param position Its position in the chain
  * @return true if the run ends
@@ -911,7 +915,10 @@ bool GOptimizer::endsRun_(OA::GOptimizationAlgorithmBase const &alg, std::size_t
 }
 
 /******************************************************************************/
-/** @brief How each algorithm ended is that of this run: one that does not run has not ended (see the header) */
+/**
+ * @brief How each algorithm ended is that of this run: one that does not run has not ended (see the
+ * header)
+ */
 void GOptimizer::forgetLastEnds_() {
     early_ends_.clear();
     for(auto const &alg_ptr : algorithms_cnt_) {
@@ -923,8 +930,8 @@ void GOptimizer::forgetLastEnds_() {
 
 /******************************************************************************/
 /**
- * @brief Whether the limits of the whole run left an algorithm no iteration. A log line says so if the chain goes on
- * with the next one, which may need fewer evaluations.
+ * @brief Whether the limits of the whole run left an algorithm no iteration. A log line says so if
+ * the chain goes on with the next one, which may need fewer evaluations.
  *
  * @param alg The algorithm, after its optimize() @param position Its position in the chain
  * @return true if it did not run
@@ -956,11 +963,11 @@ bool GOptimizer::leftOut_(OA::GOptimizationAlgorithmBase const &alg, std::size_t
  * an iteration, before it evaluated anything itself has nothing to hand on: the next one gets the
  * individuals this one was given, and a warning says so (not after a stop request).
  *
- * A halt with the action END_RUN (a stop request, a limit of the whole run or a criterion) ends the chain: the
- * algorithms behind it do not run, and the bests of the run are the result. One whose first iteration needs more
- * evaluations than the limit of the run leaves is passed over. An algorithm that a stop request ended before
- * it evaluated anything ends the chain without a result: no individual is copied back, and the run ends
- * regularly with an empty GOptimizer.
+ * A halt with the action END_RUN (a stop request, a limit of the whole run or a criterion) ends the
+ * chain: the algorithms behind it do not run, and the bests of the run are the result. One whose
+ * first iteration needs more evaluations than the limit of the run leaves is passed over. An
+ * algorithm that a stop request ended before it evaluated anything ends the chain without a result:
+ * no individual is copied back, and the run ends regularly with an empty GOptimizer.
  *
  * @param first_algorithm_offset The iteration offset at which the first algorithm in the chain should start
  */
@@ -996,9 +1003,9 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
         std::size_t const n_run_before = n_algorithms_run_;
         this->joinChain_(*alg_ptr, place);
 
-        // The iterations and evaluations of the chain before this algorithm. The first algorithm of a run resumed
-        // from a checkpoint keeps those its checkpoint holds: they say where in the earlier
-        // chain it stood. GOptimizer knows that case by resumedFromCheckpoint(), which
+        // The iterations and evaluations of the chain before this algorithm. The first algorithm of
+        // a run resumed from a checkpoint keeps those its checkpoint holds: they say where in the
+        // earlier chain it stood. GOptimizer knows that case by resumedFromCheckpoint(), which
         // loadCheckpoint() set and which only the algorithm's optimize() clears.
         if(alg_index == 0 and alg_ptr->resumedFromCheckpoint()) {
             total_iterations_ = alg_ptr->chainOffset();

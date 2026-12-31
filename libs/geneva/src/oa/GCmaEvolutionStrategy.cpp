@@ -210,8 +210,8 @@ bool GCmaEvolutionStrategy::decompose() {
 /******************************************************************************/
 /**
  * Goes back to the matrix that was decomposed last, B D^2 B^T: beyond the digits of a double the updates of a
- * very narrow matrix make an eigenvalue negative or 0. A halt criterion is reached by then, but the minimum
- * number of iterations or the minimum duration may keep the run going.
+ * very narrow matrix make an eigenvalue negative or 0. A halt criterion is reached by then, but the
+ * minimum number of iterations or the minimum duration may keep the run going.
  */
 void GCmaEvolutionStrategy::restoreMatrix() {
     for(std::size_t j = 0; j < n_; ++j) {
