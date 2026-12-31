@@ -59,6 +59,7 @@
 #include "common/testing/GTestSupport.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/oa/GCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "hap/GRandomT.hpp"
 
@@ -704,4 +705,138 @@ TEST_CASE("sep-CMA-ES ends by itself with its shipped settings", "[geneva][sepcm
         CHECK(ended_by.template operator()<Algorithm::GStagnation>(*cma));
         CHECK(cma->iteration() >= 130); // with 2 parameters and 6 offspring not earlier
     }
+}
+
+/******************************************************************************/
+
+namespace {
+/** Which evaluations of GFaultySphereT have a value */
+enum class FaultyPart {
+    ALL,      ///< None has one: each is worstCase()
+    SOME,     ///< Those of one iteration in the middle of the search are worstCase()
+    MOST_FAIL ///< Three of four throw
+};
+
+/** The sphere around (1, ..., 1) of five parameters, some of whose evaluations have no value */
+template <typename T, FaultyPart PART>
+class GFaultySphereT : public Gem::Geneva::Genome::GGenomeT<GFaultySphereT<T, PART>> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = std::array<std::string_view, 3>{
+        "SepCmaAllInvalid",
+        "SepCmaSomeInvalid",
+        "SepCmaMostFail"
+    }[static_cast<std::size_t>(PART)];
+    static inline std::atomic<int> n_evaluated{0}; ///< The evaluations of the run
+
+    GFaultySphereT() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<T>(5, Gem::Geneva::Genome::Bounds{T(-5), T(5)}).init(T(3));
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        int const k = n_evaluated++;
+        if(PART == FaultyPart::ALL or (PART == FaultyPart::SOME and k >= 401 and k < 409)) {
+            return {this->worstCase()};
+        }
+        if(PART == FaultyPart::MOST_FAIL and k % 4 != 0) {
+            throw std::runtime_error("this evaluation fails");
+        }
+        double sum = 0.;
+        for(double const x : this->template parameterValues<T>()) {
+            sum += (x - 1.) * (x - 1.);
+        }
+        return {sum};
+    }
+};
+} // namespace
+
+TEMPLATE_TEST_CASE(
+    "a search in which no evaluation has a value ends",
+    "[geneva][sepcma][cmaes][halt]",
+    OA::GSepCmaEvolutionStrategy,
+    OA::GCmaEvolutionStrategy
+) {
+    // In single precision the widths never fall to 1e-12. Guards against a run that nothing ends. The number
+    // of iterations is a safety net
+    GFaultySphereT<float, FaultyPart::ALL>::n_evaluated = 0;
+    TestType search;
+    search.settings().max_iterations = 1000;
+    search.settings().report_interval = 0;
+    search.settings().emit_termination_reason = false;
+    search.push_back(std::make_unique<GFaultySphereT<float, FaultyPart::ALL>>());
+    search.optimize();
+    CHECK(search.lastHalt().value_or(OA::Halt{}).kind == OA::HaltKind::STANDSTILL);
+}
+
+TEST_CASE("a search ends in which too few evaluations succeed", "[geneva][sepcma][halt]") {
+    // Two of eight samples have a value, fewer than the four parents: the distribution stays as it is
+    using Problem = GFaultySphereT<double, FaultyPart::MOST_FAIL>;
+    Problem::n_evaluated = 0;
+    OA::GSepCmaEvolutionStrategy search;
+    search.settings().submission.max_failed_retries = 0;
+    search.settings().max_iterations = 3000;
+    search.settings().report_interval = 0;
+    search.settings().emit_termination_reason = false;
+    search.push_back(std::make_unique<Problem>());
+    search.optimize();
+    CHECK(search.lastHalt().value_or(OA::Halt{}).kind == OA::HaltKind::STANDSTILL);
+}
+
+TEST_CASE("one iteration without a value does not end a good search", "[geneva][sepcma][halt]") {
+    using Problem = GFaultySphereT<double, FaultyPart::SOME>;
+    Problem::n_evaluated = 0;
+    auto const cma = ranWithDefaults(Problem());
+    CHECK(Problem::n_evaluated > 409);
+    CHECK(cma->bestGlobalFitness().raw < 1e-15);
+}
+
+/******************************************************************************/
+
+namespace {
+/** One value of seven improves with every iteration, the others stay the same */
+class GLoneImprover : public Gem::Geneva::Genome::GGenomeT<GLoneImprover> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "SepCmaLoneImprover";
+    static inline std::atomic<int> n_evaluated{0}; ///< The evaluations of the run
+
+    GLoneImprover() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(3, Gem::Geneva::Genome::Bounds{-5., 5.}).init(3.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        int const k = n_evaluated++;
+        return {k % 7 == 0 ? -static_cast<double>(k) : 1.};
+    }
+};
+} // namespace
+
+TEST_CASE("a search stagnates only if best and median do", "[geneva][sepcma][halt]") {
+    // Guards against a search that ends although its best value improves all the time
+    GLoneImprover::n_evaluated = 0;
+    OA::GSepCmaEvolutionStrategy cma; // with 3 parameters and 7 offspring from 132 iterations on
+    cma.settings().max_iterations = 200;
+    cma.settings().report_interval = 0;
+    cma.settings().emit_termination_reason = false;
+    cma.push_back(std::make_unique<GLoneImprover>());
+    cma.optimize();
+    CHECK(cma.lastHalt().value_or(OA::Halt{}).name == "max_iterations");
+}
+
+TEST_CASE("the values compared are those of the last fifth of a search", "[geneva][sepcma][halt]") {
+    // At least 120 + 30 n / lambda = 130 of them. Guards against a long search judged by its last moments
+    OA::GSepCmaEvolutionStrategy cma;
+    cma.settings().min_iterations = 1000;
+    cma.settings().max_iterations = 1001;
+    cma.settings().report_interval = 0;
+    cma.settings().emit_termination_reason = false;
+    cma.push_back(GFlatSphereT<2>().clone());
+    cma.optimize();
+    CHECK(numbersOf(cma, "best_values_").size() == (cma.iteration() - 1) / 5);
 }

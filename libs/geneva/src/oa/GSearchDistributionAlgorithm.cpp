@@ -337,15 +337,14 @@ std::vector<double> GSearchDistributionAlgorithm::sampleValues_() const {
 /******************************************************************************/
 /**
  * Adds the best and the median value of this iteration to the histories GEqualFunValues and GStagnation look at,
- * which keep the last fifth of the iterations, within limits.
+ * which keep the last fifth of the iterations, within limits. Every iteration enters them, one without a valid value
+ * with the worst value there is, so that a search that finds none ends as well.
  */
 void GSearchDistributionAlgorithm::recordValues() {
     const std::vector<double> values = sampleValues_();
-    if(values.empty()) {
-        return;
-    }
-    best_values_.push_back(values.front());
-    median_values_.push_back(quantile_(values, 0.5));
+    constexpr double WORST = std::numeric_limits<double>::max();
+    best_values_.push_back(values.empty() ? WORST : values.front());
+    median_values_.push_back(values.empty() ? WORST : quantile_(values, 0.5));
     const std::size_t window =
         std::clamp<std::size_t>(this->iteration() / 5, nStagnationValues(), 20000);
     for(auto *const history : {&best_values_, &median_values_}) {
@@ -491,8 +490,8 @@ Fitness GSearchDistributionAlgorithm::cycleLogic_() {
     // 3) Rank and select; update the search distribution. The update needs mu different samples:
     // with fewer the copies would pull the mean and shrink the variances, so the distribution
     // stays as it is and the next iteration samples from it again.
+    recordValues();
     if(outcome_.count(Gem::Courtier::SlotState::EVALUATED) >= mu_) {
-        recordValues();
         updateDistribution(rankPopulation());
     }
 
