@@ -47,6 +47,7 @@
 #include <fstream>
 #include <functional>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -201,6 +202,12 @@ public:
     }
     [[nodiscard]] std::vector<std::pair<std::string, double>> knobs() const override {
         return {{"x", this->parameterValues<double>().at(0)}};
+    }
+    [[nodiscard]] std::size_t finalRatingFactor() const override {
+        return 0;
+    }
+    [[nodiscard]] std::vector<double> finalRating() const override {
+        return this->evaluate();
     }
 
 protected:
@@ -499,6 +506,35 @@ TEST_CASE("Meta-optimizer: MIN_SOLVER_CALLS is the solver calls per success", "[
     }
 }
 
+/******************************************************************************/
+
+TEST_CASE(
+    "Meta-optimizer: the final rating pools the calls of all its sub-runs",
+    "[geneva][meta]"
+) {
+    // One sub-run per candidate, three in the final rating: 6 + 16 + 16 calls for one success. The
+    // mean over three evaluations of one sub-run each would hold two worst values
+    using enum GScripted::Run;
+    using scripted_type = Individuals::GMetaOptimizerIndividualT<GScripted>;
+    Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-final-pooled");
+    auto const config = inProcessConfig(
+        dir.path(),
+        R"({ "max_iterations": { "value": 3 }, "max_stall_iterations": { "value": 0 } })"
+    );
+    auto doc = Gem::Common::parseJsonFile(config);
+    doc.as_object()["fitness_target"] = boost::json::object{{"value", 1.}};
+    Gem::Common::writeJsonFile(config, doc);
+    writeFile(dir.path() / "GFunctionIndividual.json", "{}");
+    Genome::GIndividualFactoryT<scripted_type> factory(config);
+    auto const umbrella = factory.get_as<scripted_type>();
+    CHECK(umbrella->finalRatingFactor() == 3); // the default
+    GScripted::play({MISSES, REACHES, MISSES});
+    CHECK(umbrella->finalRating() == std::vector<double>{38.});
+    GScripted::play({REACHES});
+    umbrella->process();
+    CHECK(umbrella->rawFitness(0) == 6.); // the search makes one sub-run as before
+}
+
 TEST_CASE(
     "Meta-optimizer: the two criteria leave a sub-run that ended early out",
     "[geneva][meta]"
@@ -785,6 +821,30 @@ TEST_CASE("checkIndividual — GMetaOptimizerProgramIndividual", "[geneva][meta]
 
 /******************************************************************************/
 
+TEST_CASE("Meta-optimizer process mode: the final rating makes more runs", "[geneva][meta]") {
+    Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-final-program");
+    auto factory = programFactory(
+        dir.path(),
+        BUDGET_AS_FITNESS,
+        LINEAR_KNOB,
+        1,
+        R"(, "n_runs_per_candidate": { "value": 2 }, "final_rating_factor": { "value": 2 })"
+    );
+    auto const umbrella = factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
+    CHECK(umbrella->finalRatingFactor() == 2);
+    umbrella->setAssignedIteration(2);
+    CHECK(umbrella->finalRating() == std::vector<double>{4.}); // the budget of iteration 2
+    std::string const log = Gem::Common::loadTextDataFromFile(dir.path() / "runs.log");
+    std::istringstream lines(log);
+    std::size_t starts = 0;
+    for(std::string line; std::getline(lines, line);) {
+        starts += line.starts_with("start") ? 1 : 0;
+    }
+    CHECK(starts == 4);
+}
+
+/******************************************************************************/
+
 TEST_CASE(
     "Meta-optimizer process mode: a knob the file does not hold is refused",
     "[geneva][meta]"
@@ -1036,7 +1096,14 @@ TEST_CASE(
     "[geneva][meta]"
 ) {
     Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-budget");
-    auto factory = programFactory(dir.path(), BUDGET_AS_FITNESS);
+    // The runs of the search alone, without those of the final rating
+    auto factory = programFactory(
+        dir.path(),
+        BUDGET_AS_FITNESS,
+        LINEAR_KNOB,
+        1,
+        R"(, "final_rating_factor": { "value": 0 })"
+    );
     auto const meta = programMetaEA(*factory);
     meta->settings().max_iterations = 3;
     meta->optimize();

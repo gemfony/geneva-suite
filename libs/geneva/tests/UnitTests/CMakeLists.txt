@@ -90,6 +90,7 @@ GEM_ADD_PROGRAM(GenevaStandardTests LIBRARY geneva INSTALL tests/geneva/UnitTest
 		GSettingDescriptionsTests.cpp
 		GExternalEvaluatorIndividualTests.cpp
 		GExternalPostOptimizerTests.cpp
+		GMetaFinalRatingTests.cpp
 		GMetaOptimizerTests.cpp
 		GSelfRegistrationTests.cpp
 		GIndividualKitTests.cpp
@@ -240,7 +241,7 @@ ENDFOREACH()
 # shard selects them.
 # An interrupted candidate is reported once, by the meta-EA, not by the pool it ran on.
 FOREACH(_stop_case IN ITEMS meta-stop-in-process meta-stop-meta-ea meta-stop-program
-		meta-stop-first optimizer-stop-unevaluated post-optimizer-stop)
+		meta-stop-first meta-stop-rating optimizer-stop-unevaluated post-optimizer-stop)
 	GEM_REGISTER_TEST(GenevaStandardTests-${_stop_case} LIBRARY geneva SIZE S
 		PROPERTIES FAIL_REGULAR_EXPRESSION "fire-and-forget task ended with an error"
 		COMMAND GenevaStandardTests "[.${_stop_case}]")

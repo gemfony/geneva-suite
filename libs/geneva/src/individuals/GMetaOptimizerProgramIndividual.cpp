@@ -190,6 +190,7 @@ void GMetaOptimizerProgramIndividual::applyConfig(
     checkThat(c.max_concurrent_runs > 0, "max_concurrent_runs must be at least 1");
     ind.tuning_ = Gem::Common::loadTextDataFromFile(c.tuning_file);
     ind.n_runs_per_candidate_ = c.n_runs_per_candidate;
+    ind.final_rating_factor_ = c.final_rating_factor;
     ind.max_concurrent_runs_ = c.max_concurrent_runs;
     checkThat(
         c.sub_run_startup_allowance >= 0. and c.sub_run_time_per_iteration >= 0.,
@@ -341,14 +342,44 @@ std::string GMetaOptimizerProgramIndividual::print() const {
 
 /******************************************************************************/
 /**
- * The mean best fitness of n_runs_per_candidate runs of the program, one after the other, each
- * with the configuration files of this candidate and the budget of its meta-iteration
- * (assignedIteration()).
+ * The factor of the runs in the rating after the search.
  *
+ * @return final_rating_factor
+ */
+std::size_t GMetaOptimizerProgramIndividual::finalRatingFactor() const {
+    return final_rating_factor_;
+}
+
+/******************************************************************************/
+/**
+ * The rating after the search: as evaluate(), with final_rating_factor times the runs.
+ *
+ * @return The mean best fitness
+ */
+std::vector<double> GMetaOptimizerProgramIndividual::finalRating() const {
+    return this->meanOfRuns_(n_runs_per_candidate_ * final_rating_factor_);
+}
+
+/******************************************************************************/
+/**
+ * The evaluation of a candidate in the search.
+ *
+ * @return The mean best fitness of n_runs_per_candidate runs
+ */
+std::vector<double> GMetaOptimizerProgramIndividual::evaluate() const {
+    return this->meanOfRuns_(n_runs_per_candidate_);
+}
+
+/******************************************************************************/
+/**
+ * The mean best fitness of runs of the program, one after the other, each with the configuration
+ * files of this candidate and the budget of its meta-iteration (assignedIteration()).
+ *
+ * @param n_runs Their number
  * @return The mean best fitness
  * @throws GException if a run fails, or (throwSubRunInterrupted()) if a stop request ends one
  */
-std::vector<double> GMetaOptimizerProgramIndividual::evaluate() const {
+std::vector<double> GMetaOptimizerProgramIndividual::meanOfRuns_(std::size_t n_runs) const {
     Json::object const t = tuningOf(tuning_);
     Gem::Common::GFileExchangeSpec spec;
     spec.program = tuningStringOf(t, "program");
@@ -367,7 +398,7 @@ std::vector<double> GMetaOptimizerProgramIndividual::evaluate() const {
     spec.limits.time_limit = this->subRunTimeLimit(this->assignedIteration());
 
     std::vector<double> bests;
-    for(std::size_t run = 0; run < n_runs_per_candidate_; ++run) {
+    for(std::size_t run = 0; run < n_runs; ++run) {
         if(Gem::Common::stopRequested()) {
             OA::throwSubRunInterrupted(class_name);
         }

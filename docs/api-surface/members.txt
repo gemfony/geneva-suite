@@ -1366,6 +1366,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::optional<std::chrono::duration<double>> runTimeLeft_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::size_t nGiven_() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::size_t requireFloatingPointGenome_(const std::string&) const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::uint64_t spareEvaluations_(std::uint64_t) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::unique_ptr<GPersonalityTraits> makePersonalityTraits() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::vector<const Genome::GGenome*> evaluatedSources_(std::span<const std::unique_ptr<Genome::GGenome>>, const Gem::Courtier::GBatchOutcome&) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::vector<double> evaluateProbes_(std::size_t, std::vector<std::vector<double>> const&)
@@ -1400,6 +1401,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void 
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void registerOwnHaltCriterion_(const std::shared_ptr<GHaltCriterion>&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void resetStallCounter()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void resizePopulation_(std::size_t, SlotFill)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void setBestGlobalFitness_(Fitness const&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void setConfiguredPopulationSize(std::size_t)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void setIndividualPersonalities()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void settleOutcome_(std::vector<std::unique_ptr<Genome::GGenome>>&, std::size_t, Gem::Courtier::GBatchOutcome&, const std::function<void()>& = {})

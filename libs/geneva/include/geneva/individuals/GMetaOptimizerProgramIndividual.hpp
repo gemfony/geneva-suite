@@ -50,6 +50,7 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/genome/GIndividualFactoryT.hpp"
+#include "geneva/individuals/GMetaKnobs.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 
 namespace Gem::Geneva::Individuals {
@@ -99,6 +100,7 @@ class GMetaOptimizerProgramIndividual // NOLINT(cppcoreguidelines-special-member
         return std::make_tuple(
             Gem::Common::makeMember("tuning_", self.tuning_),
             Gem::Common::makeMember("n_runs_per_candidate_", self.n_runs_per_candidate_),
+            Gem::Common::makeMember("final_rating_factor_", self.final_rating_factor_),
             Gem::Common::makeMember("max_concurrent_runs_", self.max_concurrent_runs_),
             Gem::Common::makeMember("sub_run_startup_allowance_", self.sub_run_startup_allowance_),
             Gem::Common::makeMember(
@@ -125,6 +127,8 @@ public:
         std::filesystem::path tuning_file =
             "./config/GMetaOptimizerTuning.json"; ///< the tuning description
         std::size_t n_runs_per_candidate = 1;     ///< the runs whose mean is the fitness
+        /// the factor of the runs in the rating after the search (0: no such rating)
+        std::size_t final_rating_factor = 3;
         std::size_t max_concurrent_runs = 1;   ///< evaluations at once (maxConcurrentEvaluations())
         double sub_run_startup_allowance = 0.; ///< seconds a run may take beyond its budget's share
         double sub_run_time_per_iteration = 0.; ///< seconds per iteration of the budget; 0: none
@@ -150,6 +154,11 @@ public:
                     "fitness"
                 )
                     .formerly("n_runs_per_optimization"),
+                setting(
+                    "final_rating_factor",
+                    &Config::final_rating_factor,
+                    FINAL_RATING_FACTOR_HELP
+                ),
                 setting(
                     "max_concurrent_runs",
                     &Config::max_concurrent_runs,
@@ -191,6 +200,10 @@ public:
 
     /** @brief The knobs and their values (GMetaOptimizationMonitor) */
     [[nodiscard]] std::vector<std::pair<std::string, double>> knobs() const override;
+    /** @brief The factor of the runs in finalRating(): final_rating_factor */
+    [[nodiscard]] std::size_t finalRatingFactor() const override;
+    /** @brief The mean best fitness of final_rating_factor times n_runs_per_candidate runs */
+    [[nodiscard]] std::vector<double> finalRating() const override;
     /** @brief The time a run in the meta-iteration may take, from its budget (0: no limit) */
     [[nodiscard]] std::chrono::seconds subRunTimeLimit(std::uint32_t meta_iteration) const;
     /** @brief The configuration files of a run in the meta-iteration: path in the run directory, content */
@@ -204,9 +217,14 @@ protected:
     [[nodiscard]] std::vector<double> evaluate() const override;
 
 private:
+    /** @brief The mean best fitness of so many runs */
+    [[nodiscard]] std::vector<double> meanOfRuns_(std::size_t n_runs) const;
+
     std::string tuning_;                   ///< The tuning description, as JSON text
     std::size_t n_runs_per_candidate_ = 1; ///< The runs whose mean is the fitness
-    std::size_t max_concurrent_runs_ = 1;  ///< The evaluations that may run at once
+    /// The factor of the runs in the rating after the search (0: no such rating)
+    std::size_t final_rating_factor_ = 3;
+    std::size_t max_concurrent_runs_ = 1; ///< The evaluations that may run at once
     double sub_run_startup_allowance_ =
         0.; ///< The seconds a run may take beyond its budget's share
     double sub_run_time_per_iteration_ =
