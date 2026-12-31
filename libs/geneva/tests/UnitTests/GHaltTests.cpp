@@ -1894,3 +1894,18 @@ TEST_CASE("a final checkpoint of the name of the last one stays", "[oa][halt][re
     CHECK(alg->iteration() == 5);
     CHECK(finalCheckpointIn(scratch.path()) == file);
 }
+
+/******************************************************************************/
+
+TEST_CASE("a descent that has ended does nothing more when it is resumed", "[oa][halt][resume]") {
+    Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-descent-ended");
+    auto const alg = quiet<OA::GConjugateGradientDescent>(0);
+    alg->settings().checkpoint_interval = 1000;
+    alg->settings().checkpoint_directory = scratch.path();
+    REQUIRE(haltOf(*alg, GPlain()).name == "no_descent");
+    auto const resumed = quiet<OA::GConjugateGradientDescent>(0);
+    resumed->loadCheckpoint(finalCheckpointIn(scratch.path()));
+    resumed->optimize();
+    CHECK(nameOf(resumed->lastHalt()) == "no_descent");
+    CHECK(resumed->iteration() == alg->iteration());
+}

@@ -1899,7 +1899,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **A Pareto mode with one criterion ends**: once more candidates tied for the best than the archive holds,
   `trimByHypervolume()` did not return.
 - **A finished parameter scan is not repeated when it is resumed** (behaviour change): a run resumed from the
-  final checkpoint of a grid scan made the whole scan again.
+  final checkpoint of a grid scan made the whole scan again. The same holds for a gradient descent that
+  has ended: it made one more, empty iteration.
 - **An algorithm that has done all its work ends, whatever its minima say** (behaviour change): a halt of the
   kind WORK_DONE of a criterion of the algorithm's own does not wait for `min_iterations` and `min_duration`. A
   finished parameter scan began again until they had passed, and with a limit on evaluations its run ended with
