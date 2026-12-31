@@ -240,6 +240,11 @@ ALGORITHMS = ["GEvolutionaryAlgorithm", "GSwarmAlgorithm", "GStandardPSO2011",
 MONITORS = ["GRecordingMonitor", "GPlottingMonitor", "GStandardMonitor", "GFitnessMonitor",
             "GCollectiveMonitor", "GProgressPlotMonitor", "GAllSolutionsMonitor", "GNAdaptionsMonitor",
             "GAdaptorPropertyMonitor", "GProcessingTimesMonitor", "GMetaOptimizationMonitor"]
+# The halt criteria an algorithm registers itself, of which a program makes an object for a combination
+OWN_CRITERIA = ["GSearchDistributionAlgorithm::GTolX", "GSearchDistributionAlgorithm::GEqualFunValues",
+                "GSearchDistributionAlgorithm::GStagnation", "GCmaEvolutionStrategy::GNoEffectCoord",
+                "GCmaEvolutionStrategy::GNoEffectAxis", "GCmaEvolutionStrategy::GConditionCov",
+                "GConjugateGradientDescent::GNoDescent"]
 ENTRIES = {
     f"{GENEVA}::GOptimizer": None, f"{GENEVA}::Interface::GOptimizerIT": None,
     f"{GENEVA}::OptimizationSteps": None, f"{GENEVA}::GOptimizationCall": None,
@@ -261,8 +266,13 @@ ENTRIES = {
                     "GEM_MODULE_MANIFEST_SYMBOL", "CONFIG_REFERENCE_ENV", "CONFIG_BASE_DIR_ENV"),
     "Gem::Common::GSettingT": None, "Gem::Common::GReflectiveInterfaceAccess": None,
     OA: ("makeAdaptionConfig", "defaultAdaptionConfig", "AUTOMATIC", "StepControl", "SortingMode",
-         "ParentChoice", "UpdateRule", "HaltAction", "HaltKind"),
-    f"{OA}::Halt": None,
+         "ParentChoice", "UpdateRule", "HaltAction", "HaltKind", "HaltScope", "allOf",
+         "anyOf", "notReached"),
+    f"{OA}::Halt": None, f"{OA}::HaltContext": None, f"{OA}::RunStatus": None,
+    f"{OA}::GHaltCriterion": None, f"{OA}::GHaltCriterionT": None, f"{OA}::GStallCriterion": None,
+    f"{OA}::GActionCriterionT": None, f"{OA}::GIterationCriterion": None,
+    f"{OA}::GEvaluationCriterion": None, f"{OA}::GDurationCriterion": None,
+    f"{OA}::GQualityCriterion": None,
     f"{OA}::GOptimizationAlgorithmBase": None, f"{OA}::GOptimizationAlgorithmSettings": None,
     f"{OA}::GParentChildSettings": None, f"{OA}::GAdaptionConfig": None,
     f"{OA}::GaussSettings": None, f"{OA}::BiGaussSettings": None, f"{OA}::FlipSettings": None,
@@ -277,6 +287,7 @@ ENTRIES = {
     # are listed in the class comments of the two bases)
     "Gem::Weft::GOArchiveT": ("put_array",), "Gem::Weft::GIArchiveT": ("get_array",),
     **{f"{OA}::{a}": ALGORITHM for a in ALGORITHMS},
+    **{f"{OA}::{c}": (c.split("::")[1],) for c in OWN_CRITERIA},
     **{f"{OA}::{a}Settings": None for a in ALGORITHMS},
 }
 
@@ -302,7 +313,11 @@ ROLES = {
     **{f"{OA}::{c}": PROGRAM for c in ("GOptimizationAlgorithmSettings", "GParentChildSettings",
                                        "GAdaptionConfig", "GaussSettings", "BiGaussSettings",
                                        "FlipSettings", "GAdaptionRules", "GGroupConfigHandleT",
-                                       "GGroupSelectionHandle", "GStandaloneAdaptor", "Halt", *ALGORITHMS,
+                                       "GGroupSelectionHandle", "GStandaloneAdaptor", "Halt", "HaltContext",
+                                       "RunStatus", "GHaltCriterion", "GHaltCriterionT", "GStallCriterion",
+                                       "GActionCriterionT", "GEvaluationCriterion", "GDurationCriterion",
+                                       "GIterationCriterion", "GQualityCriterion",
+                                       *OWN_CRITERIA, *ALGORITHMS,
                                        *(f"{a}Settings" for a in ALGORITHMS))},
     f"{OA}::GOptimizationAlgorithmBase": ALGORITHMIST,
     **{f"{OA}::GMonitorBase": MONITOR, **{f"{GENEVA}::{m}": MONITOR for m in MONITORS}},
@@ -314,7 +329,8 @@ ROLES = {
                     "CONFIG_BASE_DIR_ENV": PROGRAM},
     OA: {"makeAdaptionConfig": PROGRAM, "defaultAdaptionConfig": PROGRAM, "StepControl": PROGRAM,
          "SortingMode": PROGRAM, "ParentChoice": PROGRAM, "UpdateRule": PROGRAM,
-         "AUTOMATIC": PROGRAM, "HaltAction": PROGRAM, "HaltKind": PROGRAM},
+         "AUTOMATIC": PROGRAM, "HaltAction": PROGRAM, "HaltKind": PROGRAM, "HaltScope": PROGRAM,
+         "allOf": PROGRAM, "anyOf": PROGRAM, "notReached": PROGRAM},
 }
 THIS_ROOT = f"{GENOME}::GGenomeT"
 

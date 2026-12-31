@@ -50,7 +50,7 @@
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GenevaHelperFunctions.hpp"
 #include "hap/GRandomDistributionsT.hpp"
-#include "hap/GRandomLeasePool.hpp"
+#include "hap/GRandomProxyPool.hpp"
 
 #include "common/GEnumerate.hpp"
 #include "common/GParserBuilder.hpp"
@@ -257,7 +257,7 @@ void GGenome::throwUnknownContainer(std::string_view path) const {
  */
 bool GGenome::randomInit_(ActivityMode am) {
     // The candidate holds no RNG of its own -- lease a proxy for the duration of this initialization.
-    const auto lease = Gem::Hap::randomLeasePool().acquire();
+    const auto lease = Gem::Hap::randomProxyPool().acquire();
     Gem::Hap::GRandomBase &gr = *lease;
 
     bool modified = randomInitFP<double>(dv_, layout_->d, am, gr);
@@ -364,7 +364,7 @@ std::size_t GGenome::getCrossOverPos(const std::size_t lower, const std::size_t 
         lower,
         ")"
     );
-    const auto lease = Gem::Hap::randomLeasePool().acquire();
+    const auto lease = Gem::Hap::randomProxyPool().acquire();
     std::uniform_int_distribution<std::size_t> dist;
     return dist(*lease, std::uniform_int_distribution<std::size_t>::param_type(lower, upper - 1));
 }
@@ -699,7 +699,7 @@ void GGenome::processingCore_(
     // The shared owner keeps the injector alive for this call, also across a concurrent clear()
     if(auto const injector = GFaultInjectorRegistry::get(); injector != nullptr) {
         // Rare (test-only) path: lease a proxy for the fault injector; the candidate holds no RNG.
-        const auto lease = Gem::Hap::randomLeasePool().acquire();
+        const auto lease = Gem::Hap::randomProxyPool().acquire();
         injected_fault = injector->evaluate(*this, *lease);
     }
 

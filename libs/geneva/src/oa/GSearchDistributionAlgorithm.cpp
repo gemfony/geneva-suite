@@ -33,6 +33,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <limits>
 #include <memory>
 #include <numeric>
@@ -100,6 +101,8 @@ void GSearchDistributionAlgorithm::resetToOptimizationStart_() {
     m_.clear();
     p_sigma_.clear();
     p_c_.clear();
+    best_values_.clear();
+    median_values_.clear();
     drawn_.clear();
     weights_.clear();
     mu_eff_ = c_sigma_ = d_sigma_ = c_c_ = c_1_ = c_mu_ = chi_n_ = 0.;
@@ -196,6 +199,8 @@ void GSearchDistributionAlgorithm::initRunState_() {
     sigma_ = settings().initial_sigma;
     p_sigma_.assign(n_, 0.);
     p_c_.assign(n_, 0.);
+    best_values_.clear();
+    median_values_.clear();
 }
 
 /******************************************************************************/
@@ -305,6 +310,49 @@ double GSearchDistributionAlgorithm::withinBounds_(std::size_t j, double value) 
 /** @brief A value of coordinate j as the type of its parameter holds it @param j It @param value The value */
 double GSearchDistributionAlgorithm::asStored_(std::size_t j, double value) const {
     return isDouble_(j) ? value : static_cast<double>(static_cast<float>(value));
+}
+
+/** @brief The value below which a share of the numbers lies, linear between two (see the header) */
+double GSearchDistributionAlgorithm::quantile_(std::vector<double> const &v, double share) {
+    const double at = share * static_cast<double>(v.size() - 1);
+    const auto below = static_cast<std::size_t>(at);
+    const std::size_t above = (std::min)(below + 1, v.size() - 1);
+    return v[below] + ((at - static_cast<double>(below)) * (v[above] - v[below]));
+}
+
+/******************************************************************************/
+/** @brief The values of this iteration's samples, sorted (see the header) */
+std::vector<double> GSearchDistributionAlgorithm::sampleValues_() const {
+    std::vector<double> values;
+    for(std::size_t i = 0; i < lambda_; ++i) {
+        const double value = minOnlyTransformedFitness(*population()[i]);
+        if(not isFilled_(i) && std::abs(value) < std::numeric_limits<double>::max()) {
+            values.push_back(value);
+        }
+    }
+    std::ranges::sort(values);
+    return values;
+}
+
+/******************************************************************************/
+/**
+ * Adds the best and the median value of this iteration to the histories GEqualFunValues and
+ * GStagnation look at, which keep the last fifth of the iterations, within limits. Every iteration
+ * enters them, one without a valid value with the worst value there is, so that a search that finds
+ * none ends as well.
+ */
+void GSearchDistributionAlgorithm::recordValues() {
+    const std::vector<double> values = sampleValues_();
+    constexpr double WORST = std::numeric_limits<double>::max();
+    best_values_.push_back(values.empty() ? WORST : values.front());
+    median_values_.push_back(values.empty() ? WORST : quantile_(values, 0.5));
+    const std::size_t window =
+        std::clamp<std::size_t>(this->iteration() / 5, nStagnationValues(), 20000);
+    for(auto *const history : {&best_values_, &median_values_}) {
+        if(history->size() > window) {
+            history->erase(history->begin(), history->end() - static_cast<std::ptrdiff_t>(window));
+        }
+    }
 }
 
 /******************************************************************************/
@@ -443,6 +491,7 @@ Fitness GSearchDistributionAlgorithm::cycleLogic_() {
     // 3) Rank and select; update the search distribution. The update needs mu different samples:
     // with fewer the copies would pull the mean and shrink the variances, so the distribution
     // stays as it is and the next iteration samples from it again.
+    recordValues();
     if(outcome_.count(Gem::Courtier::SlotState::EVALUATED) >= mu_) {
         updateDistribution(rankPopulation());
     }
@@ -451,6 +500,118 @@ Fitness GSearchDistributionAlgorithm::cycleLogic_() {
     return bestFitness(population());
 }
 //! [algo-ea:sepcma-cycle]
+
+/******************************************************************************/
+/**
+ * @brief The iterations whose best values are compared, 10 + ceil(30 n / lambda)
+ * @return Their number
+ */
+std::size_t GSearchDistributionAlgorithm::nComparedValues() const {
+    return 10 + ((30 * n_) + lambda_ - 1) / lambda_;
+}
+
+/**
+ * @brief The iterations before a search can count as stagnating, 120 + 30 n / lambda
+ * @return Their number
+ */
+std::size_t GSearchDistributionAlgorithm::nStagnationValues() const {
+    return 120 + ((30 * n_) / lambda_);
+}
+
+/******************************************************************************/
+/**
+ * @brief Reached when the distribution is that narrow
+ * @param search The algorithm
+ * @return The halt
+ */
+std::optional<Halt> GSearchDistributionAlgorithm::GTolX::checkAlgorithm_(
+    GSearchDistributionAlgorithm const &search,
+    HaltContext const & /*now*/
+) {
+    constexpr double LEAST_WIDTH = 1e-12; // in units of the initial one
+    const double least = LEAST_WIDTH * search.settings().initial_sigma;
+    if(not std::ranges::all_of(
+           std::views::iota(std::size_t{0}, search.n_),
+           [&search, least](std::size_t j) {
+               return search.sigma_ * std::sqrt(search.variance_(j)) < least &&
+                      search.sigma_ * std::abs(search.p_c_[j]) < least;
+           }
+       )) {
+        return std::nullopt;
+    }
+    return this->endWithAction("the search has converged to 1e-12 of its initial width");
+}
+
+/******************************************************************************/
+/**
+ * @brief Reached when the last best values are the same
+ * @param search The algorithm
+ * @return The halt
+ */
+std::optional<Halt> GSearchDistributionAlgorithm::GEqualFunValues::checkAlgorithm_(
+    GSearchDistributionAlgorithm const &search,
+    HaltContext const & /*now*/
+) {
+    const std::vector<double> &values = search.best_values_;
+    const std::size_t n_compared = search.nComparedValues();
+    if(values.size() < n_compared ||
+       not std::ranges::all_of(
+           values | std::views::reverse | std::views::take(n_compared),
+           [&values](double v) { return v == values.back(); }
+       )) {
+        return std::nullopt;
+    }
+    return this->endWithAction(
+        std::format("the best values of the last {} iterations are all the same", n_compared)
+    );
+}
+
+/******************************************************************************/
+namespace {
+/**
+ * @brief The median of some numbers, without sorting them all: a long search asks for it in every
+ * iteration
+ * @param v They, at least one @return It; between the two in the middle, if their number is even
+ */
+double medianOf(std::vector<double> v) {
+    const auto middle = v.begin() + static_cast<std::ptrdiff_t>(v.size() / 2);
+    std::ranges::nth_element(v, middle);
+    if(v.size() % 2 == 1) {
+        return *middle;
+    }
+    const double below = *std::max_element(v.begin(), middle);
+    return below + (0.5 * (*middle - below));
+}
+
+/**
+ * @brief Whether the median of the last 30 % of the values is not better than that of the first 30
+ * %
+ * @param values The values of the last iterations, in their order @return Whether it is not
+ */
+bool stagnates(std::vector<double> const &values) {
+    const auto n = static_cast<std::ptrdiff_t>(0.3 * static_cast<double>(values.size()));
+    return medianOf({values.end() - n, values.end()}) >=
+           medianOf({values.begin(), values.begin() + n});
+}
+} // namespace
+
+/******************************************************************************/
+/** @brief Reached when the values improve no more @param search The algorithm @return The halt */
+std::optional<Halt> GSearchDistributionAlgorithm::GStagnation::checkAlgorithm_(
+    GSearchDistributionAlgorithm const &search,
+    HaltContext const & /*now*/
+) {
+    if(search.best_values_.size() < search.nStagnationValues() ||
+       not stagnates(search.best_values_) || not stagnates(search.median_values_)) {
+        return std::nullopt;
+    }
+    return this->endWithAction(
+        std::format(
+            "the values have become no better over the last {} iterations",
+            search.best_values_.size()
+        )
+    );
+}
 
 /******************************************************************************/
 

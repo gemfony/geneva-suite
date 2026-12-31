@@ -194,12 +194,15 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
  * vector.
  *
  * @par Velocity clamping
- * After the update each velocity component is clamped (pruneVelocity()) so that it stays within a
- * per-dimension cap proportional to that parameter's value range (a configurable fraction,
- * settings_.velocity_range_fraction); if any component overflows, the whole velocity vector is
- * scaled down by the largest overflow ratio, preserving its direction. A frozen (equal-bound)
- * parameter has a zero range and hence a zero velocity cap, which is handled without dividing by
- * the zero range.
+ * After the update no velocity component exceeds a cap in the normalized coordinate, the same for every
+ * parameter (the setting velocity_range_fraction): if one does, pruneVelocity() scales the whole
+ * velocity vector down by the largest overflow ratio, which preserves its direction.
+ *
+ * @par Bounds
+ * A position beyond the bound of a parameter is folded back into the range by the genome, and the velocity
+ * along this parameter becomes 0. With the velocity kept the particle would leave the range again and again, and
+ * the swarm would not converge to an optimum on a bound (S. Helwig, "Particle Swarms for Constrained
+ * Optimization", dissertation, University of Erlangen-Nuremberg, 2010, section 4.4).
  *
  * @par Repulsion (stall escape)
  * With a non-zero repulsion threshold (the setting repulsion_threshold) the swarm flips the move to

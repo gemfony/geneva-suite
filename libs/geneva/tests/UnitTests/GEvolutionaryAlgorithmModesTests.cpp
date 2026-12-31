@@ -1963,3 +1963,85 @@ TEST_CASE("a stall leaves the common step width of ONE_FIFTH and CSA alone", "[o
             .size() == threshold
     );
 }
+
+/******************************************************************************/
+
+namespace {
+/** Ten integers in [0, 9], started at random; the fitness is the sum of their squared distances from 7 */
+class GTenIntegers final : public Genome::GGenomeT<GTenIntegers> {
+public:
+    using genome_only = void;
+    static constexpr std::string_view class_name = "TenIntegersModes";
+
+    GTenIntegers() {
+        Genome::GGenomeBuilder b;
+        b.add<std::int32_t>(10, Genome::Bounds{0, 9});
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double sum = 0.;
+        for(std::int32_t const x : this->template parameterValues<std::int32_t>()) {
+            sum += (x - 7.) * (x - 7.);
+        }
+        return {sum};
+    }
+};
+
+/** An EA for a run of GTenIntegers with the default adaption */
+std::unique_ptr<OA::GEvolutionaryAlgorithm> eaOfTenIntegers(std::uint32_t iterations) {
+    auto ea = std::make_unique<OA::GEvolutionaryAlgorithm>();
+    ea->settings().population_size = 42;
+    ea->settings().n_parents = 2;
+    ea->settings().max_iterations = iterations;
+    ea->settings().max_stall_iterations = 0;
+    ea->settings().report_interval = 0;
+    ea->setInlineEvaluation(true);
+    ea->push_back(std::make_unique<GTenIntegers>());
+    return ea;
+}
+} // namespace
+
+// Guards against a default probability with which a child changes every integer: hardly a run then finds
+// all ten values
+TEST_CASE("ea solves a problem of ten integers with the default adaption", "[ea][oa]") {
+    double best = std::numeric_limits<double>::max();
+    for(int run = 0; run < 3 and best > 0.; ++run) {
+        auto const ea = eaOfTenIntegers(200);
+        ea->optimize();
+        best = std::min(best, ea->bestGlobalFitness().raw);
+    }
+    CHECK(best == 0.);
+}
+
+TEST_CASE("the start of a run states the automatic adaption probability", "[ea][oa]") {
+    auto const lines = [](StepControl sc, OA::GaussSettings const &settings) {
+        auto const ea = eaOfTenIntegers(1);
+        ea->settings().step_control = sc;
+        ea->setAdaptionConfig(OA::defaultAdaptionConfig(GTenIntegers(), settings));
+        auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+        GEM_LOGGER.addLogTarget(log);
+        const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
+        ea->optimize();
+        return log->messagesWith({"automatic adaption_probability"});
+    };
+    for(StepControl const sc :
+        {StepControl::SELF_ADAPT, StepControl::SELF_ADAPT_SCALED, StepControl::ONE_FIFTH}) {
+        auto const stated = lines(sc, {});
+        REQUIRE(stated.size() == 1);
+        CHECK(
+            stated.front() ==
+            "Algorithm \"ea\": the automatic adaption_probability of the int32 groups is 0.1 (1/n, "
+            "n = 10 adapted values). A number given in the adaption configuration is used as "
+            "written.\n"
+        );
+    }
+    auto const bounded = lines(StepControl::SELF_ADAPT, {.min_adaption_probability = 0.5});
+    REQUIRE(bounded.size() == 1);
+    CHECK_THAT(
+        bounded.front(),
+        ContainsSubstring("the bounds given on 1 group(s) do not allow it")
+    );
+    CHECK(lines(StepControl::SELF_ADAPT, {.adaption_probability = 0.5}).empty());
+}

@@ -50,7 +50,10 @@
 #include "common/GMemberReflectionT.hpp"
 #include "common/concurrency/GThreadPool.hpp"
 #include "courtier/GSlotOutcome.hpp"
+#include "geneva/oa/GActionCriterionT.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GHaltCriteria.hpp" // HaltScope
+#include "geneva/oa/GHaltCriterionT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
@@ -190,7 +193,8 @@ public:
     static constexpr std::string_view class_name = "GMetaEvolutionaryAlgorithm";
     static constexpr std::string_view oa_algorithm_name = "Meta Evolutionary Algorithm";
 
-    GMetaEvolutionaryAlgorithm() = default;
+    /** @brief The default constructor */
+    GMetaEvolutionaryAlgorithm();
     /**
      * @brief The copy constructor. The orchestration pool is transient run state, so a copy starts
      * without one (it is re-established on first use); the local config members are copied through
@@ -269,11 +273,13 @@ private:
      */
     void evaluateDue_(std::size_t start, Gem::Courtier::GBatchOutcome &outcome);
 
+    class GDurationLookAhead;
     /**
-     * @brief Ends the run before a meta-iteration that would end beyond max_duration
-     * @return Whether the run ends
+     * @brief The time a limit leaves for further meta-iterations
+     * @param scope Whose limit: the setting max_duration, or that of the whole run
+     * @return The time; not set without the limit
      */
-    [[nodiscard]] std::optional<Halt> customHalt_() const override;
+    [[nodiscard]] std::optional<std::chrono::duration<double>> timeLeft_(HaltScope scope) const;
 
     /***************************************************************************/
     std::unique_ptr<Gem::Common::Concurrency::GThreadPool>
@@ -289,6 +295,33 @@ private:
     std::optional<std::int32_t> interval_before_drop_;
     unsigned int n_orchestration_threads_ =
         0; ///< Orchestration-pool size (0: the hardware threads assigned to the process)
+};
+
+/******************************************************************************/
+/**
+ * The next meta-iteration would end beyond the setting max_duration, or beyond the time limit of
+ * the whole run, by the time the last one took ("max_duration", "max_run_duration"; LIMIT). Either
+ * ends the algorithm alone: what is left of the run may do for a later one
+ */
+class GMetaEvolutionaryAlgorithm::GDurationLookAhead final
+  : public GActionCriterionT<GDurationLookAhead, GHaltCriterionT<GMetaEvolutionaryAlgorithm>> {
+public:
+    /** @brief The constructor @param scope Whose time limit is looked at */
+    explicit GDurationLookAhead(HaltScope scope)
+      : GActionCriterionT(
+            HaltAction::END_ALGORITHM,
+            scope == HaltScope::RUN ? "max_run_duration" : "max_duration",
+            HaltKind::LIMIT
+        )
+      , scope_(scope) { /* nothing */
+    }
+
+private:
+    [[nodiscard]] std::optional<Halt>
+    checkAlgorithm_(GMetaEvolutionaryAlgorithm const &meta, HaltContext const &now) override;
+    [[nodiscard]] bool isOff_(GOptimizationAlgorithmBase const &algorithm) const override;
+
+    HaltScope scope_; ///< Whose time limit is looked at
 };
 
 /******************************************************************************/

@@ -35,6 +35,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <string>
 #include <vector>
 
 // Geneva headers go here
@@ -62,11 +63,20 @@ struct GOptimizationAlgorithmBaseTestAccess {
     static void setBestKnown(GOptimizationAlgorithmBase &alg, double fitness) {
         alg.best_known_primary_fitness_ = {fitness, fitness};
     }
-    static bool qualityHalt(GOptimizationAlgorithmBase const &alg) {
-        return alg.qualityHalt().has_value();
+    /** @return The name of the limit of the settings that @p alg has reached; empty: none */
+    static std::string settingsHalt(GOptimizationAlgorithmBase const &alg) {
+        // Of the state the limits of an algorithm read the algorithm alone, which has not begun a
+        // run here
+        return alg.settingsHalt_(HaltContext{.algorithm = alg, .run = {}}).value_or(Halt{}).name;
     }
-    static bool stallHalt(GOptimizationAlgorithmBase const &alg) {
-        return alg.stallHalt().has_value();
+    /** @return The name of the first criterion of its own that @p alg has reached; empty: none */
+    static std::string ownHalt(GOptimizationAlgorithmBase const &alg) {
+        for(auto const &criterion : alg.own_criteria_) {
+            if(criterion->check(alg.haltContext_())) {
+                return criterion->name();
+            }
+        }
+        return {};
     }
     static bool stallActionDue(GOptimizationAlgorithmBase const &alg) {
         return alg.stallCounterThresholdReached();

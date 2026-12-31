@@ -59,6 +59,8 @@
 #include "geneva/genome/GGenome.hpp"
 #include "geneva/genome/GGenomeLayout.hpp" // foldConstrainedFP(), foldConstrainedInt()
 #include "geneva/genome/GParameterPropertyParser.hpp"
+#include "geneva/oa/GActionCriterionT.hpp"
+#include "geneva/oa/GHaltCriterionT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
@@ -530,9 +532,7 @@ private:
     /** @brief The bests of an iteration: none if none of its points has a value */
     void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
 
-    /** @brief A custom halt criterion for the optimization, allowing to stop the loop when no items are left to be scanned */
-    [[nodiscard]] std::optional<Halt> customHalt_() const override;
-
+    class GScanComplete;
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;
     /** @brief The nominal size of the population: the setting population_size @return It */
@@ -606,5 +606,26 @@ private:
 
     settings_type settings_; ///< The settings of this algorithm
 };
+
+/******************************************************************************/
+/** Every point of the scan has been evaluated ("scan_complete", WORK_DONE) */
+class GParameterScan::GScanComplete final
+  : public GActionCriterionT<GScanComplete, GHaltCriterionT<GParameterScan>> {
+public:
+    /** @brief The constructor */
+    GScanComplete()
+      : GActionCriterionT(
+            HaltAction::END_ALGORITHM,
+            "scan_complete",
+            HaltKind::WORK_DONE
+        ) { /* nothing */
+    }
+
+private:
+    [[nodiscard]] std::optional<Halt>
+    checkAlgorithm_(GParameterScan const &scan, HaltContext const &now) override;
+};
+
+/******************************************************************************/
 
 } /* namespace Gem::Geneva::OptimizationAlgorithms */

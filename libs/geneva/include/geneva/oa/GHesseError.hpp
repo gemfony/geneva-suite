@@ -205,6 +205,11 @@ struct ParameterContour {
     std::vector<double> second_values; ///< The second coordinate of each point (NaN: not found)
     /** @brief How each point ended (AT_LIMIT: the contour is cut at a range's end there) */
     std::vector<MinosStatus> status;
+    /**
+     * @brief For each point found: the indices of the parameters beside the pair that are at an end of
+     * their range there. The contour is that of the objective within the ranges, no ellipse
+     */
+    std::vector<std::vector<std::size_t>> others_at_bound;
 
     /** @brief Two contours with equal fields are equal @return Whether they are */
     bool operator==(const ParameterContour &) const = default;
@@ -222,6 +227,7 @@ void gem_archive_serialize(archive_type &ar, ParameterContour &c) {
     ar &Gem::Weft::makeNvp("first_values", c.first_values);
     ar &Gem::Weft::makeNvp("second_values", c.second_values);
     ar &Gem::Weft::makeNvp("status", c.status);
+    ar &Gem::Weft::makeNvp("others_at_bound", c.others_at_bound);
 }
 
 /******************************************************************************/
@@ -269,10 +275,10 @@ struct GHesseErrorResult {
      */
     std::string problem;
     /**
-     * @brief Per parameter: with the step its curvature was measured with (without a measurement: with
-     * the last one tried) a probe of a central second difference would have left the range, so the
-     * difference was taken one-sided. Its minimum may lie at or beyond the bound, where an error is no
-     * confidence interval.
+     * @brief Per parameter: with the step its curvature was measured with a probe of a central second
+     * difference would have left the range, so the difference was taken one-sided. Its minimum may lie
+     * at or beyond the bound, where an error is no confidence interval. A parameter without a
+     * measurement, one the objective does not depend on for example, is not marked.
      */
     std::vector<bool> at_bound;
     /**
@@ -289,6 +295,15 @@ struct GHesseErrorResult {
     std::vector<MinosStatus> minos_low_status;
     /** @brief Per parameter: how the high side of its MINOS interval ended */
     std::vector<MinosStatus> minos_high_status;
+    /**
+     * @brief Per parameter: the indices of the other parameters that are at an end of their range where the
+     * low side of its MINOS interval ended. The side is valid: it is the profile within the ranges,
+     * which rises faster than one without them, so that the symmetric error of the parameter
+     * (parameter_errors), which knows no ranges, does not describe it
+     */
+    std::vector<std::vector<std::size_t>> minos_low_others_at_bound;
+    /** @brief Per parameter: the same for the high side of its MINOS interval */
+    std::vector<std::vector<std::size_t>> minos_high_others_at_bound;
     /**
      * @brief Whether usable MINOS asymmetric errors were produced -- true only if EVERY parameter was
      * attempted (positive curvature) AND every attempted bound bracketed the UP crossing on both sides.
@@ -362,6 +377,8 @@ void gem_archive_serialize(archive_type &ar, GHesseErrorResult &r) {
     ar &Gem::Weft::makeNvp("at_bound", r.at_bound);
     ar &Gem::Weft::makeNvp("minos_low_status", r.minos_low_status);
     ar &Gem::Weft::makeNvp("minos_high_status", r.minos_high_status);
+    ar &Gem::Weft::makeNvp("minos_low_others_at_bound", r.minos_low_others_at_bound);
+    ar &Gem::Weft::makeNvp("minos_high_others_at_bound", r.minos_high_others_at_bound);
     ar &Gem::Weft::makeNvp("maximized", r.maximized);
     ar &Gem::Weft::makeNvp("ellipse_axes", r.ellipse_axes);
     ar &Gem::Weft::makeNvp("ellipse_from_covariance", r.ellipse_from_covariance);

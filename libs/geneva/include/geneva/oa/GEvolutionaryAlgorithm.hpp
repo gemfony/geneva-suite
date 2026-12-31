@@ -621,7 +621,7 @@ private:
     void clampGlobalSigma_();
 
     /***************************************************************************/
-    // Selection helpers (verbatim from GEvolutionaryAlgorithm so all five sorting modes work, Pareto incl.).
+    // Selection helpers (verbatim from GEvolutionaryAlgorithm so all six sorting modes work, Pareto incl.).
 
     void sortMuPlusNuMode();
     void sortMuCommaNuMode();

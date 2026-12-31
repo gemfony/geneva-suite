@@ -69,6 +69,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  */
 GParameterScan::GParameterScan() {
     settings_.max_stall_iterations = DEFAULT_MAX_PAR_SCAN_STALL_IT;
+    this->registerOwnHaltCriterion_(std::make_shared<GScanComplete>());
 }
 
 /******************************************************************************/
@@ -170,7 +171,7 @@ Fitness GParameterScan::cycleLogic_() {
  * the parameter sets of the grid from the current one on (the positions of the parameters count
  * as the digits of a mixed-radix number, the first parameter the fastest, as
  * switchToNextParameterSet() advances them). After the last batch no iteration follows
- * (customHalt_()). The count is exact.
+ * (GScanComplete). The count is exact.
  *
  * @return The number of evaluations of the next iteration
  */
@@ -206,7 +207,7 @@ std::optional<std::uint64_t> GParameterScan::nextIterationEvaluations_() const {
  * @brief Fills the population's individuals with the next points of the scan: the parameter sets of
  * the specification, or (simple scan) individuals initialized at random. After the last point the
  * population shrinks to the individuals filled in this iteration, the parameters go back to their
- * first position and the run ends (customHalt_()).
+ * first position and the run ends (GScanComplete).
  */
 void GParameterScan::fillPopulation_() {
     // The late results an earlier iteration held have reached the archive; the gaps it left are
@@ -307,21 +308,15 @@ bool GParameterScan::switchToNextParameterSet() {
 }
 
 /******************************************************************************/
-/**
- * @brief A custom halt criterion for the optimization, allowing to stop the loop
- * when no items are left to be scanned.
- *
- * @return The reason to halt once the scan has visited all its points
- */
-std::optional<Halt> GParameterScan::customHalt_() const {
-    return scan_complete_ ? std::optional(
-                                Halt{
-                                    .kind = HaltKind::WORK_DONE,
-                                    .name = "scan_complete",
-                                    .reason = "every point of the scan has been evaluated"
-                                }
-                            )
-                          : std::nullopt;
+/** @brief Reached when no point is left @param scan The algorithm @return The halt */
+std::optional<Halt> GParameterScan::GScanComplete::checkAlgorithm_(
+    GParameterScan const &scan,
+    HaltContext const & /*now*/
+) {
+    if(not scan.scan_complete_) {
+        return std::nullopt;
+    }
+    return this->endWithAction("every point of the scan has been evaluated");
 }
 
 /******************************************************************************/

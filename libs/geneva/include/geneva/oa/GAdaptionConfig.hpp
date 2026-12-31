@@ -82,7 +82,8 @@ using Gem::Common::GNumberOrAuto;
 /**
  * Written in place of a self-adaption rate (sigma_sigma, sigma_sigma1, sigma_sigma2, sigma_delta) of
  * gauss(), biGauss() or int32Gauss(): the adapting algorithm chooses the rate when it adopts the
- * configuration. A configuration file writes it "auto".
+ * configuration. Of the other numbers min_sigma and adaption_probability of gauss(), int32Gauss() and
+ * flip() can be automatic. A configuration file writes it "auto".
  */
 using Gem::Common::AUTOMATIC;
 
@@ -101,9 +102,12 @@ using Gem::Common::AUTOMATIC;
  *                       least two Gauss groups with an automatic rate learn their sigmas from the
  *                       steps taken (derandomized), with the rate c/n, c = learning_rate_c.
  *                       Otherwise a shared-σ group gets c/sqrt(2n), a per-coordinate (length-1)
- *                       group c/sqrt(2*sqrt(n)). This is the textbook τ that a fixed
- *                       rate lacks; at large n a fixed rate is ~100x too hot and the σ random-walks
- *                       instead of settling. The default of the EA.
+ *                       group c/sqrt(2*sqrt(n)). These are the textbook τ, which a fixed rate lacks;
+ *                       at large n a fixed rate is ~100x too hot and the σ random-walks instead of
+ *                       settling. The published rule applies its τ once per child (Hansen, Arnold and
+ *                       Auger 2015, Algorithm 2), a shared-σ group here once per value moved
+ *                       (sigma_adaption_interval 1), so that its σ changes more from parent to child.
+ *                       The default of the EA.
  * - ONE_FIFTH         : a single GLOBAL sigma driven by the Rechenberg 1/5 success rule. Per-group
  *                       log-normal self-adaption of the floating-point groups is suppressed (a given
  *                       rate is not used, the log says how many); the OA pushes the global sigma into
@@ -153,6 +157,8 @@ inline constexpr double DEFAULT_MIN_SIGMA = 0.001;
  * resolution at least, a sigma below it makes such a parameter walk between neighbouring numbers.
  */
 inline constexpr double GLOBAL_MIN_SIGMA = 1e-12;
+/** The probability with which a flip adaptor changes a bool value, if none is given */
+inline constexpr double DEFAULT_BOOL_FLIP_PROBABILITY = 0.05;
 
 /******************************************************************************/
 namespace Detail {
@@ -208,15 +214,20 @@ inline void checkStepWidth(
 
 /**
  * @brief Refuses an adaption probability outside its bounds, bounds outside [0, 1] or inverted, or
- * a negative self-adaption rate of it
+ * a negative self-adaption rate of it. An automatic probability is fitted into its bounds instead
  * @param adaptor The adaptor @param p The probability @param min_p Its lower bound
  * @param max_p Its upper bound @param adapt_p Its self-adaption rate
  */
-inline void
-checkProbability(std::string_view adaptor, double p, double min_p, double max_p, double adapt_p) {
+inline void checkProbability(
+    std::string_view adaptor,
+    GNumberOrAuto p,
+    double min_p,
+    double max_p,
+    double adapt_p
+) {
     checkSetting(adaptor, "max_adaption_probability", max_p, 0., 1.);
     checkSetting(adaptor, "min_adaption_probability", min_p, 0., max_p);
-    checkSetting(adaptor, "adaption_probability", p, min_p, max_p);
+    checkSetting(adaptor, "adaption_probability", p.valueOr(min_p), min_p, max_p);
     checkSetting(adaptor, "adaption_probability_rate", adapt_p, 0., HUGE_VAL);
 }
 
@@ -256,13 +267,22 @@ struct GaussSettings {
      * GLOBAL_MIN_SIGMA under the step controls ONE_FIFTH and CSA
      */
     GNumberOrAuto min_sigma = AUTOMATIC;
-    double max_sigma = 1;              ///< the upper bound of sigma (fraction of the range)
-    double adaption_probability = 1.0; ///< the probability that a value is changed
+    double max_sigma = 1; ///< the upper bound of sigma (fraction of the range)
+    /**
+     * the probability that a value is changed, or automatic: 1 for a floating-point group; for an int32
+     * group 1/n, n the number of adapted int32 values of the genome whose probability is automatic, so
+     * that one of them changes per child on average. An automatic probability outside
+     * [min_adaption_probability, max_adaption_probability] starts at the nearer of the two
+     */
+    GNumberOrAuto adaption_probability = AUTOMATIC;
     double adaption_probability_rate =
         0.; ///< the self-adaption rate of the adaption probability (0: fixed)
     /**
-     * sigma adapts at every that many changed values (0: never); where it learns from the steps taken, a
-     * factor common to all groups changes it in every adaption all the same (see above)
+     * sigma adapts at every that many changed values (0: never), counted over the values of the group and
+     * not over the children: in a group of many values a larger interval lets sigma change after most
+     * of them were moved with the old one, so that the selection of the child says little about the new one.
+     * Where sigma learns from the steps taken, a factor common to all groups changes it in every adaption
+     * all the same (see above)
      */
     std::uint32_t sigma_adaption_interval = DEFAULT_SIGMA_ADAPTION_INTERVAL;
     AdaptionMode mode = AdaptionMode::WITH_PROBABILITY; ///< always / with probability / never
@@ -322,7 +342,9 @@ struct GaussSettings {
             setting(
                 "adaption_probability",
                 &S::adaption_probability,
-                "The probability that a value is changed"
+                "The probability that a value is changed, or \"auto\": 1 for double and float\n"
+                "groups; for int32 groups 1/n, n the number of adapted int32 values of the genome\n"
+                "whose probability is automatic"
             ),
             setting(
                 "adaption_probability_rate",
@@ -334,6 +356,8 @@ struct GaussSettings {
                 "sigma_adaption_interval",
                 &S::sigma_adaption_interval,
                 "Sigma adapts itself at every that many changed values of the group (0: never).\n"
+                "It counts values, not children: with many values in a group a larger interval\n"
+                "changes sigma after most of them were moved, which harms the search.\n"
                 "It does not fix sigma where several groups learn from the steps taken (ea with\n"
                 "SELF_ADAPT_SCALED and an automatic sigma_sigma): a factor common to all groups\n"
                 "changes sigma in every adaption. A sigma_sigma of 0 fixes it"
@@ -357,7 +381,8 @@ struct GaussSettings {
 /**
  * @brief The numbers of the Gauss adaptor of an int32 group (int32Gauss()): the fields of
  * GaussSettings. A sigma is a fraction of the parameter's integer range; the step is drawn in
- * double precision and rounded.
+ * double precision and truncated towards 0, and one that becomes 0 is +1 or -1. A changed integer
+ * thus moves by 1 at least, which is why the automatic adaption_probability is 1/n here.
  */
 using Int32GaussSettings = GaussSettings;
 
@@ -465,7 +490,11 @@ struct BiGaussSettings {
  * default as its initializer (see GaussSettings): flip({.adaption_probability = 0.1})
  */
 struct FlipSettings {
-    double adaption_probability = 0.05; ///< the probability that a value is flipped
+    /**
+     * the probability that a value is flipped, or automatic: DEFAULT_BOOL_FLIP_PROBABILITY for a bool
+     * group, 1/n for an int32 group (see GaussSettings::adaption_probability)
+     */
+    GNumberOrAuto adaption_probability = AUTOMATIC;
     double adaption_probability_rate =
         0.; ///< the self-adaption rate of the adaption probability (0: fixed)
     double min_adaption_probability = 0.; ///< the lower bound of the adaption probability
@@ -495,7 +524,9 @@ struct FlipSettings {
             setting(
                 "adaption_probability",
                 &S::adaption_probability,
-                "The probability that a value is flipped"
+                "The probability that a value is flipped, or \"auto\": 0.05 for bool groups; for\n"
+                "int32 groups 1/n, n the number of adapted int32 values of the genome whose\n"
+                "probability is automatic"
             ),
             setting(
                 "adaption_probability_rate",
@@ -578,7 +609,7 @@ public:
             g->start_sigma1 = static_cast<adaption_value_type>(b.sigma1);
             g->start_sigma2 = static_cast<adaption_value_type>(b.sigma2);
             g->start_delta = static_cast<adaption_value_type>(b.delta);
-            g->start_ad_prob = static_cast<adaption_value_type>(b.adaption_probability);
+            setProbability(*g, b);
             setRate(g->bigauss.sigma_sigma1, g->sigma_sigma1_automatic, b.sigma_sigma1);
             setRate(g->bigauss.sigma_sigma2, g->sigma_sigma2_automatic, b.sigma_sigma2);
             setRate(g->bigauss.sigma_delta, g->sigma_delta_automatic, b.sigma_delta);
@@ -627,7 +658,7 @@ public:
         f.check();
         for(GroupSpec<T> *g : groups_) {
             g->has_flip = true;
-            g->start_ad_prob = f.adaption_probability;
+            setProbability(*g, f);
             g->flip.min_ad_prob = f.min_adaption_probability;
             g->flip.max_ad_prob = f.max_adaption_probability;
             g->flip.ad_prob_rate = f.adaption_probability_rate;
@@ -670,7 +701,7 @@ private:
         for(GroupSpec<T> *g : groups_) {
             g->has_gauss = true;
             g->start_sigma = static_cast<adaption_value_type>(s.sigma);
-            g->start_ad_prob = static_cast<adaption_value_type>(s.adaption_probability);
+            setProbability(*g, s);
             setRate(g->gauss.sigma_sigma, g->sigma_sigma_automatic, s.sigma_sigma);
             g->min_sigma_automatic = s.min_sigma.isAutomatic();
             g->gauss.min_sigma =
@@ -694,6 +725,25 @@ private:
     static void setRate(adaption_value_type &field, bool &is_automatic, GNumberOrAuto rate) {
         is_automatic = rate.isAutomatic();
         field = static_cast<adaption_value_type>(rate.valueOr(DEFAULT_SIGMA_SIGMA));
+    }
+
+    /**
+     * @brief Stores the start value of a group's adaption probability: a given number as written, an
+     * automatic one as the nearest number its bounds allow to 1, or for a bool group to
+     * DEFAULT_BOOL_FLIP_PROBABILITY. An int32 group keeps the 1 until the algorithm that adopts the
+     * configuration has counted the integers (resolveAutomaticProbability())
+     * @param g The group
+     * @param s The settings of its adaptor
+     */
+    template <typename settings_type>
+    static void setProbability(GroupSpec<T> &g, const settings_type &s) {
+        const GNumberOrAuto p = s.adaption_probability;
+        g.ad_prob_automatic = p.isAutomatic();
+        g.start_ad_prob = static_cast<adaption_value_type>(std::clamp(
+            p.valueOr(std::is_same_v<T, bool> ? DEFAULT_BOOL_FLIP_PROBABILITY : 1.),
+            s.min_adaption_probability,
+            s.max_adaption_probability
+        ));
     }
 
     std::vector<GroupSpec<T> *> groups_;

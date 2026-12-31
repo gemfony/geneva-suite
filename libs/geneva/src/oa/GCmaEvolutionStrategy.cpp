@@ -54,37 +54,15 @@ GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrate
 namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
-namespace {
-/** @brief The value below which a share of the numbers lies @param v They, sorted, at least one @param share */
-double quantile(std::vector<double> const &v, double share) {
-    const double at = share * static_cast<double>(v.size() - 1);
-    const auto below = static_cast<std::size_t>(at);
-    const std::size_t above = (std::min)(below + 1, v.size() - 1);
-    return v[below] + ((at - static_cast<double>(below)) * (v[above] - v[below]));
+/** @brief The default constructor: registers the halt criteria of the algorithm */
+GCmaEvolutionStrategy::GCmaEvolutionStrategy() {
+    this->registerOwnHaltCriterion_(std::make_shared<GNoEffectCoord>());
+    this->registerOwnHaltCriterion_(std::make_shared<GNoEffectAxis>());
+    this->registerOwnHaltCriterion_(std::make_shared<GTolX>());
+    this->registerOwnHaltCriterion_(std::make_shared<GConditionCov>());
+    this->registerOwnHaltCriterion_(std::make_shared<GEqualFunValues>());
+    this->registerOwnHaltCriterion_(std::make_shared<GStagnation>());
 }
-
-/**
- * @brief Whether the median of the last 30 % of the values is not better than that of the first 30 %
- * @param values The values of the last iterations, in their order @return Whether it is not
- */
-bool stagnates(std::vector<double> const &values) {
-    const auto n = static_cast<std::ptrdiff_t>(0.3 * static_cast<double>(values.size()));
-    std::vector<double> first(values.begin(), values.begin() + n);
-    std::vector<double> last(values.end() - n, values.end());
-    std::ranges::sort(first);
-    std::ranges::sort(last);
-    return quantile(last, 0.5) >= quantile(first, 0.5);
-}
-
-/** @brief The halt of a search that can get no further @param name The criterion @param why Its text @return It */
-Halt standstill(std::string_view name, std::string_view why) {
-    return {
-        .kind = HaltKind::STANDSTILL,
-        .name = std::string(name),
-        .reason = std::format("the CMA evolution strategy cannot go on: {}.", why)
-    };
-}
-} // namespace
 
 /******************************************************************************/
 
@@ -101,8 +79,6 @@ void GCmaEvolutionStrategy::resetToOptimizationStart_() {
     c_.clear();
     gamma_.clear();
     value_spreads_.clear();
-    best_values_.clear();
-    median_values_.clear();
     axes_.clear();
     widths_.clear();
     n_updates_ = 0;
@@ -194,8 +170,6 @@ void GCmaEvolutionStrategy::initRunState_() {
     c_.assign(n_, std::vector<double>(n_, 0.));
     gamma_.assign(n_, 0.);
     value_spreads_.clear();
-    best_values_.clear();
-    median_values_.clear();
     for(std::size_t j = 0; j < n_; ++j) {
         c_[j][j] = 1.;
     }
@@ -236,8 +210,8 @@ bool GCmaEvolutionStrategy::decompose() {
 /******************************************************************************/
 /**
  * Goes back to the matrix that was decomposed last, B D^2 B^T: beyond the digits of a double the updates of a
- * very narrow matrix make an eigenvalue negative or 0. customHalt_() has a reason by then, but the minimum
- * number of iterations or the minimum duration may keep the run going.
+ * very narrow matrix make an eigenvalue negative or 0. A halt criterion is reached by then, but the
+ * minimum number of iterations or the minimum duration may keep the run going.
  */
 void GCmaEvolutionStrategy::restoreMatrix() {
     for(std::size_t j = 0; j < n_; ++j) {
@@ -284,33 +258,14 @@ std::vector<double> GCmaEvolutionStrategy::whiten_(const std::vector<double> &y)
 /******************************************************************************/
 /**
  * Enters the spread of the values of this iteration into the list of the last ones (addendum, eq. 2): their
- * interquartile range, without penalties, in units of the variance of the samples. An invalid candidate has
- * no value, and a copy in the slot of a failed evaluation is no sample. The best of the values joins the list
- * of the last ones as well.
+ * interquartile range, without penalties, in units of the variance of the samples.
  *
  * @return The median of the last spreads; nothing if this iteration has none
  */
 std::optional<double> GCmaEvolutionStrategy::medianSpread() {
-    std::vector<double> values;
-    for(std::size_t i = 0; i < lambda_; ++i) {
-        const double value = minOnlyTransformedFitness(*population()[i]);
-        if(not isFilled_(i) && std::abs(value) < std::numeric_limits<double>::max()) {
-            values.push_back(value);
-        }
-    }
+    const std::vector<double> values = sampleValues_();
     if(values.empty()) {
         return std::nullopt;
-    }
-    std::ranges::sort(values);
-    // The histories customHalt_() looks at: the last fifth of the iterations, within limits
-    best_values_.push_back(values.front());
-    median_values_.push_back(quantile(values, 0.5));
-    const std::size_t window =
-        std::clamp<std::size_t>(this->iteration() / 5, nStagnationValues(), 20000);
-    for(auto *const history : {&best_values_, &median_values_}) {
-        if(history->size() > window) {
-            history->erase(history->begin(), history->end() - static_cast<std::ptrdiff_t>(window));
-        }
     }
     double trace = 0.;
     for(std::size_t j = 0; j < n_; ++j) {
@@ -318,7 +273,7 @@ std::optional<double> GCmaEvolutionStrategy::medianSpread() {
     }
     const auto n = static_cast<double>(n_);
     const double spread =
-        (quantile(values, 0.75) - quantile(values, 0.25)) / (sigma_ * sigma_ * trace / n);
+        (quantile_(values, 0.75) - quantile_(values, 0.25)) / (sigma_ * sigma_ * trace / n);
     if(not std::isfinite(spread)) {
         return std::nullopt;
     }
@@ -329,7 +284,7 @@ std::optional<double> GCmaEvolutionStrategy::medianSpread() {
     }
     std::vector<double> spreads = value_spreads_;
     std::ranges::sort(spreads);
-    return quantile(spreads, 0.5);
+    return quantile_(spreads, 0.5);
 }
 
 /******************************************************************************/
@@ -472,86 +427,49 @@ bool GCmaEvolutionStrategy::movesMean(std::size_t j, double step) const {
 }
 
 /******************************************************************************/
-/**
- * The iterations whose best values are compared, 10 + ceil(30 n / lambda).
- *
- * @return Their number
- */
-std::size_t GCmaEvolutionStrategy::nComparedValues() const {
-    return 10 + ((30 * n_) + lambda_ - 1) / lambda_;
+/** @brief Reached when one coordinate stands still @param cma The algorithm @return The halt */
+std::optional<Halt> GCmaEvolutionStrategy::GNoEffectCoord::checkAlgorithm_(
+    GCmaEvolutionStrategy const &cma,
+    HaltContext const & /*now*/
+) {
+    if(std::ranges::all_of(std::views::iota(std::size_t{0}, cma.n_), [&cma](std::size_t j) {
+           return cma.movesMean(j, 0.2 * cma.sigma_ * std::sqrt(cma.c_[j][j]));
+       })) {
+        return std::nullopt;
+    }
+    return this->endWithAction(
+        "the steps of the search have become too small to change a parameter"
+    );
 }
 
 /******************************************************************************/
-/**
- * The iterations a search has made at least before it can count as stagnating, 120 + 30 n / lambda.
- *
- * @return Their number
- */
-std::size_t GCmaEvolutionStrategy::nStagnationValues() const {
-    return 120 + ((30 * n_) / lambda_);
+/** @brief Reached when an axis moves nothing @param cma The algorithm @return The halt */
+std::optional<Halt> GCmaEvolutionStrategy::GNoEffectAxis::checkAlgorithm_(
+    GCmaEvolutionStrategy const &cma,
+    HaltContext const & /*now*/
+) {
+    const std::size_t a = cma.iteration() % cma.n_;
+    if(std::ranges::any_of(std::views::iota(std::size_t{0}, cma.n_), [&cma, a](std::size_t j) {
+           return cma.movesMean(j, 0.1 * cma.sigma_ * cma.widths_[a] * cma.axes_[a][j]);
+       })) {
+        return std::nullopt;
+    }
+    return this->endWithAction(
+        "the steps of the search along one axis have become too small to change a parameter"
+    );
 }
 
 /******************************************************************************/
-/**
- * Why the search cannot go on, by those criteria of section B.3 of the tutorial that no setting of every algorithm
- * covers: a step of 0.2 standard deviations changes a coordinate of the mean no more, nor does one of 0.1
- * along a principal axis, another one in each iteration, change any coordinate, the widths of the
- * distribution and the steps of its path are all below 1e-12 of the initial width, the condition number of the
- * matrix exceeds 1e14, the best values of the last iterations are the same, or neither the best nor the median
- * values have improved over the last fifth of the search (Stagnation). A growth of the step size by
- * 1e4 (TolXUp) is no reason: a search with a start width a million times too small finds its width by itself.
- *
- * @return The reason; not set while the search can go on
- */
-std::optional<Halt> GCmaEvolutionStrategy::customHalt_() const {
+/** @brief Reached when the matrix is that narrow @param cma The algorithm @return The halt */
+std::optional<Halt> GCmaEvolutionStrategy::GConditionCov::checkAlgorithm_(
+    GCmaEvolutionStrategy const &cma,
+    HaltContext const & /*now*/
+) {
     constexpr double MAX_AXIS_RATIO = 1e7; // the root of the condition number
-    constexpr double LEAST_WIDTH = 1e-12;  // in units of the initial one
-    const auto coordinates = std::views::iota(std::size_t{0}, n_);
-    const std::size_t a = this->iteration() % n_;
-    if(std::ranges::any_of(coordinates, [this](std::size_t j) {
-           return not movesMean(j, 0.2 * sigma_ * std::sqrt(c_[j][j]));
-       })) {
-        return standstill(
-            "no_effect_coord",
-            "its steps have become too small to change a parameter"
-        );
+    if(cma.widths_.back() <= MAX_AXIS_RATIO * cma.widths_.front()) {
+        return std::nullopt;
     }
-    if(std::ranges::none_of(coordinates, [this, a](std::size_t j) {
-           return movesMean(j, 0.1 * sigma_ * widths_[a] * axes_[a][j]);
-       })) {
-        return standstill(
-            "no_effect_axis",
-            "its steps along one axis have become too small to change a parameter"
-        );
-    }
-    const double least = LEAST_WIDTH * settings_.initial_sigma;
-    if(std::ranges::all_of(coordinates, [this, least](std::size_t j) {
-           return sigma_ * std::sqrt(c_[j][j]) < least && sigma_ * std::abs(p_c_[j]) < least;
-       })) {
-        return standstill("tol_x", "it has converged to 1e-12 of its initial width");
-    }
-    if(widths_.back() > MAX_AXIS_RATIO * widths_.front()) {
-        return standstill(
-            "condition_cov",
-            "the condition number of the covariance matrix exceeds 1e14"
-        );
-    }
-    const std::size_t n_compared = nComparedValues();
-    if(best_values_.size() >= n_compared &&
-       std::ranges::all_of(
-           best_values_ | std::views::reverse | std::views::take(n_compared),
-           [this](double v) { return v == best_values_.back(); }
-       )) {
-        return standstill(
-            "equal_fun_values",
-            "the best values of the last iterations are all the same"
-        );
-    }
-    if(best_values_.size() >= nStagnationValues() && stagnates(best_values_) &&
-       stagnates(median_values_)) {
-        return standstill("stagnation", "the values have become no better over many iterations");
-    }
-    return std::nullopt;
+    return this->endWithAction("the condition number of the covariance matrix exceeds 1e14");
 }
 
 /******************************************************************************/

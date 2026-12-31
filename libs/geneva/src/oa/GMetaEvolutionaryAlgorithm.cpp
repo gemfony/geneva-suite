@@ -85,6 +85,14 @@ std::uint32_t GMetaBudget::iterations(std::uint32_t meta_iteration) const {
 }
 
 /******************************************************************************/
+/** @brief The default constructor: registers the halt criteria of the algorithm */
+GMetaEvolutionaryAlgorithm::GMetaEvolutionaryAlgorithm() {
+    for(auto const scope : {HaltScope::ALGORITHM, HaltScope::RUN}) {
+        this->registerOwnHaltCriterion_(std::make_shared<GDurationLookAhead>(scope));
+    }
+}
+
+/******************************************************************************/
 /**
  * Takes over every setting of a configured evolutionary algorithm -- as the algorithm store produces
  * it from its configuration file and the --ea... options --, so that a meta-run is configured, limited
@@ -94,7 +102,8 @@ std::uint32_t GMetaBudget::iterations(std::uint32_t meta_iteration) const {
  *
  * @param settings The configured EA; its population (usually none) is taken over as well
  */
-GMetaEvolutionaryAlgorithm::GMetaEvolutionaryAlgorithm(const GEvolutionaryAlgorithm &settings) {
+GMetaEvolutionaryAlgorithm::GMetaEvolutionaryAlgorithm(const GEvolutionaryAlgorithm &settings)
+  : GMetaEvolutionaryAlgorithm() {
     // NOLINTNEXTLINE(bugprone-parent-virtual-call): only the EA's load_() fits a plain EA
     this->GEvolutionaryAlgorithm::load_(&settings);
     this->takeAdaptionFrom_(settings);
@@ -232,7 +241,7 @@ void GMetaEvolutionaryAlgorithm::evaluateDue_(
  * ends on the stop request. An interrupted first iteration leaves the unevaluated population of the
  * start: the run records no bests of it, writes no checkpoint (its interval becomes 0) and ends; a
  * new run starts from the beginning. The time of the iteration is kept for the look-ahead
- * (customHalt_()).
+ * (GDurationLookAhead).
  *
  * @return The best fitness of the iteration, of the restored population, or the worst case after
  * a dropped first iteration
@@ -301,39 +310,63 @@ void GMetaEvolutionaryAlgorithm::updateIterationBestsPQ_(
 }
 
 /******************************************************************************/
-/**
- * The look-ahead of max_duration: the run ends before a meta-iteration whose estimated end lies
- * beyond it. The estimate is the time this job's meta-iterations took plus the last one's, scaled
- * by the growth of the umbrellas' cost (GMetaUmbrellaI::iterationCost()). The base class ends the
- * run once max_duration has passed, as for every algorithm.
- *
- * @return The reason to halt; not set if the next meta-iteration fits
- */
-std::optional<Halt> GMetaEvolutionaryAlgorithm::customHalt_() const {
+/** @brief The time a limit leaves for further meta-iterations (see the header) */
+std::optional<std::chrono::duration<double>>
+GMetaEvolutionaryAlgorithm::timeLeft_(HaltScope scope) const {
+    if(scope == HaltScope::RUN) {
+        return this->runTimeLeft_();
+    }
     std::chrono::duration<double> const max_duration = this->settings().max_duration.value;
-    std::uint32_t const next = this->iteration();
-    if(max_duration.count() <= 0. or last_iteration_.count() <= 0. or next == 0 or this->empty()) {
+    return max_duration.count() > 0. ? std::optional(max_duration - job_time_) : std::nullopt;
+}
+
+/******************************************************************************/
+/**
+ * @brief Without the limit there is nothing to look at
+ * @param algorithm The meta-EA
+ * @return Whether that is so
+ */
+bool GMetaEvolutionaryAlgorithm::GDurationLookAhead::isOff_(
+    GOptimizationAlgorithmBase const &algorithm
+) const {
+    return not dynamic_cast<GMetaEvolutionaryAlgorithm const &>(algorithm).timeLeft_(scope_);
+}
+
+/******************************************************************************/
+/**
+ * The look-ahead of a time limit: the run ends before a meta-iteration whose estimated end lies
+ * beyond it. The estimate is the time of the last one, scaled
+ * by the growth of the umbrellas' cost (GMetaUmbrellaI::iterationCost()). The base class ends the
+ * run once the time has passed, as for every algorithm.
+ *
+ * @param meta The algorithm @return The halt; not set if the next meta-iteration fits
+ */
+std::optional<Halt> GMetaEvolutionaryAlgorithm::GDurationLookAhead::checkAlgorithm_(
+    GMetaEvolutionaryAlgorithm const &meta,
+    HaltContext const & /*now*/
+) {
+    auto const left = meta.timeLeft_(scope_);
+    std::uint32_t const next = meta.iteration();
+    if(not left or meta.last_iteration_.count() <= 0. or next == 0 or meta.empty()) {
         return std::nullopt;
     }
     double growth = 1.;
-    if(auto const *umbrella = dynamic_cast<GMetaUmbrellaI const *>(population().at(0).get())) {
+    if(auto const *umbrella = dynamic_cast<GMetaUmbrellaI const *>(meta.population().at(0).get())) {
         growth = umbrella->iterationCost(next) / umbrella->iterationCost(next - 1);
     }
-    std::chrono::duration<double> const projected = job_time_ + last_iteration_ * growth;
-    if(projected <= max_duration) {
+    std::chrono::duration<double> const estimate = meta.last_iteration_ * growth;
+    if(estimate <= *left) {
         return std::nullopt;
     }
-    return Halt{
-        .kind = HaltKind::LIMIT,
-        .name = "max_duration",
-        .reason = std::format(
-            "the meta-iteration {} would end after about {:g} s,\nbeyond the maximum duration of "
-            "{:g} s",
+    return this->endWithAction(
+        std::format(
+            "the meta-iteration {} would take about {:g} s, and {:g} s are left {}",
             next,
-            projected.count(),
-            max_duration.count()
+            estimate.count(),
+            (std::max)(left->count(), 0.),
+            scope_ == HaltScope::RUN ? "for the whole run" : "of the maximum duration"
         )
-    };
+    );
 }
 
 /******************************************************************************/

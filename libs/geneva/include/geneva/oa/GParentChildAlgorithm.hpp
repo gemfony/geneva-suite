@@ -310,7 +310,8 @@ protected:
     }
 
     /**
-     * @brief Writes the numbers of the automatic self-adaption rates into the configuration this
+     * @brief Writes the numbers of the automatic self-adaption rates, and of the automatic adaption
+     * probability of the integers, into the configuration this
      * run adopted (resolveAutomaticRates()) and states them in the log. The
      * default is the unscaled rate; an algorithm with a step control of its own (the EA) overrides
      * it. Called once per run, by adjustPopulation_().
@@ -318,8 +319,9 @@ protected:
      */
     virtual void adoptAdaptionRates_(GAdaptionConfig &cfg) const;
     /**
-     * @brief States in the log the automatic self-adaption rates resolveAutomaticRates() chose, if
-     * there are any: one line, a number per kind of group
+     * @brief States in the log what resolveAutomaticRates() chose, if anything: a line with the
+     * automatic adaption probability of the integers, and one with the automatic self-adaption rates,
+     * a number per kind of group
      * @param counts The groups by kind, as resolveAutomaticRates() returned them
      * @param cfg The configuration of the run
      * @param scaled_c The constant of the dimension-scaled rate, or nothing for the unscaled one

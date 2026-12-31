@@ -610,7 +610,14 @@ void GType::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
                 << '\n'
                 << GEM_LOGGING;
         }
-        logAutomaticRates_({.automatic_int = counts.automatic_int}, cfg, std::nullopt, "");
+        logAutomaticRates_(
+            {.automatic_int = counts.automatic_int,
+             .automatic_probability_values = counts.automatic_probability_values,
+             .bounded_probability_groups = counts.bounded_probability_groups},
+            cfg,
+            std::nullopt,
+            ""
+        );
         return;
     }
     if(sc == StepControl::SELF_ADAPT) {

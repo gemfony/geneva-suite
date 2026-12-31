@@ -34,6 +34,7 @@
 
 // Standard headers go here
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <tuple>
@@ -42,6 +43,8 @@
 // Boost headers go here
 
 // Geneva headers go here
+#include "geneva/oa/GActionCriterionT.hpp"
+#include "geneva/oa/GHaltCriterionT.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSearchDistributionAlgorithm.hpp"
@@ -58,7 +61,8 @@ struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
      * @brief The defaults. There is no limit on the iterations, neither on all of them nor on those without
      * improvement: the search learns for longer than the 20 of the other algorithms without a better value,
      * the iterations it needs grow with the number of parameters (thousands for 40), and it ends by itself
-     * (customHalt_()). Where evaluations are expensive, set max_evaluations or max_duration
+     * (see "The end of a search" below). Where evaluations are expensive, set max_evaluations or
+     * max_duration
      */
     GCmaEvolutionStrategySettings() {
         max_iterations = 0;
@@ -137,9 +141,13 @@ struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
  * (TolX; near the middle of a range, where a coordinate is 0, a step always changes it), when the condition number of \f$\mathbf{C}\f$ exceeds \f$10^{14}\f$ (ConditionCov), and when
  * the best values of the last \f$10+\lceil 30n/\lambda\rceil\f$ iterations are all the same
  * (EqualFunValues), or when the medians of the best and of the median values have not improved over the last
- * fifth of the iterations, at least \f$120+30n/\lambda\f$ and at most 20000 (Stagnation). lastHalt() says which
- * of them holds. If min_iterations or min_duration keeps the run going, the search goes on
- * from the last matrix that was positive definite.
+ * fifth of the iterations, at least \f$120+30n/\lambda\f$ and at most 20000 (Stagnation). A growth
+ * of the step size by \f$10^4\f$ (TolXUp) is no reason: a search with a start width a
+ * million times too small finds its width by itself. lastHalt() says which
+ * of them holds; each is a class of its own (GNoEffectCoord, GNoEffectAxis, GTolX, GConditionCov,
+ * GEqualFunValues, GStagnation), of which a program can combine an object with other criteria. If
+ * min_iterations or min_duration keeps the run going, the search goes on from the last matrix that
+ * was positive definite.
  *
  * @par Bounds
  * A sample beyond a bound is evaluated at the point of the range closest to it, on the bound, but the update takes
@@ -199,16 +207,18 @@ private:
             Gem::Common::makeMember("settings_", self.settings_),
             Gem::Common::makeMember("C_", self.c_),
             Gem::Common::makeMember("gamma_", self.gamma_),
-            Gem::Common::makeMember("value_spreads_", self.value_spreads_),
-            Gem::Common::makeMember("best_values_", self.best_values_),
-            Gem::Common::makeMember("median_values_", self.median_values_)
+            Gem::Common::makeMember("value_spreads_", self.value_spreads_)
         );
     }
     ///////////////////////////////////////////////////////////////////////
 
 public:
+    class GNoEffectCoord;
+    class GNoEffectAxis;
+    class GConditionCov;
+
     /** @brief The default constructor */
-    GCmaEvolutionStrategy() = default;
+    GCmaEvolutionStrategy();
     GCmaEvolutionStrategy(const GCmaEvolutionStrategy &) = default;
     ~GCmaEvolutionStrategy() override = default;
 
@@ -259,10 +269,10 @@ private:
     [[nodiscard]] std::vector<double> whiten_(const std::vector<double> &y) const override;
     /** @brief The penalties of the samples beyond a bound; adapts their weights first */
     [[nodiscard]] std::vector<double> penalties_() override;
-    /** @brief The iterations whose best values customHalt_() compares @return Their number */
-    [[nodiscard]] std::size_t nComparedValues() const;
-    /** @brief The iterations a search has made at least before it can stagnate @return Their number */
-    [[nodiscard]] std::size_t nStagnationValues() const;
+    /** @brief The variance of coordinate j @param j The coordinate @return c_[j][j] */
+    [[nodiscard]] double variance_(std::size_t j) const override {
+        return c_[j][j];
+    }
     /** @brief The median of the spreads of the values in the last iterations, this one included */
     std::optional<double> medianSpread();
     /** @brief Adapts the weights of the penalties to the values and to where the mean lies */
@@ -273,9 +283,6 @@ private:
     }
     /** @brief The rank-one and rank-mu update of the matrix */
     void learnCovariance_(const std::vector<std::vector<double>> &steps, double delta_h) override;
-
-    /** @brief A halt of the kind STANDSTILL if the search can get no further (section B.3 of the tutorial) */
-    [[nodiscard]] std::optional<Halt> customHalt_() const override;
 
     /**
      * @brief Computes the principal axes and the widths along them from the matrix
@@ -295,9 +302,6 @@ private:
     std::vector<double> gamma_; ///< The weights of the penalties, 0 until the mean leaves the range
     /// The spreads of the values in the last iterations, each in units of the variance of the samples
     std::vector<double> value_spreads_;
-    /// The best values of the last iterations, without penalties, for customHalt_()
-    std::vector<double> best_values_;
-    std::vector<double> median_values_; ///< The median values of the same iterations
 
     /// transient: the eigenvectors of the matrix (columns of B, here rows), computed by decompose()
     std::vector<std::vector<double>> axes_;
@@ -306,6 +310,60 @@ private:
     std::size_t n_updates_ = 0; ///< transient: the updates of the matrix since it was decomposed
 
     settings_type settings_; ///< The settings of this algorithm
+};
+
+/******************************************************************************/
+/**
+ * NoEffectCoord of the tutorial: a step of 0.2 standard deviations changes a coordinate of the mean
+ * no more, in the type of its parameter ("no_effect_coord", STANDSTILL)
+ */
+class GCmaEvolutionStrategy::GNoEffectCoord final
+  : public GActionCriterionT<GNoEffectCoord, GHaltCriterionT<GCmaEvolutionStrategy>> {
+public:
+    /** @brief The constructor @param action What ends */
+    explicit GNoEffectCoord(HaltAction action = HaltAction::END_ALGORITHM)
+      : GActionCriterionT(action, "no_effect_coord", HaltKind::STANDSTILL) { /* nothing */
+    }
+
+private:
+    [[nodiscard]] std::optional<Halt>
+    checkAlgorithm_(GCmaEvolutionStrategy const &cma, HaltContext const &now) override;
+};
+
+/******************************************************************************/
+/**
+ * NoEffectAxis of the tutorial: a step of 0.1 standard deviations along a principal axis, another
+ * one in each iteration, changes no coordinate of the mean ("no_effect_axis", STANDSTILL)
+ */
+class GCmaEvolutionStrategy::GNoEffectAxis final
+  : public GActionCriterionT<GNoEffectAxis, GHaltCriterionT<GCmaEvolutionStrategy>> {
+public:
+    /** @brief The constructor @param action What ends */
+    explicit GNoEffectAxis(HaltAction action = HaltAction::END_ALGORITHM)
+      : GActionCriterionT(action, "no_effect_axis", HaltKind::STANDSTILL) { /* nothing */
+    }
+
+private:
+    [[nodiscard]] std::optional<Halt>
+    checkAlgorithm_(GCmaEvolutionStrategy const &cma, HaltContext const &now) override;
+};
+
+/******************************************************************************/
+/**
+ * ConditionCov of the tutorial: the condition number of the covariance matrix exceeds 1e14
+ * ("condition_cov", STANDSTILL)
+ */
+class GCmaEvolutionStrategy::GConditionCov final
+  : public GActionCriterionT<GConditionCov, GHaltCriterionT<GCmaEvolutionStrategy>> {
+public:
+    /** @brief The constructor @param action What ends */
+    explicit GConditionCov(HaltAction action = HaltAction::END_ALGORITHM)
+      : GActionCriterionT(action, "condition_cov", HaltKind::STANDSTILL) { /* nothing */
+    }
+
+private:
+    [[nodiscard]] std::optional<Halt>
+    checkAlgorithm_(GCmaEvolutionStrategy const &cma, HaltContext const &now) override;
 };
 
 /******************************************************************************/

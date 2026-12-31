@@ -3121,6 +3121,53 @@ TEST_CASE("Swarm: no particle moves farther than the velocity cap in one iterati
 
 /******************************************************************************/
 
+namespace {
+/** @brief A sphere of five doubles and five floats whose minimum 0 lies on the lower bound of each */
+class GSphereAtBound final : public Gem::Geneva::Genome::GGenomeT<GSphereAtBound> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "GSphereAtBound";
+
+    GSphereAtBound() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(5, Gem::Geneva::Genome::Bounds{-5., 5.}).init(3.);
+        b.add<float>(5, Gem::Geneva::Genome::Bounds{-5.F, 5.F}).init(3.F);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double sum = 0.;
+        for(double const x : this->parameterValues<double>()) {
+            sum += (x + 5.) * (x + 5.);
+        }
+        for(float const x : this->parameterValues<float>()) {
+            sum += (static_cast<double>(x) + 5.) * (static_cast<double>(x) + 5.);
+        }
+        return {sum};
+    }
+};
+} // namespace
+
+TEST_CASE("Swarm converges to an optimum on the bounds", "[flat][oa]") {
+    // A position beyond a bound is folded back. With the velocity kept, the particles leave the range
+    // again and again: the best value after 1000 iterations was between 0.02 and 0.2 then, and it is 0 when the
+    // velocity along a folded parameter becomes 0. The best of three runs, as the search is random.
+    double best = std::numeric_limits<double>::max();
+    for(int run = 0; run < 3; ++run) {
+        auto const pop = std::make_unique<OA::GSwarmAlgorithm>();
+        pop->settings().max_iterations = 1000;
+        pop->settings().max_stall_iterations = 0;
+        pop->settings().report_interval = 0;
+        pop->push_back(GSphereAtBound().clone());
+        pop->optimize();
+        best = std::min(best, pop->bestGlobalFitness().raw);
+    }
+    CHECK(best < 1e-6);
+}
+
+/******************************************************************************/
+
 TEST_CASE(
     "Swarm: the member count of each neighborhood survives load() and a BINARY or JSON round trip",
     "[flat][oa][serialization]"
@@ -3729,6 +3776,39 @@ TEST_CASE("A resumed CGD takes the path of an uninterrupted one", "[oa][cgd][res
             descendScaled(GScaledFunction(true), method, END)
         );
     }
+}
+
+TEST_CASE("A resumed CGD does not repeat a search that failed", "[oa][cgd][resume]") {
+    // The checkpoint of a run that ended because no search found a step says so: the resumed run
+    // evaluates nothing and ends again. With another first length the search is another one.
+    std::filesystem::path const dir =
+        Gem::Common::Testing::processScratchPath("cgd-failed-search-checkpoints");
+    std::filesystem::remove_all(dir);
+    auto const first = descentWith(OA::DirectionRule::LBFGS, 1000);
+    first->settings().checkpoint_interval = 100000; // the first iteration and the final one
+    first->settings().checkpoint_directory = dir.string();
+    first->push_back(GScaledFunction(false).clone());
+    first->optimize();
+    CHECK(first->iteration() < 1000);
+    double const first_step = first->settings().first_step;
+    for(double const factor : {1., 3.}) {
+        CAPTURE(factor);
+        auto const resumed = descentWith(OA::DirectionRule::LBFGS, 2000);
+        for(auto const &entry : std::filesystem::directory_iterator(dir)) {
+            if(entry.path().filename().string().contains("-final-")) {
+                resumed->loadCheckpoint(entry.path());
+            }
+        }
+        REQUIRE_FALSE(resumed->empty());
+        resumed->settings().max_iterations = 2000;
+        resumed->settings().checkpoint_interval = 0;
+        resumed->settings().first_step = factor * first_step;
+        auto const before = resumed->nEvaluations();
+        resumed->optimize(resumed->iteration() + 1);
+        CHECK(resumed->lastHalt().value_or(OA::Halt{}).name == "no_descent");
+        CHECK((resumed->nEvaluations() == before) == (factor == 1.));
+    }
+    std::filesystem::remove_all(dir);
 }
 
 TEST_CASE("A CGD resumed with another lbfgs_memory begins anew", "[oa][cgd][resume]") {
@@ -6922,7 +7002,7 @@ TEST_CASE(
         auto const [cfg, log] =
             run([](auto &) {}, {"-a", "ea(settings=" + settings.string() + ")"});
         CHECK(cfg.doubleGroups().at(0).start_sigma == OA::GaussSettings{}.sigma);
-        CHECK(cfg.doubleGroups().at(0).start_ad_prob == OA::GaussSettings{}.adaption_probability);
+        CHECK(cfg.doubleGroups().at(0).start_ad_prob == 1.); // automatic: 1 for a double
         CHECK(log->messagesWith({from_file}).empty());
         CHECK(
             log->messagesWith({"no adaption configuration was given, so the default is derived",
@@ -8405,13 +8485,13 @@ TEST_CASE("A run ends at its quality threshold and says so", "[flat][oa]") {
 
     CHECK(pop->bestGlobalFitness().raw <= 1.);
     CHECK(pop->iteration() < 100000);
-    CHECK(log->messagesWith({"quality threshold 1 has been reached"}).size() == 1);
+    CHECK(log->messagesWith({"has reached the threshold 1\n"}).size() == 1);
 }
 
 /******************************************************************************/
 
 TEST_CASE("A run says in full why it ended", "[flat][oa]") {
-    // The text of the three criteria that log a reason of several lines, word for word. A red means that a
+    // The text of three criteria, word for word. A red means that a
     // part of a reason is missing, or that it names another value than the one that ended the run.
     auto const run = [](auto const &limit) {
         auto const log = std::make_shared<GCapturedLog>();
@@ -8427,34 +8507,32 @@ TEST_CASE("A run says in full why it ended", "[flat][oa]") {
         pop.setAdaptionConfig(GSphereOA().testAdaptionConfig());
         pop.optimize();
         GEM_LOGGER.resetLogTargets();
-        // The values the text of the quality threshold names
-        std::ostringstream best;
-        best << pop.bestGlobalFitness().raw << "\nwith termination in iteration "
-             << pop.iteration();
-        return std::pair{log->messagesWith({"Terminating optimization run because"}), best.str()};
+        // The value the text of the quality threshold names
+        return std::pair{
+            log->messagesWith({"Terminating optimization run because"}),
+            std::format("{:g}", pop.bestGlobalFitness().raw)
+        };
     };
 
     auto const [quality, best] = run([](auto &s) { s.quality_threshold = 1.e10; });
     REQUIRE(quality.size() == 1);
     CHECK(quality.front().contains(
-        "Terminating optimization run because quality threshold 1e+10 has been reached.\n"
-        "Best untransformed quality found was " +
-        best + "\n"
+        "Terminating optimization run because the best value " + best +
+        " has reached the threshold 1e+10\n"
     ));
 
     auto const stalls = run([](auto &s) { s.max_stall_iterations = 2; }).first;
     REQUIRE(stalls.size() == 1);
     CHECK(stalls.front().contains(
-        "Terminating optimization run because maximum number of stalls 2 has been exceeded.\n"
-        "This is considered to be a criterion for convergence.\n"
+        "Terminating optimization run because nothing better was found for 2 iteration(s)\n"
     ));
 
     // 6 evaluations in the first iteration, 4 in every later one
     auto const evaluations = run([](auto &s) { s.max_evaluations = 12; }).first;
     REQUIRE(evaluations.size() == 1);
     CHECK(evaluations.front().contains(
-        "Terminating optimization run because the next iteration's 4 evaluations\n"
-        "would exceed the limit of 12 evaluations (10 used).\n"
+        "Terminating optimization run because the next iteration's 4 evaluations "
+        "would exceed the limit of 12 evaluations (10 used)\n"
     ));
 
     // Nothing is logged if the settings do not ask for it
@@ -8489,7 +8567,7 @@ TEST_CASE("A run ends after its maximum duration and says so", "[flat][oa]") {
 
     CHECK(elapsed >= std::chrono::seconds(1));
     CHECK(elapsed < std::chrono::seconds(30));
-    CHECK(log->messagesWith({"maximum time frame has been exceeded"}).size() == 1);
+    CHECK(log->messagesWith({"the time limit of 1 s has passed"}).size() == 1);
 }
 
 /******************************************************************************/

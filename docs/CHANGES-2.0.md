@@ -242,6 +242,15 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   converged. One group for all parameters and given rates search as before. A `learning_rate_c` that is not
   above 0 is refused. *Migration:* none; for the former rule, `GAdaptionConfig::applyScaledSelfAdaptionRate(c)`
   with your `learning_rate_c` as `c` (1 by default) writes its rates as given numbers.
+- **An integer changes with the probability 1/n by default** (a behaviour change of every algorithm that
+  adapts). `adaption_probability` of `GaussSettings`, `Int32GaussSettings` and `FlipSettings` is a number or
+  automatic, and automatic by default (`OA::AUTOMATIC`, `"auto"` in an adaption file): 1/n for int32 groups,
+  n the number of adapted int32 values of the genome with an automatic probability; 1 for double and float
+  groups and 0.05 for bool groups, as before. The start of a run states the value. A changed integer moves by
+  1 at least, so with the former default of 1 every child changed all integers, and ten integers with ten
+  values each were practically never solved. The adaption file of `GMetaOptimizerProgramIndividual` has the
+  automatic value for its integers, and the post-optimizer uses it. *Migration:* `.adaption_probability = 1.`
+  gives the former behaviour of `int32Gauss()`, 0.05 that of `flip()` on integers.
 - **OA state removed from the individual.** The per-individual best-known-fitness and
   stall counters are gone (that bookkeeping lives only on the algorithm). The
   adaption-retry limits `max_unsuccessful_adaptions` / `max_retries_until_valid` **moved
@@ -260,7 +269,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Candidates hold no random-number engine.** The per-individual RNG (`gr_` /
   `getRandomEngine()`) was removed; a candidate is pure data. Code that drew randomness
   inside `evaluate()` via `getRandomEngine()` should now lease a proxy:
-  `auto l = Gem::Hap::randomLeasePool().acquire(); /* draw from *l */;`.
+  `auto l = Gem::Hap::randomProxyPool().acquire(); /* draw from *l */;`.
 - **Large problem constants** (a training set, a target image) live in the individual
   module's load-once store (`GProblemStoreT`, filled from the factory's `init_()` hook),
   not on each individual.
@@ -1697,6 +1706,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **One choice of a parent in `GParentChildAlgorithm`** (source-breaking for derived classes): the
   protected `randomRecombine()` and `valueRecombine()` are removed; the serial and the parallel recombination
   draw every child's parent through the one private choice by the recombination scheme.
+- **The swarm converges to an optimum on a bound** (since 2.0.0-beta2; behaviour change of `swarm`): where a position
+  beyond a bound is folded back into the range, the velocity along this parameter becomes 0 (S. Helwig, dissertation,
+  Erlangen 2010). It was kept before, and the particles left the range again and again.
 - **The swarm no longer copies every particle in every iteration** (behaviour change): a particle whose
   evaluation was lost goes to its personal best instead of its position in the last iteration. The
   flag `no_position_update_` of `GSwarmAlgorithmPersonalityTraits` and its functions are gone.
@@ -1719,9 +1731,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `sepcma` is often ahead.
   *Settings:* `lambda` (0: 4 + floor(3 ln n); where evaluations run in parallel, at least as many as can run at
   once), `initial_sigma`, and those of every algorithm. `max_iterations` and `max_stall_iterations` are 0 by
-  default, unlike those of the other algorithms: the search learns for long without a better value, needs more
+  default: the search learns for long without a better value, needs more
   iterations the more parameters there are, and ends by itself; `lastHalt()` says why. With expensive
   evaluations set `max_evaluations` or `max_duration`.
+  *`sepcma` ends by itself as well* (behaviour change): `max_iterations` and `max_stall_iterations` are 0 by default,
+  not 1000 and 20. From a start near the optimum the limit of 20 ended every run with 40 or more parameters after
+  21 iterations with the start value as its result. The run ends when the search has converged (`tol_x`), when its
+  best values stay the same (`equal_fun_values`) or when they improve no more (`stagnation`): on simple
+  functions after the evaluations it needs to converge, on a difficult one as long as it finds better values. A
+  configuration file that names the two keys keeps its limits; where evaluations are expensive, set
+  `max_evaluations` or `max_duration`.
   `cmaes` and `sepcma` share the new base class `GSearchDistributionAlgorithm`. *Migration for `sepcma`:* none for
   programs and configuration files, whose keys keep their names (`mu` and `use_diagonal_cma` are written behind
   `submission` now); a checkpoint written before does not load.
@@ -1731,11 +1750,41 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   LIMIT, GOAL_REACHED, STOPPED, WORK_DONE), its action (`HaltAction`: END_ALGORITHM or END_RUN) and `why()`, the text
   of the log. It is not set while a run goes on, after an early end (`earlyEnd()`) and in a checkpoint. A program
   that repeats searches asks for the kind STANDSTILL.
-  *Migration:* `customHalt_()` of an algorithm returns `std::optional<Halt>` instead of a `bool`: an algorithm that
-  can get no further gives the kind STANDSTILL, one that has nothing left to do WORK_DONE. The type `OnUnresolved`
+  *Migration:* `customHalt_()` of an algorithm is gone. Its constructor registers a halt criterion of its own with
+  `registerOwnHaltCriterion_()`, a class derived from `GHaltCriterionT<Algorithm>` (below): of the kind STANDSTILL if
+  the search can get no further, WORK_DONE if nothing is left to do. The type `OnUnresolved`
   is `HaltAction` now; the setting `on_unresolved` and its values stay. In the log the reason stands in the line
-  "Terminating optimization run because ..." instead of below it, and the line "custom halt criterion has
-  triggered" is gone.
+  "Terminating optimization run because ..." instead of below it, the texts of the limits
+  are new, and the line "custom halt criterion has triggered" is gone.
+- **Halt criteria of one's own** (since 2.0.0-beta2): a class derived from `GHaltCriterion` implements `check_()`,
+  which sees a `HaltContext` (the algorithm, read only, and the whole run so far) and returns `endAlgorithm()` or
+  `endRun()` with the reason, and `clone_()`. `GHaltCriterionT<Algorithm>` is the base of one made for a type of
+  algorithm. `registerHaltCriterion()` of an algorithm, or of `GOptimizer` for every algorithm of the chain, takes
+  it; `GOptimizer` asks one made for a type of algorithm only where it fits. `endAlgorithm()` hands over to the next
+  algorithm, `endRun()` ends the run with its result, also when a limit of the settings is reached in the same
+  iteration. `Halt::criterion` tells a program by its type which criterion it was. A checkpoint does not hold the
+  criteria; a program that resumes a run registers them again. One object is registered once; a run refuses to
+  start otherwise.
+  *Ready for use* (`geneva/oa/GHaltCriteria.hpp`): `GIterationCriterion`, `GEvaluationCriterion` and
+  `GDurationCriterion`, each for the algorithm or the whole run (`HaltScope`), `GStallCriterion`,
+  `GQualityCriterion`, and the combinations `allOf()`, `anyOf()` and `notReached()`. The settings use the same classes;
+  0 switches a limit off in both. The criteria by which an algorithm ends itself are public classes as well, for
+  combinations: `GTolX`, `GEqualFunValues` and `GStagnation` of `GCmaEvolutionStrategy` and
+  `GSepCmaEvolutionStrategy`, `GNoEffectCoord`, `GNoEffectAxis` and `GConditionCov` of the first, and
+  `GConjugateGradientDescent::GNoDescent`.
+  *Behaviour change:* a stop request ends the chain; before, each later algorithm still started and halted after
+  at most one iteration. `GOptimizer::lastHalt()` and the results come from the last algorithm that ran.
+  `chainOffset()` of an algorithm is 0 again after the run of its chain. Checkpoints written before do not load.
+- **Limits of the whole run** (since 2.0.0-beta2): the keys `max_run_evaluations` and `max_run_duration` of
+  `GOptimizer.json`, the options `--max_run_evaluations` and `--max_run_duration`, and `setMaxRunEvaluations()` and
+  `setMaxRunDuration()` of `GOptimizer` hold for all algorithms of a chain together; `max_evaluations` and
+  `max_duration` limit one algorithm as before. 0, the default, means none. An iteration that could exceed the
+  number of evaluations is not begun: its algorithm ends, one behind it that does not fit is passed over, and one that
+  needs fewer may still run; once they are used up, the run ends with its result. The time limit ends the run, also
+  while it waits for evaluations. `min_iterations` and `min_duration` of the running algorithm come first. A resumed run counts the evaluations before its checkpoint and has the
+  whole time again.
+- **A warning at the start of a run that nothing ends** (since 2.0.0-beta2): no limit is set, neither for the
+  algorithm nor for the whole run, and there is no halt criterion, so that only a stop request ends it.
 - **The eigenvalues of a symmetric matrix** are a building block of `common`: `Gem::Common::eigenSystem()`
   (`common/GEigenSystem.hpp`), before private to the parameter-error estimation.
 - **sep-CMA-ES forms the step of its mean from the steps of the samples**, no longer from the difference
@@ -1752,7 +1801,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **`cgd` ends when no starting point can go on** (behaviour change): on a constant function, on a step of a
   piecewise constant one or with every parameter at its bound an iteration evaluates nothing, so neither
   it nor `max_evaluations` ended a run without a limit on iterations or stalls. The run now ends after
-  the first such iteration (not before `min_iterations` and `min_duration`) and logs the reason.
+  the first such iteration (not before `min_iterations` and `min_duration`) and logs the reason. A starting
+  point where a search along the steepest descent from `first_step` on finds no lower value can go on no
+  more either; it repeated that search in every iteration until `max_stall_iterations` ended the run. The
+  result is the same, with 17 to 75 % fewer evaluations on the sphere, an ellipsoid and the function of
+  Rosenbrock with 2 and 10 parameters. An objective with noise could accept a step in such a repetition;
+  for it `finite_step` must exceed the noise.
 - **The EA and sep-CMA-ES install the general traits** (source-breaking): their traits classes held
   nothing of their own, so `GEvolutionaryAlgorithm_PersonalityTraits` and
   `GSepCmaEvolutionStrategy_PersonalityTraits` (and their headers) are gone. The evolutionary
@@ -1915,9 +1969,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   until f rises by about 0.01 UP, measures a parameter at a bound one-sided (`at_bound`) and reports a
   MINOS bound that reaches the end of the range as `AT_LIMIT` (`minos_low_status`,
   `minos_high_status`); MINOS re-minimises its profiles by Newton steps and reports one that does not
-  converge. A probe where the objective has no value (the worst case, an infinity) is no curvature 0, and
+  converge. Where another parameter reaches the end of its range on the way, it rests there and the profile
+  goes on over the others (projected Newton steps, Bertsekas 1982), for the contours as well; it ended as
+  `NOT_CONVERGED`. The bound is valid, but the symmetric error does not describe it:
+  `minos_low_others_at_bound`, `minos_high_others_at_bound` and the contours' `others_at_bound` name the
+  parameters that stood at their bound, as the log and the result file do. A probe where the objective has no value (the worst case, an infinity) is no curvature 0, and
   neither is a difference that is lost in the rounding of a large function value: the step is changed, the
-  last measurement stands, and a parameter or pair that stays without one is named in `problem`.
+  last measurement stands, and a parameter or pair that stays without one is named in `problem`. A small
+  fall of the objective beside the point, less than a quarter of the rise aimed at, may be noise and
+  enlarges the step as a small rise does. Only a parameter whose measurement was one-sided is marked as at
+  a bound, not one the objective does not depend on.
   A Hessian that is not positive definite (a saddle, a flat combination such as a + b) gives
   no covariance, with the reason in `problem`; it is judged with a unit diagonal, so that one parameter
   known much better than another is no flat direction, and a parameter without any curvature is named;
@@ -1957,10 +2018,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **`hap/GXoshiro256ppSIMD.hpp` is no longer installed.** It defined nothing outside hap's own
   build, whose private definitions select the AVX2 or NEON engine; the header is now a private
   source of the library. Use `Gem::Hap::GXoshiro256pp` or a proxy (`GRandomT`) instead.
-- **hap's random sources `STAGED` and `QUARANTINE` are gone**, with common's staging ring
-  (`GSPSCStagingRingT`) that only they used: measured, they were faster than `QUEUE` and `LOCAL`
-  at no thread count. `GRandomT<RandomSource::QUEUE>` or `<RandomSource::LOCAL>` replaces them;
-  `HAP_RANDOM_SOURCE` (`RANDOMSOURCE` in the build configuration) accepts `queue` or `local`.
+- **hap: `GRandomLeasePool` is `GRandomProxyPool`** (source-breaking against the betas): the pool lends ordinary
+  random-number proxies and is no source of its own. The function is `randomProxyPool()`, the header
+  `hap/GRandomProxyPool.hpp`; `acquire()` and its `GLease` are unchanged.
 - **`Gem::Hap::bi_normal_distribution::reset()` has the standard meaning** (behaviour change):
   it discards cached values, as the standard distributions do, and keeps the parameters.
   Restoring the parameters of the construction is `restoreParams()`. The class is now
@@ -2040,8 +2100,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **common: `GLogger` is no longer a class template.** The single streamer type it ever
   produced (`GLogStreamer`) is now fixed; code naming `GLogger<GLogStreamer>` drops the
   template arguments. The logger singleton (`GEM_LOGGER`) and all streaming behavior are unchanged.
-- **common: `GCompletionLatchT` is `GCompletionLatch`** (source-breaking; no template; header
-  `common/concurrency/GCompletionLatch.hpp`). Its behaviour is unchanged.
+- **common: two concurrency classes carry names that say what they are** (source-breaking):
+  `GSPSCStagingRingT` is `GSPMCStagingRingT` (one producer, any number of readers; header
+  `common/concurrency/GSPMCStagingRingT.hpp`), and `GCompletionLatchT` is `GCompletionLatch`
+  (no template; header `common/concurrency/GCompletionLatch.hpp`). Their behaviour is unchanged.
 - **`describeException()` moved from courtier to common** (source-breaking):
   `Gem::Courtier::describeException(std::exception_ptr)` is `Gem::Common::describeException()`
   in `common/GExceptions.hpp`, so that every library can say what an exception says; its header

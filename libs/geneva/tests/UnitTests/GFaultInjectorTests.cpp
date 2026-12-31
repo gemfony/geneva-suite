@@ -56,6 +56,7 @@
 #include <vector>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "common/GLogger.hpp"
@@ -86,7 +87,7 @@
 #include "geneva/oa/GStandardPSO2011.hpp"
 #include "geneva/oa/GSwarmAlgorithm.hpp"
 #include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
-#include "hap/GRandomLeasePool.hpp"
+#include "hap/GRandomProxyPool.hpp"
 #include "weft/GArchivePolymorphic.hpp" // GEM_REGISTER_ARCHIVABLE
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp" // isParent()
@@ -365,7 +366,7 @@ TEST_CASE("fault injector: what get() returned stays usable after a clear", "[fa
     CHECK(GFaultInjectorRegistry::get() == nullptr);
 
     GFISphere const ind;
-    auto const lease = Gem::Hap::randomLeasePool().acquire();
+    auto const lease = Gem::Hap::randomProxyPool().acquire();
     CHECK(held->evaluate(ind, *lease) == GFaultInjector::Fault::FLAG_ERROR);
 }
 
@@ -1366,15 +1367,28 @@ TEST_CASE(
     // The EA evaluates 8 individuals in the first iteration and 6 in the second, of which one fails.
     // Guards against a limit on evaluations that the repair of a failed slot passes, or that it
     // makes the run end with an error.
-    const auto evaluations = [](std::uint64_t limit, std::size_t n_failures = 1) {
+    // The limit of a whole run holds as that of the algorithm does.
+    const bool of_run = GENERATE(false, true);
+    CAPTURE(of_run);
+    const auto evaluations = [of_run](std::uint64_t limit, std::size_t n_failures = 1) {
         const auto like = std::dynamic_pointer_cast<OA::GEvolutionaryAlgorithm>(shortRun("ea", 2));
         REQUIRE(like);
-        GRedrawingEA ea;
+        auto const algorithm = std::make_shared<GRedrawingEA>();
+        GRedrawingEA &ea = *algorithm;
         ea.settings() = like->settings();
-        ea.settings().max_evaluations = limit;
-        ea.push_back(GFIFailingSphere().clone());
         GFIFailingSphere::plan(9, 8 + n_failures, GFIFailingSphere::Failure::EXCEPTION);
-        CHECK_NOTHROW(ea.optimize());
+        if(of_run) {
+            Gem::Geneva::GOptimizer go;
+            go.addAlgorithm(algorithm);
+            go.push_back(GFIFailingSphere().clone());
+            go.setMaxRunEvaluations(limit);
+            CHECK_NOTHROW(go.optimize());
+        }
+        else {
+            ea.settings().max_evaluations = limit;
+            ea.push_back(GFIFailingSphere().clone());
+            CHECK_NOTHROW(ea.optimize());
+        }
         CHECK(GFIFailingSphere::failures() == n_failures);
         CHECK(ea.iteration() == 2);
         CHECK(ea.nEvaluations() == GFIFailingSphere::evaluations());

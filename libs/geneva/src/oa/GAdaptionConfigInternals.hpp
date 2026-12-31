@@ -60,9 +60,9 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * @brief The groups whose self-adaption rates resolveAutomaticRates() saw, by kind: the
- * algorithm's start states the automatic rates it chose, and a global step control the given
- * rates it does not use
+ * @brief The groups whose self-adaption rates resolveAutomaticRates() saw, by kind, and the integers
+ * whose adaption probability it chose: the algorithm's start states the automatic numbers, and a global
+ * step control the given rates it does not use
  */
 struct AdaptionRateCounts {
     std::size_t automatic_single = 0; ///< FP groups of one value with an automatic rate
@@ -72,6 +72,8 @@ struct AdaptionRateCounts {
     std::size_t automatic_int = 0; ///< int32 groups with an automatic rate
     std::size_t given_fp = 0;      ///< FP groups with a given rate
     std::size_t bigauss = 0;       ///< active FP groups with a bi-Gauss adaptor
+    std::size_t automatic_probability_values = 0; ///< int32 values with an automatic probability
+    std::size_t bounded_probability_groups = 0;   ///< their groups whose bounds do not allow 1/n
 };
 
 /******************************************************************************/
@@ -311,6 +313,44 @@ void resolveAutomaticRatesOf(
 }
 
 /**
+ * @brief Writes the automatic adaption probability of the int32 groups: 1/n, n the number of values
+ * of the active groups whose probability is automatic and used (the mode WITH_PROBABILITY), so that
+ * one of these values changes per child on average. Where the bounds of a group do not allow 1/n, the
+ * nearer bound is written
+ *
+ * @param groups The int32 groups
+ * @param counts Receives n and the number of groups whose bounds do not allow 1/n
+ */
+inline void resolveAutomaticProbability(
+    std::vector<GroupSpec<std::int32_t>> &groups,
+    AdaptionRateCounts &counts
+) {
+    const auto automatic = std::views::filter([](const GroupSpec<std::int32_t> &g) {
+        const auto uses = [](bool has, const auto &adaptor) {
+            return has and adaptor.mode == AdaptionMode::WITH_PROBABILITY;
+        };
+        return g.active and g.ad_prob_automatic and
+               (uses(g.has_gauss, g.gauss) or uses(g.has_flip, g.flip));
+    });
+    for(const auto &g : groups | automatic) {
+        counts.automatic_probability_values += g.len;
+    }
+    for(auto &g : groups | automatic) {
+        const double wanted = 1. / static_cast<double>(counts.automatic_probability_values);
+        g.start_ad_prob = wanted;
+        const auto fit = [&g](bool has, const auto &adaptor) {
+            if(has) {
+                g.start_ad_prob =
+                    std::clamp(g.start_ad_prob, adaptor.min_ad_prob, adaptor.max_ad_prob);
+            }
+        };
+        fit(g.has_gauss, g.gauss);
+        fit(g.has_flip, g.flip);
+        counts.bounded_probability_groups += g.start_ad_prob != wanted ? 1 : 0;
+    }
+}
+
+/**
  * @brief Seeds the state records of the groups [first, last) of one channel from the start values
  * of their adaptors; the records of the other groups are left as they are
  *
@@ -383,7 +423,8 @@ void seedBlock(
  * @p scaled_c is given (the EA's SELF_ADAPT_SCALED), DEFAULT_SIGMA_SIGMA otherwise. With
  * @p scaled_c and at least two active Gauss groups with an automatic rate, the sigmas of these groups
  * learn from the steps taken (Genome::adaptGaussGroupByStep()), with the rate stepLearningRate(). An
- * automatic rate of an int32 group is always DEFAULT_SIGMA_SIGMA. Each adapting algorithm calls it when it
+ * automatic rate of an int32 group is always DEFAULT_SIGMA_SIGMA, its automatic adaption probability
+ * 1/n (Detail::resolveAutomaticProbability()). Each adapting algorithm calls it when it
  * adopts the configuration; the mark stays, so a later call with another constant is correct. A start
  * sigma below an automatic min_sigma is refused; an algorithm with one global sigma has lowered it before
  * (lowerAutomaticMinSigma()).
@@ -399,7 +440,9 @@ resolveAutomaticRates(GAdaptionConfig &cfg, std::optional<double> scaled_c = std
     auto &floats = GAdaptionConfigAccess::floatGroups(cfg);
     Detail::resolveAutomaticRatesOf(cfg, doubles, scaled_c, counts);
     Detail::resolveAutomaticRatesOf(cfg, floats, scaled_c, counts);
-    Detail::resolveAutomaticRatesOf(cfg, GAdaptionConfigAccess::int32Groups(cfg), scaled_c, counts);
+    auto &integers = GAdaptionConfigAccess::int32Groups(cfg);
+    Detail::resolveAutomaticRatesOf(cfg, integers, scaled_c, counts);
+    Detail::resolveAutomaticProbability(integers, counts);
     if(scaled_c and std::ranges::count_if(doubles, Detail::hasAutomaticGauss<double>) +
                             std::ranges::count_if(floats, Detail::hasAutomaticGauss<float>) >
                         1) {

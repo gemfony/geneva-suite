@@ -273,6 +273,33 @@ void GOptimizationDescription::addConfiguration(Gem::Common::GParserBuilder &gpb
     ) << "null: none. A checkpoint file (with its path) of the first algorithm of the chain."
       << '\n'
       << "The run continues from the state it holds. --checkpoint wins over it";
+    gpb.registerFileParameter<std::uint64_t>(
+        "max_run_evaluations",
+        std::uint64_t{0},
+        [this](std::uint64_t n) { max_run_evaluations_ = n; }
+    ) << "0: none. The maximum number of evaluations of the whole run, through all algorithms of"
+      << '\n'
+      << "the chain (max_evaluations of an algorithm limits that one). An iteration that could"
+      << '\n'
+      << "exceed it is not begun. A resumed run counts those before its checkpoint. min_iterations"
+      << '\n'
+      << "and min_duration of the running algorithm come first: until both are reached the run goes"
+      << '\n'
+      << "on, beyond this limit if need be. --max_run_evaluations wins over it";
+    gpb.registerFileParameter<Gem::Common::GHmsDuration>(
+        "max_run_duration",
+        Gem::Common::GHmsDuration{},
+        [this](Gem::Common::GHmsDuration const &d) { max_run_duration_ = d; }
+    ) << "0: none. The maximum duration of the whole run, through all algorithms of the chain, in"
+      << '\n'
+      << "the format hours:minutes:seconds (max_duration of an algorithm limits that one). The run"
+      << '\n'
+      << "then ends with its result, also while it waits for evaluations. A resumed run has the"
+      << '\n'
+      << "whole time again. min_iterations and min_duration of the running algorithm come first:"
+      << '\n'
+      << "until both are reached the run goes on, beyond this duration if need be." << '\n'
+      << "--max_run_duration wins over it";
     gpb.registerFileParameter<bool>(
         "record_best_fitness",
         false,
@@ -408,6 +435,7 @@ void GOptimizationDescription::addOptions(Gem::Common::GParserBuilder &gpb) {
         "none. --start_individual reads it and may name the same file, to improve it run by run: "
         "the file then stays until the best of the run replaces it"
     );
+    this->addRunLimitOptions_(gpb);
     // The configuration file has been read: its value is the default of the option
     gpb.registerCLParameter<bool>(
         "gpu_random_numbers",
@@ -474,6 +502,40 @@ const std::optional<std::filesystem::path> &GOptimizationDescription::bestIndivi
     return best_individual_;
 }
 
+void GOptimizationDescription::addRunLimitOptions_(Gem::Common::GParserBuilder &gpb) {
+    gpb.registerCLParameter<std::uint64_t>(
+        "max_run_evaluations",
+        max_run_evaluations_,
+        max_run_evaluations_,
+        "0: none. The maximum number of evaluations of the whole run, through all algorithms of "
+        "the "
+        "chain; an iteration that could exceed it is not begun. A resumed run counts those before "
+        "its checkpoint. min_iterations and min_duration of the running algorithm come first. "
+        "Overrides the max_run_evaluations config-file setting"
+    );
+    gpb.registerCLParameter<Gem::Common::GHmsDuration>(
+        "max_run_duration",
+        max_run_duration_,
+        max_run_duration_,
+        "0: none. The maximum duration of the whole run, through all algorithms of the chain, as "
+        "hh:mm:ss, mm:ss or seconds; the run ends with its result. min_iterations and min_duration "
+        "of the running algorithm come first. Overrides the max_run_duration config-file setting",
+        Gem::Common::GCL_IMPLICIT_NOT_ALLOWED,
+        Gem::Common::GHmsDuration{}
+    );
+}
+
+/******************************************************************************/
+std::uint64_t GOptimizationDescription::maxRunEvaluations() const {
+    return max_run_evaluations_;
+}
+
+/******************************************************************************/
+Gem::Common::GHmsDuration GOptimizationDescription::maxRunDuration() const {
+    return max_run_duration_;
+}
+
+/******************************************************************************/
 bool GOptimizationDescription::recordBestFitness() const {
     return record_best_fitness_;
 }

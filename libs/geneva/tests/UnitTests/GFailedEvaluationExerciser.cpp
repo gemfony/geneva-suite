@@ -749,6 +749,43 @@ int runChain() {
 
 /******************************************************************************/
 /**
+ * A chain of two evolutionary algorithms whose first one a stop request ends in its second
+ * iteration: the request ends the run in order, the second algorithm does not run, and the run has
+ * the best of the first
+ * @return The exit code
+ */
+int runChainStop() {
+    GOptimizer go;
+    for(int i = 0; i < 2; ++i) {
+        auto const alg = makeAlgorithm("ea-parent", 0);
+        alg->settings().max_iterations = 4;
+        alg->settings().max_stall_iterations = 0;
+        alg->settings().report_interval = 100000;
+        alg->settings().emit_termination_reason = false;
+        go.addAlgorithm(alg);
+    }
+    go.push_back(std::make_unique<GFailedEvaluationSphere>());
+    auto const n_population = go.getRegisteredAlgorithms().front()->configuredPopulationSize();
+    GFaultInjectorRegistry::set(std::make_unique<GStopAtNth>(n_population + 1));
+    go.optimize();
+    GFaultInjectorRegistry::clear();
+    auto const algorithms = go.getRegisteredAlgorithms();
+    if(not haltedByStop(*algorithms.front()) or algorithms.back()->lastHalt() or
+       algorithms.back()->nEvaluations() != 0) {
+        std::cout << "FAIL: the stop request did not end the chain behind the first algorithm\n";
+        return 1;
+    }
+    if(go.lastHalt().value_or(OA::Halt{}).name != "stop_request" or
+       not go.getBestGlobalIndividual<GFailedEvaluationSphere>()->is_processed()) {
+        std::cout << "FAIL: the run has no halt or no result of the algorithm that ran\n";
+        return 1;
+    }
+    std::cout << "the stop request ended the run with its result\n";
+    return 0;
+}
+
+/******************************************************************************/
+/**
  * Runs a scenario that has a function of its own
  * @param algorithm The scenario @param checkpoint The checkpoint of a resume @param self This program
  * @return Its exit code; nothing if the scenario has no function of its own
@@ -766,6 +803,9 @@ std::optional<int> runOwnScenario(
     }
     if(algorithm == "ea-stop") {
         return runEaStop(self);
+    }
+    if(algorithm == "chain-stop") {
+        return runChainStop();
     }
     if(algorithm == "chain") {
         return runChain();

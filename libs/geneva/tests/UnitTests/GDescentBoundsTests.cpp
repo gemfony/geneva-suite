@@ -52,6 +52,8 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <ranges>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -358,6 +360,56 @@ TEST_CASE("CGD ends when no starting point can go on", "[oa][cgd][bounds]") {
     }
 }
 
+TEST_CASE("CGD does not repeat a search that failed", "[oa][cgd][bounds]") {
+    // A search along the steepest descent from the first length on that finds no step leaves everything as
+    // it was. Guards against the same points being evaluated again in every iteration until a limit
+    // ends the run, by the only starting point or by one beside others that go on.
+    auto const descent = everyDescent();
+    CAPTURE(static_cast<int>(descent.method), descent.central);
+    // Starts at a kink, where the slope is that of its steeper side and every step leads up, or at 9
+    auto const run_of = [&](std::vector<double> const &starts, std::uint32_t iterations) {
+        evaluated.clear();
+        OA::GConjugateGradientDescent cgd;
+        cgd.settings().direction_rule = descent.method;
+        cgd.settings().central_differences = descent.central;
+        cgd.settings().n_starting_points = starts.size();
+        cgd.settings().max_iterations = iterations;
+        cgd.settings().max_stall_iterations = 0;
+        cgd.settings().report_interval = 0;
+        for(double const start : starts) {
+            problem = {
+                .name = "a kink and a parabola",
+                .parameters = {{.start = start}},
+                .f =
+                    [](point_type const &x) {
+                        return x[0] > 5. ? sq(x[0] - 7.) : std::max(3. * (x[0] - 3.), 3. - x[0]);
+                    },
+                .minimum = {}
+            };
+            cgd.push_back(std::make_unique<GBoundedFunction>());
+        }
+        cgd.optimize();
+        REQUIRE(cgd.lastHalt().has_value());
+        CHECK(cgd.lastHalt()->name == "no_descent");
+        return cgd.iteration();
+    };
+    auto const evaluations_at_kink = [] {
+        // The longest trial there is four times the first length, 0.008; those from 9 land elsewhere
+        return std::ranges::count_if(evaluated, [](auto const &x) {
+            return std::abs(x[0] - 3.) < 0.01;
+        });
+    };
+
+    // One search, and an iteration that finds nothing left to do
+    CHECK(run_of({3.}, 100) == 3);
+    auto const once = evaluations_at_kink();
+    CHECK(once > (descent.central ? 3 : 2));
+    // The other one descends to the end of what its difference quotients allow
+    CHECK(run_of({3., 9.}, 100) > 3);
+    CHECK(evaluations_at_kink() == once);
+    CHECK(std::ranges::any_of(evaluated, [](auto const &x) { return std::abs(x[0] - 7.) < 1e-4; }));
+}
+
 TEST_CASE("a descent begins anew when a parameter reaches its bound", "[oa][cgd][bounds]") {
     // The first step takes x0 to its bound, which changes the set of held parameters. The direction and
     // the length of that step belong to x0; the next one follows the gradient of the others from the
@@ -391,6 +443,52 @@ TEST_CASE("a descent begins anew when a parameter reaches its bound", "[oa][cgd]
     }
     double const first = 20. * OA::GConjugateGradientDescentSettings{}.first_step / 1000.;
     CHECK(std::abs(longest - (4. * first)) < 0.05 * first); // the first trial is a longer one
+}
+
+TEST_CASE("a free parameter at its bound is not taken for a held one", "[oa][cgd][bounds]") {
+    // The second step lies along x1 alone: the descent of both together would lead x0 out at its bound,
+    // although its own slope points inward, so that x0 is free. Guards against x0 counting as held then:
+    // the descent would begin anew where x0 stays free, and would not where it becomes held.
+    struct Case {
+        std::string name;
+        Parameter x0;
+        Parameter x1;
+        std::array<double, 3> minimum; ///< of x0, of x1 and the slope of the valley
+        std::array<double, 2> factors;
+        OA::DirectionRule method;
+        std::uint32_t iteration; ///< the one that shows it
+        bool anew;               ///< whether the descent begins anew in it
+    };
+    using gm = OA::DirectionRule;
+    for(auto const &c : std::vector<Case>{
+            {"stays free", {6.}, {9.}, {-9., -1., -2.}, {5., 2.}, gm::CONJUGATE_PR_PLUS, 4, false},
+            {"becomes held", {2.}, {2.}, {-11., 9., 1.}, {3., 3.}, gm::LBFGS, 3, true}
+        }) {
+        CAPTURE(c.name);
+        auto const f = [&c](point_type const &x) {
+            double const dy = x[1] - c.minimum[1];
+            return (c.factors[0] * sq(x[0] - c.minimum[0] + (c.minimum[2] * dy))) +
+                   (c.factors[1] * sq(dy));
+        };
+        Problem const p{.name = c.name, .parameters = {c.x0, c.x1}, .f = f, .minimum = {}};
+        Descent const descent{.method = c.method, .central = true};
+        run(p, descent, c.iteration);
+        std::size_t const before = evaluated.size();
+        run(p, descent, c.iteration + 1);
+        REQUIRE(evaluated.size() >= before + 4);
+        // How far apart the trials of the first round lie
+        double spread = 0.;
+        for(std::size_t i = 0; i < 2; ++i) {
+            auto const [low, high] = std::ranges::minmax(
+                std::span(evaluated).subspan(before, 4) |
+                std::views::transform([i](auto const &x) { return x[i]; })
+            );
+            spread = std::max(spread, high - low);
+        }
+        double const longest =
+            4. * 20. * OA::GConjugateGradientDescentSettings{}.first_step / 1000.;
+        CHECK((spread < longest) == c.anew);
+    }
 }
 
 TEST_CASE("a parameter leaves its bound for a minimum inside", "[oa][cgd][bounds]") {

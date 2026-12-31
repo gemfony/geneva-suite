@@ -35,6 +35,8 @@ SET ( OPTIMIZATIONSOURCES
 	GOptimizer.cpp
 	GOptimizationDescription.cpp
     oa/GAdaption.cpp
+    oa/GHaltCriteria.cpp
+    oa/GHaltCriterion.cpp
     oa/GMonitorBase.cpp
     oa/GMonitorStream.cpp
     oa/GRecordingMonitor.cpp

@@ -54,6 +54,29 @@
         "default": null,
         "value": null
     },
+    "max_run_evaluations": {
+        "comment": [
+            "0: none. The maximum number of evaluations of the whole run, through all algorithms of",
+            "the chain (max_evaluations of an algorithm limits that one). An iteration that could",
+            "exceed it is not begun. A resumed run counts those before its checkpoint. min_iterations",
+            "and min_duration of the running algorithm come first: until both are reached the run goes",
+            "on, beyond this limit if need be. --max_run_evaluations wins over it"
+        ],
+        "default": 0,
+        "value": 0
+    },
+    "max_run_duration": {
+        "comment": [
+            "0: none. The maximum duration of the whole run, through all algorithms of the chain, in",
+            "the format hours:minutes:seconds (max_duration of an algorithm limits that one). The run",
+            "then ends with its result, also while it waits for evaluations. A resumed run has the",
+            "whole time again. min_iterations and min_duration of the running algorithm come first:",
+            "until both are reached the run goes on, beyond this duration if need be.",
+            "--max_run_duration wins over it"
+        ],
+        "default": "00:00:00",
+        "value": "00:00:00"
+    },
     "record_best_fitness": {
         "comment": [
             "Whether the run records its best fitness in every reported iteration and in the last one,",

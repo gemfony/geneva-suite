@@ -183,8 +183,7 @@ struct GCmaEvolutionStrategyTestAccess {
     }
     /** The name of the criterion by which @p cma cannot go on; empty if it can */
     static std::string whyItEnds(GCmaEvolutionStrategy const &cma) {
-        auto const halt = cma.customHalt_();
-        return halt ? halt->name : "";
+        return GOptimizationAlgorithmBaseTestAccess::ownHalt(cma);
     }
     /** The same with the matrix @p c */
     static std::string
@@ -937,6 +936,8 @@ TEST_CASE("CMA-ES tells the reasons to end a search apart", "[geneva][cmaes]") {
     CHECK(end(1e-12, unit, 0).empty());
     CHECK(end(1e-17, unit, 0) == "no_effect_coord");
     CHECK(end(1e-15, unit, 0) == "tol_x"); // 0.2 of it still moves the mean
+    Access::setPaths(*cma, {0., 0.}, {1e4, 0.});
+    CHECK(Access::whyItEnds(*cma).empty()); // the path still takes long steps
     // Widths of 1 along (1, 1) and 1e-6 along (1, -1): the second one is looked at in every other iteration
     double const c = (1. - 1e-12) / 2.;
     std::vector<std::vector<double>> const narrow{{(1. + 1e-12) / 2., c}, {c, (1. + 1e-12) / 2.}};

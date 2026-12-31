@@ -47,6 +47,8 @@
 #include "common/GExceptions.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GActionCriterionT.hpp"
+#include "geneva/oa/GHaltCriterionT.hpp"
 #include "geneva/oa/GLineSearch.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
@@ -296,9 +298,11 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  *
  * @par The end of a descent
  * A starting point where every slope is 0, leads out of the range of its parameter or cannot be
- * measured has no direction to descend in, as on a step of a piecewise constant function. When that
- * holds for all starting points, the run ends and says so (after min_iterations and min_duration): a
- * further iteration would evaluate nothing and change nothing.
+ * measured has no direction to descend in, as on a step of a piecewise constant function. One where a
+ * search along the steepest descent from the first length on found no lower value has tried everything:
+ * it is as close to a minimum as its difference quotients lead, or at a kink, and is not searched
+ * again. When one or the other holds for all starting points, the run ends and says so (after
+ * min_iterations and min_duration): a further iteration would evaluate nothing and change nothing.
  *
  * @par What counts for the best
  * Everything a descent evaluates: the starting points, their difference-quotient children and every
@@ -349,7 +353,10 @@ private:
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    GConjugateGradientDescent() = default;
+    class GNoDescent;
+
+    /** @brief The default constructor */
+    GConjugateGradientDescent();
     /**
      * @brief A standard copy constructor.
      */
@@ -472,8 +479,6 @@ private:
     Fitness cycleLogic_() override;
     /** @brief Triggers fitness calculation of a number of individuals */
     void evaluatePopulation_() override;
-    /** @brief Ends the run when no starting point can go on @return Whether that is so */
-    [[nodiscard]] std::optional<Halt> customHalt_() const override;
     /** @brief Offers the population and the trials of the line searches to the global archive */
     void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
     /** @brief Offers the population and the trials to the archive of the iteration */
@@ -519,7 +524,7 @@ private:
     std::size_t n_fp_parms_ = 0; ///< The amount of active floating point values per individual
 
     // The per-starting-point conjugate-gradient memory (g_{k-1}, d_{k-1} and the length of
-    // that step) lives on the OA scratch of each starting point's central individual slot, as POD blocks
+    // that step, or the mark of a search not to be repeated) lives on the OA scratch of each starting point's central individual slot, as POD blocks
     // keyed AUX_KEY_CGD_PREV_GRADIENT / _PREV_DIRECTION / _PREV_LENGTH (see
     // GConjugateGradientDescent.cpp). A checkpoint holds it with the individual, so that a resumed
     // run goes on as an uninterrupted one.
@@ -536,6 +541,24 @@ private:
      * holds; the archives, which a checkpoint holds, take them at the end of the iteration
      */
     Genome::GGenomeFixedSizePriorityQueue trials_;
+};
+
+/******************************************************************************/
+/**
+ * No starting point has anything left to try, neither a direction to descend in nor a step along it
+ * ("no_descent", STANDSTILL)
+ */
+class GConjugateGradientDescent::GNoDescent final
+  : public GActionCriterionT<GNoDescent, GHaltCriterionT<GConjugateGradientDescent>> {
+public:
+    /** @brief The constructor @param action What ends */
+    explicit GNoDescent(HaltAction action = HaltAction::END_ALGORITHM)
+      : GActionCriterionT(action, "no_descent", HaltKind::STANDSTILL) { /* nothing */
+    }
+
+private:
+    [[nodiscard]] std::optional<Halt>
+    checkAlgorithm_(GConjugateGradientDescent const &cgd, HaltContext const &now) override;
 };
 
 /******************************************************************************/

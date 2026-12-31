@@ -60,6 +60,7 @@
 #include <optional>
 #include <ostream>
 #include <ranges>
+#include <set>
 #include <string>
 #include <system_error>
 #include <typeindex>
@@ -83,6 +84,8 @@ GOptimizer::GOptimizer(const GOptimizationDescription &description)
   : cp_file_(description.checkpointFile())
   , start_individual_file_(description.startIndividualFile())
   , best_individual_file_(description.bestIndividualFile())
+  , max_run_evaluations_(description.maxRunEvaluations())
+  , max_run_duration_(description.maxRunDuration())
   , cl_algorithms_(description.algorithms())
   , cl_algorithms_source_(description.algorithmsSource()) {
     if(const auto individual = description.loadedIndividual()) {
@@ -182,6 +185,79 @@ void GOptimizer::resetMonitors() {
  */
 bool GOptimizer::hasMonitors() const {
     return not pluggable_monitors_cnt_.empty();
+}
+
+/******************************************************************************/
+/**
+ * @brief Registers a halt criterion for the whole run (see the header).
+ */
+void GOptimizer::registerHaltCriterion(const std::shared_ptr<OA::GHaltCriterion> &criterion) {
+    Gem::Common::checkThat(criterion != nullptr, "Tried to register an empty halt criterion");
+    halt_criteria_.push_back(criterion);
+}
+
+/******************************************************************************/
+/** @brief Removes the halt criteria registered with this object. */
+void GOptimizer::resetHaltCriteria() {
+    halt_criteria_.clear();
+}
+
+/******************************************************************************/
+/**
+ * @brief Whether halt criteria were registered with this object.
+ * @return true if there is at least one
+ */
+bool GOptimizer::hasHaltCriteria() const {
+    return not halt_criteria_.empty();
+}
+
+/******************************************************************************/
+/** @brief Sets the most evaluations of the whole run (see the header) */
+void GOptimizer::setMaxRunEvaluations(std::uint64_t max_run_evaluations) {
+    max_run_evaluations_ = max_run_evaluations;
+}
+
+/** @brief The most evaluations of the whole run @return Their number; 0: no limit */
+std::uint64_t GOptimizer::maxRunEvaluations() const noexcept {
+    return max_run_evaluations_;
+}
+
+/** @brief Sets the time limit of the whole run (see the header) */
+void GOptimizer::setMaxRunDuration(Gem::Common::GHmsDuration max_run_duration) {
+    Gem::Common::checkThat(
+        max_run_duration.value.count() >= 0,
+        "The time limit of the whole run is ",
+        max_run_duration,
+        "; it must not be negative (0: no limit)"
+    );
+    max_run_duration_ = max_run_duration;
+}
+
+/** @brief The time limit of the whole run @return It; 0: no limit */
+Gem::Common::GHmsDuration GOptimizer::maxRunDuration() const noexcept {
+    return max_run_duration_;
+}
+
+/******************************************************************************/
+/**
+ * @brief Refuses a halt criterion that has two places in the chain, before its first algorithm
+ * begins (an algorithm object that stands in the chain twice has its criteria once), warns of one
+ * that is never asked, and tells those of the whole run that it starts.
+ */
+void GOptimizer::startHaltCriteria_() const {
+    auto criteria = halt_criteria_;
+    std::set<OA::GOptimizationAlgorithmBase const *> seen;
+    for(auto const &alg : algorithms_cnt_) {
+        if(seen.insert(alg.get()).second) {
+            auto const &own = alg->halt_criteria_;
+            criteria.insert(criteria.end(), own.begin(), own.end());
+        }
+    }
+    OA::GHaltCriterion::refuseRepeated(criteria);
+    for(auto const &criterion : halt_criteria_) {
+        this->warnIfNeverAsked_(*criterion);
+        criterion->startRun();
+    }
 }
 
 /******************************************************************************/
@@ -775,6 +851,106 @@ void GOptimizer::fillPopulationFromContentCreator() {
 
 /******************************************************************************/
 /**
+ * @brief Gives an algorithm what the chain brings to it: the individuals, monitors, halt criteria and its
+ * place.
+ *
+ * @param alg The algorithm that runs next
+ * @param place Its place; whether another algorithm follows is filled in here
+ */
+void GOptimizer::joinChain_(
+    OA::GOptimizationAlgorithmBase &alg,
+    OA::GOptimizationAlgorithmBase::ChainPlace &place
+) {
+    for(auto const &pm_ptr : pluggable_monitors_cnt_) {
+        alg.registerMonitor(pm_ptr);
+    }
+    n_algorithms_run_ = place.position + 1;
+    place.has_next = n_algorithms_run_ < algorithms_cnt_.size();
+    alg.chain_place_ = place;
+    // Copies of the individuals; ours stay for the case that the algorithm evaluates nothing
+    for(const auto &ind_ptr : seeds_) {
+        alg.push_back(ind_ptr->clone());
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Warns of a halt criterion that is made for a type of algorithm the chain does not hold,
+ * e.g. because the chain of the command line has replaced that of the program.
+ *
+ * @param criterion A criterion registered with this object
+ */
+void GOptimizer::warnIfNeverAsked_(OA::GHaltCriterion const &criterion) const {
+    if(std::ranges::any_of(algorithms_cnt_, [&criterion](auto const &alg) {
+           return criterion.missingAlgorithm(*alg).empty();
+       })) {
+        return;
+    }
+    GEM_LOGGER << "The halt criterion " << criterion.name() << " is made for the algorithm "
+               << criterion.missingAlgorithm(*algorithms_cnt_.front())
+               << ", which is not in the chain of this run, so it is never asked." << '\n'
+               << GEM_WARNING;
+}
+
+/******************************************************************************/
+/**
+ * @brief Whether an algorithm that has ended ends the whole run (its halt has the action END_RUN);
+ * a log line says so if others are left behind it.
+ *
+ * @param alg The algorithm that ended last @param position Its position in the chain
+ * @return true if the run ends
+ */
+bool GOptimizer::endsRun_(OA::GOptimizationAlgorithmBase const &alg, std::size_t position) const {
+    auto const &halt = alg.lastHalt();
+    if(not halt or halt->action != OA::HaltAction::END_RUN) {
+        return false;
+    }
+    if(std::size_t const n_behind = algorithms_cnt_.size() - position - 1; n_behind != 0) {
+        GEM_LOGGER << "The algorithm " << alg.algorithmMnemonic() << " (position " << position
+                   << " of the chain) ended the whole run (" << halt->name << "): " << n_behind
+                   << " algorithm(s) behind it do not run." << '\n'
+                   << GEM_LOGGING;
+    }
+    return true;
+}
+
+/******************************************************************************/
+/**
+ * @brief How each algorithm ended is that of this run: one that does not run has not ended (see the
+ * header)
+ */
+void GOptimizer::forgetLastEnds_() {
+    early_ends_.clear();
+    for(auto const &alg_ptr : algorithms_cnt_) {
+        alg_ptr->last_halt_.reset();
+        alg_ptr->early_end_.reset();
+        alg_ptr->halted_within_.reset();
+    }
+}
+
+/******************************************************************************/
+/**
+ * @brief Whether the limits of the whole run left an algorithm no iteration. A log line says so if
+ * the chain goes on with the next one, which may need fewer evaluations.
+ *
+ * @param alg The algorithm, after its optimize() @param position Its position in the chain
+ * @return true if it did not run
+ */
+bool GOptimizer::leftOut_(OA::GOptimizationAlgorithmBase const &alg, std::size_t position) {
+    if(position == 0 or alg.iteration() != 0 or alg.nEvaluations() != 0 or alg.earlyEnd()) {
+        return false;
+    }
+    auto const halt = alg.lastHalt().value_or(OA::Halt{});
+    if(halt.action != OA::HaltAction::END_RUN) {
+        GEM_LOGGER << "The algorithm " << alg.algorithmMnemonic() << " (position " << position
+                   << " of the chain) is passed over, because " << halt.why() << '\n'
+                   << GEM_LOGGING;
+    }
+    return true;
+}
+
+/******************************************************************************/
+/**
  * @brief Runs the registered algorithms in sequence, threading the individuals from one algorithm to the next.
  *
  * Only the first algorithm honours the offset of a resumed checkpoint; subsequent algorithms
@@ -787,61 +963,76 @@ void GOptimizer::fillPopulationFromContentCreator() {
  * an iteration, before it evaluated anything itself has nothing to hand on: the next one gets the
  * individuals this one was given, and a warning says so (not after a stop request).
  *
- * An algorithm that a stop request ended before it evaluated anything ends the chain without a
- * result: no individual is copied back, and the run ends regularly with an empty GOptimizer.
+ * A halt with the action END_RUN (a stop request, a limit of the whole run or a criterion) ends the
+ * chain: the algorithms behind it do not run, and the bests of the run are the result. One whose
+ * first iteration needs more evaluations than the limit of the run leaves is passed over. An
+ * algorithm that a stop request ended before it evaluated anything ends the chain without a result:
+ * no individual is copied back, and the run ends regularly with an empty GOptimizer.
  *
  * @param first_algorithm_offset The iteration offset at which the first algorithm in the chain should start
  */
 void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
     total_iterations_ = 0;
-    early_ends_.clear();
+    std::uint64_t total_evaluations = 0;
+    this->startHaltCriteria_();
+    // What the chain brings to each algorithm; it measures the time of the run from here
+    OA::GOptimizationAlgorithmBase::ChainPlace place{
+        .time_limit = Gem::Common::GTimeLimit{max_run_duration_.value},
+        .max_evaluations = max_run_evaluations_,
+        .criteria = halt_criteria_
+    };
+    this->forgetLastEnds_();
     for(auto const &[alg_index, alg_ptr] : Gem::Common::enumerate(algorithms_cnt_)) {
         // Every algorithm submits through the one process consumer (registered in GConsumerRegistry
         // by the launcher). A standalone algorithm with none set builds the default consumer on
         // first use.
 
         // On every way out, an exception included, the algorithm gives its individuals back and keeps
-        // the monitors the program registered with it, not those added here
+        // the monitors the program registered with it, not those added here; of the chain it keeps
+        // nothing, so that a later run of it alone is a whole run
         auto own_monitors = alg_ptr->pluggable_monitors_cnt_;
         Gem::Common::GScopeExitT const leave_algorithm([&alg_ptr, &own_monitors] {
             alg_ptr->clear();
             alg_ptr->pluggable_monitors_cnt_ = std::move(own_monitors);
+            alg_ptr->chain_place_.reset();
+            alg_ptr->setChainOffset(0);
+            alg_ptr->chain_evaluations_ = 0;
         });
 
-        // Add the pluggable optimization monitors to the algorithm
-        for(auto const &pm_ptr : pluggable_monitors_cnt_) {
-            alg_ptr->registerMonitor(pm_ptr);
-        }
+        place.position = static_cast<std::size_t>(alg_index);
+        std::size_t const n_run_before = n_algorithms_run_;
+        this->joinChain_(*alg_ptr, place);
 
-        // Add copies of the individuals to the algorithm; ours stay for the case that it
-        // evaluates nothing
-        for(const auto &ind_ptr : seeds_) {
-            alg_ptr->push_back(ind_ptr->clone());
-        }
-
-        // The iterations of the chain before this algorithm. The first algorithm of a run resumed
-        // from a checkpoint keeps the offset its checkpoint holds: that says where in the earlier
-        // chain it stood. GOptimizer knows that case by resumedFromCheckpoint(), which
+        // The iterations and evaluations of the chain before this algorithm. The first algorithm of
+        // a run resumed from a checkpoint keeps those its checkpoint holds: they say where in the
+        // earlier chain it stood. GOptimizer knows that case by resumedFromCheckpoint(), which
         // loadCheckpoint() set and which only the algorithm's optimize() clears.
         if(alg_index == 0 and alg_ptr->resumedFromCheckpoint()) {
             total_iterations_ = alg_ptr->chainOffset();
+            total_evaluations = alg_ptr->chain_evaluations_;
         }
         else {
             alg_ptr->setChainOffset(total_iterations_);
+            alg_ptr->chain_evaluations_ = total_evaluations;
         }
 
         // Do the actual optimization (see first_algorithm_offset above)
-        if(alg_index == 0) {
-            alg_ptr->optimize(first_algorithm_offset);
-        }
-        else {
-            alg_ptr->optimize();
+        alg_ptr->optimize(alg_index == 0 ? first_algorithm_offset : 0);
+
+        // What the one before handed on, and its results, stay when this one did not run
+        if(leftOut_(*alg_ptr, place.position)) {
+            n_algorithms_run_ = n_run_before;
+            if(this->endsRun_(*alg_ptr, place.position)) {
+                break;
+            }
+            continue;
         }
 
         // Count on through the chain: the next algorithm's chain offset, and getIteration_(). An
         // algorithm ends one past its last iteration, so this is the number of chain iterations
         // so far. It is not the next algorithm's start iteration, which is 0.
         total_iterations_ += alg_ptr->iteration();
+        total_evaluations += alg_ptr->nEvaluations();
 
         bool const stopped_unevaluated =
             Gem::Common::stopRequested() and
@@ -860,6 +1051,10 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
             seeds_.clear();
             break;
         }
+        if(this->endsRun_(*alg_ptr, place.position)) {
+            break;
+        }
+        place.previous_halt = alg_ptr->lastHalt();
     }
     n_left_by_run_ = seeds_.size();
 }
@@ -924,10 +1119,12 @@ void GOptimizer::takeOver_(
     }
     // A stop request is the user's wish: it needs no warning
     if(not has_result and not(stopped_unevaluated or (halted and Gem::Common::stopRequested()))) {
+        bool const ends_run = alg.lastHalt().value_or(OA::Halt{}).action == OA::HaltAction::END_RUN;
         ended = nothingEvaluatedText(ended, alg.haltedWithinIteration());
         *ended += std::format(
             "The {} the {} individual(s) {}.\n",
-            position + 1 < algorithms_cnt_.size() ? "chain goes on with" : "run ends with",
+            position + 1 < algorithms_cnt_.size() and not ends_run ? "chain goes on with"
+                                                                   : "run ends with",
             seeds_.size(),
             given ? "this algorithm started from" : "recorded as the best in its checkpoint"
         );
@@ -971,7 +1168,7 @@ GOptimizer::provider_(std::string const &mnemonic) {
 
 /******************************************************************************/
 /**
- * @brief The bests of the whole run, best first: the global archive of the chain's last algorithm.
+ * @brief The bests of the whole run, best first: the global archive of the last algorithm that ran.
  *
  * The bests of each algorithm went on into the next one and, before its first iteration, into its
  * archive (GOptimizationAlgorithmBase::addCleanStoredBests()), so the last archive holds the bests
@@ -996,7 +1193,7 @@ std::vector<std::unique_ptr<Genome::GGenome>> GOptimizer::bestsOfRun_() const {
 /**
  * @brief Why the last run ended (see the header); throws if none has run yet
  *
- * @return The halt of the last algorithm of the chain; not set if it ended early or did not run
+ * @return The halt of the last algorithm that ran; not set if it ended early
  */
 const std::optional<OA::Halt> &GOptimizer::lastHalt() const {
     return this->lastAlgorithm_().lastHalt();
@@ -1004,16 +1201,16 @@ const std::optional<OA::Halt> &GOptimizer::lastHalt() const {
 
 /******************************************************************************/
 /**
- * @brief The last algorithm of the chain, once the chain has run.
+ * @brief The last algorithm of the chain that ran.
  *
  * @return The algorithm that ran last
  */
 OA::GOptimizationAlgorithmBase const &GOptimizer::lastAlgorithm_() const {
     Gem::Common::checkThat(
-        chain_resolved_ and not algorithms_cnt_.empty(),
+        n_algorithms_run_ != 0,
         "No optimization has run yet: optimize() comes first"
     );
-    return *algorithms_cnt_.back();
+    return *algorithms_cnt_.at(n_algorithms_run_ - 1);
 }
 
 /******************************************************************************/
@@ -1038,7 +1235,7 @@ std::vector<std::unique_ptr<Genome::GGenome>> GOptimizer::getBestGlobalIndividua
 
 /******************************************************************************/
 /**
- * @brief Retrieves the best individual of the last iteration of the chain's last algorithm.
+ * @brief Retrieves the best individual of the last iteration of the last algorithm that ran.
  *
  * @return A copy of the best individual of the last iteration
  */
@@ -1048,7 +1245,7 @@ std::unique_ptr<Genome::GGenome> GOptimizer::getBestIterationIndividual_() const
 
 /******************************************************************************/
 /**
- * @brief Retrieves the best individuals of the last iteration of the chain's last algorithm.
+ * @brief Retrieves the best individuals of the last iteration of the last algorithm that ran.
  *
  * @return Copies of the best individuals of the last iteration, best first
  */

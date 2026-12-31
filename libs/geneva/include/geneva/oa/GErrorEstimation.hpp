@@ -36,6 +36,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -47,6 +48,8 @@
 
 // Geneva headers go here
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/oa/GActionCriterionT.hpp"
+#include "geneva/oa/GHaltCriterionT.hpp"
 #include "geneva/oa/GHesseError.hpp"
 #include "geneva/oa/GOptimizationAlgorithmBase.hpp"
 #include "geneva/oa/GOptimizationAlgorithmT.hpp"
@@ -231,7 +234,9 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
  * at the centre, their errors, the covariance and the MINOS bounds. It is also written to the log at
  * the end of the run, each error with its kind (profiled or parameter-fixed). No probe leaves the
  * range of a bounded parameter: one that would is measured one-sided and marked (at_bound), and a
- * MINOS bound that reaches the range's end says so (MinosStatus::AT_LIMIT). A parameter without bounds
+ * MINOS bound that reaches the range's end says so (MinosStatus::AT_LIMIT). Another parameter that
+ * reaches the end of its range on the way of a MINOS bound or a contour rests there: the interval is that
+ * of the objective within the ranges, and the parameters at their bound are named. A parameter without bounds
  * ends likewise where its type does. A probe that violates a
  * constraint under an evaluation policy other than SIMPLE has no value: the estimate then ends
  * without a result, saying why.
@@ -295,7 +300,8 @@ private:
     ///////////////////////////////////////////////////////////////////////
 
 public:
-    GErrorEstimation() = default;
+    /** @brief The default constructor */
+    GErrorEstimation();
     /** @brief A standard copy constructor */
     GErrorEstimation(const GErrorEstimation &) = default;
     ~GErrorEstimation() override = default;
@@ -343,16 +349,9 @@ private:
 
     /** @brief Evaluates the population and makes the estimate at its best individual */
     Fitness cycleLogic_() override;
+    class GErrorsEstimated;
     /** @brief Evaluates the individuals of the population that are due */
     void evaluatePopulation_() override;
-    /** @brief The run ends after its one iteration @return The reason, the estimate has been made */
-    [[nodiscard]] std::optional<Halt> customHalt_() const override {
-        return Halt{
-            .kind = HaltKind::WORK_DONE,
-            .name = "errors_estimated",
-            .reason = "the errors have been estimated"
-        };
-    }
     /**
      * @brief The evaluations of the iteration: the population and the probes (none stated for MINOS,
      * whose profiles are not bounded) @return The number, or nothing
@@ -376,6 +375,25 @@ private:
     /// The estimate of the last run, in the user's units (errorEstimate())
     GHesseErrorResult estimate_;
     settings_type settings_; ///< The settings of this algorithm
+};
+
+/******************************************************************************/
+/** The estimate has been made, in the one iteration of a run ("errors_estimated", WORK_DONE) */
+class GErrorEstimation::GErrorsEstimated final
+  : public GActionCriterionT<GErrorsEstimated, GHaltCriterionT<GErrorEstimation>> {
+public:
+    /** @brief The constructor */
+    GErrorsEstimated()
+      : GActionCriterionT(
+            HaltAction::END_ALGORITHM,
+            "errors_estimated",
+            HaltKind::WORK_DONE
+        ) { /* nothing */
+    }
+
+private:
+    [[nodiscard]] std::optional<Halt>
+    checkAlgorithm_(GErrorEstimation const &errors, HaltContext const &now) override;
 };
 
 /******************************************************************************/
