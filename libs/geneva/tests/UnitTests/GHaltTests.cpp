@@ -333,7 +333,9 @@ TEST_CASE("every limit of the settings gives a halt with its name", "[oa][halt]"
     auto const check = [](OA::Halt const &halt, std::string const &name, HaltKind kind) {
         CHECK(halt.name == name);
         CHECK(halt.kind == kind);
-        CHECK(halt.action == HaltAction::END_ALGORITHM);
+        // What the user stops is the whole run, what a limit ends the algorithm
+        bool const stopped = kind == HaltKind::STOPPED;
+        CHECK(halt.action == (stopped ? HaltAction::END_RUN : HaltAction::END_ALGORITHM));
     };
     SECTION("iterations") {
         auto const halt = haltOf(*quiet<OA::GSepCmaEvolutionStrategy>(3));
@@ -550,14 +552,13 @@ TEST_CASE("the widest action of the halts reached together counts", "[oa][goptim
 /******************************************************************************/
 
 TEST_CASE("END_RUN counts when a halt breaks off an iteration", "[oa][goptimizer][halt]") {
-    // The termination file ends the wait of an algorithm that needs every value, within the
+    // The time limit of the algorithm ends the wait of one that needs every value, within the
     // iteration
     bool const with_checkpoints = GENERATE(false, true);
     CAPTURE(with_checkpoints);
     Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-within");
-    auto const file = scratch.path() / "stop";
     auto const cgd = quiet<OA::GConjugateGradientDescent>(0);
-    cgd->settings().termination_file = file;
+    cgd->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::seconds(1)};
     cgd->settings().checkpoint_interval = with_checkpoints ? 1000 : 0;
     cgd->settings().checkpoint_directory = scratch.path();
     auto const second = quiet<OA::GNelderMead>(3);
@@ -565,12 +566,14 @@ TEST_CASE("END_RUN counts when a halt breaks off an iteration", "[oa][goptimizer
     go.addAlgorithm(cgd);
     go.addAlgorithm(second);
     go.push_back(std::make_unique<GSphere>());
-    auto const f = [&file](OA::HaltContext const &now) -> std::optional<OA::Halt> {
-        if(std::filesystem::exists(file)) {
+    bool over = false;
+    auto const f = [&over](OA::HaltContext const &now) -> std::optional<OA::Halt> {
+        if(over) {
             return OA::Halt{.action = HaltAction::END_RUN, .reason = "it ends"};
         }
         if(now.algorithm.iteration() == 1) { // the next iteration breaks off
-            touchLater(file);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+            over = true;
         }
         return std::nullopt;
     };
@@ -580,6 +583,53 @@ TEST_CASE("END_RUN counts when a halt breaks off an iteration", "[oa][goptimizer
     CHECK(nameOf(go.lastHalt()) == "run");
     CHECK(second->nEvaluations() == 0);
     CHECK(go.getBestGlobalIndividual<GSphere>()->is_processed());
+}
+
+/******************************************************************************/
+
+TEST_CASE("the termination file ends a chain as a whole", "[oa][goptimizer][halt]") {
+    // Guards against a later algorithm that starts although the user has ended the run
+    Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-chain");
+    auto const file = scratch.path() / "stop";
+    auto const second = quiet<OA::GNelderMead>(3);
+    auto const run = [&](auto const &first) {
+        first->settings().termination_file = file;
+        Gem::Geneva::GOptimizer go;
+        go.addAlgorithm(first);
+        go.addAlgorithm(second);
+        go.push_back(std::make_unique<GSphere>());
+        go.optimize();
+        CHECK(first->evaluatedAnything());
+        REQUIRE(go.lastHalt().has_value());
+        CHECK(go.lastHalt()->name == "termination_file");
+        CHECK(go.lastHalt()->action == HaltAction::END_RUN);
+        CHECK(go.lastHalt()->kind == HaltKind::STOPPED);
+        CHECK_FALSE(second->lastHalt().has_value());
+        CHECK(second->nEvaluations() == 0);
+        CHECK(go.earlyEnds().empty());
+        CHECK(go.getBestGlobalIndividual<GSphere>()->is_processed());
+    };
+    SECTION("between two iterations") {
+        auto const sepcma = quiet<OA::GSepCmaEvolutionStrategy>(0);
+        doInIterations(*sepcma, [file] { touchLater(file); });
+        run(sepcma);
+        CHECK_FALSE(sepcma->haltedWithinIteration().has_value());
+    }
+    SECTION("within a wait") {
+        auto const cgd = quiet<OA::GConjugateGradientDescent>(0);
+        cgd->registerHaltCriterion(
+            std::make_shared<GTestCriterion>(
+                [file](OA::HaltContext const &now) -> std::optional<OA::Halt> {
+                    if(now.algorithm.iteration() == 1) { // the wait of the next iteration sees it
+                        touchLater(file);
+                    }
+                    return std::nullopt;
+                }
+            )
+        );
+        run(cgd);
+        CHECK(cgd->haltedWithinIteration().has_value());
+    }
 }
 
 /******************************************************************************/
@@ -1313,7 +1363,7 @@ TEST_CASE("a limit on the evaluations of the whole run is kept", "[oa][goptimize
         first->settings().max_evaluations = 5;
         CHECK_THROWS_WITH(go.optimize(), ContainsSubstring("max_evaluations 5"));
     }
-    SECTION("the termination file does not hide evaluations that are used up") {
+    SECTION("the termination file ends the run also where its evaluations are used up") {
         Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-file-and-limit");
         auto const file = scratch.path() / "stop";
         first->settings().termination_file = file;
@@ -1321,7 +1371,7 @@ TEST_CASE("a limit on the evaluations of the whole run is kept", "[oa][goptimize
         go.setMaxRunEvaluations(7);
         go.optimize();
         CHECK(first->iteration() == 1);
-        CHECK(nameOf(go.lastHalt()) == "max_run_evaluations");
+        CHECK(nameOf(go.lastHalt()) == "termination_file");
         CHECK_FALSE(second->lastHalt().has_value());
     }
     SECTION("an algorithm that cannot say what it needs is not refused") {
@@ -1519,14 +1569,13 @@ TEST_CASE("an algorithm that did not run has no halt of an earlier run", "[oa][g
 /******************************************************************************/
 
 TEST_CASE("a broken-off iteration counts as evaluations of the run", "[oa][goptimizer][halt]") {
-    // The termination file ends the wait for the second batch of a scan, which goes back to the
-    // state before it, for its checkpoint. Its evaluations were requested all the same
+    // Its time limit ends the wait for the second batch of a scan, which goes back to the state
+    // before it, for its checkpoint. Its evaluations were requested all the same
     Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-dropped");
-    auto const file = scratch.path() / "stop";
     auto const scan = quiet<OA::GParameterScan>(0);
     scan->settings().parameter_options = "s(100)";
     scan->settings().population_size = 10;
-    scan->settings().termination_file = file;
+    scan->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::seconds(1)};
     scan->settings().checkpoint_interval = 1000;
     scan->settings().checkpoint_directory = scratch.path();
     auto const second = quiet<OA::GNelderMead>(1);
@@ -1539,8 +1588,8 @@ TEST_CASE("a broken-off iteration counts as evaluations of the run", "[oa][gopti
         std::make_shared<GTestCriterion>(
             [&](OA::HaltContext const &now) -> std::optional<OA::Halt> {
                 seen = now.run.evaluations;
-                if(now.run.position == 0 and not std::filesystem::exists(file)) {
-                    touchLater(file);
+                if(now.run.position == 0 and now.algorithm.iteration() == 1) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
                 }
                 return std::nullopt;
             }

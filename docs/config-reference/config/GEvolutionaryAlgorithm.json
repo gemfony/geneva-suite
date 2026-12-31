@@ -58,8 +58,9 @@
     "termination_file": {
         "comment": [
             "null: no such file. The name of a file which, when modified after the",
-            "start of an optimization run, ends the run after the current iteration",
-            "(\"touch\" the file to end the run)"
+            "start of the algorithm, ends the whole run with the best so far, as a stop",
+            "request does: later algorithms of a chain do not start (\"touch\" the file",
+            "to end the run)"
         ],
         "default": null,
         "value": null
