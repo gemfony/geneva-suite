@@ -647,9 +647,8 @@ void GParentChildAlgorithm::adjustPopulation_() {
                    << adaption_config_.value().floatGroups().size()
                    << " float groups, an integer Gauss adaptor on "
                    << adaption_config_.value().int32Groups().size()
-                   << " int32 groups, a flip adaptor (probability " << DEFAULT_BOOL_FLIP_PROBABILITY
-                   << ") on " << adaption_config_.value().boolGroups().size() << " bool groups."
-                   << '\n'
+                   << " int32 groups, a flip adaptor on "
+                   << adaption_config_.value().boolGroups().size() << " bool groups." << '\n'
                    << "To choose another, give an adaption file, -a \"" << algorithmMnemonic()
                    << "(adaption=<file>)\", or a configuration with setAdaptionConfig()." << '\n'
                    << GEM_LOGGING;
@@ -670,9 +669,11 @@ void GParentChildAlgorithm::adoptAdaptionRates_(GAdaptionConfig &cfg) const {
 
 /******************************************************************************/
 /**
- * @brief States the automatic numbers of a run: in one line the adaption probability of the integers
- * and in another the self-adaption rates, with the number of groups of each kind and the rate each kind
- * got. A line is left out when nothing it states is automatic.
+ * @brief States the automatic numbers of a run: in one line the adaption probability of the int32
+ * and bool groups, in another the lower bounds of the probabilities that adapt themselves (and a
+ * warning where a given one is 0), and in a third the self-adaption rates, with the number of
+ * groups of each kind and the rate each kind got. A line is left out when nothing it states is
+ * automatic.
  *
  * @param counts The groups by kind, as resolveAutomaticRates() returned them
  * @param cfg The configuration of the run
@@ -685,7 +686,7 @@ void GParentChildAlgorithm::logAutomaticRates_(
     std::optional<double> scaled_c,
     std::string_view rule
 ) const {
-    if(const std::size_t n = counts.automatic_probability_values; n > 0) {
+    if(counts.automatic_probability_ints + counts.automatic_probability_bools > 0) {
         std::string const bounded =
             counts.bounded_probability_groups > 0
                 ? std::format(
@@ -694,13 +695,44 @@ void GParentChildAlgorithm::logAutomaticRates_(
                       counts.bounded_probability_groups
                   )
                 : "";
+        GEM_LOGGER << "Algorithm \"" << algorithmMnemonic()
+                   << "\": the automatic adaption_probability of the int32 and bool groups is "
+                   << std::format(
+                          "{:.4g} (1/n, n = {} adapted int32 + {} bool values)",
+                          counts.automaticProbability(),
+                          counts.automatic_probability_ints,
+                          counts.automatic_probability_bools
+                      )
+                   << bounded
+                   << ". A number given in the adaption configuration is used as written." << '\n'
+                   << GEM_LOGGING;
+    }
+    const auto state_bound = [this](const auto &bound, std::string_view kind) {
+        if(bound.groups > 0) {
+            GEM_LOGGER << "Algorithm \"" << algorithmMnemonic()
+                       << "\": the automatic min_adaption_probability of " << bound.groups << " "
+                       << kind << " group(s) whose adaption probability adapts itself is "
+                       << std::format(
+                              "{:.4g} ({}/n, n = {})",
+                              bound.value(),
+                              LEAST_SHARE_OF_PROBABILITY,
+                              bound.n
+                          )
+                       << ", or the start value where that is smaller." << '\n'
+                       << GEM_LOGGING;
+        }
+    };
+    state_bound(counts.discrete_bound, "int32 and bool");
+    state_bound(counts.floating_bound, "double and float");
+    if(counts.zero_bound_groups > 0) {
         GEM_LOGGER
-            << "Algorithm \"" << algorithmMnemonic()
-            << "\": the automatic adaption_probability of the int32 groups is "
-            << std::format("{:.4g} (1/n, n = {} adapted values)", 1. / static_cast<double>(n), n)
-            << bounded << ". A number given in the adaption configuration is used as written."
+            << "Algorithm \"" << algorithmMnemonic() << "\": the adaption probability of "
+            << counts.zero_bound_groups
+            << " group(s) adapts itself with the given min_adaption_probability 0. It can fall "
+               "to nothing: the search then stands still and an iteration takes much longer. "
+               "Leave the bound automatic (\"auto\" in a file), or give one above 0."
             << '\n'
-            << GEM_LOGGING;
+            << GEM_WARNING;
     }
     std::vector<std::string> parts;
     const auto add = [&parts](double rate, std::size_t n_groups, std::string_view groups) {

@@ -886,6 +886,7 @@ Gem::Geneva::OptimizationAlgorithms: public std::shared_ptr<GHaltCriterion> notR
 Gem::Geneva::OptimizationAlgorithms: public variable GNumberOrAuto AUTOMATIC
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable AdaptionMode mode = AdaptionMode::WITH_PROBABILITY
+Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable GNumberOrAuto min_adaption_probability = AUTOMATIC
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable GNumberOrAuto sigma_delta = AUTOMATIC
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable GNumberOrAuto sigma_sigma1 = AUTOMATIC
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable GNumberOrAuto sigma_sigma2 = AUTOMATIC
@@ -897,7 +898,6 @@ Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double max
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double max_delta = 1
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double max_sigma1 = 1
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double max_sigma2 = 1
-Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double min_adaption_probability = 0.
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double min_delta = 0.
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double min_sigma1 = 0.001
 Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public variable double min_sigma2 = 0.001
@@ -908,9 +908,9 @@ Gem::Geneva::OptimizationAlgorithms::BiGaussSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable AdaptionMode mode = AdaptionMode::WITH_PROBABILITY
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable GNumberOrAuto adaption_probability = AUTOMATIC
+Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable GNumberOrAuto min_adaption_probability = AUTOMATIC
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double adaption_probability_rate = 0.
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double max_adaption_probability = 1.
-Gem::Geneva::OptimizationAlgorithms::FlipSettings: public variable double min_adaption_probability = 0.
 Gem::Geneva::OptimizationAlgorithms::FlipSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: base public Gem::Geneva::OptimizationAlgorithms::GHaltCriterion
 Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: protected GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
@@ -1712,12 +1712,12 @@ Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public void check(
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public static auto keys()
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable AdaptionMode mode = AdaptionMode::WITH_PROBABILITY
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable GNumberOrAuto adaption_probability = AUTOMATIC
+Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable GNumberOrAuto min_adaption_probability = AUTOMATIC
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable GNumberOrAuto min_sigma = AUTOMATIC
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable GNumberOrAuto sigma_sigma = AUTOMATIC
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double adaption_probability_rate = 0.
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double max_adaption_probability = 1.
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double max_sigma = 1
-Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double min_adaption_probability = 0.
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double sigma = 0.1
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable std::uint32_t sigma_adaption_interval = DEFAULT_SIGMA_ADAPTION_INTERVAL
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public void check(std::string_view = "gauss()", double = GLOBAL_MIN_SIGMA) const

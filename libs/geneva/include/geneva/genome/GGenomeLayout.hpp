@@ -355,8 +355,13 @@ struct GroupSpec {
     bool sigma_delta_automatic = false;  ///< bigauss.sigma_delta is automatic
     /// gauss.min_sigma is automatic: an algorithm with one step width for all groups lowers it
     bool min_sigma_automatic = false;
-    /// start_ad_prob is automatic: the adapting algorithm writes the one of an int32 group
+    /// start_ad_prob is automatic: the adapting algorithm writes the one of an int32 or bool group
     bool ad_prob_automatic = false;
+    /**
+     * min_ad_prob is automatic: the adapting algorithm raises the one of a self-adapting
+     * probability
+     */
+    bool min_ad_prob_automatic = false;
 
     /** @brief Field-wise equality @return Whether both group configurations are equal */
     bool operator==(const GroupSpec &) const = default;

@@ -255,11 +255,19 @@ learns each width from the steps taken. Give such groups a small `min_sigma` (sa
 the automatic one, 0.001 of the range, is too wide for a parameter far more sensitive than the others.
 
 The probability that a value changes (`adaption_probability`) is automatic by default as well, except for
-`biGauss()`: 1 for double and float groups, 0.05 for bool groups, and 1/n for int32 groups. Here n counts the
-adapted int32 values of the genome whose probability is automatic, over all groups; fixed ones, other types
-and groups with a number of their own do not count. A changed integer moves by 1 at least, so with 1 a child
-would never keep the integers its parent already has right. The start of a run states the value. If a group's
-`min_adaption_probability` or `max_adaption_probability` does not allow it, the nearer bound is used.
+`biGauss()`: 1 for double and float groups, and 1/n for int32 and bool groups. Here n counts the adapted int32
+and bool values of the genome whose probability is automatic, over all groups of both types; fixed ones,
+floating-point values and groups with a number of their own do not count. One of these values then changes per
+child on average, whatever their number, so that a child keeps most of what its parent has right. The start of
+a run states the value. If a group's `min_adaption_probability` or `max_adaption_probability` does not allow
+it, the nearer bound is used.
+
+With an `adaption_probability_rate` above 0 (the default is 0) the probability adapts itself from its start
+value. This corrects a start value that is too high; in our measurements it did not help a search out of a
+stagnation, in which the probability falls rather than rises. Its lower bound `min_adaption_probability` is
+automatic by default: 0.1/n, n the number of adapted values of the kind (int32 and bool together, double and
+float together) whose probability is automatic or adapts itself. A bound that is given is used as written;
+with a given 0 the start of a run warns, since the probability can then fall to nothing.
 
 `makeAdaptionConfig(genome)` returns a `GAdaptionConfig` sized to the genome's groups; an algorithm
 and `GStandaloneAdaptor` take a copy of it. The config is validated against the genome (`checkConsistency`) when it is adopted, and it must give
@@ -320,8 +328,8 @@ program without it calls it in the first line of `main()`.
 An adapting algorithm (the EA, or a loaded one deriving from `GParentChildAlgorithm`) that has **no**
 adaption configuration from any of the ways above derives one from the genome, `OA::defaultAdaptionConfig(genome)`: a
 Gauss adaptor on every floating-point group, an integer Gauss adaptor on every int32 group and a flip
-adaptor on every bool group, with the library defaults (sigma 0.1 of the range, the flip probability 0.05,
-the probability of n integers 1/n, the other values those of `GaussSettings` and `FlipSettings`) and
+adaptor on every bool group, with the library defaults (sigma 0.1 of the range, the probability
+of n integers and bools 1/n, the other values those of `GaussSettings` and `FlipSettings`) and
 automatic self-adaption rates (section 3); a group built with `.fixed()` stays fixed.
 It logs at the start of its run that it does so. The same function with numbers of one's own (a
 `GaussSettings` and a `FlipSettings`) is a quick way to a configuration for an algorithm object:
