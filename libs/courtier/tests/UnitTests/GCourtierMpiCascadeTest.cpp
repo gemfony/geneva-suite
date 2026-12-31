@@ -1212,6 +1212,33 @@ int roleNotConfirmedScenario(GReport &report, bool by_lead) {
     return report.failures();
 }
 
+/**
+ * A lead that ends before its first command (entry ...RefusedRoleCollective): its consumer gave it
+ * a wrong role, requireRole() throws, and the members' lifecycle is collective. No member is set
+ * up or torn down, every serve() returns, and the exception's text reaches the program. Before, the
+ * members waited in setUp() for the lead and the lead for them: the job hung without a word.
+ */
+int refusedRoleCollectiveScenario(GReport &report) {
+    GSquareMember member(report, true);
+    try {
+        Courtier::GMPICascade cascade([] { return configOf(3, GMPICascadeLayout::GROUPS_ONLY); });
+        if(cascade.role() == ProcessRole::BYSTANDER) {
+            report.check(cascade.serve(member) == 0, "serve() did not return 0");
+            report.check(
+                member.setUps() == 0 && member.tearDowns() == 0,
+                "a member was set up or torn down without a command of its lead"
+            );
+            return report.failures();
+        }
+        cascade.requireRole(ProcessRole::SUBMITTER);
+        report.fail("a wrong role was not refused");
+    }
+    catch(const std::exception &e) {
+        std::println("the lead's exception reached the program: {}", e.what());
+    }
+    return report.failures();
+}
+
 /** Where failureScenario() injects an exception */
 enum class Injected {
     SERVE_ROUND, ///< a member's serveRound(), in its second round
@@ -2134,6 +2161,7 @@ int runScenario(GReport &report, std::string_view name, int argc, char *const *a
         {"config-file", configFileScenario},
         {"role-not-confirmed", [](GReport &r) { return roleNotConfirmedScenario(r, false); }},
         {"role-not-confirmed-lead", [](GReport &r) { return roleNotConfirmedScenario(r, true); }},
+        {"refused-role-collective", refusedRoleCollectiveScenario},
         {"never-used", neverUsedScenario},
         {"callable-asks-role", callableAsksRoleScenario},
         {"round-inside-set-up",

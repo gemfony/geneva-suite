@@ -747,6 +747,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`mpiScatterWhile()`, `mpiGatherWhile()`, `MPICompletionStatus`, ...) is removed with them; its
   replacement is `courtier/mpi/GMPIPolledCalls.hpp` (`mpiScatter()`, `mpiGather()`,
   `waitPolled()`, `probePolled()`; `checkMPI()` throws if an MPI call failed).
+  A member's `setUp()` runs at the first command of its lead, `lead()` or the first round, no
+  longer when it enters `serve()`: a lead that ended before, for example because `requireRole()`
+  refused its role, left members with a collective `setUp()` waiting for ever, and the reason was
+  never printed. Then neither `setUp()` nor `tearDown()` is called now.
 - **A program that builds its consumer without the launcher passes the configuration struct of
   the consumer's family** to courtier's functions, with the location of the consumer modules:
   `Gem::Courtier::buildConsumer<GGenome>(GStdThreadConsumerConfig{.nThreads = 1},
