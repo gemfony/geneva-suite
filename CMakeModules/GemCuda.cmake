@@ -227,13 +227,26 @@ endif()
 message(STATUS "Geneva GPU/CUDA: SKIPALLCUDA=${_gem_skip_summary}  CUDA-toolkit=${_gem_cuda_summary}")
 message(STATUS "  Hap-RNG(USECUDARNG=${GEM_USE_CUDA_RNG}) -> ${_gem_rng_summary}   CUDA-backend(BUILDCUDABACKEND=${GEM_BUILD_WITH_CUDA_BACKEND}) -> ${_gem_cuda_backend_summary}")
 
-# Whether this host has a CUDA device at configure time (nvidia-smi lists one). Tests that need a
-# device are registered only then (GEM_CUDA_DEVICE_FOUND); the condition is detected here, once.
+# Whether this host has a CUDA device at configure time: nvidia-smi lists one, or the driver counts one.
+# The second question is asked when the first gives nothing, since nvidia-smi fails after an update of
+# the driver until the next start of the host, while CUDA goes on working. Tests that need a device are
+# registered only then (GEM_CUDA_DEVICE_FOUND); the condition is detected here, once.
 set(GEM_CUDA_DEVICE_FOUND OFF)
 if(_gem_cuda_available AND GEM_NVIDIA_SMI)
     execute_process(COMMAND ${GEM_NVIDIA_SMI} -L OUTPUT_VARIABLE _gem_devices
         RESULT_VARIABLE _gem_rc ERROR_QUIET)
     if(_gem_rc EQUAL 0 AND _gem_devices MATCHES "GPU [0-9]+:")
+        set(GEM_CUDA_DEVICE_FOUND ON)
+    endif()
+endif()
+if(_gem_cuda_available AND NOT GEM_CUDA_DEVICE_FOUND AND TARGET CUDA::cuda_driver)
+    try_run(_gem_device_probe_rc _gem_device_probe_compiled
+        SOURCE_FROM_CONTENT gem_cuda_device_probe.cpp
+        "#include <cuda.h>\nint main(){int n=0;\
+ return cuInit(0)==CUDA_SUCCESS && cuDeviceGetCount(&n)==CUDA_SUCCESS && n>0 ? 0 : 1;}\n"
+        NO_CACHE # a later configure asks again
+        LINK_LIBRARIES CUDA::cuda_driver)
+    if(_gem_device_probe_compiled AND _gem_device_probe_rc EQUAL 0)
         set(GEM_CUDA_DEVICE_FOUND ON)
     endif()
 endif()
