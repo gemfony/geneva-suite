@@ -48,14 +48,16 @@
 #                individual, an algorithm) shares its statics and registries with the program.
 #
 # GEM_REGISTER_TEST(<name> LIBRARY <library> SIZE <S|M|L|XL>
-#     [KIND <kind>] [TIMEOUT <seconds>] [PROPERTIES <property> <value>...]
+#     [KIND <kind>] [TIMEOUT <seconds>] [ATTEMPTS <n>] [PROPERTIES <property> <value>...]
 #     [WORKING_DIRECTORY <directory>] [COMMAND <command>...])
 #
 #   Registers the test <name>, by default the program <name> without arguments, by default in the
 #   build directory of the caller. LIBRARY (or "conventions", "install" or "harness" for a test of the
 #   whole tree) and KIND (example, benchmark, docprogram, ...) become labels, SIZE the size label of GEM_TEST_SIZE.
 #   TIMEOUT is by default several times what a test of the size takes on a loaded host, so that only
-#   a hang reaches it. An argument of COMMAND may hold a ";", but no "[" without its "]": CMake would
+#   a hang reaches it. With ATTEMPTS a program (a target) whose check depends on the chance of a search is
+#   run up to <n> times, all within TIMEOUT: it exits with 75 if the search did not reach the expected
+#   result this time, and only that is tried again (GemRunBestOf.cmake). An argument of COMMAND may hold a ";", but no "[" without its "]": CMake would
 #   join it with the arguments behind it. GEM_ADD_BEST_OF_TEST, GEM_ADD_MPI_TEST, GEM_ADD_FUZZ_TEST and
 #   GEM_ADD_COMPILE_FAIL_TEST register their tests through it.
 #
@@ -128,7 +130,7 @@ FUNCTION(GEM_ADD_PROGRAM _name)
 ENDFUNCTION()
 
 FUNCTION(GEM_REGISTER_TEST _name)
-	CMAKE_PARSE_ARGUMENTS(PARSE_ARGV 1 arg "" "LIBRARY;SIZE;KIND;TIMEOUT;WORKING_DIRECTORY"
+	CMAKE_PARSE_ARGUMENTS(PARSE_ARGV 1 arg "" "LIBRARY;SIZE;KIND;TIMEOUT;WORKING_DIRECTORY;ATTEMPTS"
 		"PROPERTIES;COMMAND")
 	_GEM_CHECK_CALL(GEM_REGISTER_TEST ${_name} LIBRARY SIZE)
 	IF(NOT DEFINED arg_COMMAND)
@@ -139,6 +141,11 @@ FUNCTION(GEM_REGISTER_TEST _name)
 	ENDIF()
 	IF(NOT arg_TIMEOUT)
 		SET(arg_TIMEOUT "${GEM_TIMEOUT_${arg_SIZE}}")
+	ENDIF()
+	IF(arg_ATTEMPTS)
+		LIST(POP_FRONT arg_COMMAND _program)
+		SET(arg_COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:${_program}> "-DARGS=${arg_COMMAND}"
+			-DATTEMPTS=${arg_ATTEMPTS} -P ${PROJECT_SOURCE_DIR}/CMakeModules/GemRunBestOf.cmake)
 	ENDIF()
 	# Plain CMake: this is the function that registers the tests
 	ADD_TEST(NAME ${_name} COMMAND ${arg_COMMAND} WORKING_DIRECTORY ${arg_WORKING_DIRECTORY})

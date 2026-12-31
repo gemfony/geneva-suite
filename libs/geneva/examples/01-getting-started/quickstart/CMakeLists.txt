@@ -41,11 +41,9 @@ GEM_REGISTER_TEST(GQuickStartFigureRemoved LIBRARY geneva KIND example SIZE S
 # passes if one of three runs gets close; the program's own tolerance stays as it is. GQuickStart and
 # GenevaMpiModuleUnavailable share this working directory and its config/ tree, hence the resource
 # lock.
-GEM_REGISTER_TEST(GQuickStart LIBRARY geneva KIND example SIZE S
+GEM_REGISTER_TEST(GQuickStart LIBRARY geneva KIND example SIZE S ATTEMPTS 3
 	PROPERTIES RESOURCE_LOCK GQuickStart_workdir FIXTURES_SETUP GQuickStart_progress
-		FIXTURES_REQUIRED GQuickStart_fresh
-	COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:GQuickStart> -DATTEMPTS=3
-		-P ${PROJECT_SOURCE_DIR}/CMakeModules/GemRunBestOf.cmake)
+		FIXTURES_REQUIRED GQuickStart_fresh)
 
 # The same solve() with every algorithm the program offers (-a <mnemonic>, the list taken from --help at
 # test time) and with one chain, as the Quick Start chapter invites; the error estimation (errors), which

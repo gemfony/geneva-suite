@@ -124,7 +124,7 @@ int solve(GOptimizer &go) {
     if(not close_enough) {
         std::cerr << "GQuickStart: the search did not get close to (1, -2)\n";
     }
-    return close_enough ? 0 : 1;
+    return close_enough ? 0 : 75; // 75: not this time, another run may get there
 }
 
 int main(int argc, char **argv) {

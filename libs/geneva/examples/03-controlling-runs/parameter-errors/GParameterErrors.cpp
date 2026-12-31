@@ -136,13 +136,13 @@ int optimize(GOptimizer &go) {
         const OA::GHesseErrorResult &e = errors->errorEstimate();
         if(not e.covariance_valid) {
             std::cout << "No covariance could be estimated\n";
-            return 1;
+            return 75; // the search ended too early this time: another run may get there
         }
         if(e.minimum_not_reached) {
             // The errors are those of a point beside the minimum: run the minimizer again from
             // e.better_point and estimate there
             std::cout << "The best individual is not the minimum\n";
-            return 1;
+            return 75;
         }
         const double rho = e.covariance[0][1] / (e.parameter_errors[0] * e.parameter_errors[1]);
         std::cout << std::format(
@@ -162,7 +162,7 @@ int optimize(GOptimizer &go) {
         std::cout
             << (covers ? "The fit covers the true parameters\n"
                        : "The fit misses the true parameters\n");
-        return covers ? 0 : 1;
+        return covers ? 0 : 75;
     }
     std::cout << "The chain has no error estimation (-a replaced it?)\n";
     return 1;
