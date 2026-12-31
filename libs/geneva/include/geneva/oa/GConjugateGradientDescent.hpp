@@ -100,7 +100,7 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
     /// The number of simultaneous, independent descents (> 0)
     std::size_t n_starting_points = 1;
     /// The size of the difference-quotient step, in per mill of the value range (in ]0, 1000])
-    double finite_step = 0.001;
+    double finite_step = 0.01;
     /**
      * The size of the first step of a descent: the largest change of a parameter, in per mill of its
      * value range (in ]0, 1000])
@@ -139,8 +139,11 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
                     &S::finite_step,
                     "The size of the adjustment in the difference quotient,\n"
                     "specified in per mill of the allowed or expected value\n"
-                    "range of a parameter. It must be large enough for the change of\n"
-                    "the function to exceed its noise, if it has any"
+                    "range of a parameter. The change of the function over it must exceed\n"
+                    "the noise of its value and the last digit it is given with: take a\n"
+                    "larger step where the value is noisy or has few digits. A smaller one\n"
+                    "(0.001) comes closer to the minimum where the function is smooth and\n"
+                    "computed in full double precision"
                 ),
                 setting(
                     "first_step",
@@ -220,10 +223,13 @@ struct GConjugateGradientDescentSettings : GOptimizationAlgorithmSettings {
  * parameter: near one, a forward difference is taken inward and a central one over the part inside.
  *
  * @par What it is made for
- * Smooth functions. Where the value carries noise, the quotient over the default probe size is mostly
- * noise: finite_step must then be large enough for the change of the function over a probe to exceed
- * the noise. A function with kinks (absolute values, maxima of several terms) has no gradient where
- * it matters most, and a descent can end at a kink far from the minimum; Nelder-Mead (mnemonic "nm")
+ * Smooth functions. The error of a forward difference grows with the probe size and limits how
+ * close a descent comes to the minimum; the default, 1e-5 of the range, leaves room for a value
+ * with about six digits, as an external program may print it. For a function computed in full
+ * double precision a finite_step of 0.001 per mill comes closer. Where the value carries more
+ * noise, finite_step must be large enough for the change of the function over a probe to exceed the
+ * noise. A function with kinks (absolute values, maxima of several terms) has no gradient where it
+ * matters most, and a descent can end at a kink far from the minimum; Nelder-Mead (mnemonic "nm")
  * needs no gradient.
  *
  * @par Bounds and invalid regions
