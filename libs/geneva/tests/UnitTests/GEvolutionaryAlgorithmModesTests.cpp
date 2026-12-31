@@ -2033,7 +2033,7 @@ TEST_CASE("the start of a run states the automatic adaption probability", "[ea][
         CHECK(
             stated.front() ==
             "Algorithm \"ea\": the automatic adaption_probability of the int32 and bool groups "
-            "is 0.1 (1/n, n = 10 adapted int32 + 0 bool values). A number given in the adaption "
+            "is 0.1 (1/n, n = 10 adapted values of all types). A number given in the adaption "
             "configuration is used as "
             "written.\n"
         );
@@ -2099,7 +2099,10 @@ TEST_CASE("the start of a run states the bound of a self-adapting probability", 
     auto const automatic = run({.adaption_probability_rate = 0.1});
     auto const lines = automatic->messagesWith({"automatic min_adaption_probability"});
     REQUIRE(lines.size() == 1);
-    CHECK_THAT(lines.front(), ContainsSubstring("is 0.01 (0.1/n, n = 10)"));
+    CHECK_THAT(
+        lines.front(),
+        ContainsSubstring("is 0.01 (0.1/n, n = 10 adapted values of all types)")
+    );
     CHECK(automatic->messagesWith({"can fall to nothing"}).empty());
 
     auto const zero = run({.adaption_probability_rate = 0.1, .min_adaption_probability = 0.});
