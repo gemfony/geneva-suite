@@ -34,7 +34,10 @@
     "max_stall_iterations": {
         "comment": [
             "0: none. The maximum number of iterations without improvement, after",
-            "which the run stops"
+            "which the run stops. A small limit may end a run before it has found what it",
+            "could; a large one costs evaluations while nothing improves. Where one",
+            "evaluation takes minutes or hours, a small limit saves computing time",
+            "50 is enough, whatever the number of parameters"
         ],
         "default": 20,
         "value": 20
@@ -53,8 +56,9 @@
     "termination_file": {
         "comment": [
             "null: no such file. The name of a file which, when modified after the",
-            "start of an optimization run, ends the run after the current iteration",
-            "(\"touch\" the file to end the run)"
+            "start of the algorithm, ends the whole run with the best so far, as a stop",
+            "request does: later algorithms of a chain do not start (\"touch\" the file",
+            "to end the run)"
         ],
         "default": null,
         "value": null
@@ -249,8 +253,10 @@
     },
     "repulsion_threshold": {
         "comment": [
-            "The number of stalls as of which the algorithm switches to repulsive mode",
-            "Set this to 0 in order to disable this feature"
+            "0: never. The number of iterations without improvement as of which the",
+            "swarm repels instead of attracting. Experimental: in our measurements (60",
+            "cases: five functions, 2 to 30 parameters, thresholds 5 to 50) it never",
+            "helped, and the result was worse in 44"
         ],
         "default": 0,
         "value": 0

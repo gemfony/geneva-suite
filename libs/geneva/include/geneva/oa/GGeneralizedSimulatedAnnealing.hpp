@@ -117,7 +117,12 @@ struct GGeneralizedSimulatedAnnealingSettings : GOptimizationAlgorithmSettings {
         using S = GGeneralizedSimulatedAnnealingSettings;
         using Gem::Common::setting;
         return std::tuple_cat(
-            GOptimizationAlgorithmSettings::keys(),
+            Gem::Common::addToComment(
+                GOptimizationAlgorithmSettings::keys(),
+                "max_stall_iterations",
+                "Where cooling_timescale is raised, take about 20 times its value: the slower\n"
+                "the chains cool, the longer they take for an improvement"
+            ),
             std::make_tuple(
                 setting("n_chains", &S::n_chains, "The number of independent Markov chains"),
                 setting(

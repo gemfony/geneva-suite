@@ -594,7 +594,7 @@ TEST_CASE(
     positional.groupBool(1).flip(
         {.adaption_probability = 0.07,
          .adaption_probability_rate = 0.,
-         .min_adaption_probability = 0.,
+         .min_adaption_probability = OA::AUTOMATIC,
          .max_adaption_probability = 1.,
          .mode = AdaptionMode::ALWAYS}
     );
@@ -1360,8 +1360,9 @@ TEST_CASE(
 
 /******************************************************************************/
 TEST_CASE("a start sigma is held against the min_sigma that applies", "[adaptcfg]") {
-    // An automatic min_sigma is 1e-12 under ONE_FIFTH and CSA and 0.001 otherwise. Guards against a refusal
-    // with the limit of another step control, and against a sigma that is lifted without a word.
+    // An automatic min_sigma is 1e-12 under ONE_FIFTH and CSA and 1e-6 otherwise. Guards against a
+    // refusal with the limit of another step control, and against a sigma that is lifted without a
+    // word.
     using Catch::Matchers::ContainsSubstring;
     using enum OA::StepControl;
     GOneGroupIndividual const ind;
@@ -1381,10 +1382,10 @@ TEST_CASE("a start sigma is held against the min_sigma that applies", "[adaptcfg
         ea.push_back(ind.clone());
         ea.optimize();
     };
-    auto const automatic = with({.sigma = 1e-4});
-    auto const given = with({.sigma = 1e-4, .min_sigma = 1e-5});
+    auto const automatic = with({.sigma = 1e-7});
+    auto const given = with({.sigma = 1e-7, .min_sigma = 1e-8});
     auto const refused = ContainsSubstring(
-        "sigma is 0.0001 and max_sigma 1, but min_sigma, which is automatic, is 0.001 here"
+        "sigma is 1e-07 and max_sigma 1, but min_sigma, which is automatic, is 1e-06 here"
     );
     for(auto const control : {ONE_FIFTH, CSA}) {
         CHECK_NOTHROW(run(automatic, control));
@@ -1394,7 +1395,7 @@ TEST_CASE("a start sigma is held against the min_sigma that applies", "[adaptcfg
         CHECK_THROWS_WITH(run(automatic, control), refused);
         CHECK_NOTHROW(run(given, control));
         CHECK_THROWS_WITH(
-            run(with({.sigma = 1e-5, .max_sigma = 1e-4}), control),
+            run(with({.sigma = 1e-8, .max_sigma = 1e-7}), control),
             ContainsSubstring("automatic")
         );
     }
@@ -1408,13 +1409,13 @@ TEST_CASE("a start sigma is held against the min_sigma that applies", "[adaptcfg
     GOneGroupIndividual const integers(GOneGroupIndividual::Kind::INT32);
     OA::GAdaptionConfig of_integers(integers);
     CHECK_THROWS_WITH(
-        of_integers.groupInt32(0).int32Gauss({.sigma = 1e-4}),
-        ContainsSubstring("int32Gauss(): sigma is 0.0001, but must lie in [0.001, 1]")
+        of_integers.groupInt32(0).int32Gauss({.sigma = 1e-7}),
+        ContainsSubstring("int32Gauss(): sigma is 1e-07, but must lie in [1e-06, 1]")
     );
     // The same through an adaption file
     OA::GAdaptionRules const rules(adaptionFile(
         "small-sigma.json",
-        R"({ "defaults": { "double": { "sigma": { "value": 1e-4 } } } })"
+        R"({ "defaults": { "double": { "sigma": { "value": 1e-7 } } } })"
     ));
     CHECK_NOTHROW(run(rules.resolve(ind), CSA));
     CHECK_THROWS_WITH(run(rules.resolve(ind), SELF_ADAPT), refused);
@@ -1524,28 +1525,41 @@ protected:
     }
 };
 
-/** The start probabilities of the int32 groups 0, 1 and 3 of GIntegerGroups in a run with @p cfg */
-std::tuple<double, double, double> integerProbabilities(OA::GAdaptionConfig cfg) {
+/**
+ * The start probabilities of the int32 groups 0, 1 and 3 and the bool group of a run with @p cfg
+ */
+std::tuple<double, double, double, double> probabilities(OA::GAdaptionConfig cfg) {
     OA::resolveAutomaticRates(cfg);
-    auto const &groups = cfg.int32Groups();
-    return {groups.at(0).start_ad_prob, groups.at(1).start_ad_prob, groups.at(3).start_ad_prob};
+    auto const &ints = cfg.int32Groups();
+    return {
+        ints.at(0).start_ad_prob,
+        ints.at(1).start_ad_prob,
+        ints.at(3).start_ad_prob,
+        cfg.boolGroups().at(0).start_ad_prob
+    };
+}
+
+/** @p value four times */
+std::tuple<double, double, double, double> all(double value) {
+    return {value, value, value, value};
 }
 } // namespace
 
-TEST_CASE("the automatic adaption probability of n integers is 1/n", "[flat][adaptcfg]") {
-    // With a probability of 1 every child changes every integer, by 1 at least, and the search never
-    // keeps those its parent already has right
+TEST_CASE("the automatic adaption probability of n integers and bools is 1/n", "[flat][adaptcfg]") {
+    // With a probability of 1 every child changes every integer, by 1 at least, and every bool, and
+    // the search never keeps those its parent already has right; a fixed small one does so with
+    // many values
     GIntegerGroups const ind;
     OA::GAdaptionConfig const automatic = OA::defaultAdaptionConfig(ind);
 
-    SECTION("all adapted integers count, over the groups; other types keep their own number") {
-        CHECK(integerProbabilities(automatic) == std::tuple(1. / 7., 1. / 7., 1. / 7.));
+    SECTION("all adapted integers and bools count together, over the groups; doubles do not") {
+        CHECK(probabilities(automatic) == all(0.1));
         OA::GAdaptionConfig cfg = automatic;
         auto const counts = OA::resolveAutomaticRates(cfg);
-        CHECK(counts.automatic_probability_values == 7);
+        CHECK(counts.automatic_probability_ints == 7);
+        CHECK(counts.automatic_probability_bools == 3);
         CHECK(counts.bounded_probability_groups == 0);
         CHECK(cfg.doubleGroups().at(0).start_ad_prob == 1.);
-        CHECK(cfg.boolGroups().at(0).start_ad_prob == OA::DEFAULT_BOOL_FLIP_PROBABILITY);
         OA::GAdaptionConfig again = cfg; // the mark stays: a second run finds the same number
         OA::resolveAutomaticRates(again);
         CHECK(again == cfg);
@@ -1553,32 +1567,36 @@ TEST_CASE("the automatic adaption probability of n integers is 1/n", "[flat][ada
     SECTION("a group with a number of its own does not count and keeps it") {
         OA::GAdaptionConfig cfg = automatic;
         cfg.forLabel("own").int32Gauss({.adaption_probability = 0.3});
-        CHECK(integerProbabilities(cfg) == std::tuple(0.2, 0.3, 0.2));
+        CHECK(probabilities(cfg) == std::tuple(1. / 8., 0.3, 1. / 8., 1. / 8.));
+        cfg.groupBool(0).flip({.adaption_probability = 0.05});
+        CHECK(probabilities(cfg) == std::tuple(0.2, 0.3, 0.2, 0.05));
     }
     SECTION("nor does one that is never changed, or always") {
         OA::GAdaptionConfig cfg = automatic;
         cfg.forLabel("own").adaptionMode(AdaptionMode::NEVER);
         cfg.groupInt32(3).adaptionMode(AdaptionMode::ALWAYS);
-        CHECK(std::get<0>(integerProbabilities(cfg)) == 0.25);
+        CHECK(std::get<0>(probabilities(cfg)) == 1. / 7.);
     }
-    SECTION("a single integer has the probability 1") {
+    SECTION("a single value has the probability 1") {
         OA::GAdaptionConfig cfg = automatic;
         cfg.groupInt32(0).adaptionMode(AdaptionMode::NEVER);
         cfg.forLabel("own").int32Gauss({.adaption_probability = 0.3});
-        CHECK(std::get<2>(integerProbabilities(cfg)) == 1.);
+        cfg.groupBool(0).adaptionMode(AdaptionMode::NEVER);
+        CHECK(std::get<2>(probabilities(cfg)) == 1.);
     }
     SECTION("the integers of flip() count with those of int32Gauss()") {
         OA::GAdaptionConfig cfg = OA::makeAdaptionConfig(ind);
         cfg.groupInt32(0).int32Gauss({});
         cfg.groupInt32(1).flip({});
         cfg.groupInt32(3).flip({.adaption_probability = 0.05});
-        CHECK(integerProbabilities(cfg) == std::tuple(1. / 6., 1. / 6., 0.05));
+        cfg.groupBool(0).flip({});
+        CHECK(probabilities(cfg) == std::tuple(1. / 9., 1. / 9., 0.05, 1. / 9.));
     }
     SECTION("where the bounds of a group do not allow 1/n, the nearer bound is used") {
         OA::GAdaptionConfig cfg = automatic;
         cfg.groupInt32(0).int32Gauss({.min_adaption_probability = 0.5});
         cfg.groupInt32(3).int32Gauss({.max_adaption_probability = 0.01});
-        CHECK(integerProbabilities(cfg) == std::tuple(0.5, 1. / 7., 0.01));
+        CHECK(probabilities(cfg) == std::tuple(0.5, 0.1, 0.01, 0.1));
         CHECK(OA::resolveAutomaticRates(cfg).bounded_probability_groups == 2);
         cfg.groupDouble(0).gauss({.max_adaption_probability = 0.5});
         CHECK(cfg.doubleGroups().at(0).start_ad_prob == 0.5);
@@ -1610,7 +1628,64 @@ TEST_CASE(
         OA::defaultAdaptionConfig(ind)
     );
     auto const given = integers(text_of(OA::Int32GaussSettings{.adaption_probability = 0.3}));
-    CHECK(integerProbabilities(given) == std::tuple(0.3, 0.3, 0.3));
+    CHECK(probabilities(given) == std::tuple(0.3, 0.3, 0.3, 1. / 3.));
     auto const flip = integers(R"({ "adaptor": { "value": "flip" } })");
-    CHECK(integerProbabilities(flip) == std::tuple(1. / 7., 1. / 7., 1. / 7.));
+    CHECK(probabilities(flip) == all(0.1));
+}
+
+/******************************************************************************/
+TEST_CASE("a probability that adapts itself has an automatic lower bound", "[flat][adaptcfg]") {
+    // Without one it falls to nothing while nothing improves: a child then takes a thousand passes
+    // and comes out as a copy of its parent
+    GIntegerGroups const ind; // 3 doubles, 7 adapted integers, 3 bools
+    auto const resolved = [&ind](OA::GaussSettings const &gauss, OA::FlipSettings const &flip) {
+        auto cfg = OA::defaultAdaptionConfig(ind, gauss, flip);
+        OA::resolveAutomaticRates(cfg);
+        OA::resolveAutomaticRates(cfg); // a second run finds the same numbers
+        return cfg;
+    };
+
+    SECTION("0.1/n, n the values of the kind with an automatic or a self-adapting probability") {
+        auto const cfg =
+            resolved({.adaption_probability_rate = 0.1}, {.adaption_probability_rate = 0.1});
+        CHECK(cfg.int32Groups().at(0).gauss.min_ad_prob == 0.01);
+        CHECK(cfg.boolGroups().at(0).flip.min_ad_prob == 0.01);
+        CHECK(cfg.doubleGroups().at(0).gauss.min_ad_prob == 0.1 / 3.);
+        CHECK(cfg.int32Groups().at(0).start_ad_prob == 0.1);
+        CHECK(cfg.doubleGroups().at(0).start_ad_prob == 1.);
+    }
+    SECTION("a probability that stays fixed has none") {
+        auto const cfg = resolved({}, {});
+        CHECK(cfg.int32Groups().at(0).gauss.min_ad_prob == 0.);
+        CHECK(cfg.doubleGroups().at(0).gauss.min_ad_prob == 0.);
+    }
+    SECTION("it is not above a smaller start value or upper bound") {
+        auto const cfg = resolved(
+            {.adaption_probability = 0.001, .adaption_probability_rate = 0.1},
+            {.adaption_probability_rate = 0.1, .max_adaption_probability = 0.002}
+        );
+        CHECK(cfg.int32Groups().at(0).gauss.min_ad_prob == 0.001);
+        CHECK(cfg.boolGroups().at(0).flip.min_ad_prob == 0.002);
+        CHECK(cfg.doubleGroups().at(0).gauss.min_ad_prob == 0.001);
+    }
+    SECTION("a given bound is used as written, also 0") {
+        auto cfg = OA::defaultAdaptionConfig(
+            ind,
+            {.adaption_probability_rate = 0.1, .min_adaption_probability = 0.},
+            {.adaption_probability_rate = 0.1, .min_adaption_probability = 0.05}
+        );
+        auto const counts = OA::resolveAutomaticRates(cfg);
+        CHECK(cfg.int32Groups().at(0).gauss.min_ad_prob == 0.);
+        CHECK(cfg.boolGroups().at(0).flip.min_ad_prob == 0.05);
+        CHECK(counts.zero_bound_groups == 4); // the double group and the adapted int32 groups
+        CHECK(counts.discrete_bound.groups == 0);
+    }
+    SECTION("through an adaption file") {
+        auto cfg = OA::GAdaptionRules(adaptionFile("rate.json", R"({ "defaults": { "bool": {
+            "adaption_probability_rate": { "value": 0.2 },
+            "min_adaption_probability": { "value": "auto" } } } })"))
+                       .resolve(ind);
+        OA::resolveAutomaticRates(cfg);
+        CHECK(cfg.boolGroups().at(0).flip.min_ad_prob == 0.01);
+    }
 }

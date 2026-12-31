@@ -220,6 +220,7 @@ std::unique_ptr<OA::GConjugateGradientDescent>
 descentOf(Descent const &descent, std::uint32_t iterations, bool with_noise) {
     resetCounts(with_noise);
     auto cgd = std::make_unique<OA::GConjugateGradientDescent>();
+    cgd->settings().finite_step = 0.001; // the recorded paths were taken with it
     cgd->settings().direction_rule = descent.method;
     cgd->settings().central_differences = descent.central;
     cgd->settings().max_iterations = iterations;

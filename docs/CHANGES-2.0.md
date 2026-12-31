@@ -242,15 +242,42 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   converged. One group for all parameters and given rates search as before. A `learning_rate_c` that is not
   above 0 is refused. *Migration:* none; for the former rule, `GAdaptionConfig::applyScaledSelfAdaptionRate(c)`
   with your `learning_rate_c` as `c` (1 by default) writes its rates as given numbers.
-- **An integer changes with the probability 1/n by default** (a behaviour change of every algorithm that
+- **An integer or bool changes with the probability 1/n by default** (a behaviour change of every algorithm that
   adapts). `adaption_probability` of `GaussSettings`, `Int32GaussSettings` and `FlipSettings` is a number or
-  automatic, and automatic by default (`OA::AUTOMATIC`, `"auto"` in an adaption file): 1/n for int32 groups,
-  n the number of adapted int32 values of the genome with an automatic probability; 1 for double and float
-  groups and 0.05 for bool groups, as before. The start of a run states the value. A changed integer moves by
-  1 at least, so with the former default of 1 every child changed all integers, and ten integers with ten
-  values each were practically never solved. The adaption file of `GMetaOptimizerProgramIndividual` has the
-  automatic value for its integers, and the post-optimizer uses it. *Migration:* `.adaption_probability = 1.`
-  gives the former behaviour of `int32Gauss()`, 0.05 that of `flip()` on integers.
+  automatic, and automatic by default (`OA::AUTOMATIC`, `"auto"` in an adaption file): 1/n for int32 and
+  bool groups, n the number of adapted int32 and bool values of the genome with an automatic probability,
+  counted together; 1 for double and float groups, as before. The start of a run states the value. A changed
+  integer moves by 1 at least, so with the former default of 1 every child changed all integers, and ten
+  integers with ten values each were practically never solved; with the former 0.05 a genome of 100 bools or
+  more did not get near its optimum. The adaption file of `GMetaOptimizerProgramIndividual` has the
+  automatic value for its integers. *Migration:* `.adaption_probability = 1.`
+  gives the former behaviour of `int32Gauss()`, 0.05 that of `flip()`.
+- **An adaption probability that adapts itself has a lower bound by default** (behaviour change).
+  `min_adaption_probability` of all adaptors is a number or automatic, and automatic by default: 0.1/n where
+  an `adaption_probability_rate` above 0 is given, with n the adapted values of the kind (int32 and bool,
+  or double and float) whose probability is automatic or adapts itself. With the former 0 the probability fell
+  to nothing in a stagnation, and an iteration took up to a thousand times as long. The start of a run states
+  the bound, and warns where 0 is given. *Migration:* none; code that reads the field takes
+  `min_adaption_probability.valueOr(0.)`.
+- **The post-optimizer changes single bools** (`GEvolutionaryAlgorithmPostOptimizer`): it flipped every bool of
+  every child, so that it reached only its start values and their complement. Its integers and bools have the
+  automatic probability now, and its least step width is the automatic one, 1e-6 instead of 0.001 of the range.
+- **`ea` and `acor` come closer to an optimum by default** (behaviour change): the automatic `min_sigma` of
+  `gauss()` and `int32Gauss()` (`OA::DEFAULT_MIN_SIGMA`) is 1e-6 of the range instead of 0.001, and the least
+  width with which `acor` samples 1e-8 instead of 1e-4. The adaption file of `GLineFitIndividual` leaves
+  `min_sigma` automatic. *Migration:* `.min_sigma = 0.001` (`"min_sigma": { "value": 0.001 }`) gives the
+  former limit of `ea`.
+- **The difference quotients of `cgd` use a larger step by default** (`finite_step`; behaviour change): 0.01 per
+  mill of the range instead of 0.001. With the smaller one an objective given with six digits, as an external
+  program prints it, left a descent near its start from about 10 parameters on. *Migration*: a smooth function
+  computed in full double precision comes closer to its minimum with `finite_step` 0.001.
+- **The termination file ends the whole run** (`termination_file`; behaviour change): it ended the algorithm that
+  had it, and the next one of the chain started. The run now ends in order with the best so far, as after a stop
+  request (`HaltAction::END_RUN`). *Migration*: to go on with the next algorithm, register a halt criterion of
+  your own with the action `END_ALGORITHM`.
+- **The configuration file of each algorithm says which stall limit suits it.** The comment of
+  `max_stall_iterations` ends with advice for the algorithm, in every file that is written anew; the defaults
+  are the same. A settings struct adds such text to a setting of its base with `Gem::Common::addToComment()`.
 - **OA state removed from the individual.** The per-individual best-known-fitness and
   stall counters are gone (that bookkeeping lives only on the algorithm). The
   adaption-retry limits `max_unsuccessful_adaptions` / `max_retries_until_valid` **moved
@@ -1695,7 +1722,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **What the conjugate gradient descent is for**: smooth functions. It can end earlier and at a worse
   point than in 2.0.0-beta1 on others, since it no longer jumps about with steps the size of the gradient:
   with noise in the value `finite_step` must be large enough for the change of the function over a probe to
-  exceed the noise (the default, a millionth of the range, is for noise-free functions); at kinks
+  exceed the noise (the default is 1e-5 of the range); at kinks
   (absolute values, maxima) use Nelder-Mead (`nm`); a constraint that ties several parameters together
   stops the descent where it meets it. Steepest descent stays slow on badly conditioned functions.
 - **SPSO 2011 follows its specification in two rules** (behaviour change): the first velocity is drawn
@@ -1938,10 +1965,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   follows this fitness, may run a little differently.
 - **`ONE_FIFTH` and `CSA` refine below 0.001 of the range** (behaviour change): the global step width could fall
   to 1e-12, but every group lifted it to its `min_sigma`, 0.001 by default. `GaussSettings::min_sigma` may be
-  automatic now (`OA::AUTOMATIC`, `"auto"` in an adaption file), which is the default: 0.001 under the
-  self-adaptive controls, as before, and 1e-12 under these two. A given number applies under every control,
+  automatic now (`OA::AUTOMATIC`, `"auto"` in an adaption file), which is the default: 1e-6 under the
+  self-adaptive controls and 1e-12 under these two. A given number applies under every control,
   also to the global step width, so that `globalSigma()` is what the groups use. *Migration*: code that reads
-  the field takes `min_sigma.valueOr(OA::DEFAULT_MIN_SIGMA)`; a start sigma below 0.001 is refused under the
+  the field takes `min_sigma.valueOr(OA::DEFAULT_MIN_SIGMA)`; a start sigma below 1e-6 is refused under the
   self-adaptive controls when the algorithm adopts the configuration, unless `min_sigma` is given; an adaption
   file that states 0.001 keeps that limit, so remove the line to refine further.
 - **`pareto_mode` of sep-CMA-ES is removed** (key `pareto_mode`; source- and
@@ -1988,11 +2015,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `GErrorEstimation.json` holds `mode` (`DIAGONAL`, `FULL` -- the default --, `MINOS`),
   `error_definition` (UP), `first_step` (the first curvature step, 0.1 per mill of the range),
   `max_full_dimension` and `result_file` (two runs in one directory share the default file), and two
-  options, off by default, that evaluate the objective away from the minimum: `ellipse_check` checks
+  options that evaluate the objective away from the minimum: `ellipse_check`, on by default, checks
   the quadratic model at both ends of each principal axis of the error ellipsoid, where it predicts a
   rise of UP, and reports the measured rises, the largest deviation and whether it lies within
   `ellipse_tolerance` (`ellipse_axes`, `ellipse_max_deviation`, `ellipse_holds`; an end outside a
-  range is not evaluated, a failed check is warned about); `contour_pairs` (pairs `"i,j"`, with
+  range is not evaluated, a failed check is warned about; it costs 2n evaluations and finds errors that a
+  noisy objective makes wrong); `contour_pairs` (pairs `"i,j"`, with
   `contour_levels` in units of UP and `contour_points`) computes MINUIT-style profile contours, all
   other parameters minimized again at every point (`contours`; a contour that reaches the end of a
   range is cut there, `AT_LIMIT`), at a cost of about 40 profile minimizations per point. *Migration (from 2.0.0-beta1)*: conjugate gradient descent

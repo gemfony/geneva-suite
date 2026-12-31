@@ -60,9 +60,9 @@ namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
 /**
- * @brief The groups whose self-adaption rates resolveAutomaticRates() saw, by kind, and the integers
- * whose adaption probability it chose: the algorithm's start states the automatic numbers, and a global
- * step control the given rates it does not use
+ * @brief The groups whose self-adaption rates resolveAutomaticRates() saw, by kind, and what it
+ * chose for their adaption probabilities: the algorithm's start states the automatic numbers, and a
+ * global step control the given rates it does not use
  */
 struct AdaptionRateCounts {
     std::size_t automatic_single = 0; ///< FP groups of one value with an automatic rate
@@ -72,8 +72,30 @@ struct AdaptionRateCounts {
     std::size_t automatic_int = 0; ///< int32 groups with an automatic rate
     std::size_t given_fp = 0;      ///< FP groups with a given rate
     std::size_t bigauss = 0;       ///< active FP groups with a bi-Gauss adaptor
-    std::size_t automatic_probability_values = 0; ///< int32 values with an automatic probability
-    std::size_t bounded_probability_groups = 0;   ///< their groups whose bounds do not allow 1/n
+    std::size_t automatic_probability_ints = 0;  ///< int32 values with an automatic probability
+    std::size_t automatic_probability_bools = 0; ///< bool values with an automatic probability
+    std::size_t bounded_probability_groups = 0;  ///< their groups whose bounds do not allow 1/n
+
+    /** @brief The automatic lower bound of the self-adapting probabilities of one kind of values */
+    struct ProbabilityBound {
+        std::size_t n = 0;      ///< the values that count
+        std::size_t groups = 0; ///< the groups that got the bound
+        /** @brief The bound (without values that count it has no meaning) @return It */
+        [[nodiscard]] double value() const {
+            return LEAST_SHARE_OF_PROBABILITY / static_cast<double>(n);
+        }
+    };
+    ProbabilityBound discrete_bound; ///< that of the int32 and bool groups
+    ProbabilityBound floating_bound; ///< that of the double and float groups
+    std::size_t zero_bound_groups =
+        0; ///< groups with a self-adapting probability and a given bound of 0
+
+    /**
+     * @brief The automatic adaption probability @return 1/n (without such values it has no meaning)
+     */
+    [[nodiscard]] double automaticProbability() const {
+        return 1. / static_cast<double>(automatic_probability_ints + automatic_probability_bools);
+    }
 };
 
 /******************************************************************************/
@@ -94,6 +116,10 @@ struct GAdaptionConfigAccess {
     /** @brief The int32 groups, to write @param cfg The configuration @return Its int32 groups */
     static std::vector<GroupSpec<std::int32_t>> &int32Groups(GAdaptionConfig &cfg) {
         return cfg.i_;
+    }
+    /** @brief The bool groups, to write @param cfg The configuration @return Its bool groups */
+    static std::vector<GroupSpec<bool>> &boolGroups(GAdaptionConfig &cfg) {
+        return cfg.b_;
     }
     /** @brief GAdaptionConfig::adaptedDimension() @param cfg The configuration @return The dimension */
     static std::size_t adaptedDimension(const GAdaptionConfig &cfg) {
@@ -313,41 +339,115 @@ void resolveAutomaticRatesOf(
 }
 
 /**
- * @brief Writes the automatic adaption probability of the int32 groups: 1/n, n the number of values
- * of the active groups whose probability is automatic and used (the mode WITH_PROBABILITY), so that
- * one of these values changes per child on average. Where the bounds of a group do not allow 1/n, the
- * nearer bound is written
+ * @brief Calls @p f with the configuration of every adaptor of a group that asks the adaption
+ * probability: the group is active and the adaptor's mode WITH_PROBABILITY
+ * @param g The group @param f The function
+ */
+template <typename group_type, typename function_type>
+void forEachProbabilityAdaptor(group_type &g, const function_type &f) {
+    const auto call = [&g, &f](bool has, auto &adaptor) {
+        if(g.active and has and adaptor.mode == AdaptionMode::WITH_PROBABILITY) {
+            f(adaptor);
+        }
+    };
+    call(g.has_gauss, g.gauss);
+    call(g.has_bigauss, g.bigauss);
+    call(g.has_flip, g.flip);
+}
+
+/**
+ * @brief The number of adapted values of the groups that satisfy @p counts_in, a function of a
+ * group and the configuration of an adaptor that asks the adaption probability
+ */
+template <typename T, typename function_type>
+[[nodiscard]] std::size_t
+countValues(const std::vector<GroupSpec<T>> &groups, const function_type &counts_in) {
+    std::size_t n = 0;
+    for(const auto &g : groups) {
+        bool counted = false;
+        forEachProbabilityAdaptor(g, [&](const auto &a) { counted = counted or counts_in(g, a); });
+        n += counted ? g.len : 0;
+    }
+    return n;
+}
+
+/**
+ * @brief Writes the automatic adaption probability of the int32 and bool groups: 1/n, n the number
+ * of adapted values of both kinds whose probability is automatic, so that one of them changes per
+ * child on average. Where the bounds of a group do not allow 1/n, the nearer bound is written
  *
- * @param groups The int32 groups
- * @param counts Receives n and the number of groups whose bounds do not allow 1/n
+ * @param ints The int32 groups
+ * @param bools The bool groups
+ * @param counts Receives the numbers of values and of groups whose bounds do not allow 1/n
  */
 inline void resolveAutomaticProbability(
-    std::vector<GroupSpec<std::int32_t>> &groups,
+    std::vector<GroupSpec<std::int32_t>> &ints,
+    std::vector<GroupSpec<bool>> &bools,
     AdaptionRateCounts &counts
 ) {
-    const auto automatic = std::views::filter([](const GroupSpec<std::int32_t> &g) {
-        const auto uses = [](bool has, const auto &adaptor) {
-            return has and adaptor.mode == AdaptionMode::WITH_PROBABILITY;
-        };
-        return g.active and g.ad_prob_automatic and
-               (uses(g.has_gauss, g.gauss) or uses(g.has_flip, g.flip));
-    });
-    for(const auto &g : groups | automatic) {
-        counts.automatic_probability_values += g.len;
-    }
-    for(auto &g : groups | automatic) {
-        const double wanted = 1. / static_cast<double>(counts.automatic_probability_values);
-        g.start_ad_prob = wanted;
-        const auto fit = [&g](bool has, const auto &adaptor) {
-            if(has) {
+    const auto automatic = [](const auto &g, const auto &) { return g.ad_prob_automatic; };
+    counts.automatic_probability_ints = countValues(ints, automatic);
+    counts.automatic_probability_bools = countValues(bools, automatic);
+    const auto write = [&counts](auto &g) {
+        const double wanted = counts.automaticProbability();
+        bool changed = false;
+        forEachProbabilityAdaptor(g, [&](const auto &a) {
+            if(g.ad_prob_automatic) {
+                const double lower = g.min_ad_prob_automatic ? 0. : a.min_ad_prob;
                 g.start_ad_prob =
-                    std::clamp(g.start_ad_prob, adaptor.min_ad_prob, adaptor.max_ad_prob);
+                    std::clamp(changed ? g.start_ad_prob : wanted, lower, a.max_ad_prob);
+                changed = true;
             }
-        };
-        fit(g.has_gauss, g.gauss);
-        fit(g.has_flip, g.flip);
-        counts.bounded_probability_groups += g.start_ad_prob != wanted ? 1 : 0;
-    }
+        });
+        counts.bounded_probability_groups += changed and g.start_ad_prob != wanted ? 1 : 0;
+    };
+    std::ranges::for_each(ints, write);
+    std::ranges::for_each(bools, write);
+}
+
+/**
+ * @brief Writes the automatic lower bound of the adaption probabilities that adapt themselves, for
+ * the groups of one kind (int32 and bool, or double and float): LEAST_SHARE_OF_PROBABILITY / n, n
+ * the number of adapted values of the kind whose probability is automatic or adapts itself. It is
+ * not above the start value or the upper bound of a group. Called after the start values are known
+ *
+ * @param first The groups of the one type of the kind
+ * @param second The groups of the other
+ * @param bound Receives n and the number of groups with the automatic bound
+ * @param counts Receives the number of groups with a given bound of 0
+ */
+template <typename first_type, typename second_type>
+void resolveAutomaticMinProbability(
+    std::vector<GroupSpec<first_type>> &first,
+    std::vector<GroupSpec<second_type>> &second,
+    AdaptionRateCounts::ProbabilityBound &bound,
+    AdaptionRateCounts &counts
+) {
+    const auto in = [](const auto &g, const auto &a) {
+        return g.ad_prob_automatic or a.ad_prob_rate > 0;
+    };
+    bound.n = countValues(first, in) + countValues(second, in);
+    const auto write = [&](auto &g) {
+        forEachProbabilityAdaptor(g, [&](auto &a) {
+            using number_type = decltype(a.min_ad_prob);
+            if(not(a.ad_prob_rate > 0)) {
+                return;
+            }
+            if(g.min_ad_prob_automatic) {
+                a.min_ad_prob = std::min(
+                    {static_cast<number_type>(bound.value()),
+                     static_cast<number_type>(g.start_ad_prob),
+                     a.max_ad_prob}
+                );
+                ++bound.groups;
+            }
+            else if(a.min_ad_prob == 0) {
+                ++counts.zero_bound_groups;
+            }
+        });
+    };
+    std::ranges::for_each(first, write);
+    std::ranges::for_each(second, write);
 }
 
 /**
@@ -423,10 +523,11 @@ void seedBlock(
  * @p scaled_c is given (the EA's SELF_ADAPT_SCALED), DEFAULT_SIGMA_SIGMA otherwise. With
  * @p scaled_c and at least two active Gauss groups with an automatic rate, the sigmas of these groups
  * learn from the steps taken (Genome::adaptGaussGroupByStep()), with the rate stepLearningRate(). An
- * automatic rate of an int32 group is always DEFAULT_SIGMA_SIGMA, its automatic adaption probability
- * 1/n (Detail::resolveAutomaticProbability()). Each adapting algorithm calls it when it
- * adopts the configuration; the mark stays, so a later call with another constant is correct. A start
- * sigma below an automatic min_sigma is refused; an algorithm with one global sigma has lowered it before
+ * automatic rate of an int32 group is always DEFAULT_SIGMA_SIGMA. The automatic adaption
+ * probabilities and their lower bounds are written as well (Detail::resolveAutomaticProbability(),
+ * Detail::resolveAutomaticMinProbability()). Each adapting algorithm calls it when it adopts the
+ * configuration; the mark stays, so a later call with another constant is correct. A start sigma
+ * below an automatic min_sigma is refused; an algorithm with one global sigma has lowered it before
  * (lowerAutomaticMinSigma()).
  *
  * @param cfg The configuration the algorithm adopted
@@ -442,7 +543,10 @@ resolveAutomaticRates(GAdaptionConfig &cfg, std::optional<double> scaled_c = std
     Detail::resolveAutomaticRatesOf(cfg, floats, scaled_c, counts);
     auto &integers = GAdaptionConfigAccess::int32Groups(cfg);
     Detail::resolveAutomaticRatesOf(cfg, integers, scaled_c, counts);
-    Detail::resolveAutomaticProbability(integers, counts);
+    auto &bools = GAdaptionConfigAccess::boolGroups(cfg);
+    Detail::resolveAutomaticProbability(integers, bools, counts);
+    Detail::resolveAutomaticMinProbability(integers, bools, counts.discrete_bound, counts);
+    Detail::resolveAutomaticMinProbability(doubles, floats, counts.floating_bound, counts);
     if(scaled_c and std::ranges::count_if(doubles, Detail::hasAutomaticGauss<double>) +
                             std::ranges::count_if(floats, Detail::hasAutomaticGauss<float>) >
                         1) {

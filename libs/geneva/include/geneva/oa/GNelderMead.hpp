@@ -90,7 +90,12 @@ struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
         using S = GNelderMeadSettings;
         using Gem::Common::setting;
         return std::tuple_cat(
-            GOptimizationAlgorithmSettings::keys(),
+            Gem::Common::addToComment(
+                GOptimizationAlgorithmSettings::keys(),
+                "max_stall_iterations",
+                "About 50 + 10*n is enough (n: the number of parameters), as an iteration\n"
+                "replaces one of the n+1 vertices of a simplex"
+            ),
             std::make_tuple(
                 setting(
                     "n_simplices",

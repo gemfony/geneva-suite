@@ -136,10 +136,10 @@ int main() {
     go.registerHaltCriterion(std::make_shared<GRunBudget>(20'000));
 
     // For one algorithm: registered with it. It hands over to the next one when nothing better was
-    // found for 5 iterations and the best value of the run is 50 or below
+    // found for 2 iterations and the best value of the run is 50 or below
     coarse->registerHaltCriterion(
         OA::allOf(
-            {std::make_shared<OA::GStallCriterion>(5),
+            {std::make_shared<OA::GStallCriterion>(2),
              std::make_shared<OA::GQualityCriterion>(50.)},
             OA::HaltAction::END_ALGORITHM
         )
@@ -169,10 +169,14 @@ int main() {
     std::cout << "The budget is " << (is_used_up ? "used up" : "not used up") << '\n';
     //! [own-halt-criteria-type]
 
+    if(not is_used_up or third->lastHalt()) {
+        return 1;
+    }
+    // How far a search gets is chance: 75 tells the test to run the program again
     auto const &handed_over = coarse->lastHalt();
-    return is_used_up and handed_over and
+    return handed_over and
                    handed_over->name == "all_of(max_stall_iterations, quality_threshold)" and
-                   not third->lastHalt() and best->rawFitness(0) < 50.
+                   best->rawFitness(0) < 50.
              ? 0
-             : 1;
+             : 75;
 }

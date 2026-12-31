@@ -469,6 +469,7 @@ bool gradientExample() {
     const auto two_steps = [&](OA::DirectionRule method) {
         OA::GConjugateGradientDescent oa;
         oa.settings().direction_rule = method;
+        oa.settings().finite_step = 0.001; // the steps come closer to those of the exact gradient
         oa.settings().max_iterations = 3;
         return record(
             oa,
@@ -484,7 +485,7 @@ bool gradientExample() {
         std::cerr << "local_search_steps: the example did not take three iterations\n";
         return false;
     }
-    // The forward difference quotients of the default settings shift the points a little
+    // The forward difference quotients shift the points a little
     constexpr double SHIFT = 1.e-3;
     GNumberCheck steps(SHIFT);
     steps.compare("the start", run.iterations[0][0], std::array{8., 0.25, 0.}, 32.5);
