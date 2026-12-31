@@ -21,7 +21,7 @@
     { "file": "GSimpleOptimizerAdaption.json", "key": "defaults/double/sigma", "type": "double",
       "lower": 0.001, "upper": 0.5, "init": 0.025 }
   ],
-  // The iterations of a run: 2 in the first meta-iteration, 1.5 times more in each further one, at most 10
+  // The iterations of a run: 2 at first, 1.5 times more in each further meta-iteration, at most 10
   "budget": { "file": "GEvolutionaryAlgorithm.json", "key": "max_iterations",
     "start": 2, "factor": 1.5, "cap": 10 }
 }
