@@ -1188,6 +1188,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   item fails with the reason. Likewise `GThreadGroup::join_all()` from a thread of the group
   and a `GCompletionLatch::count_down()` beyond the armed count throw `gem_exception` (they
   ended in a `std::system_error` and in a latch that never opened again).
+- **A task may submit to its own `GThreadPool` while another thread is in `wait()` or
+  `setNThreads()`.** The two waited for each other for ever; the call now waits for what the task
+  submits as well.
 - **`blocking_for_each()` waits for its running elements when `while_waiting` throws** and begins no
   further one; they went on working on the caller's items after the call had returned.
 - **The longest time limit waits**: `pop_wait(std::chrono::hours::max())`, and so `push_wait()`,
