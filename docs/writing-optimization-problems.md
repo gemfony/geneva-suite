@@ -251,8 +251,9 @@ uses as written, or left to the algorithm with `OA::AUTOMATIC` (`"auto"` in a fi
 step control `SELF_ADAPT_SCALED` then chooses a rate scaled with the number of parameters, every other
 case 0.2, and the start of a run states the value chosen. Parameters that differ in sensitivity get step
 widths of their own with `.separateGroups()`, or a group for each kind; with automatic rates the EA then
-learns each width from the steps taken. Give such groups a small `min_sigma` (say 1e-9; for floats 1e-7):
-the automatic one, 0.001 of the range, is too wide for a parameter far more sensitive than the others.
+learns each width from the steps taken. The automatic `min_sigma`, 1e-6 of the range, limits how close
+the search comes to an optimum; a parameter far more sensitive than the others may need a smaller one (say
+1e-9). A float resolves about 6e-8 of its range, so there nothing is gained below 1e-7.
 
 The probability that a value changes (`adaption_probability`) is automatic by default as well, except for
 `biGauss()`: 1 for double and float groups, and 1/n for int32 and bool groups. Here n counts the adapted int32

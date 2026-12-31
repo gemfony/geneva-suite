@@ -286,8 +286,8 @@ struct GAntColonyOptimizationSettings : GOptimizationAlgorithmSettings {
  *       \f[
  *         x_{\text{new}}[i] \;\sim\; \mathcal{N}\!\bigl( s_l[i],\, \sigma_{l,i} \bigr).
  *       \f]
- *       If \f$\sigma_{l,i}=0\f$ (a degenerate archive in that dimension) the
- *       coordinate is left at \f$s_l[i]\f$.</li>
+ *       \f$\sigma_{l,i}\f$ is at least \f$10^{-8}\f$ of the range, so that an archive whose
+ *       members agree in that dimension still moves.</li>
  * </ol>
  * The sampled vector is written back through the genome, so Geneva's
  * constrained parameter objects fold/clamp it into the feasible box

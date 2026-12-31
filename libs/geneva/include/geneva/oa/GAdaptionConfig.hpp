@@ -148,8 +148,12 @@ using Gem::Common::operator<<;
 using Gem::Common::operator>>;
 
 /******************************************************************************/
-/** The lower bound of a sigma that adapts itself, if none is given (a fraction of the range) */
-inline constexpr double DEFAULT_MIN_SIGMA = 0.001;
+/**
+ * The lower bound of a sigma that adapts itself, if none is given (a fraction of the range). It
+ * limits how close a search comes to an optimum. It lies above the resolution of a float, which is
+ * about 6e-8 of the range at the ends of the range
+ */
+inline constexpr double DEFAULT_MIN_SIGMA = 1e-6;
 /**
  * The lower bound of the one global sigma of the step controls ONE_FIFTH and CSA, if none is given (a
  * fraction of the range). Towards the ends of its range a float has a resolution of about 6e-8 of the
@@ -360,7 +364,7 @@ struct GaussSettings {
             setting(
                 "min_sigma",
                 &S::min_sigma,
-                "The lower bound of sigma, or \"auto\": 0.001, and 1e-12 under the step controls "
+                "The lower bound of sigma, or \"auto\": 1e-6, and 1e-12 under the step controls "
                 "ONE_FIFTH and CSA"
             ),
             setting("max_sigma", &S::max_sigma, "The upper bound of sigma"),
