@@ -45,7 +45,7 @@
 #include "geneva/oa/GParentChildPersonalityTraits.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
-#include "hap/GRandomLeasePool.hpp"
+#include "hap/GRandomProxyPool.hpp"
 #include "oa/GAdaptionConfigInternals.hpp" // library-private: what an algorithm does with its configuration
 
 namespace Genome = Gem::Geneva::Genome;
@@ -89,7 +89,7 @@ void runKernelsOnly(Individuals::GTestIndividual1 &ind) {
     auto const cfg = ind.testAdaptionConfig();
     Genome::GAuxiliaryStore scratch;
     OA::seedAdaptionState(scratch, cfg);
-    auto const gr_lease = Gem::Hap::randomLeasePool().acquire();
+    auto const gr_lease = Gem::Hap::randomProxyPool().acquire();
     OA::runAdaptionKernels(ind, scratch, cfg, *gr_lease);
 }
 

@@ -269,7 +269,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **Candidates hold no random-number engine.** The per-individual RNG (`gr_` /
   `getRandomEngine()`) was removed; a candidate is pure data. Code that drew randomness
   inside `evaluate()` via `getRandomEngine()` should now lease a proxy:
-  `auto l = Gem::Hap::randomLeasePool().acquire(); /* draw from *l */;`.
+  `auto l = Gem::Hap::randomProxyPool().acquire(); /* draw from *l */;`.
 - **Large problem constants** (a training set, a target image) live in the individual
   module's load-once store (`GProblemStoreT`, filled from the factory's `init_()` hook),
   not on each individual.
@@ -2018,10 +2018,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **`hap/GXoshiro256ppSIMD.hpp` is no longer installed.** It defined nothing outside hap's own
   build, whose private definitions select the AVX2 or NEON engine; the header is now a private
   source of the library. Use `Gem::Hap::GXoshiro256pp` or a proxy (`GRandomT`) instead.
-- **hap's random sources `STAGED` and `QUARANTINE` are gone**, with common's staging ring
-  (`GSPSCStagingRingT`) that only they used: measured, they were faster than `QUEUE` and `LOCAL`
-  at no thread count. `GRandomT<RandomSource::QUEUE>` or `<RandomSource::LOCAL>` replaces them;
-  `HAP_RANDOM_SOURCE` (`RANDOMSOURCE` in the build configuration) accepts `queue` or `local`.
+- **hap: `GRandomLeasePool` is `GRandomProxyPool`** (source-breaking against the betas): the pool lends ordinary
+  random-number proxies and is no source of its own. The function is `randomProxyPool()`, the header
+  `hap/GRandomProxyPool.hpp`; `acquire()` and its `GLease` are unchanged.
 - **`Gem::Hap::bi_normal_distribution::reset()` has the standard meaning** (behaviour change):
   it discards cached values, as the standard distributions do, and keeps the parameters.
   Restoring the parameters of the construction is `restoreParams()`. The class is now
@@ -2101,8 +2100,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **common: `GLogger` is no longer a class template.** The single streamer type it ever
   produced (`GLogStreamer`) is now fixed; code naming `GLogger<GLogStreamer>` drops the
   template arguments. The logger singleton (`GEM_LOGGER`) and all streaming behavior are unchanged.
-- **common: `GCompletionLatchT` is `GCompletionLatch`** (source-breaking; no template; header
-  `common/concurrency/GCompletionLatch.hpp`). Its behaviour is unchanged.
+- **common: two concurrency classes carry names that say what they are** (source-breaking):
+  `GSPSCStagingRingT` is `GSPMCStagingRingT` (one producer, any number of readers; header
+  `common/concurrency/GSPMCStagingRingT.hpp`), and `GCompletionLatchT` is `GCompletionLatch`
+  (no template; header `common/concurrency/GCompletionLatch.hpp`). Their behaviour is unchanged.
 - **`describeException()` moved from courtier to common** (source-breaking):
   `Gem::Courtier::describeException(std::exception_ptr)` is `Gem::Common::describeException()`
   in `common/GExceptions.hpp`, so that every library can say what an exception says; its header

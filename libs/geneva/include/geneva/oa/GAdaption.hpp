@@ -57,7 +57,7 @@
 #include "geneva/oa/GAdaptionConfig.hpp"
 #include "hap/GRandomBase.hpp"
 #include "hap/GRandomDistributionsT.hpp"
-#include "hap/GRandomLeasePool.hpp"
+#include "hap/GRandomProxyPool.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
@@ -68,7 +68,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * layout. The config supplies each group's adaptor kind + parameters; the genome supplies the mutable
  * internal value spans; the per-group evolving state lives in an OA-owned GAuxiliaryStore (the
  * individual's scratch_) passed in explicitly — the individual itself is pure data. The RNG is a
- * proxy leased from the process-global Gem::Hap::randomLeasePool() for the duration of one adaption
+ * proxy leased from the process-global Gem::Hap::randomProxyPool() for the duration of one adaption
  * call (the candidate holds no RNG of its own). Each call touches only this individual's values +
  * its slot's scratch + its leased RNG and reads the shared config read-only, so the functions
  * compose with the EA's parallel adaptChildren_.
@@ -377,7 +377,7 @@ private:
 /**
  * @brief Adapts an individual: runs the data-oriented adaption kernels over it inside a retry loop that
  * guarantees a change, then a valid solution, driven by the OA-owned config and an RNG proxy leased
- * from the process-global Gem::Hap::randomLeasePool() (the candidate holds no RNG of its own).
+ * from the process-global Gem::Hap::randomProxyPool() (the candidate holds no RNG of its own).
  *
  * The inner loop repeats runAdaptionKernels() until at least one value changed or
  * max_unsuccessful_adaptions is exceeded; the
@@ -406,7 +406,7 @@ inline std::size_t adaptIndividual(
     // The candidate holds no RNG of its own -- lease a proxy for the duration of this
     // adaption. The lease is thread-scoped, so this composes with the EA's parallel
     // adaptChildren_.
-    const auto lease = Gem::Hap::randomLeasePool().acquire();
+    const auto lease = Gem::Hap::randomProxyPool().acquire();
     Gem::Hap::GRandomBase &gr = *lease;
     //! [hap-lease-idiom]
 

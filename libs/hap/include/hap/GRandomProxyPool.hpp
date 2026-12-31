@@ -45,7 +45,10 @@ namespace Gem::Hap {
 
 /******************************************************************************/
 /**
- * @brief A process-wide pool of reusable RNG proxies, leased for one unit of work at a time.
+ * @brief A process-wide pool of ordinary random-number proxies (GRandom), leased for one unit of work at a time.
+ *
+ * It is no further source of random numbers: a leased proxy draws from the source every GRandom of the build draws
+ * from, by default the packages of the central factory (GRandomT). The pool only decides who holds a proxy.
  *
  * A data object owns no random engine and no RNG state; whenever an
  * @e external operation needs randomness on it (in a user such as Geneva: the adaption of an
@@ -66,19 +69,19 @@ namespace Gem::Hap {
  * many worker threads at once. Each leased proxy is used by
  * exactly one thread for the lifetime of its lease, which is what a @c GRandomT proxy requires.
  *
- * Lifetime: the process-global instance (@c randomLeasePool()) is a function-local static, first
+ * Lifetime: the process-global instance (@c randomProxyPool()) is a function-local static, first
  * constructed when a run first needs randomness -- i.e. after the shared random factory is already
  * online -- and therefore destroyed @e before the factory's process-lifetime guard at shutdown, so a
  * proxy returning its package during pool teardown always finds the factory alive.
  */
-class GRandomLeasePool {
+class GRandomProxyPool {
 public:
     /**
      * @brief An RAII handle to a leased proxy; returns it to the pool on destruction.
      */
     class GLease {
     public:
-        GLease(GRandomLeasePool &pool, std::unique_ptr<GRandom> proxy) noexcept
+        GLease(GRandomProxyPool &pool, std::unique_ptr<GRandom> proxy) noexcept
           : pool_(pool)
           , proxy_(std::move(proxy)) { /* nothing */
         }
@@ -104,16 +107,16 @@ public:
         }
 
     private:
-        GRandomLeasePool &pool_;         ///< the owning pool
+        GRandomProxyPool &pool_;         ///< the owning pool
         std::unique_ptr<GRandom> proxy_; ///< the leased proxy
     };
 
-    GRandomLeasePool() = default;
-    GRandomLeasePool(const GRandomLeasePool &) = delete;
-    GRandomLeasePool &operator=(const GRandomLeasePool &) = delete;
-    GRandomLeasePool(GRandomLeasePool &&) = delete;
-    GRandomLeasePool &operator=(GRandomLeasePool &&) = delete;
-    ~GRandomLeasePool() = default;
+    GRandomProxyPool() = default;
+    GRandomProxyPool(const GRandomProxyPool &) = delete;
+    GRandomProxyPool &operator=(const GRandomProxyPool &) = delete;
+    GRandomProxyPool(GRandomProxyPool &&) = delete;
+    GRandomProxyPool &operator=(GRandomProxyPool &&) = delete;
+    ~GRandomProxyPool() = default;
 
     /**
      * @brief Leases a proxy: a recycled one if free, otherwise a freshly constructed one. Does not
@@ -139,11 +142,11 @@ private:
 
 /******************************************************************************/
 /**
- * @brief The process-global RNG lease pool (see GRandomLeasePool).
- * @return A reference to the single process-wide lease pool
+ * @brief The process-global pool of random-number proxies (see GRandomProxyPool).
+ * @return A reference to the single process-wide pool
  */
-inline GRandomLeasePool &randomLeasePool() {
-    static GRandomLeasePool pool;
+inline GRandomProxyPool &randomProxyPool() {
+    static GRandomProxyPool pool;
     return pool;
 }
 

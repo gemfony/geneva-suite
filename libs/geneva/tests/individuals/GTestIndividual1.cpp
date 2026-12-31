@@ -38,7 +38,7 @@
 #include "geneva/oa/GAdaption.hpp"
 #include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSwarmAlgorithmPersonalityTraits.hpp"
-#include "hap/GRandomLeasePool.hpp"
+#include "hap/GRandomProxyPool.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <functional>

@@ -3,7 +3,7 @@
  *
  * The unit tests of hap's public API: the factory (seeds, the producer count, its counters and
  * sizes), the proxies of the four sources (integer draws over a range, copy and move), the
- * distributions (parameters, reset(), certain outcomes) and the lease pool. Each case is either
+ * distributions (parameters, reset(), certain outcomes) and the pool of proxies. Each case is either
  * deterministic or compares with a band that a sound source never leaves (Invariant 18); a red
  * names the behaviour the case states.
  */
@@ -61,7 +61,7 @@
 #include "hap/GRandomDefines.hpp"
 #include "hap/GRandomDistributionsT.hpp"
 #include "hap/GRandomFactory.hpp"
-#include "hap/GRandomLeasePool.hpp"
+#include "hap/GRandomProxyPool.hpp"
 #include "hap/GRandomT.hpp"
 
 using namespace Gem::Hap;
@@ -390,7 +390,9 @@ std::vector<std::uint64_t> wordsOf(GRandomBase &rng, std::size_t n) {
 /**
  * @brief Checks that two proxies draw their own streams: both deliver words, and the words differ.
  *
- * Neither source hands a word out twice, so none of the words of one appears in the other.
+ * QUEUE and LOCAL never hand a word out twice, so none of the words of one appears in the other;
+ * STAGED and QUARANTINE may (a chunk can reach two proxies), so for them the two sequences must
+ * merely not be the same.
  *
  * @tparam proxy_type The proxy type @param a One proxy @param b The other
  */
@@ -399,10 +401,15 @@ void requireOwnStreams(proxy_type &a, proxy_type &b) {
     auto const wa = wordsOf(a, 100);
     auto const wb = wordsOf(b, 100);
     CHECK(wa != wb);
-    std::vector<std::uint64_t> both(wa);
-    both.insert(both.end(), wb.begin(), wb.end());
-    bool const distinct = Gem::Hap::Testing::allDistinct(std::move(both));
-    CHECK(distinct);
+    if constexpr(
+        std::is_same_v<proxy_type, GRandomT<RandomSource::QUEUE>> ||
+        std::is_same_v<proxy_type, GRandomT<RandomSource::LOCAL>>
+    ) {
+        std::vector<std::uint64_t> both(wa);
+        both.insert(both.end(), wb.begin(), wb.end());
+        bool const distinct = Gem::Hap::Testing::allDistinct(std::move(both));
+        CHECK(distinct);
+    }
 }
 } // namespace
 
@@ -410,7 +417,9 @@ TEMPLATE_TEST_CASE(
     "GHap a copied or moved proxy and its source draw their own streams",
     "[hap][standard]",
     GRandomT<RandomSource::QUEUE>,
-    GRandomT<RandomSource::LOCAL>
+    GRandomT<RandomSource::LOCAL>,
+    GRandomT<RandomSource::STAGED>,
+    GRandomT<RandomSource::QUARANTINE>
 ) {
     // Copying or moving never makes two proxies share a stream (they would serve the same numbers
     // twice), and the object moved from keeps drawing. A QUEUE proxy hands its package to the object
@@ -441,7 +450,7 @@ TEMPLATE_TEST_CASE(
 TEST_CASE("GHap a moved lease returns its proxy to the pool once", "[hap][standard]") {
     // A lease moved into another hands the proxy on; the one moved from returns nothing, so the pool
     // gets exactly one proxy back: the next lease receives it, the one after that a new proxy.
-    Gem::Hap::GRandomLeasePool pool;
+    Gem::Hap::GRandomProxyPool pool;
     GRandomBase const *leased = nullptr;
     {
         auto lease = pool.acquire();
