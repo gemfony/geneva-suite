@@ -235,8 +235,9 @@ FOREACH(_i RANGE ${_last_shard_index})
 	LIST(APPEND GENEVA_STANDARD_TEST_SPECS "${_shard_spec}")
 ENDFOREACH()
 
-# The cases that request a stop, each in a process of its own: a stop request cannot be cleared, so a
-# shard that ran one would stop every later case. Their tags begin with a dot, so no shard selects them.
+# The cases that request a stop, each in a process of its own (GStopCase.hpp): a stop request cannot be
+# cleared, so a process that ran one would stop every later case. Their tags begin with a dot, so no
+# shard selects them.
 # An interrupted candidate is reported once, by the meta-EA, not by the pool it ran on.
 FOREACH(_stop_case IN ITEMS meta-stop-in-process meta-stop-meta-ea meta-stop-program
 		meta-stop-first optimizer-stop-unevaluated post-optimizer-stop)
