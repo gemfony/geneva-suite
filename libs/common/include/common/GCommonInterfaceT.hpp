@@ -116,6 +116,7 @@ public:
      * @param istr The stream from which the object should be loaded
      * @param ser_mod The desired serialization mode
      * @throws GException if the stream holds an empty pointer instead of an object
+     * @throws Gem::Weft::GWeftException if it cannot be decoded or goes on behind the object
      */
     void fromStream(std::istream &istr, Gem::Common::SerializationMode ser_mod) {
         std::ostringstream ss;

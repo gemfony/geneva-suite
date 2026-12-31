@@ -218,6 +218,27 @@ TEST_CASE(
         CHECK(out == in);
     }
 
+    // Something behind the value is refused in both codecs (two files in one, or the archive of a
+    // class with more members); the binary codec took the value and said nothing
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
+        INFO("mode " << static_cast<int>(mode));
+        replaceFileAtomically(
+            path,
+            [&](std::ostream &os) {
+                os << archiveToString("payload", in, mode) << archiveToString("payload", in, mode);
+            },
+            "the test"
+        );
+        GTestPayload out;
+        CHECK_THROWS_AS(archiveFromFile(path, "payload", out, mode), Gem::Weft::GWeftException);
+    }
+    // archiveFromString() leaves it to the caller: the head of a frame may have further fields
+    std::string const longer = archiveToString("payload", in, SerializationMode::BINARY) + "more";
+    GTestPayload head;
+    archiveFromString("payload", head, longer, SerializationMode::BINARY);
+    CHECK(head == in);
+    archiveToFile(path, "payload", in, SerializationMode::JSON);
+
     // A refused write leaves the file as it was
     auto const unknown = static_cast<SerializationMode>(99);
     CHECK_THROWS_AS(archiveToFile(path, "payload", GTestPayload{}, unknown), GException);

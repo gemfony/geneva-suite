@@ -2403,13 +2403,17 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   format.** `toString()`, `toStream()` and `toFile()` of an object of the common interface write the
   text `objectToString()` writes for it, so `fromString()` reads a string of `objectToString()` and
   `objectFromString<>()` one of `toString()`. Both free functions refuse a serialization mode other
-  than `BINARY` and `JSON` with a `gem_exception` (an empty pointer was returned before). `fromString()`,
+  than `BINARY` and `JSON` with a `gem_exception` (an empty pointer was returned before). A string or a
+  file that goes on behind the object is refused in both modes, as is a checkpoint; `BINARY` read the
+  object and said nothing of the rest. `fromString()`,
   `fromStream()` and `fromFile()` refuse an archive that holds an empty pointer instead of an object with a
   `gem_exception`; they passed the empty pointer on to `load_()`.
 - **common: a named value as archive text, `archiveToString()` / `archiveFromString()`, and as a
   file, `archiveToFile()` / `archiveFromFile()`.** They write a value of any type the GArchive
   codecs know under the name given, in the codec the serialization mode names, and read it back;
-  the file is replaced as a whole. `objectToString()`, courtier's frames, geneva's checkpoints,
+  the file is replaced as a whole. `archiveFromFile()` refuses a file that goes on behind the value, and
+  `archiveFromWholeString()` such a text; `archiveFromString()` leaves the rest of a `BINARY` text
+  alone. `objectToString()`, courtier's frames, geneva's checkpoints,
   the wire blob of a genome layout and the training data of the neural-network individual are
   written with them; their bytes are unchanged. A serialization mode other than `BINARY` and
   `JSON` is refused with a `gem_exception` in both directions everywhere: a frame took it for

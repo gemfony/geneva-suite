@@ -2314,6 +2314,42 @@ TEST_CASE("a checkpoint that does not load names the Geneva that wrote it and th
     std::filesystem::remove(cp);
 }
 
+TEST_CASE("a checkpoint with bytes behind it is refused", "[oa]") {
+    // Two files in one, or the checkpoint of a Geneva whose algorithm has more members: the binary
+    // codec read the first part and said nothing, while JSON refused the file.
+    namespace Individuals = Gem::Geneva::Individuals;
+    const std::vector<std::tuple<double, double>> data_points{{0., 0.}, {1., 1.}, {2., 2.}};
+    auto const cp = Gem::Common::Testing::processScratchPath("checkpoint-ea-longer.cp");
+    for(auto const mode :
+        {Gem::Common::SerializationMode::BINARY, Gem::Common::SerializationMode::JSON}) {
+        INFO(Gem::Common::enumName(mode));
+        OA::GEvolutionaryAlgorithm ea;
+        ea.settings().checkpoint_format = mode;
+        ea.push_back(Individuals::GLineFitIndividual(data_points).clone());
+        ea.saveCheckpoint(cp);
+        std::string const text = Gem::Common::loadTextDataFromFile(cp);
+
+        OA::GEvolutionaryAlgorithm resumed;
+        resumed.settings().checkpoint_format = mode;
+        resumed.loadCheckpoint(cp); // as written it loads
+        CHECK(resumed.size() == ea.size());
+
+        writeFileText(cp, text + text);
+        std::string message;
+        try {
+            resumed.loadCheckpoint(cp);
+        }
+        catch(Gem::Common::GException const &e) {
+            message = e.what();
+        }
+        CHECK(message.contains("Failed to read the checkpoint file"));
+        if(mode == Gem::Common::SerializationMode::BINARY) {
+            CHECK(message.contains(std::format("{} byte(s) follow the value", text.size())));
+        }
+    }
+    std::filesystem::remove(cp);
+}
+
 TEST_CASE("a checkpoint read in another format than it was written names the format", "[oa]") {
     // A checkpoint written in one format and read with checkpoint_format naming another fails at
     // its first byte; the message names the format setting as a possible cause.
