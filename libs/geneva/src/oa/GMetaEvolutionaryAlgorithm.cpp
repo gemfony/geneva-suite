@@ -52,12 +52,6 @@ GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GMetaEvolutionaryAl
 namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
-namespace {
-/** @brief Thrown by evaluatePopulationRange_() and caught by cycleLogic_(): the iteration is dropped */
-struct GIterationInterrupted {};
-} // namespace
-
-/******************************************************************************/
 /**
  * Ends the evaluation of an umbrella-individual whose sub-run a stop request cut short.
  *
@@ -119,23 +113,10 @@ void GMetaEvolutionaryAlgorithm::init() {
 
     job_time_ = {};
     last_iteration_ = {};
-    interval_before_drop_.reset();
     orchestration_pool_.reset();
 }
 
 /******************************************************************************/
-/**
- * After a dropped first iteration, which writes no checkpoint, the user's setting is put back.
- */
-void GMetaEvolutionaryAlgorithm::finalize() {
-    if(interval_before_drop_) {
-        this->settings().checkpoint_interval = *interval_before_drop_;
-    }
-    GEvolutionaryAlgorithm::finalize();
-}
-
-/******************************************************************************/
-
 Gem::Courtier::GBatchOutcome
 GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::size_t end) {
     // Build the orchestration pool on first use (transient run state; 0 threads means the hardware
@@ -221,8 +202,7 @@ void GMetaEvolutionaryAlgorithm::evaluateDue_(
                    << " candidates of meta-iteration " << this->iteration()
                    << " have no result, so the meta-iteration is dropped" << '\n'
                    << GEM_LOGGING;
-        // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal no error handler may take
-        throw GIterationInterrupted{};
+        this->dropIteration_(outcome);
     }
     for(auto const &failure : failures) {
         if(not failure.empty()) {
@@ -235,78 +215,16 @@ void GMetaEvolutionaryAlgorithm::evaluateDue_(
 
 /******************************************************************************/
 /**
- * One iteration of the EA. The population is kept before it; when the evaluation reports an
- * interruption (evaluatePopulationRange_()), the population returns to the kept state and the
- * iteration reports its best, so that the base loop checkpoints the state before the iteration and
- * ends on the stop request. An interrupted first iteration leaves the unevaluated population of the
- * start: the run records no bests of it, writes no checkpoint (its interval becomes 0) and ends; a
- * new run starts from the beginning. The time of the iteration is kept for the look-ahead
- * (GDurationLookAhead).
+ * One iteration of the EA. Its time is kept for the look-ahead (GDurationLookAhead).
  *
- * @return The best fitness of the iteration, of the restored population, or the worst case after
- * a dropped first iteration
+ * @return The best fitness of the iteration
  */
 Fitness GMetaEvolutionaryAlgorithm::cycleLogic_() {
     Gem::Common::GStopwatch const stopwatch;
-    std::vector<std::unique_ptr<Genome::GGenome>> before;
-    before.reserve(this->size());
-    for(auto const &ind : population()) {
-        before.push_back(ind->clone());
-    }
-
-    Fitness best;
-    try {
-        best = GEvolutionaryAlgorithm::cycleLogic_();
-    }
-    catch(GIterationInterrupted const &) {
-        this->clear();
-        for(auto &ind : before) {
-            this->push_back(std::move(ind));
-        }
-        if(this->afterFirstIteration()) {
-            best = population().at(0)->fitness();
-        }
-        else {
-            // Nothing is evaluated: no bests to record (updateGlobalBestsPQ_()), no checkpoint
-            GEM_LOGGER << "The first meta-iteration was interrupted by a stop request; nothing was "
-                       << "saved, and a new run starts from the beginning" << '\n'
-                       << GEM_LOGGING;
-            interval_before_drop_ = std::exchange(this->settings().checkpoint_interval, 0);
-            double const worst = population().at(0)->worstCase();
-            best = Fitness{.raw = worst, .transformed = worst};
-        }
-    }
+    Fitness const best = GEvolutionaryAlgorithm::cycleLogic_();
     last_iteration_ = stopwatch.elapsed();
     job_time_ += last_iteration_;
     return best;
-}
-
-/******************************************************************************/
-/**
- * The EA's update of the global bests; a dropped first iteration has none.
- *
- * @param best_individuals The global bests
- */
-void GMetaEvolutionaryAlgorithm::updateGlobalBestsPQ_(
-    Genome::GGenomeFixedSizePriorityQueue &best_individuals
-) {
-    if(not interval_before_drop_) {
-        GEvolutionaryAlgorithm::updateGlobalBestsPQ_(best_individuals);
-    }
-}
-
-/******************************************************************************/
-/**
- * The EA's update of the iteration's bests; a dropped first iteration has none.
- *
- * @param best_individuals The iteration's bests
- */
-void GMetaEvolutionaryAlgorithm::updateIterationBestsPQ_(
-    Genome::GGenomeFixedSizePriorityQueue &best_individuals
-) {
-    if(not interval_before_drop_) {
-        GEvolutionaryAlgorithm::updateIterationBestsPQ_(best_individuals);
-    }
 }
 
 /******************************************************************************/

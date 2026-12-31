@@ -630,12 +630,15 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.meta-stop-meta-ea]") {
+    Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-stop-second");
     Gem::Common::installStopHandlers();
     auto const meta = std::make_unique<OA::GMetaEvolutionaryAlgorithm>();
     meta->settings().population_size = 4;
     meta->settings().n_parents = 2;
     meta->settings().max_iterations = 10;
     meta->settings().report_interval = 0;
+    meta->settings().checkpoint_interval = 1000;
+    meta->settings().checkpoint_directory = dir.path() / "checkpoints";
     meta->settings().sorting_mode = OA::SortingMode::MU_COMMA_NU_SINGLE;
     GStopInSecondIteration const src;
     meta->push_back(src.clone());
@@ -647,7 +650,15 @@ TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.met
     // comma selection would make that one the best parent)
     REQUIRE_NOTHROW(meta->optimize());
     CHECK(Gem::Common::stopRequested());
-    CHECK(meta->iteration() == 2);
+    // Guards also against a dropped iteration that uses up one of max_iterations, or counts as one
+    // without improvement: a run resumed from the final checkpoint makes it again
+    CHECK(meta->iteration() == 1);
+    CHECK(meta->stallCounter() == 0);
+    auto const files = Fs::directory_iterator(dir.path() / "checkpoints");
+    auto const resumed = std::make_unique<OA::GMetaEvolutionaryAlgorithm>();
+    resumed->loadCheckpoint(files->path());
+    CHECK(files->path().filename().string().contains("-final-"));
+    CHECK(resumed->iteration() == 0); // the last one that ran
     REQUIRE(meta->size() == 4);
     for(auto const &ind : *meta) {
         CHECK(ind->is_processed());
@@ -1452,7 +1463,7 @@ TEST_CASE(
     // The run ends cleanly on the stop request, with the population of the start and no checkpoint
     REQUIRE_NOTHROW(meta->optimize());
     CHECK(Gem::Common::stopRequested());
-    CHECK(meta->iteration() == 1);
+    CHECK(meta->iteration() == 0);
     CHECK(meta->size() == 4);
     CHECK(not Fs::exists(dir.path() / "checkpoints"));
     CHECK(meta->settings().checkpoint_interval == 1); // the user's setting is left as it was

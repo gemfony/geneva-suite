@@ -35,6 +35,7 @@
  * its cases are in GFailedEvaluationExerciser.cpp.
  */
 
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
@@ -49,6 +50,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -65,6 +67,8 @@
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GTestSupport.hpp"
+#include "courtier/GBaseConsumerT.hpp"
+#include "courtier/GConsumerRegistry.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
@@ -1803,4 +1807,71 @@ TEST_CASE("an algorithm that has done all its work ends before its minima", "[oa
     errors->settings().min_iterations = 5;
     CHECK(haltOf(*errors).name == "errors_estimated");
     CHECK(errors->iteration() == 1);
+}
+
+/******************************************************************************/
+
+namespace {
+/** Evaluates a number of submissions; at the next one it touches a file and returns nothing */
+class GSilentConsumer final : public Gem::Courtier::GBaseConsumerT<Genome::GGenome> {
+public:
+    GSilentConsumer(int n_answered, std::filesystem::path file)
+      : n_answered_(n_answered)
+      , file_(std::move(file)) {
+    }
+
+private:
+    void dispatch_(
+        std::span<item_ptr> items,
+        Gem::Courtier::GSubmissionPolicy const & /*policy*/,
+        std::span<Gem::Courtier::GSlotReport> /*reports*/
+    ) override {
+        if(n_answered_-- <= 0) {
+            touchLater(file_);
+            return;
+        }
+        for(auto &item : items) {
+            if(item->is_due_for_processing()) {
+                item->process();
+            }
+        }
+    }
+
+    int n_answered_;
+    std::filesystem::path file_;
+};
+} // namespace
+
+TEMPLATE_TEST_CASE(
+    "a strategy that a halt finds with all its samples out writes its final checkpoint",
+    "[oa][halt][resume]",
+    OA::GCmaEvolutionStrategy,
+    OA::GSepCmaEvolutionStrategy
+) {
+    // Guards against the loss of the iterations since the last numbered checkpoint
+    Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-samples-out");
+    auto &registry = Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance();
+    registry.setConsumer(std::make_shared<GSilentConsumer>(3, scratch.path() / "stop"));
+    Gem::Common::GScopeExitT const clear([&registry] { registry.clear(); });
+    auto const alg = quiet<TestType>(0);
+    alg->settings().termination_file = scratch.path() / "stop";
+    alg->settings().checkpoint_interval = 1000;
+    alg->settings().checkpoint_directory = scratch.path() / "checkpoints";
+    alg->settings().emit_termination_reason = true;
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    Gem::Common::GScopeExitT const reset([] { GEM_LOGGER.resetLogTargets(); });
+    CHECK(haltOf(*alg).name == "termination_file");
+    // The log says why, as at the end of any other run
+    CHECK(log->messagesWith({"run because", "was modified after the start"}).size() == 1);
+    CHECK(alg->iteration() == 3);
+    CHECK(alg->nEvaluations() == 25); // the 6 of the dropped iteration were requested
+
+    auto const file = finalCheckpointIn(scratch.path() / "checkpoints");
+    REQUIRE_FALSE(file.empty());
+    auto const resumed = quiet<TestType>(0);
+    resumed->loadCheckpoint(file);
+    CHECK(resumed->iteration() == 2); // the last iteration that ran
+    CHECK(resumed->nEvaluations() == 19);
+    CHECK(resumed->sigma() == alg->sigma());
 }

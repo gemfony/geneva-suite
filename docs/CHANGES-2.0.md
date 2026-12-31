@@ -1907,6 +1907,11 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **A resumed run keeps its minima beyond a limit on evaluations** (behaviour change), as the run without a break
   does: until `min_iterations` and `min_duration` have passed it goes on, beyond `max_evaluations` and
   `max_run_evaluations` if need be. It ended with an exception ("leaves no room") or at once.
+- **`cmaes` and `sepcma` write their final checkpoint also when a halt finds all samples of the iteration still
+  out**: the iterations since the last numbered checkpoint were lost. Like the gradient descent, the simplex and
+  the scan they copy themselves before every iteration while checkpoints are on. An algorithm of one's own that
+  submits its whole population asks for the same with `keepsStateBefore_()`. The log gives the reason of a halt
+  within an iteration, too.
 - **A second `optimize()` of one meta-EA object is a run of its own**: the look-ahead of `max_duration` counted
   the time of the runs before, and the number of orchestration threads stayed that of the first run.
 - **`ONE_FIFTH` and `CSA` leave the step width of an iteration without a measurable child as it is** (behaviour
@@ -2992,8 +2997,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **A meta-run is checkpointed and resumed like any run**: `GMetaEvolutionaryAlgorithm(const
   GEvolutionaryAlgorithm &)` takes over the settings of a configured EA, and example meta-optimizer
   builds its meta level from `config/GEvolutionaryAlgorithm.json` and the `--ea...` options. A
-  meta-iteration that a stop request interrupts is dropped as a whole (the checkpoint holds the
-  state before it; after an interrupted first one the meta-EA writes none), and a sub-run cut
+  meta-iteration that a stop request interrupts is dropped (the checkpoint holds the state before it;
+  after an interrupted first one the meta-EA writes none): it uses up none of `max_iterations`, does not
+  raise the stall counter, and the resumed run makes it again. A sub-run cut
   short is not scored. The in-process umbrella's sub-EA stops
   as its own configuration file says; the key `iteration_threshold` of
   `GMetaOptimizerIndividual.json` (and `setIterationThreshold()` / `getIterationThreshold()`) is

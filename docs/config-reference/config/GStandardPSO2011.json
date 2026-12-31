@@ -87,10 +87,12 @@
         "interval": {
             "comment": [
                 "-1: at every improvement, 0: never. The number of iterations after which",
-                "a checkpoint is written. With checkpoints on, an algorithm that needs every",
-                "value (gradient descent, Nelder-Mead) and the parameter scan copy themselves",
-                "before every iteration, their population included, so that a halt drops the",
-                "iteration and the final checkpoint holds the state before it"
+                "a checkpoint is written: after every iteration whose number is a multiple of",
+                "it, iteration 0 included. With checkpoints on, an algorithm that needs every",
+                "value (gradient descent, Nelder-Mead), the parameter scan and the two CMA",
+                "strategies copy themselves before every iteration, with their population, so",
+                "that a halt drops the iteration and the final checkpoint holds the state",
+                "before it"
             ],
             "default": 0,
             "value": 0

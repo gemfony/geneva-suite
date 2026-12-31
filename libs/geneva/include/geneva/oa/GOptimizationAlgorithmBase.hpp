@@ -153,10 +153,11 @@ struct GOptimizationAlgorithmSettings {
     std::size_t n_record_best_individuals = DEFAULT_N_RECORD_BEST_INDIVIDUALS;
     /**
      * The number of iterations after which a checkpoint is written (-1: at every improvement, 0:
-     * never). With checkpoints on, an algorithm that needs every value or whose position advances
-     * past the items it hands out (a scan) copies itself before every iteration, so that a halt
-     * can drop the iteration and the final checkpoint holds the state before it: memory and time
-     * of one copy of the algorithm, its population included, per iteration
+     * never): after every iteration whose number is a multiple of it, iteration 0 included. With
+     * checkpoints on, an algorithm whose iteration a halt may drop (one that needs every value, a
+     * scan, the two CMA strategies) copies itself before every iteration, so that the final
+     * checkpoint holds the state before the dropped one: memory and time of one copy of the
+     * algorithm, its population included, per iteration
      */
     std::int32_t checkpoint_interval = 0;
     /// The directory of the checkpoint files, created when the first one is written
@@ -267,10 +268,12 @@ struct GOptimizationAlgorithmSettings {
                     "interval",
                     &S::checkpoint_interval,
                     "-1: at every improvement, 0: never. The number of iterations after which\n"
-                    "a checkpoint is written. With checkpoints on, an algorithm that needs every\n"
-                    "value (gradient descent, Nelder-Mead) and the parameter scan copy themselves\n"
-                    "before every iteration, their population included, so that a halt drops the\n"
-                    "iteration and the final checkpoint holds the state before it"
+                    "a checkpoint is written: after every iteration whose number is a multiple of\n"
+                    "it, iteration 0 included. With checkpoints on, an algorithm that needs every\n"
+                    "value (gradient descent, Nelder-Mead), the parameter scan and the two CMA\n"
+                    "strategies copy themselves before every iteration, with their population, so\n"
+                    "that a halt drops the iteration and the final checkpoint holds the state\n"
+                    "before it"
                 ),
                 setting(
                     "directory",
@@ -1181,6 +1184,14 @@ protected:
         std::vector<std::unique_ptr<Genome::GGenome>> &broken_off
     );
 
+    /**
+     * @brief Drops the iteration, for a halt that broke off a submission the algorithm cannot go on
+     * with: the run halts with the state before it (keepsStateBefore_()), or without one with what
+     * was evaluated. Never returns
+     * @param outcome The outcome of the submission
+     */
+    [[noreturn]] void dropIteration_(const Gem::Courtier::GBatchOutcome &outcome);
+
     /** @brief Ends the run instead of the algorithm if on_unresolved says END_RUN */
     void endRunIfAsked_(const std::string &reason) const;
 
@@ -1249,6 +1260,18 @@ protected:
      */
     [[nodiscard]] virtual bool leavesGaps_() const {
         return false;
+    }
+
+    /**
+     * @brief Whether a halt within an iteration may drop it, so that the algorithm keeps a copy of
+     * itself before every iteration while it writes checkpoints: the final checkpoint then holds the
+     * state before the dropped one. Default: an algorithm that needs every value or leaves gaps.
+     * Also one that submits its whole population: if a halt finds everything still out, nothing
+     * evaluated is left with which the iteration could end.
+     * @return true if it keeps the state
+     */
+    [[nodiscard]] virtual bool keepsStateBefore_() const {
+        return this->needsEveryValue_() || this->leavesGaps_();
     }
 
     /**

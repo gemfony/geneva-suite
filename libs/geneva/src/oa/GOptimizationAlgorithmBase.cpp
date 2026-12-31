@@ -832,15 +832,14 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
 
         // Update fitness values and the stall counter. An iteration whose submission left slots
         // the algorithm cannot go on without ends the algorithm here: it hands on what it has.
-        // An algorithm that needs every value, or whose position advances past the items it
-        // hands out (a scan, leavesGaps_()), and writes checkpoints keeps its state before the
-        // iteration: a halt criterion that ends the wait for its evaluations drops the iteration,
-        // and the final checkpoint holds that state, so that a resumed run evaluates its items. A
-        // population algorithm fills such slots and halts at the end of the iteration, so it needs
-        // no copy of itself.
+        // An algorithm whose iteration a halt may drop (keepsStateBefore_()) and that writes
+        // checkpoints keeps its state before the iteration: a halt criterion that ends the wait
+        // for its evaluations drops the iteration, and the final checkpoint holds that state, so
+        // that a resumed run evaluates its items. Any other algorithm fills such slots and halts
+        // at the end of the iteration, so it needs no copy of itself.
         std::unique_ptr<GOptimizationAlgorithmBase> before_iteration;
         if(this->settings().checkpoint_interval != 0 && this->afterFirstIteration() &&
-           (this->needsEveryValue_() || this->leavesGaps_())) {
+           this->keepsStateBefore_()) {
             before_iteration = this->clone<GOptimizationAlgorithmBase>();
         }
         std::optional<Fitness> iteration_best;
@@ -853,7 +852,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
                 iteration_dropped = this->haltMidIteration_(before_iteration, broken_off);
                 n_broken_off = n_requested - n_evaluations_;
                 n_evaluations_ = n_requested;
-                last_halt_ = this->withCriteria_(std::exchange(last_halt_, {}), haltContext_());
+                haltBecause_(withCriteria_(std::exchange(last_halt_, {}), haltContext_()));
+                halted_ = true;
                 break;
             }
             this->endRunIfAsked_(ends.reason);
@@ -1057,7 +1057,7 @@ void GOptimizationAlgorithmBase::acceptHandOver_() {
  * best, by the first criterion as always. The final checkpoint, if there is one, holds the state of
  * the last complete iteration, archive and best known fitness alike.
  *
- * @param broken_off The population of a dropped iteration, or empty; it is left as it was
+ * @param broken_off The population of a dropped iteration, or empty; its evaluated individuals stay
  */
 void GOptimizationAlgorithmBase::offerLastEvaluated_(
     std::vector<std::unique_ptr<Genome::GGenome>> &broken_off
@@ -1065,7 +1065,10 @@ void GOptimizationAlgorithmBase::offerLastEvaluated_(
     if(not evaluatedPositions(population_, 0, population_.size()).empty()) {
         offerLastPopulation_(best_global_individuals_pq_);
     }
-    if(not evaluatedPositions(broken_off, 0, broken_off.size()).empty()) {
+    std::erase_if(broken_off, [](auto const &ind) {
+        return not ind->is_processed() || ind->has_errors();
+    });
+    if(not broken_off.empty()) {
         population_.swap(broken_off);
         offerLastPopulation_(best_global_individuals_pq_);
         population_.swap(broken_off);
@@ -1820,8 +1823,7 @@ void GOptimizationAlgorithmBase::concludeSubmission_(const Gem::Courtier::GBatch
     // any other fills its open slots as always and halts at the end of the iteration.
     const bool halting = haltEnds_(outcome);
     if(halting && (this->needsEveryValue_() || this->leavesGaps_())) {
-        // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
-        throw GAlgorithmEndsEarly{.reason = outcome.describe(), .stopped = true};
+        this->dropIteration_(outcome);
     }
     if(this->leavesGaps_()) {
         // The algorithm takes the gaps out itself, also where they are the whole submission: its
@@ -1877,8 +1879,19 @@ void GOptimizationAlgorithmBase::concludeSubmission_(const Gem::Courtier::GBatch
 
 /******************************************************************************/
 /**
+ * Leaves the iteration at a halt (see the header): a signal to optimize(), which goes on with
+ * haltMidIteration_().
+ */
+void GOptimizationAlgorithmBase::dropIteration_(const Gem::Courtier::GBatchOutcome &outcome) {
+    this->noteOutcome_(outcome);
+    // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
+    throw GAlgorithmEndsEarly{.reason = outcome.describe(), .stopped = true};
+}
+
+/******************************************************************************/
+/**
  * The halt of an iteration whose wait a halt criterion ended. With the state before the iteration
- * (an algorithm that needs every value or leaves gaps, and writes checkpoints) the iteration is
+ * (an algorithm with keepsStateBefore_() that writes checkpoints) the iteration is
  * dropped and the run ends with that state, which the final checkpoint holds. Without it the run
  * ends with what was evaluated and the best known, and the incomplete iteration is not
  * checkpointed. Either way a halt, never an early end.
