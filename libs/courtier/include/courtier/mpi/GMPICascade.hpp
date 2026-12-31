@@ -69,8 +69,10 @@ namespace Gem::Courtier {
 /**
  * What a process of a group does once before its first round and once after its last. The lead
  * (GMPICascade::lead(), GMPICascade::release()) and the members (GMPICascade::serve()) run it as a
- * pair, in step; it is typically collective on the group. A member's setUp() runs when it enters
- * serve(); if it is collective, its lead must call GMPICascade::lead() before its first round. An
+ * pair, in step; it is typically collective on the group. A member's setUp() runs at the first
+ * command of its lead, GMPICascade::lead() or the first round; if it is collective, its lead must
+ * call GMPICascade::lead() before its first round. A lead that releases its group without either
+ * (it ends early, or its role is refused) leaves the members' setUp() and tearDown() uncalled. An
  * exception out of either function ends the MPI job (see GMPICascade).
  */
 class GMPIGroupLifecycleI {
@@ -90,7 +92,7 @@ public:
 /**
  * The member's half of a group evaluation: serveRound() is called on every member of a group, in
  * step with the lead's half of the same round (the callable the lead passes to
- * GMPICascade::round()). An exception out of it ends the MPI job (see GMPICascade).
+ * GMPICascade::round()). GMPIGroupLifecycleI says when setUp() and tearDown() run. An exception out of it ends the MPI job (see GMPICascade).
  */
 class GMPIGroupMemberI : public GMPIGroupLifecycleI {
 public:
@@ -150,10 +152,11 @@ public:
  * callable (which writes its file), checks the result and has the role SUBMITTER without a group;
  * serve(), lead() and round() throw, release() and the destructor do nothing.
  *
- * <b>The rounds.</b> round() announces a round to the members (a "go" broadcast on a communicator
+ * <b>The rounds.</b> lead() tells the members to set up; without it they do so at the first round.
+ * round() announces a round to the members (a "go" broadcast on a communicator
  * of the group's own) and calls the lead's half; every member's serve() waits for the
  * announcement, polled without waiting busily, and calls GMPIGroupMemberI::serveRound(). release()
- * announces the stop; lead and members tear down, and release() returns once every member has
+ * announces the stop; lead and members tear down what was set up, and release() returns once every member has
  * left serve() (a barrier), so that nothing of the group runs any more. A lead that serves a client
  * of courtier calls round() from the client's item processor (setItemProcessor() of the client
  * classes), once per item.
@@ -239,7 +242,7 @@ public:
 
     /** @brief On a member: serves the rounds of its lead until the stop; returns 0 */
     int serve(GMPIGroupMemberI &);
-    /** @brief On a lead: sets up @p lifecycle now and tears it down at release() */
+    /** @brief On a lead: sets up the members and @p lifecycle now, tears them down at release() */
     void lead(GMPIGroupLifecycleI &);
     /** @brief On a lead: announces a round and calls the lead's half with the group's communicator */
     template <typename F>
@@ -297,8 +300,8 @@ private:
     void refuseInside_(std::string_view) const noexcept;
     /** @brief Ends the job unless an MPI call returned MPI_SUCCESS */
     void mpiChecked_(int, std::string_view) const noexcept;
-    /** @brief On a member: waits for the next command; false for the stop */
-    bool waitForRound_();
+    /** @brief On a member: waits for the next command of the lead and returns it */
+    int waitForCommand_();
     /** @brief Throws unless MPI is in use */
     void requireMpi_(std::string_view) const;
     /** @brief Throws unless this process has the given role in the cascade */

@@ -346,6 +346,39 @@ TEST_CASE(
     }
 }
 
+// An object's string with something behind it is not that object's string: it is refused in both
+// modes, and the message of the binary one names the number of bytes. The binary codec took it before.
+TEST_CASE(
+    "GCommonInterfaceT: bytes behind the object are refused",
+    "[common][interface][serialize]"
+) {
+    for(auto const mode : {SerializationMode::BINARY, SerializationMode::JSON}) {
+        GTestObj const src(123);
+        GTestObj dst(7);
+        CHECK_THROWS_AS(
+            dst.fromString(src.toString(mode) + "abc", mode),
+            Gem::Weft::GWeftException
+        );
+        CHECK_THROWS_AS(
+            objectFromString<GTestObj>(src.toString(mode) + "abc", mode),
+            Gem::Weft::GWeftException
+        );
+        CHECK(dst.v() == 7);
+    }
+    std::string message;
+    try {
+        GTestObj dst(7);
+        dst.fromString(
+            GTestObj(123).toString(SerializationMode::BINARY) + "abc",
+            SerializationMode::BINARY
+        );
+    }
+    catch(Gem::Weft::GWeftException const &e) {
+        message = e.what();
+    }
+    CHECK(message.contains("3 byte(s) follow the value"));
+}
+
 // An archive whose root pointer is empty is a valid archive, but holds no object: fromStream()
 // refuses it instead of handing the empty pointer on to load_(), which would dereference it.
 TEST_CASE(

@@ -747,6 +747,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`mpiScatterWhile()`, `mpiGatherWhile()`, `MPICompletionStatus`, ...) is removed with them; its
   replacement is `courtier/mpi/GMPIPolledCalls.hpp` (`mpiScatter()`, `mpiGather()`,
   `waitPolled()`, `probePolled()`; `checkMPI()` throws if an MPI call failed).
+  A member's `setUp()` runs at the first command of its lead, `lead()` or the first round, no
+  longer when it enters `serve()`: a lead that ended before, for example because `requireRole()`
+  refused its role, left members with a collective `setUp()` waiting for ever, and the reason was
+  never printed. Then neither `setUp()` nor `tearDown()` is called now.
 - **A program that builds its consumer without the launcher passes the configuration struct of
   the consumer's family** to courtier's functions, with the location of the consumer modules:
   `Gem::Courtier::buildConsumer<GGenome>(GStdThreadConsumerConfig{.nThreads = 1},
@@ -1188,6 +1192,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   item fails with the reason. Likewise `GThreadGroup::join_all()` from a thread of the group
   and a `GCompletionLatch::count_down()` beyond the armed count throw `gem_exception` (they
   ended in a `std::system_error` and in a latch that never opened again).
+- **A task may submit to its own `GThreadPool` while another thread is in `wait()` or
+  `setNThreads()`.** The two waited for each other for ever; the call now waits for what the task
+  submits as well.
 - **`blocking_for_each()` waits for its running elements when `while_waiting` throws** and begins no
   further one; they went on working on the caller's items after the call had returned.
 - **The longest time limit waits**: `pop_wait(std::chrono::hours::max())`, and so `push_wait()`,
@@ -2414,13 +2421,17 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   format.** `toString()`, `toStream()` and `toFile()` of an object of the common interface write the
   text `objectToString()` writes for it, so `fromString()` reads a string of `objectToString()` and
   `objectFromString<>()` one of `toString()`. Both free functions refuse a serialization mode other
-  than `BINARY` and `JSON` with a `gem_exception` (an empty pointer was returned before). `fromString()`,
+  than `BINARY` and `JSON` with a `gem_exception` (an empty pointer was returned before). A string or a
+  file that goes on behind the object is refused in both modes, as is a checkpoint; `BINARY` read the
+  object and said nothing of the rest. `fromString()`,
   `fromStream()` and `fromFile()` refuse an archive that holds an empty pointer instead of an object with a
   `gem_exception`; they passed the empty pointer on to `load_()`.
 - **common: a named value as archive text, `archiveToString()` / `archiveFromString()`, and as a
   file, `archiveToFile()` / `archiveFromFile()`.** They write a value of any type the GArchive
   codecs know under the name given, in the codec the serialization mode names, and read it back;
-  the file is replaced as a whole. `objectToString()`, courtier's frames, geneva's checkpoints,
+  the file is replaced as a whole. `archiveFromFile()` refuses a file that goes on behind the value, and
+  `archiveFromWholeString()` such a text; `archiveFromString()` leaves the rest of a `BINARY` text
+  alone. `objectToString()`, courtier's frames, geneva's checkpoints,
   the wire blob of a genome layout and the training data of the neural-network individual are
   written with them; their bytes are unchanged. A serialization mode other than `BINARY` and
   `JSON` is refused with a `gem_exception` in both directions everywhere: a frame took it for
