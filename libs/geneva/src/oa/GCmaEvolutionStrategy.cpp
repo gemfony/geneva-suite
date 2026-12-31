@@ -159,6 +159,7 @@ void GCmaEvolutionStrategy::init() {
         c_.size(),
         " rows, or it is not positive definite"
     );
+    n_updates_ = 0; // of an earlier run or attempt
 }
 
 /******************************************************************************/
