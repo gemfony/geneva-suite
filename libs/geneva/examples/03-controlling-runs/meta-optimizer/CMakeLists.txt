@@ -89,25 +89,13 @@ FOREACH ( _mode IN ITEMS limit USR1 )
 ENDFOREACH ()
 
 # The same in the process mode (--tune_program): every sub-optimization is a run of example
-# simple-optimizer with generated configuration files, a few iterations each (the budget grows
-# from 2 to at most 10), one run at a time. The tuning description names the program and its
-# materialized configuration in the build tree, so it is generated here.
+# simple-optimizer with generated configuration files, one run at a time. The tuning description
+# names the program and its materialized configuration in the build tree, so it is written here from
+# its template.
 SET ( PROGRAM_MODE_CONFIG ${CMAKE_CURRENT_BINARY_DIR}/program-mode/config )
-FILE ( GENERATE OUTPUT ${PROGRAM_MODE_CONFIG}/GMetaOptimizerTuning.json CONTENT "{
-  \"program\": \"$<TARGET_FILE:GSimpleOptimizer>\",
-  \"arguments\": [ \"-a\", \"ea(adaption=config/GSimpleOptimizerAdaption.json)\" ],
-  \"base_config_directory\": \"$<TARGET_FILE_DIR:GSimpleOptimizer>/config\",
-  \"fixed\": { \"GEvolutionaryAlgorithm.json\":
-    { \"max_stall_iterations\": 0, \"checkpoint\": { \"interval\": 0 }, \"report_interval\": 1 } },
-  \"knobs\": [
-    { \"file\": \"GEvolutionaryAlgorithm.json\", \"key\": \"population/size\", \"type\": \"int\",
-      \"lower\": 6, \"upper\": 30, \"init\": 12 },
-    { \"file\": \"GSimpleOptimizerAdaption.json\", \"key\": \"defaults/double/sigma\", \"type\": \"double\",
-      \"lower\": 0.001, \"upper\": 0.5, \"init\": 0.025 } ],
-  \"budget\": { \"file\": \"GEvolutionaryAlgorithm.json\", \"key\": \"max_iterations\",
-    \"start\": 2, \"factor\": 1.5, \"cap\": 10 }
-}
-" )
+GET_TARGET_PROPERTY ( SIMPLE_OPTIMIZER_DIR GSimpleOptimizer BINARY_DIR )
+CONFIGURE_FILE ( program-mode/GMetaOptimizerTuning.json.in ${PROGRAM_MODE_CONFIG}/GMetaOptimizerTuning.json
+	@ONLY )
 SET_PROPERTY ( GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS
 	${PROGRAM_MODE_CONFIG}/GMetaOptimizerTuning.json )
 FOREACH ( _mode IN ITEMS limit USR1 )

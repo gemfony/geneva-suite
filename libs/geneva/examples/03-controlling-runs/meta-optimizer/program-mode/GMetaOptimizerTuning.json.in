@@ -1,0 +1,27 @@
+// The tuning description of the process mode (--tune_program, README): the meta-optimizer runs example
+// simple-optimizer once per sub-run, a few iterations each. The build writes this file from its template
+// (CMakeLists.txt) with the absolute path of the program, for the tests of the process mode.
+{
+  // What is run, and the configuration files each run gets a copy of
+  "program": "@SIMPLE_OPTIMIZER_DIR@/GSimpleOptimizer",
+  "arguments": [ "-a", "ea(adaption=config/GSimpleOptimizerAdaption.json)" ],
+  "base_config_directory": "@SIMPLE_OPTIMIZER_DIR@/config",
+  // The keys every run has changed
+  "fixed": {
+    "GEvolutionaryAlgorithm.json": {
+      "max_stall_iterations": 0,
+      "checkpoint": { "interval": 0 },
+      "report_interval": 1
+    }
+  },
+  // The keys that are searched
+  "knobs": [
+    { "file": "GEvolutionaryAlgorithm.json", "key": "population/size", "type": "int",
+      "lower": 6, "upper": 30, "init": 12 },
+    { "file": "GSimpleOptimizerAdaption.json", "key": "defaults/double/sigma", "type": "double",
+      "lower": 0.001, "upper": 0.5, "init": 0.025 }
+  ],
+  // The iterations of a run: 2 in the first meta-iteration, 1.5 times more in each further one, at most 10
+  "budget": { "file": "GEvolutionaryAlgorithm.json", "key": "max_iterations",
+    "start": 2, "factor": 1.5, "cap": 10 }
+}
