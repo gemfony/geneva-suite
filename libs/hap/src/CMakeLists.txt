@@ -38,6 +38,8 @@
 
 SET ( HAPSOURCES
 	GRandomFactory.cpp
+	GStagedSource.cpp
+	GQuarantineSource.cpp
 )
 
 # With CUDA random numbers, the file that calls the host API of the CUDA runtime and of cuRAND (it
@@ -83,7 +85,9 @@ ENDIF()
 
 # Architecture policy: x86-64 and AArch64 are the accelerated, tested targets -- only they have a
 # SIMD bulk-refill backend (AVX2 / NEON). Other 64-bit architectures build on the scalar engine (the
-# warning below says so).
+# warning below says so); the lock-free aligned 64-bit atomics that the STAGED / QUARANTINE sources
+# need are checked by a static_assert in common's staging ring, a property test rather than a
+# processor-name match.
 
 INCLUDE ( CheckCXXSourceCompiles )
 
