@@ -1790,7 +1790,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   *Limits:* all attempts share the limits of the algorithm and of the run, and one whose first iteration does not
   fit is not begun; after a limit, a reached quality or a stop there is none. The best of all attempts is the
   result, in the Pareto modes of `ea` the front of all; a standstill there is one of the first criterion, unless the
-  program registers a criterion of this kind.
+  program registers a criterion of this kind. A run whose restarts can never happen, since no criterion of the kind
+  STANDSTILL is on, begins with a warning.
   *Reading it:* `attempts()` of an algorithm returns for each attempt its halt, iterations, evaluations,
   population size and best (`Attempt`, `geneva/oa/GHalt.hpp`); a halt criterion sees the running one in
   `HaltContext::attempt`. `stallCounter()` counts within the attempt, `iteration()` and `nEvaluations()` through all.

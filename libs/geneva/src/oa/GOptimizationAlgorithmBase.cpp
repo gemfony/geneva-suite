@@ -847,6 +847,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
 
     this->takeHaltCriteria_();
     this->warnIfNothingEndsRun_();
+    this->warnIfNothingRestarts_();
 
     // The time limit of the run starts now
     run_time_limit_ = Gem::Common::GTimeLimit{this->settings().max_duration.value};
@@ -3002,6 +3003,34 @@ void GOptimizationAlgorithmBase::warnIfNothingEndsRun_() const {
                   "criterion"
                << '\n'
                << GEM_WARNING;
+}
+
+/******************************************************************************/
+/**
+ * Warns at the start of a run whose restarts can never happen: they follow a standstill alone, and no
+ * criterion of this kind is on. A combination counts if a part of it is of the kind.
+ */
+void GOptimizationAlgorithmBase::warnIfNothingRestarts_() const {
+    const auto &s = this->settings();
+    auto const can_stand_still = [this](auto const &self, auto const &criterion) -> bool {
+        return (criterion->kind() == HaltKind::STANDSTILL && not criterion->isOff_(*this)) ||
+               std::ranges::any_of(criterion->parts_, [&self](auto const &part) {
+                   return self(self, part);
+               });
+    };
+    if(s.max_restarts == 0 || s.max_stall_iterations != 0 ||
+       std::ranges::any_of(asked_criteria_, [&can_stand_still](auto const &criterion) {
+           return can_stand_still(can_stand_still, criterion);
+       })) {
+        return;
+    }
+    GEM_LOGGER
+        << "restarts.max_restarts is " << s.max_restarts << ", but the algorithm "
+        << this->algorithmMnemonic()
+        << " will never begin anew: a restart follows a standstill, and no halt criterion of "
+           "the kind STANDSTILL is on. Set max_stall_iterations, or register such a criterion"
+        << '\n'
+        << GEM_WARNING;
 }
 
 /******************************************************************************/

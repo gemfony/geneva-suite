@@ -1029,6 +1029,49 @@ TEST_CASE("restarts are refused where there is nothing to begin anew", "[oa][res
 
 /******************************************************************************/
 
+TEST_CASE("a run whose restarts can never happen begins with a warning", "[oa][restart]") {
+    GStandstill::begin();
+    auto const warnings_of = [](std::shared_ptr<OA::GOptimizationAlgorithmBase> const &alg,
+                                std::shared_ptr<OA::GHaltCriterion> const &criterion = nullptr) {
+        auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+        GEM_LOGGER.addLogTarget(log);
+        Gem::Common::GScopeExitT const reset([] { GEM_LOGGER.resetLogTargets(); });
+        alg->settings().max_stall_iterations = 0;
+        alg->settings().max_iterations = 2;
+        if(criterion) {
+            alg->registerHaltCriterion(criterion);
+        }
+        attemptsOf(*alg);
+        return log->messagesWith({"will never begin anew", alg->algorithmMnemonic()}).size();
+    };
+    using EA = OA::GEvolutionaryAlgorithm;
+    auto const stall = [](std::uint32_t n) { return std::make_shared<OA::GStallCriterion>(n); };
+    CHECK(warnings_of(restarting<EA>(1)) == 1);
+    CHECK(warnings_of(restarting<EA>(1), stall(0)) == 1); // it is switched off
+    CHECK(
+        warnings_of(
+            restarting<EA>(1),
+            std::make_shared<OA::GIterationCriterion>(5, OA::HaltScope::ALGORITHM)
+        ) == 1
+    );
+    CHECK(warnings_of(restarting<EA>(1), stall(9)) == 0);
+    CHECK(
+        warnings_of(
+            restarting<EA>(1),
+            OA::anyOf(
+                {std::make_shared<OA::GIterationCriterion>(5, OA::HaltScope::ALGORITHM), stall(9)},
+                HaltAction::END_ALGORITHM
+            )
+        ) == 0
+    );
+    CHECK(warnings_of(restarting<EA>(0)) == 0);
+    // These find a standstill by criteria of their own
+    CHECK(warnings_of(restarting<OA::GCmaEvolutionStrategy>(1)) == 0);
+    CHECK(warnings_of(restarting<OA::GConjugateGradientDescent>(1)) == 0);
+}
+
+/******************************************************************************/
+
 TEMPLATE_TEST_CASE(
     "a resumed run goes on with its attempt",
     "[oa][resume][restart]",

@@ -1962,6 +1962,8 @@ private:
     void haltBecause_(std::optional<Halt> reached);
     /** @brief Warns at the start of a run that only a stop request can end */
     void warnIfNothingEndsRun_() const;
+    /** @brief Warns at the start of a run with restarts that no standstill can lead to */
+    void warnIfNothingRestarts_() const;
 
     /**
      * @brief Whether the stall counter has reached the algorithm's stall-action threshold
