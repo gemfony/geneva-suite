@@ -602,6 +602,10 @@ TEST_CASE("A key of an earlier version is refused with its name now", "[oa][sett
         R"("reannealing_steps": { "value": 4 })",
         "reannealing_threshold"
     );
+    formerKeyRefused<OA::GNelderMeadSettings>(
+        R"("restart_threshold": { "value": 4 })",
+        "rebuild_threshold"
+    );
     formerKeyRefused<OA::GConjugateGradientDescentSettings>(
         R"("step_size": { "value": 0.2 })",
         "first_step"
@@ -820,7 +824,7 @@ TEST_CASE("Each key of the algorithms' settings holds its member", "[oa][setting
             std::pair("rho", &S::rho),
             std::pair("sigma", &S::sigma),
             std::pair("initial_edge", &S::initial_edge),
-            std::pair("restart_threshold", &S::restart_threshold),
+            std::pair("rebuild_threshold", &S::rebuild_threshold),
             std::pair("submission", &S::submission)
         );
     }

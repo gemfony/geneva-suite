@@ -296,11 +296,11 @@ struct GEvolutionaryAlgorithmTestAccess {
     }
 };
 
-/** Ranks the vertices of one simplex of Nelder-Mead with the given fitness and ages, and restarts it */
+/** Ranks the vertices of one simplex of Nelder-Mead with the given fitness and ages, and rebuilds it */
 struct GNelderMeadTestAccess {
     /** Rebuilds the simplices of @p nm around their best vertices, as after a stall */
-    static void restart(GNelderMead &nm) {
-        nm.restartSimplices();
+    static void rebuild(GNelderMead &nm) {
+        nm.rebuildSimplices();
     }
     /** Shrinks simplex @p s of @p nm towards its vertex @p b */
     static void shrink(GNelderMead &nm, std::size_t s, std::size_t b) {
@@ -717,11 +717,11 @@ TEST_CASE(
         CHECK(edges[2] == Catch::Approx(0.1));
     }
 
-    SECTION("a restart around a best vertex half an edge from a bound") {
+    SECTION("a rebuild around a best vertex half an edge from a bound") {
         auto const nm =
             nelderMeadFrom(GStartedSphereT<double>({3., 3.}, BOX, MaxMode::MAXIMIZE), 1);
         // The best vertex at (0.45, -0.45), internal; the others lie towards the centre, so that the
-        // restart steps outwards, over both bounds
+        // rebuild steps outwards, over both bounds
         auto &pop = populationOf(*nm);
         for(std::size_t i = 0; i < pop.size(); ++i) {
             bool const worse_vertex = i == 1 or i == 2;
@@ -730,7 +730,7 @@ TEST_CASE(
             );
             pop.at(i)->process();
         }
-        OA::GNelderMeadTestAccess::restart(*nm);
+        OA::GNelderMeadTestAccess::rebuild(*nm);
         auto const edges = edgesOf(*nm);
         CHECK(edges[0] == Catch::Approx(-0.1));
         CHECK(edges[1] == Catch::Approx(0.1));

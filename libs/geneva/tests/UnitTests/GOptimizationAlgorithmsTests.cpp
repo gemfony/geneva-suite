@@ -4046,13 +4046,13 @@ TEST_CASE("Nelder-Mead optimizes a flat individual", "[flat][oa]") {
 
 /******************************************************************************/
 
-TEST_CASE("Nelder-Mead with oriented restart still converges", "[flat][oa]") {
-    // Enabling the oriented restart must not break convergence: on a unimodal sphere a
-    // restart re-explores around the best vertex and re-converges to the same optimum.
+TEST_CASE("Nelder-Mead that rebuilds its simplex still converges", "[flat][oa]") {
+    // Enabling the oriented rebuild must not break convergence: on a unimodal sphere a
+    // rebuild re-explores around the best vertex and re-converges to the same optimum.
     auto const pop = std::make_unique<OA::GNelderMead>();
     pop->settings().max_iterations = 300;
     pop->settings().report_interval = 100000;
-    pop->settings().restart_threshold = 5; // restart every 5 stalled iterations
+    pop->settings().rebuild_threshold = 5; // rebuild every 5 stalled iterations
     pop->push_back(GSphereOA().clone());
     pop->optimize();
 

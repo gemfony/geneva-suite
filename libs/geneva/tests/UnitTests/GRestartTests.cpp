@@ -713,7 +713,7 @@ TEST_CASE("an algorithm of a user restarts without code of its own", "[oa][resta
 
 /******************************************************************************/
 
-TEST_CASE("the restart of the simplices of nm is another one", "[oa][restart]") {
+TEST_CASE("nm rebuilds its simplices within an attempt", "[oa][restart]") {
     // nm rebuilds its simplices around their best vertices within an attempt, after the stalls of this
     // attempt: here in the last iteration of each one, which then evaluates the two new vertices, each
     // a whole edge (1) beside the best one. Without it the simplex has shrunk on the plateau. The
@@ -722,7 +722,7 @@ TEST_CASE("the restart of the simplices of nm is another one", "[oa][restart]") 
         GStandstill::begin();
         auto const alg = restarting<OA::GNelderMead>(2);
         alg->settings().max_stall_iterations = 5;
-        alg->settings().restart_threshold = threshold;
+        alg->settings().rebuild_threshold = threshold;
         auto const attempts = attemptsOf(*alg);
         REQUIRE(attempts.size() == 3);
         std::vector<double> distances;

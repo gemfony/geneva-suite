@@ -133,23 +133,23 @@ void GNelderMead::resetToOptimizationStart_() {
  *   1. apply the Nelder-Mead acceptance rules using the trials proposed and
  *      evaluated in the previous iteration (skipped until real trials exist),
  *   2. propose new reflection / expansion / contraction trial points,
- *   3. evaluate what changed: the new trial points, and vertices moved by a shrink or a restart
+ *   3. evaluate what changed: the new trial points, and vertices moved by a shrink or a rebuild
  *      (an unchanged vertex keeps its result).
  *
  * @return The best fitness (raw, transformed) of everything this iteration evaluated or kept: the
  * vertices and the trials of all simplices
  */
 Fitness GNelderMead::cycleLogic_() {
-    // Oriented restart on stagnation (opt-in). Fires once every settings_.restart_threshold
+    // Oriented rebuild on stagnation (opt-in). Fires once every settings_.rebuild_threshold
     // stalled iterations: rebuild each simplex around its best vertex so a degenerate
-    // collapse can be escaped. The restarted vertices invalidate any pending trials, so
+    // collapse can be escaped. The moved vertices invalidate any pending trials, so
     // the decision is skipped; fresh trials follow once the vertices are evaluated. Done here (not in
     // actOnStalls_, which must not dirty individuals) because the moved vertices are evaluated
     // in this iteration's submission.
-    if(settings_.restart_threshold != 0 && afterFirstIteration() &&
-       stallCounter() >= settings_.restart_threshold &&
-       (stallCounter() % settings_.restart_threshold == 0)) {
-        this->restartSimplices();
+    if(settings_.rebuild_threshold != 0 && afterFirstIteration() &&
+       stallCounter() >= settings_.rebuild_threshold &&
+       (stallCounter() % settings_.rebuild_threshold == 0)) {
+        this->rebuildSimplices();
         trials_pending_.clear();
     }
 
@@ -174,7 +174,7 @@ Fitness GNelderMead::cycleLogic_() {
  * iteration. The acceptance rules (next iteration) then pick at most one of them.
  *
  * A simplex with a vertex that is not evaluated yet (moved by a shrink in this iteration or by a
- * restart) gets no trials: which vertex is the worst is only known once they are evaluated, so the
+ * rebuild) gets no trials: which vertex is the worst is only known once they are evaluated, so the
  * simplex waits one iteration.
  */
 // NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel: one Nelder-Mead trial-generation step per simplex (worst vertex, centroid, then the four reflect/expand/contract/ocontract candidates derived from that same centroid); splitting would scatter one tightly coupled formula set
@@ -551,9 +551,9 @@ void GNelderMead::placeVertexBeside(
  *
  * A degenerate collapse occurs when vertices have become near-coplanar so the simplex can no longer
  * explore some directions). Called from cycleLogic_() once the run has stalled
- * for settings_.restart_threshold iterations.
+ * for settings_.rebuild_threshold iterations.
  *
- * The restart is *oriented*: each of the n new vertices perturbs one coordinate
+ * The rebuild is *oriented*: each of the n new vertices perturbs one coordinate
  * of the best vertex, and the sign of the perturbation follows the local descent
  * estimate -- the direction from the centroid of the other vertices towards the
  * best vertex (which, the best being the lowest, is the downhill direction). This
@@ -563,10 +563,10 @@ void GNelderMead::placeVertexBeside(
  *
  * Only the n non-best vertices are moved (and thereby invalidated); the best
  * vertex -- and hence the best-so-far recorded globally -- is preserved, so a
- * restart can never worsen the reported result.
+ * rebuild can never worsen the reported result.
  */
-// NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel: one oriented-restart step per simplex (best vertex, descent-orienting centroid, then the per-coordinate perturbation of every non-best vertex derived from that centroid); splitting would scatter one tightly coupled procedure
-void GNelderMead::restartSimplices() {
+// NOLINTNEXTLINE(readability-function-size) -- single coherent numeric kernel: one oriented rebuild per simplex (best vertex, descent-orienting centroid, then the per-coordinate perturbation of every non-best vertex derived from that centroid); splitting would scatter one tightly coupled procedure
+void GNelderMead::rebuildSimplices() {
     const std::size_t n_vert = n_fp_parms_ + 1;
     for(std::size_t s = 0; s < settings_.n_simplices; s++) {
         // Best vertex and the centroid of the remaining vertices (for the descent orientation).
