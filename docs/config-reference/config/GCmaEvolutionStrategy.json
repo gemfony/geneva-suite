@@ -298,5 +298,16 @@
             "default": false,
             "value": false
         }
+    },
+    "max_redraws": {
+        "comment": [
+            "0: never. How often an offspring beyond a bound is drawn anew at most. If none",
+            "of the draws lies inside, it is evaluated on the bound, with a penalty. Drawing",
+            "anew finds the better ones of many optima far more often. Take 0 if the optimum",
+            "is expected in a corner, with most parameters on a bound: with up to about 10",
+            "parameters the search then often needs a half to a tenth of the evaluations"
+        ],
+        "default": 100,
+        "value": 100
     }
 }

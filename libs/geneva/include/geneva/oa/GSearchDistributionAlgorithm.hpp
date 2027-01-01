@@ -227,11 +227,18 @@ protected:
     /**
      * @brief Whether the update takes the samples as they were drawn, also beyond a bound, instead of the
      * values the individuals hold, which a bound folds back into the range. A sample beyond a bound is
-     * then drawn anew, at most MAX_REDRAWS times, and its individual stands at the bound if that does not
+     * then drawn anew, at most maxRedraws_() times, and its individual stands at the bound if that does not
      * help @return Whether it does
      */
     [[nodiscard]] virtual bool learnsFromDraws_() const {
         return false;
+    }
+    /**
+     * @brief How often a sample beyond a bound is drawn anew at most, for an algorithm that learns from the
+     * draws @return The number, by default 0: never
+     */
+    [[nodiscard]] virtual std::size_t maxRedraws_() const {
+        return 0;
     }
     /**
      * @brief Updates C from the steps of an iteration and the path p_c_, which has taken its own
@@ -353,8 +360,6 @@ private:
     void drawStart_(Genome::GGenome &start) const override {
         drawFloatingPointStart_(start);
     }
-    /// How often a sample beyond a bound is drawn anew at most (Biedrzycki 2020)
-    static constexpr std::size_t MAX_REDRAWS = 100;
     /** @brief Coordinate j of a sample, held within its type @return The coordinate */
     [[nodiscard]] double sampleAt(std::size_t j, double step) const;
     /** @brief The sample of a standard normal draw @return m + sigma C^(1/2) z */

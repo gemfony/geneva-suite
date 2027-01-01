@@ -575,6 +575,19 @@ TEST_CASE("CMA-ES runs into the corner of a slope", "[geneva][cmaes]") {
           }) < 1e-8);
 }
 
+TEST_CASE("CMA-ES without new draws runs into a corner with few evaluations", "[geneva][cmaes]") {
+    // What max_redraws = 0 is for: about 1300 evaluations, where new draws need about 3200. Guards against a 0
+    // that still draws anew
+    CHECK(bestOfThree(1e-6, [] {
+              auto const cma = quiet<OA::GCmaEvolutionStrategy>(0);
+              cma->settings().max_redraws = 0;
+              cma->settings().max_evaluations = 2000;
+              cma->push_back(std::make_unique<GSlopeToCorner>());
+              cma->optimize();
+              return cma->bestGlobalFitness().raw;
+          }) < 1e-6);
+}
+
 namespace {
 /** A sphere of any number of parameters, in [-5, 5) or without bounds, started and centred at a value */
 class GSphereAt : public Gem::Geneva::Genome::GGenomeT<GSphereAt> {
@@ -682,6 +695,21 @@ TEST_CASE("CMA-ES goes on where no draw lies within the bounds", "[geneva][cmaes
         cma.optimize();
         CHECK(cma.n_coordinates == std::size_t{20} * 100);
         CHECK(nBeyond(cma) == 20);
+    }
+    SECTION("the setting says how often, and 0 that it is not drawn anew") {
+        for(std::size_t const max_redraws : {std::size_t{0}, std::size_t{7}}) {
+            GCmaEvolutionStrategyTestAccess::GCountingStrategy cma;
+            cma.settings().lambda = 20;
+            cma.settings().initial_sigma = 1e12;
+            cma.settings().max_iterations = 1;
+            cma.settings().max_redraws = max_redraws;
+            cma.settings().report_interval = 0;
+            cma.settings().emit_termination_reason = false;
+            cma.push_back(std::make_unique<GSphereAt>(1, 0., true));
+            cma.optimize();
+            CHECK(cma.n_coordinates == 20 * max_redraws);
+            CHECK(nBeyond(cma) == 20);
+        }
     }
     SECTION("the search finds the optimum from a start width of 1000 ranges") {
         CHECK(bestOfThree(1e-8, [] {

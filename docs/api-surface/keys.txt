@@ -45,6 +45,7 @@ GCmaEvolutionStrategy.json: lambda integer
 GCmaEvolutionStrategy.json: max_duration string
 GCmaEvolutionStrategy.json: max_evaluations integer
 GCmaEvolutionStrategy.json: max_iterations integer
+GCmaEvolutionStrategy.json: max_redraws integer
 GCmaEvolutionStrategy.json: max_stall_iterations integer
 GCmaEvolutionStrategy.json: min_duration string
 GCmaEvolutionStrategy.json: min_iterations integer

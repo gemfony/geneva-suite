@@ -58,6 +58,12 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  */
 struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
     /**
+     * How often an offspring beyond a bound is drawn anew at most (0: never; see "Bounds" of
+     * GCmaEvolutionStrategy). The default is the number of Biedrzycki 2020
+     */
+    std::size_t max_redraws = 100;
+
+    /**
      * @brief The defaults. There is no limit on the iterations, neither on all of them nor on those without
      * improvement: the search learns for longer than the 20 of the other algorithms without a better value,
      * the iterations it needs grow with the number of parameters (thousands for 40), and it ends by itself
@@ -74,11 +80,24 @@ struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
      * @return A tuple of the entries
      */
     static auto keys() {
-        return Gem::Common::addToComment(
-            GSearchDistributionSettings::keys(),
-            "max_stall_iterations",
-            "No limit is needed: the search ends by itself. It may learn for long without\n"
-            "a better value, the longer the more parameters there are"
+        using S = GCmaEvolutionStrategySettings;
+        using Gem::Common::setting;
+        return std::tuple_cat(
+            Gem::Common::addToComment(
+                GSearchDistributionSettings::keys(),
+                "max_stall_iterations",
+                "No limit is needed: the search ends by itself. It may learn for long without\n"
+                "a better value, the longer the more parameters there are"
+            ),
+            std::make_tuple(setting(
+                "max_redraws",
+                &S::max_redraws,
+                "0: never. How often an offspring beyond a bound is drawn anew at most. If none\n"
+                "of the draws lies inside, it is evaluated on the bound, with a penalty. Drawing\n"
+                "anew finds the better ones of many optima far more often. Take 0 if the optimum\n"
+                "is expected in a corner, with most parameters on a bound: with up to about 10\n"
+                "parameters the search then often needs a half to a tenth of the evaluations"
+            ))
         );
     }
 
@@ -163,8 +182,8 @@ struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
  * was positive definite.
  *
  * @par Bounds
- * A sample with a coordinate beyond a bound is drawn anew as a whole, \f$\mathbf{z}_k\f$ included, at most 100
- * times (Biedrzycki 2020). The samples are then those of the distribution within the bounds, and the update takes
+ * A sample with a coordinate beyond a bound is drawn anew as a whole, \f$\mathbf{z}_k\f$ included, at most
+ * max_redraws times (100; Biedrzycki 2020). The samples are then those of the distribution within the bounds, and the update takes
  * no step whose value belongs to another point. Coordinates without bounds are not asked.
  *
  * If the last draw lies outside as well, its individual is evaluated at the point of the range closest to it, on
@@ -182,7 +201,9 @@ struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
  *
  * An optimum in a corner of the range is the price: few draws lie inside there, and the steps have to shrink
  * first. On a slope in 10 parameters the search takes two to three times the evaluations it takes with the penalty
- * alone, with 500 offspring about eleven times.
+ * alone, with 500 offspring about eleven times, and with 5 parameters more. With max_redraws = 0 the penalty alone
+ * treats the bounds: every draw beyond all bounds of a corner is evaluated in the corner itself. Where evaluations
+ * are expensive and most parameters are expected on a bound, that is the better choice.
  *
  * Where many parameters end on their bounds and do not depend on each other, sepcma needs far fewer evaluations.
  *
@@ -312,6 +333,10 @@ private:
     /** @brief The update takes the samples as they were drawn (see "Bounds" above) @return true */
     [[nodiscard]] bool learnsFromDraws_() const override {
         return true;
+    }
+    /** @brief The setting max_redraws @return It */
+    [[nodiscard]] std::size_t maxRedraws_() const override {
+        return settings_.max_redraws;
     }
     /** @brief The rank-one and rank-mu update of the matrix */
     void learnCovariance_(const std::vector<std::vector<double>> &steps, double delta_h) override;

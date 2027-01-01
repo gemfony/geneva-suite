@@ -1042,6 +1042,7 @@ Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public stati
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public submission (from Gem::Geneva::OptimizationAlgorithms::GSearchDistributionSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public template<typename archive_type> void serialize(archive_type&, unsigned int)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public termination_file (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public variable std::size_t max_redraws = 100
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescent: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GConjugateGradientDescent>
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescent: public static variable std::string_view class_name = "GConjugateGradientDescent"

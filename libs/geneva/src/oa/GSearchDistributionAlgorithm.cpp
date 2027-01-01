@@ -271,7 +271,7 @@ std::optional<std::size_t> GSearchDistributionAlgorithm::firstBeyond(
 }
 
 /**
- * Draws a sample anew, as a whole, until it lies within the bounds, at most MAX_REDRAWS times (R. Biedrzycki,
+ * Draws a sample anew, as a whole, until it lies within the bounds, at most maxRedraws_() times (R. Biedrzycki,
  * "Handling bound constraints in CMA-ES: An experimental study", Swarm and Evolutionary Computation 52,
  * 100627, 2020). The first coordinate found beyond a bound decides, which spares the rest of the step.
  *
@@ -282,7 +282,7 @@ std::vector<double> GSearchDistributionAlgorithm::drawAnew(std::size_t beyond) {
     Gem::Hap::GNormalDistributionT<double> norm(0., 1.);
     std::vector<double> z(n_);
     std::optional<std::size_t> found = beyond;
-    for(std::size_t i = 0; i < MAX_REDRAWS && found; ++i) {
+    for(std::size_t i = 0; i < maxRedraws_() && found; ++i) {
         std::ranges::generate(z, [&] { return norm(gr_); });
         found = firstBeyond([&](std::size_t j) { return sampleAt(j, spreadAt_(z, j)); }, *found);
     }
@@ -313,8 +313,10 @@ void GSearchDistributionAlgorithm::sampleOffspring() {
         // From a draw beyond a bound the update would learn the value of another point, the one on the
         // bound. It is drawn anew; if no draw lies inside, the individual stands at the bound
         if(learnsFromDraws_()) {
-            if(const auto beyond = firstBeyond([&x](std::size_t j) { return x[j]; })) {
-                x = drawAnew(*beyond);
+            if(maxRedraws_() != 0) {
+                if(const auto beyond = firstBeyond([&x](std::size_t j) { return x[j]; })) {
+                    x = drawAnew(*beyond);
+                }
             }
             drawn_[k] = x;
             for(std::size_t j = 0; j < n_; ++j) {
