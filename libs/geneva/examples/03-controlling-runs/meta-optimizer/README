@@ -15,10 +15,19 @@ The example uses the GMetaOptimizerIndividualT, which optimizes settings of an e
 algorithm that optimizes GFunctionIndividual objects. Its tuning description
 (config/GMetaOptimizerInProcessTuning.json, named by the key tuning_file of
 config/GMetaOptimizerIndividual.json) has the format of the process mode below; its knobs are keys
-of the sub-EA's configuration file (config/GSubEvolutionaryAlgorithm.json, e.g. population/size) or
-of an adaption file named by sub_adaption_config (e.g. defaults/double/sigma). A missing description
-is written with the default: the number of parents, the population size and the cross-over
-likelihood. GMetaOptimizerIndividualT may be combined with other individual types that
+of the sub-EA's configuration file (config/GSubEvolutionaryAlgorithm.json, e.g. learning_rate_c) or
+of its adaption file, named by sub_adaption_config (config/GSubAdaption.json, e.g.
+defaults/double/sigma). A missing description is written with the default: the number of parents, the
+cross-over likelihood (it acts from two parents on), the constant of the rate at which the step widths
+adapt themselves and the start step width. A missing adaption file is written as well.
+
+The size of the population is not searched by default. Sub-runs of equal length in iterations give a large
+population more evaluations, so that it wins whether it uses them well or not. The size is the key
+population/size of config/GSubEvolutionaryAlgorithm.json. To search it too, add it as a knob and limit
+the sub-runs by max_evaluations instead (max_iterations 0); the size found is the best one for that
+number of evaluations. Its lower bound must be at least twice the largest number of parents.
+
+GMetaOptimizerIndividualT may be combined with other individual types that
 Genome::GIndividualFactoryT produces.
 
 The target individual may be minimized or maximized. The meta-optimization always minimizes: the best

@@ -122,6 +122,7 @@ std::unique_ptr<candidate_type> startCandidate(
         R"({{"n_runs_per_candidate": {{"value": {}}}, "fitness_target": {{"value": {}}},
              "meta_optimization_target": {{"value": "{}"}}, "tuning_file": {{"value": "tuning.json"}},
              "sub_individual_config": {{"value": "sub_problem.json"}},
+             "sub_adaption_config": {{"value": ""}},
              "sub_ea_config": {{"value": "sub_ea.json"}}}})",
         n_runs,
         std::format("{:.17g}", fitness_target.value_or(maximized ? 1e308 : -1e308)),

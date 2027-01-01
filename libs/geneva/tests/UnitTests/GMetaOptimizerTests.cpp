@@ -38,6 +38,7 @@
  */
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -47,6 +48,7 @@
 #include <fstream>
 #include <functional>
 #include <memory>
+#include <ranges>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -141,6 +143,8 @@ Fs::path inProcessConfig(
             (dir / "GMetaOptimizerTuning.json").string() + R"(" },
              "sub_individual_config": { "value": ")" +
             (dir / "GFunctionIndividual.json").string() + R"(" },
+             "sub_adaption_config": { "value": ")" +
+            (dir / "GSubAdaption.json").string() + R"(" },
              "sub_ea_config": { "value": ")" +
             (dir / "GSubEvolutionaryAlgorithm.json").string() + R"(" } })"
     );
@@ -160,6 +164,23 @@ std::unique_ptr<meta_type> inProcessUmbrella(
     meta_factory_type factory(config);
     return factory.get_as<meta_type>();
 }
+
+/** @brief The labels of an umbrella's knobs @param u The umbrella @return Them, in their order */
+std::vector<std::string> labelsOf(meta_type const &u) {
+    std::vector<std::string> labels;
+    for(auto const &knob : u.knobs()) {
+        labels.push_back(knob.first);
+    }
+    return labels;
+}
+
+/// The knobs of the default tuning description, for the files of inProcessConfig()
+constexpr std::array<std::string_view, 4> DEFAULT_KNOBS{
+    "GSubEvolutionaryAlgorithm.json:population/n_parents",
+    "GSubEvolutionaryAlgorithm.json:amalgamation_probability",
+    "GSubEvolutionaryAlgorithm.json:learning_rate_c",
+    "GSubAdaption.json:defaults/double/sigma"
+};
 
 /** @brief The first meta-iteration in which a GStopInSecondIteration requests a stop */
 std::uint32_t g_stop_from = 1; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
@@ -1674,22 +1695,61 @@ TEST_CASE("Meta-optimizer: the in-process knobs are keys of the sub-EA's files",
         CHECK_THROWS_WITH(factory.get_as<meta_type>(), ContainsSubstring("\"knobs\" only"));
     }
 
-    SECTION("a missing description is written with the default") {
+    SECTION("a missing description is written with the default, and the adaption file it needs") {
         auto const config = inProcessConfig(dir.path(), sub_ea);
         Fs::remove(dir.path() / "GMetaOptimizerTuning.json");
         meta_factory_type factory(config);
         auto const umbrella = factory.get_as<meta_type>();
         REQUIRE(Fs::exists(dir.path() / "GMetaOptimizerTuning.json"));
-        std::vector<std::string> labels;
-        for(auto const &[label, value] : umbrella->knobs()) {
-            labels.push_back(label);
-        }
+        // The size of the population is fixed: with equal iterations it would stand for the effort
+        CHECK(std::ranges::equal(labelsOf(*umbrella), DEFAULT_KNOBS));
+        // The start values are the settings a sub-EA has without the knobs
+        OA::GEvolutionaryAlgorithmSettings const ea;
+        CHECK(umbrella->knobs()[2].second == ea.learning_rate_c);
+        CHECK(std::abs(umbrella->knobs()[3].second - OA::GaussSettings{}.sigma) < 1e-9);
+        Individuals::GFunctionIndividual const sub =
+            *Genome::GIndividualFactoryT<Individuals::GFunctionIndividual>(
+                 dir.path() / "GFunctionIndividual.json"
+            )
+                 .get_as<Individuals::GFunctionIndividual>();
         CHECK(
-            labels == std::vector<std::string>{
-                          "GSubEvolutionaryAlgorithm.json:population/n_parents",
-                          "GSubEvolutionaryAlgorithm.json:population/size",
-                          "GSubEvolutionaryAlgorithm.json:amalgamation_probability"
-                      }
+            OA::GAdaptionRules(dir.path() / "GSubAdaption.json").resolve(sub) ==
+            OA::defaultAdaptionConfig(sub)
         );
+    }
+
+    SECTION("the knob learning_rate_c sets the rate at which the sub-EA adapts its step widths") {
+        auto const config = inProcessConfig(dir.path(), sub_ea);
+        Fs::remove(dir.path() / "GMetaOptimizerTuning.json");
+        meta_factory_type factory(config);
+        auto umbrella = factory.get_as<meta_type>();
+        umbrella->setParameterValues<double>(
+            std::vector<double>{0., std::log10(4.), std::log10(0.003)}
+        );
+        auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+        GEM_LOGGER.addLogTarget(log);
+        const Gem::Common::GScopeExitT reset([] { GEM_LOGGER.resetLogTargets(); });
+        umbrella->process();
+        // Two groups of one value with an automatic rate: 4/2
+        auto const rates = log->messagesWith({"automatic sigma_sigma"});
+        REQUIRE(rates.size() == 1);
+        CHECK_THAT(
+            rates.front(),
+            ContainsSubstring("is 2 on 2 floating-point group(s) whose sigma learns") and
+                ContainsSubstring("learning_rate_c 4 ")
+        );
+    }
+
+    SECTION("without an adaption file the default has no knob of one") {
+        auto const config = inProcessConfig(dir.path(), sub_ea);
+        Fs::remove(dir.path() / "GMetaOptimizerTuning.json");
+        auto doc = Gem::Common::parseJsonFile(config);
+        doc.as_object()["sub_adaption_config"] = boost::json::object{{"value", ""}};
+        Gem::Common::writeJsonFile(config, doc);
+        meta_factory_type factory(config);
+        auto umbrella = factory.get_as<meta_type>();
+        CHECK(std::ranges::equal(labelsOf(*umbrella), DEFAULT_KNOBS | std::views::take(3)));
+        CHECK_FALSE(Fs::exists(dir.path() / "GSubAdaption.json"));
+        CHECK_NOTHROW(umbrella->process());
     }
 }

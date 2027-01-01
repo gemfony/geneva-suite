@@ -1085,8 +1085,10 @@ TEST_CASE("GOAFactoryT: an assigned copy does not share the monitor", "[geneva][
 
 // ============================================================================
 // Every point of the meta-optimizer's default search space is an evolutionary algorithm that runs:
-// the corner with the most parents and the smallest population fits each sorting mode, also a comma
-// selection, which needs at least twice as many individuals as parents.
+// the most parents fit the sub-EA's default size of the population in each sorting mode, also in a
+// comma selection, which needs at least twice as many individuals as parents; both ends of every
+// other range are settings the algorithm takes. The size is no knob: a larger one would win by
+// its evaluations.
 // ============================================================================
 
 TEST_CASE("The meta-optimizer's default search space fits every sorting mode", "[geneva][meta]") {
@@ -1096,31 +1098,35 @@ TEST_CASE("The meta-optimizer's default search space fits every sorting mode", "
     std::filesystem::create_directories(dir);
     Individuals::GMetaOptimizerSettings c;
     c.tuning_file = dir / "GMetaOptimizerTuning.json";
+    c.sub_adaption_config = (dir / "GSubAdaption.json").string();
     static_cast<void>(meta_type::buildGenome(c)); // writes the default description
-    double max_parents = 0.;
-    double min_size = 0.;
+    OA::GEvolutionaryAlgorithmSettings upper;
+    OA::GEvolutionaryAlgorithmSettings lower;
+    std::vector<std::string> keys;
     for(auto const &knob :
         Individuals::metaKnobsOf(Gem::Common::parseJsonFile(c.tuning_file).as_object())) {
-        if(knob.key == "population/n_parents") {
-            max_parents = knob.upper;
+        keys.push_back(knob.key);
+        if(knob.file == "GSubAdaption.json") {
+            CHECK_NOTHROW(OA::GaussSettings{.sigma = knob.lower}.check());
+            CHECK_NOTHROW(OA::GaussSettings{.sigma = knob.upper}.check());
         }
-        if(knob.key == "population/size") {
-            min_size = knob.lower;
+        else {
+            Gem::Common::setSettingValue(lower, knob.key, knob.lower);
+            Gem::Common::setSettingValue(upper, knob.key, knob.upper);
         }
     }
-    REQUIRE(max_parents >= 1.);
-    REQUIRE(min_size >= 1.);
+    CHECK_FALSE(std::ranges::contains(keys, "population/size"));
+    REQUIRE(upper.n_parents > 1);
     for(const auto mode :
         {OA::SortingMode::MU_PLUS_NU_SINGLE,
          OA::SortingMode::MU_COMMA_NU_SINGLE,
          OA::SortingMode::MU_COMMA_NU_KEEP_BEST_SINGLE,
          OA::SortingMode::MU_PLUS_NU_PARETO,
          OA::SortingMode::MU_COMMA_NU_PARETO}) {
-        OA::GEvolutionaryAlgorithmSettings s;
-        s.sorting_mode = mode;
-        s.n_parents = static_cast<std::size_t>(max_parents);
-        s.population_size = static_cast<std::size_t>(min_size);
-        CHECK_NOTHROW(s.check());
+        for(auto *const s : {&lower, &upper}) {
+            s->sorting_mode = mode;
+            CHECK_NOTHROW(s->check());
+        }
     }
     std::filesystem::remove_all(dir);
 }
