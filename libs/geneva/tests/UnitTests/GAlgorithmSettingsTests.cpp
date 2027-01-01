@@ -856,7 +856,8 @@ TEST_CASE("Each key of the algorithms' settings holds its member", "[oa][setting
         checkSettingKeys<S, OA::GGrowingPopulationSettings>(
             std::pair("lambda", &S::lambda),
             std::pair("initial_sigma", &S::initial_sigma),
-            std::pair("submission", &S::submission)
+            std::pair("submission", &S::submission),
+            std::pair("max_redraws", &S::max_redraws)
         );
     }
     {
