@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -226,9 +227,73 @@ void GSearchDistributionAlgorithm::initRunState_() {
 
 /******************************************************************************/
 /**
+ * Coordinate j of a sample, m_j + sigma y_j. A search that crosses a large part of its type takes steps of
+ * that size: a sample beyond the type is held at its end.
+ *
+ * @param j The coordinate @param step Coordinate j of the step y = C^(1/2) z @return The coordinate
+ */
+double GSearchDistributionAlgorithm::sampleAt(std::size_t j, double step) const {
+    return std::clamp(m_[j] + (sigma_ * step), -farthest_[j], farthest_[j]);
+}
+
+/** @brief The sample m + sigma C^(1/2) z @param z A standard normal draw @return The sample */
+std::vector<double> GSearchDistributionAlgorithm::sampleOf(const std::vector<double> &z) const {
+    std::vector<double> x = spread_(z);
+    for(std::size_t j = 0; j < n_; ++j) {
+        x[j] = sampleAt(j, x[j]);
+    }
+    return x;
+}
+
+/**
+ * The first coordinate of a sample that lies beyond a bound. Coordinates without bounds are not asked for.
+ *
+ * @param coordinate Gives the coordinate of the sample at a position
+ * @param from The position to begin at; those before it come last
+ * @return Its position; nothing if the sample lies within all bounds
+ */
+template <std::invocable<std::size_t> coordinate_type>
+std::optional<std::size_t> GSearchDistributionAlgorithm::firstBeyond(
+    coordinate_type const &coordinate,
+    std::size_t from
+) const {
+    for(std::size_t i = 0; i < n_; ++i) {
+        const std::size_t j = (from + i) % n_;
+        if(std::isinf(limits_[j].upper)) {
+            continue;
+        }
+        const double value = coordinate(j);
+        if(value != withinBounds_(j, value)) {
+            return j;
+        }
+    }
+    return std::nullopt;
+}
+
+/**
+ * Draws a sample anew, as a whole, until it lies within the bounds, at most MAX_REDRAWS times (R. Biedrzycki,
+ * "Handling bound constraints in CMA-ES: An experimental study", Swarm and Evolutionary Computation 52,
+ * 100627, 2020). The first coordinate found beyond a bound decides, which spares the rest of the step.
+ *
+ * @param beyond The coordinate of the former sample that lies beyond a bound; it is looked at first
+ * @return The last sample drawn; it lies beyond a bound if all of them do
+ */
+std::vector<double> GSearchDistributionAlgorithm::drawAnew(std::size_t beyond) {
+    Gem::Hap::GNormalDistributionT<double> norm(0., 1.);
+    std::vector<double> z(n_);
+    std::optional<std::size_t> found = beyond;
+    for(std::size_t i = 0; i < MAX_REDRAWS && found; ++i) {
+        std::ranges::generate(z, [&] { return norm(gr_); });
+        found = firstBeyond([&](std::size_t j) { return sampleAt(j, spreadAt_(z, j)); }, *found);
+    }
+    return sampleOf(z);
+}
+
+/******************************************************************************/
+/**
  * Samples lambda offspring from the current distribution into the population, x_k = m + sigma C^(1/2) z_k
  * (eq. 38 to 40). With mirrored sampling every second one takes the draw of the one before it with the
- * opposite sign.
+ * opposite sign. An algorithm that learns from the draws draws a sample beyond a bound anew (drawAnew()).
  */
 void GSearchDistributionAlgorithm::sampleOffspring() {
     // The first iteration left the start individual behind the offspring
@@ -243,18 +308,17 @@ void GSearchDistributionAlgorithm::sampleOffspring() {
         for(double &z_i : z) {
             z_i = mirrors ? -z_i : norm(gr_);
         }
-        std::vector<double> x = spread_(z);
-        for(std::size_t i = 0; i < n_; ++i) {
-            // A search that crosses a large part of its type takes steps of that size: a sample
-            // beyond the type is held at its end
-            x[i] = std::clamp(m_[i] + (sigma_ * x[i]), -farthest_[i], farthest_[i]);
-        }
+        std::vector<double> x = sampleOf(z);
 
-        // An individual of an algorithm that learns from the draws stands at the bound its draw lies beyond
+        // From a draw beyond a bound the update would learn the value of another point, the one on the
+        // bound. It is drawn anew; if no draw lies inside, the individual stands at the bound
         if(learnsFromDraws_()) {
+            if(const auto beyond = firstBeyond([&x](std::size_t j) { return x[j]; })) {
+                x = drawAnew(*beyond);
+            }
             drawn_[k] = x;
-            for(std::size_t i = 0; i < n_; ++i) {
-                x[i] = withinBounds_(i, x[i]);
+            for(std::size_t j = 0; j < n_; ++j) {
+                x[j] = withinBounds_(j, x[j]);
             }
         }
 

@@ -144,6 +144,27 @@ struct GCmaEvolutionStrategyTestAccess {
         cma.drawn_ = drawn;
         return cma.penalties_();
     }
+    /** The samples of the last iteration as they were drawn, by slot */
+    static std::vector<std::vector<double>> const &drawn(GCmaEvolutionStrategy const &cma) {
+        return cma.drawn_;
+    }
+    /** A strategy that counts what it draws */
+    class GCountingStrategy : public GCmaEvolutionStrategy {
+    public:
+        mutable std::size_t n_steps = 0; ///< transient: the whole steps computed
+        mutable std::size_t n_coordinates =
+            0; ///< transient: the single coordinates of steps computed
+
+    private:
+        [[nodiscard]] std::vector<double> spread_(std::vector<double> const &z) const override {
+            ++n_steps;
+            return GCmaEvolutionStrategy::spread_(z);
+        }
+        [[nodiscard]] double spreadAt_(std::vector<double> const &z, std::size_t j) const override {
+            ++n_coordinates;
+            return GCmaEvolutionStrategy::spreadAt_(z, j);
+        }
+    };
     static std::vector<double> const &penaltyWeights(GCmaEvolutionStrategy const &cma) {
         return cma.gamma_;
     }
@@ -501,11 +522,166 @@ TEST_CASE("CMA-ES finds a narrow optimum beside the bounds", "[geneva][cmaes]") 
 }
 
 TEST_CASE("CMA-ES runs into the corner of a slope", "[geneva][cmaes]") {
-    // The mean settles beyond the bounds, and the point on them is evaluated. Without a penalty and with
-    // folded samples the search needs about 6000 evaluations to close in on the corner, so it takes 1200.
+    // Only a 1024th of the space around the corner lies within the bounds, so the steps shrink there: a search
+    // takes about 4000 evaluations. Guards against one that stands still before it reaches the corner
     CHECK(bestOfThree(1e-8, [] {
-              return bestOn<OA::GCmaEvolutionStrategy>(GSlopeToCorner(), 3000);
+              return bestOn<OA::GCmaEvolutionStrategy>(GSlopeToCorner(), 10000);
           }) < 1e-8);
+}
+
+namespace {
+/** A sphere of any number of parameters, in [-5, 5) or without bounds, started and centred at a value */
+class GSphereAt : public Gem::Geneva::Genome::GGenomeT<GSphereAt> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "CmaSphereAt";
+
+    GSphereAt()
+      : GSphereAt(1, 0., true) { /* nothing */
+    }
+    /** @param n The parameters @param centre Each at the start and the minimum @param bounded With bounds */
+    GSphereAt(std::size_t n, double centre, bool bounded)
+      : centre_(centre) {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        if(bounded) {
+            b.add<double>(n, Gem::Geneva::Genome::Bounds{-5., 5.}).init(centre);
+        }
+        else {
+            b.add<double>(n, Gem::Geneva::Genome::Unbounded{.init_range = {-5., 5.}}).init(centre);
+        }
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        double sum = 0.;
+        for(double const x : this->parameterValues<double>()) {
+            sum += (x - centre_) * (x - centre_);
+        }
+        return {sum};
+    }
+
+private:
+    double centre_ = 0.; ///< transient: the evaluations of these tests stay in this process
+};
+
+/** @brief How many samples of the last iteration lie beyond a bound @param cma The strategy */
+std::size_t nBeyond(OA::GCmaEvolutionStrategy const &cma) {
+    return static_cast<std::size_t>(
+        std::ranges::count_if(GCmaEvolutionStrategyTestAccess::drawn(cma), [](auto const &x) {
+            return std::ranges::any_of(x, [](double v) { return v < -0.5 || v >= 0.5; });
+        })
+    );
+}
+
+/** Rastrigin's function of 10 parameters in [-5, 5), its optimum and the start at random places */
+class GRastrigin : public Gem::Geneva::Genome::GGenomeT<GRastrigin> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "CmaRastrigin";
+
+    GRastrigin() {
+        Gem::Hap::GRandom gr;
+        std::vector<double> start;
+        for(std::size_t j = 0; j < N; ++j) {
+            optimum_.push_back(std::uniform_real_distribution<double>(-4., 4.)(gr));
+            start.push_back(std::uniform_real_distribution<double>(-5., 5.)(gr));
+        }
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(N, Gem::Geneva::Genome::Bounds{-5., 5.}).init(0.);
+        this->setGenome(b.build());
+        this->setFpParameterValues(start);
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto const x = this->parameterValues<double>();
+        double sum = 0.;
+        for(std::size_t j = 0; j < N; ++j) {
+            double const z = x[j] - optimum_[j];
+            sum += 10. + (z * z) - (10. * std::cos(2. * std::numbers::pi * z));
+        }
+        return {sum};
+    }
+
+private:
+    std::vector<double>
+        optimum_; ///< transient: the evaluations of these tests stay in this process
+};
+} // namespace
+
+TEST_CASE("CMA-ES draws a sample beyond a bound anew", "[geneva][cmaes]") {
+    // The start lies on a corner, where three of four draws of two parameters lie outside. Guards against steps
+    // that are learned with the value of another point, the one on the bound
+    auto const cma = quiet<OA::GCmaEvolutionStrategy>(1);
+    cma->settings().lambda = 50;
+    cma->push_back(std::make_unique<GSphereAt>(2, -5., true));
+    for(int iteration = 0; iteration < 10; ++iteration) {
+        cma->optimize();
+        CHECK(GCmaEvolutionStrategyTestAccess::drawn(*cma).size() == 50);
+        CHECK(nBeyond(*cma) == 0);
+    }
+}
+
+TEST_CASE("CMA-ES goes on where no draw lies within the bounds", "[geneva][cmaes]") {
+    SECTION("a sample is drawn anew 100 times, then it stands at the bound") {
+        // One parameter and a width of 1e12 ranges: a new draw asks for one coordinate
+        GCmaEvolutionStrategyTestAccess::GCountingStrategy cma;
+        cma.settings().lambda = 20;
+        cma.settings().initial_sigma = 1e12;
+        cma.settings().max_iterations = 1;
+        cma.settings().report_interval = 0;
+        cma.settings().emit_termination_reason = false;
+        cma.push_back(std::make_unique<GSphereAt>(1, 0., true));
+        cma.optimize();
+        CHECK(cma.n_coordinates == std::size_t{20} * 100);
+        CHECK(nBeyond(cma) == 20);
+    }
+    SECTION("the search finds the optimum from a start width of 1000 ranges") {
+        CHECK(bestOfThree(1e-8, [] {
+                  auto const cma = quiet<OA::GCmaEvolutionStrategy>(0);
+                  cma->settings().initial_sigma = 1000.;
+                  cma->settings().max_evaluations = 20000;
+                  cma->push_back(std::make_unique<GSphereAt>(N, 1., true));
+                  cma->optimize();
+                  return cma->bestGlobalFitness().raw;
+              }) < 1e-8);
+    }
+}
+
+TEST_CASE("CMA-ES draws each sample once where there are no bounds", "[geneva][cmaes]") {
+    GCmaEvolutionStrategyTestAccess::GCountingStrategy cma;
+    cma.settings().lambda = 20;
+    cma.settings().initial_sigma = 100.;
+    cma.settings().max_iterations = 5;
+    cma.settings().report_interval = 0;
+    cma.settings().emit_termination_reason = false;
+    cma.push_back(std::make_unique<GSphereAt>(3, 0., false));
+    cma.optimize();
+    CHECK(cma.n_steps == std::size_t{5} * 20);
+    CHECK(cma.n_coordinates == 0);
+}
+
+TEST_CASE("CMA-ES finds the best of many local optima within bounds", "[geneva][cmaes]") {
+    // About two of three searches find it; fewer than one of five do if they learn from draws beyond the bounds,
+    // which narrows the distribution before it has found the right valley
+    constexpr int RUNS = 16;
+    constexpr int ENOUGH = 7;
+    int most = 0;
+    for(int round = 0; round < 3 && most < ENOUGH; ++round) {
+        int solved = 0;
+        for(int run = 0; run < RUNS && solved < ENOUGH; ++run) {
+            auto const cma = quiet<OA::GCmaEvolutionStrategy>(0);
+            cma->settings().lambda = 500;
+            cma->settings().max_evaluations = 100000;
+            cma->settings().quality_threshold = 1e-6;
+            cma->push_back(std::make_unique<GRastrigin>());
+            cma->optimize();
+            solved += cma->bestGlobalFitness().raw <= 1e-6 ? 1 : 0;
+        }
+        most = std::max(most, solved);
+    }
+    CHECK(most >= ENOUGH);
 }
 
 namespace {

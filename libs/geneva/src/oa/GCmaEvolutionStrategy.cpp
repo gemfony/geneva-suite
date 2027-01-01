@@ -240,6 +240,15 @@ std::vector<double> GCmaEvolutionStrategy::spread_(const std::vector<double> &z)
     return y;
 }
 
+/** @brief Coordinate j of the step B D z @param z A standard normal draw @param j It @return Its value */
+double GCmaEvolutionStrategy::spreadAt_(const std::vector<double> &z, std::size_t j) const {
+    double y_j = 0.;
+    for(std::size_t a = 0; a < n_; ++a) {
+        y_j += widths_[a] * z[a] * axes_[a][j];
+    }
+    return y_j;
+}
+
 /** @brief C^(-1/2) y = B D^-1 B^T y (eq. 43, 46) @param y A step @return The vector */
 std::vector<double> GCmaEvolutionStrategy::whiten_(const std::vector<double> &y) const {
     std::vector<double> z(n_, 0.);

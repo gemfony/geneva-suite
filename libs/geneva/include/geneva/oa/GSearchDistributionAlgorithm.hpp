@@ -33,6 +33,7 @@
 #include "common/GGlobalDefines.hpp"
 
 // Standard headers go here
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -208,6 +209,13 @@ protected:
     }
     /** @brief A step of the distribution, C^(1/2) z @param z A standard normal draw @return The step */
     [[nodiscard]] virtual std::vector<double> spread_(const std::vector<double> &z) const = 0;
+    /**
+     * @brief Coordinate j of spread_(z), for a draw of which a few coordinates may be enough
+     * @param z A standard normal draw @param j The coordinate @return The coordinate of the step
+     */
+    [[nodiscard]] virtual double spreadAt_(const std::vector<double> &z, std::size_t j) const {
+        return spread_(z)[j];
+    }
     /** @brief The inverse of spread_() but for a rotation, C^(-1/2) y @param y A step @return It */
     [[nodiscard]] virtual std::vector<double> whiten_(const std::vector<double> &y) const = 0;
     /**
@@ -218,7 +226,9 @@ protected:
     [[nodiscard]] virtual double variance_(std::size_t j) const = 0;
     /**
      * @brief Whether the update takes the samples as they were drawn, also beyond a bound, instead of the
-     * values the individuals hold, which a bound folds back into the range @return Whether it does
+     * values the individuals hold, which a bound folds back into the range. A sample beyond a bound is
+     * then drawn anew, at most MAX_REDRAWS times, and its individual stands at the bound if that does not
+     * help @return Whether it does
      */
     [[nodiscard]] virtual bool learnsFromDraws_() const {
         return false;
@@ -343,6 +353,18 @@ private:
     void drawStart_(Genome::GGenome &start) const override {
         drawFloatingPointStart_(start);
     }
+    /// How often a sample beyond a bound is drawn anew at most (Biedrzycki 2020)
+    static constexpr std::size_t MAX_REDRAWS = 100;
+    /** @brief Coordinate j of a sample, held within its type @return The coordinate */
+    [[nodiscard]] double sampleAt(std::size_t j, double step) const;
+    /** @brief The sample of a standard normal draw @return m + sigma C^(1/2) z */
+    [[nodiscard]] std::vector<double> sampleOf(const std::vector<double> &z) const;
+    /** @brief The first coordinate beyond a bound, beginning at from @return Its position, if any */
+    template <std::invocable<std::size_t> coordinate_type>
+    [[nodiscard]] std::optional<std::size_t>
+    firstBeyond(coordinate_type const &coordinate, std::size_t from = 0) const;
+    /** @brief Draws a sample anew until it lies within the bounds @return The last one drawn */
+    [[nodiscard]] std::vector<double> drawAnew(std::size_t beyond);
     /** @brief Samples lambda offspring from the current distribution into the population */
     void sampleOffspring();
     /** @brief The steps (x - m) / sigma of the offspring, best first, one for each weight */

@@ -1757,7 +1757,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`getParentCounter()`; `isParent()` stays). Checkpoints written before this change do not load.
 - **New algorithm `cmaes`** (since 2.0.0-beta2): `GCmaEvolutionStrategy`, the CMA evolution strategy with the
   full covariance matrix after N. Hansen, "The CMA Evolution Strategy: A Tutorial" (arXiv:1604.00772v2), with the
-  treatment of bounds of Hansen et al., IEEE TEC 13(1):180-197, 2009.
+  treatment of bounds of R. Biedrzycki, Swarm and Evolutionary Computation 52, 100627, 2020 (a sample beyond a
+  bound is drawn anew, at most 100 times), and where no draw lies inside that of Hansen et al., IEEE TEC
+  13(1):180-197, 2009 (a penalty).
   *Which of the two:* `cmaes` where the parameters depend on each other, up to 200 of them; it needs in the
   order of n^2 evaluations to learn their dependencies. `sepcma` where they do not, or for more. In a narrow
   valley askew to the parameters only `cmaes` gets on; early in a run, or with a few dozen iterations in all,
