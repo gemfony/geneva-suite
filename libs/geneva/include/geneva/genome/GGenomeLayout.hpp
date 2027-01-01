@@ -115,16 +115,17 @@ T foldConstrainedFP(const T &val, const T &lo, const T &hi) {
     }
 
     // Determine which fold region the value lies in (compare transferFunction.pdf shipped with the
-    // tree implementation). floor() is required for correctness with negative values.
-    const auto region =
-        Gem::Common::narrow<std::int64_t>(std::floor((local_val - lower) / (upper - lower)));
+    // tree implementation). floor() is required for correctness with negative values. The number of the
+    // region stays a floating-point number: a value far away has one beyond every integer type.
+    const long double region = std::floor((local_val - lower) / (upper - lower));
 
     long double mapping = 0.L;
-    if(region % 2 == 0) { // even region (0, 2, ... or a negative even range): ascending
-        mapping = local_val - (static_cast<long double>(region) * (upper - lower));
+    if(std::fmod(region, 2.L) == 0.L) {
+        // even region (0, 2, ... or a negative even range): ascending
+        mapping = local_val - (region * (upper - lower));
     }
     else { // odd region: descending
-        mapping = -local_val + (static_cast<long double>(region - 1) * (upper - lower) + 2 * upper);
+        mapping = -local_val + ((region - 1.L) * (upper - lower) + 2 * upper);
     }
 
     T result = Gem::Common::narrow<T>(mapping);

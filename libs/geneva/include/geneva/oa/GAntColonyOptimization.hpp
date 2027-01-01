@@ -346,6 +346,10 @@ struct GAntColonyOptimizationSettings : GOptimizationAlgorithmSettings {
  * ACOR is FP-only (continuous) and needs no adaption configuration: mutation is
  * performed by the algorithm's sampling, not by per-parameter adaptors.
  *
+ * A restart (the setting max_restarts) keeps the sizes: with an archive and ants that double each time
+ * the search came less close to the optimum of multimodal functions for the same number of evaluations,
+ * and an ant takes time in proportion to the archive.
+ *
  * @par References
  * - K. Socha and M. Dorigo, "Ant colony optimization for continuous domains",
  *   European Journal of Operational Research, 185(3):1155-1173, 2008.
@@ -465,6 +469,11 @@ private:
      * @return The number of evaluations of the next iteration
      */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
+    /** @brief The evaluations of the first iteration of an attempt @param growth 1 @return The archive */
+    [[nodiscard]] std::optional<std::uint64_t>
+    attemptEvaluations_([[maybe_unused]] double growth) const override {
+        return settings_.archive_size;
+    }
 
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;

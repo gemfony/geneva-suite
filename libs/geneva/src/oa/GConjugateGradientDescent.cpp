@@ -447,7 +447,8 @@ bool GConjugateGradientDescent::updateParentIndividuals() {
     // A conjugate direction loses accuracy after about n steps, so restart to steepest descent every
     // n_fp_parms iterations (the classical periodic restart) to keep the nonlinear CG globally
     // convergent. L-BFGS builds no conjugate directions and keeps its history.
-    const bool periodic_restart = (n_fp_parms_ > 0) && (this->iteration() % n_fp_parms_ == 0);
+    const bool periodic_restart =
+        (n_fp_parms_ > 0) && (this->attemptIteration_() % n_fp_parms_ == 0);
 
     for(std::size_t i = 0; i < settings_.n_starting_points; i++) {
         auto const parm_vec = population().at(i)->internalFpValues(ActivityMode::ADAPTED);

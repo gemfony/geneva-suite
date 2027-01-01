@@ -310,11 +310,12 @@ public:
     /***************************************************************************/
     /**
      * Clears all algorithm-scoped scratch held by this store: the personality traits and the POD
-     * blocks. Called at optimization-algorithm boundaries (the incoming algorithm re-installs its own).
+     * blocks, and sets the count of adaptions to 0. Called at optimization-algorithm boundaries (the incoming algorithm re-installs its own).
      */
     void clearScratch() {
         personality_.reset();
         pods_.clear();
+        n_adaptions_ = 0;
     }
 
     /**

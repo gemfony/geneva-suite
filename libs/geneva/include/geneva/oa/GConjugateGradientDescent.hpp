@@ -507,6 +507,10 @@ private:
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
     /** @brief Determines the sizes of the population and does some error checks */
     void adjustPopulation_() override;
+    /** @brief Draws the floating-point parameters of a new start @param start It */
+    void drawStart_(Genome::GGenome &start) const override {
+        drawFloatingPointStart_(start);
+    }
     /** @brief One start individual for each @return Their number and the key that sets it */
     [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
         return {.n = settings_.n_starting_points, .setting = "n_starting_points"};

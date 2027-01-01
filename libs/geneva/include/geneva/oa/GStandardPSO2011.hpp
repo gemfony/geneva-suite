@@ -216,6 +216,9 @@ struct GStandardPSO2011Settings : GOptimizationAlgorithmSettings {
  *   fitness), the cap gives 2.9e-7 against 7.2e-7 on the sphere and 98 against 98 on the Rosenbrock
  *   function.
  *
+ * A restart (the setting max_restarts) keeps the size of the swarm: a swarm that doubles each time was
+ * neither better nor worse on multimodal functions for the same number of evaluations.
+ *
  * @note Clean-room implementation: derived solely from the published SPSO-2011 specification, not adapted
  * from any existing PSO codebase, keeping it free of copyleft entanglement with Geneva's Apache-2.0
  * licence.
@@ -334,6 +337,10 @@ private:
      * evaluated
      */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
+    /** @brief Draws the floating-point parameters of a new start @param start It */
+    void drawStart_(Genome::GGenome &start) const override {
+        drawFloatingPointStart_(start);
+    }
 
     /** @brief Resizes the population to the swarm size, counts the floating point parameters, checks */
     void adjustPopulation_() override;

@@ -183,6 +183,19 @@
         "default": "END_ALGORITHM",
         "value": "END_ALGORITHM"
     },
+    "restarts": {
+        "max_restarts": {
+            "comment": [
+                "0: none. How often the algorithm begins anew from a random start when its",
+                "search stands still (max_stall_iterations, or a criterion of its own). There",
+                "is no restart after a limit, a reached quality or a stop. All attempts share",
+                "max_iterations, max_evaluations and max_duration: set one of them, and as",
+                "many restarts (e.g. 9) as may fit; one that does not fit is not begun"
+            ],
+            "default": 0,
+            "value": 0
+        }
+    },
     "swarm_size": {
         "comment": [
             "The number of particles in the swarm (at least 2)."

@@ -159,6 +159,7 @@ void GCmaEvolutionStrategy::init() {
         c_.size(),
         " rows, or it is not positive definite"
     );
+    n_updates_ = 0; // of an earlier run or attempt
 }
 
 /******************************************************************************/
@@ -308,7 +309,7 @@ void GCmaEvolutionStrategy::adaptPenaltyWeights() {
     }
     const bool is_set = std::ranges::any_of(gamma_, [](double g) { return g > 0.; });
     if(std::ranges::any_of(outside, [](double d) { return d > 0.; }) &&
-       (not is_set || this->iteration() == 1)) {
+       (not is_set || this->attemptIteration_() == 1)) {
         std::ranges::fill(gamma_, (std::min)(2. * *median, MOST_WEIGHT));
     }
     const double damping = (std::min)(1., mu_eff_ / (10. * n)) / 2.;
@@ -448,7 +449,7 @@ std::optional<Halt> GCmaEvolutionStrategy::GNoEffectAxis::checkAlgorithm_(
     GCmaEvolutionStrategy const &cma,
     HaltContext const & /*now*/
 ) {
-    const std::size_t a = cma.iteration() % cma.n_;
+    const std::size_t a = cma.attemptIteration_() % cma.n_;
     if(std::ranges::any_of(std::views::iota(std::size_t{0}, cma.n_), [&cma, a](std::size_t j) {
            return cma.movesMean(j, 0.1 * cma.sigma_ * cma.widths_[a] * cma.axes_[a][j]);
        })) {

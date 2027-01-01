@@ -99,7 +99,8 @@ void GSepCmaEvolutionStrategy::resetToOptimizationStart_() {
  * @return The weights before their normalization
  */
 std::vector<double> GSepCmaEvolutionStrategy::rawWeights_() const {
-    const std::size_t mu = settings_.mu != 0 ? settings_.mu : lambda_ / 2;
+    const std::size_t mu =
+        settings_.mu != 0 ? grownSize_(settings_.mu, attemptGrowth_()) : lambda_ / 2;
     checkParentsFit(mu, lambda_); // lambda may be automatic
     std::vector<double> weights;
     for(std::size_t i = 1; i <= mu; ++i) {

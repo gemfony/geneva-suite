@@ -60,7 +60,7 @@ using Gem::Geneva::ActivityMode;
  * positive.
  */
 void GSearchDistributionSettings::check() const {
-    GOptimizationAlgorithmSettings::check();
+    GGrowingPopulationSettings::check();
     Gem::Common::checkThat(
         initial_sigma > 0.,
         "initial_sigma is ",
@@ -112,6 +112,26 @@ void GSearchDistributionAlgorithm::resetToOptimizationStart_() {
 
 /******************************************************************************/
 /**
+ * The number of offspring in an attempt: lambda of the settings or eq. 48 of the tutorial, grown.
+ */
+std::size_t GSearchDistributionAlgorithm::lambdaFor(double growth) const {
+    const auto n = static_cast<double>((std::max)(n_, std::size_t{1})); // 0 before the first run
+    return grownSize_(
+        settings().lambda != 0 ? settings().lambda
+                               : static_cast<std::size_t>(4 + std::floor(3. * std::log(n))),
+        growth
+    );
+}
+
+/******************************************************************************/
+/** @brief The offspring and the start of a new attempt (see the header) */
+std::optional<std::uint64_t>
+GSearchDistributionAlgorithm::attemptEvaluations_(double growth) const {
+    return lambdaFor(growth) + 1;
+}
+
+/******************************************************************************/
+/**
  * Derives lambda, mu, the recombination weights and all dimension-scaled strategy constants once the
  * dimension n_ is known, by table 1 of Hansen's tutorial (the equations named here); those of the
  * covariance matrix are left to the derived algorithm (setCovarianceRates_()).
@@ -120,8 +140,7 @@ void GSearchDistributionAlgorithm::setUpStrategyParameters() {
     const auto n = static_cast<double>(n_);
 
     // Eq. 48
-    lambda_ = settings().lambda != 0 ? settings().lambda
-                                     : static_cast<std::size_t>(4 + std::floor(3. * std::log(n)));
+    lambda_ = lambdaFor(attemptGrowth_());
 
     // The positive weights sum to 1 (eq. 53); mu_eff = 1 / sum(w_i^2) over them (eq. 8)
     weights_ = rawWeights_();
@@ -157,7 +176,9 @@ void GSearchDistributionAlgorithm::setUpStrategyParameters() {
  * the genome on assignment, or stands on the bound if the algorithm learns from the draws (sampleOffspring()).
  */
 void GSearchDistributionAlgorithm::adjustPopulation_() {
-    n_ = this->requireFloatingPointGenome_(this->algorithmName());
+    if(not this->isRestart_()) {
+        n_ = this->requireFloatingPointGenome_(this->algorithmName());
+    }
     setUpStrategyParameters();
 
     // Grow the population to lambda offspring, all clones of the prototype.
@@ -347,7 +368,7 @@ void GSearchDistributionAlgorithm::recordValues() {
     best_values_.push_back(values.empty() ? WORST : values.front());
     median_values_.push_back(values.empty() ? WORST : quantile_(values, 0.5));
     const std::size_t window =
-        std::clamp<std::size_t>(this->iteration() / 5, nStagnationValues(), 20000);
+        std::clamp<std::size_t>(this->attemptIteration_() / 5, nStagnationValues(), 20000);
     for(auto *const history : {&best_values_, &median_values_}) {
         if(history->size() > window) {
             history->erase(history->begin(), history->end() - static_cast<std::ptrdiff_t>(window));
@@ -423,7 +444,7 @@ bool GSearchDistributionAlgorithm::updatePaths(const std::vector<double> &y_w) {
     const double ps_norm = std::sqrt(ps_norm_sq);
 
     // The path of the rank-one update, eq. 45
-    const std::uint32_t gen = this->iteration() + 1;
+    const std::uint32_t gen = this->attemptIteration_() + 1;
     const double hsig_threshold =
         (1.4 + 2. / (static_cast<double>(n_) + 1.)) * chi_n_ *
         std::sqrt(1. - std::pow(1. - c_sigma_, 2. * static_cast<double>(gen)));

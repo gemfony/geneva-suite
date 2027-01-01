@@ -246,7 +246,7 @@ struct GParameterScanSettings : GOptimizationAlgorithmSettings {
         using Gem::Common::settingGroup;
         return std::tuple_cat(
             Gem::Common::addToComment(
-                GOptimizationAlgorithmSettings::keys(),
+                GOptimizationAlgorithmSettings::keysWithoutRestarts(),
                 "max_stall_iterations",
                 "No limit is needed: the scan ends when its points are evaluated. A limit\n"
                 "would leave points out"
@@ -540,6 +540,10 @@ private:
     class GScanComplete;
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;
+    /** @brief The scan cannot begin anew @return Why */
+    [[nodiscard]] std::string whyNoRestarts_() const override {
+        return "it evaluates the points of its plan, each once, and has done all its work then";
+    }
     /** @brief The nominal size of the population: the setting population_size @return It */
     [[nodiscard]] std::size_t configuredPopulationSize_() const override;
 

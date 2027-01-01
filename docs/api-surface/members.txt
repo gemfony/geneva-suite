@@ -924,6 +924,7 @@ Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public clone (from Gem::
 Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public kind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public name (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public operator= (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
+Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public startAttempt (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public startRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GActionCriterionT: public ~GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GAdaptionConfig: protected void initFrom(const GGenomeLayout&)
@@ -966,6 +967,8 @@ Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: public static varia
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: public static variable std::string_view oa_mnemonic = "acor"
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimization: public typedef GAntColonyOptimizationSettings settings_type
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: protected keysWithoutRestarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: protected maxRestartsKey (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public bool operator==(const GAntColonyOptimizationSettings&) const =default
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -976,6 +979,7 @@ Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public emit
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public max_restarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GAntColonyOptimizationSettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1006,6 +1010,8 @@ Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategy::GNoEffectAxis: publi
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategy::GNoEffectCoord: base public Gem::Geneva::OptimizationAlgorithms::GActionCriterionT<GNoEffectCoord, GHaltCriterionT<GCmaEvolutionStrategy>>
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategy::GNoEffectCoord: public GNoEffectCoord(HaltAction = HaltAction::END_ALGORITHM)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: base public Gem::Geneva::OptimizationAlgorithms::GSearchDistributionSettings
+Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: protected keysWithoutRestarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: protected maxRestartsKey (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public GCmaEvolutionStrategySettings()
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public bool operator==(const GCmaEvolutionStrategySettings&) const =default
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1019,14 +1025,17 @@ Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public lambd
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public max_restarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public n_adaption_threads (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public n_record_best_individuals (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public on_unresolved (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GGrowingPopulationSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GSearchDistributionSettings)
+Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public population_growth (from Gem::Geneva::OptimizationAlgorithms::GGrowingPopulationSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GCmaEvolutionStrategySettings: public static auto keys()
@@ -1042,6 +1051,8 @@ Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescent: public typedef G
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescent::GNoDescent: base public Gem::Geneva::OptimizationAlgorithms::GActionCriterionT<GNoDescent, GHaltCriterionT<GConjugateGradientDescent>>
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescent::GNoDescent: public GNoDescent(HaltAction = HaltAction::END_ALGORITHM)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: protected keysWithoutRestarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: protected maxRestartsKey (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public bool operator==(const GConjugateGradientDescentSettings&) const =default
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1052,6 +1063,7 @@ Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public e
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public max_restarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GConjugateGradientDescentSettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1084,6 +1096,7 @@ Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public clone (from Gem:
 Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public kind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public name (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public operator= (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
+Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public startAttempt (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public startRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GDurationCriterion: public ~GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: base public Gem::Geneva::OptimizationAlgorithms::GActionCriterionT<GEvaluationCriterion>
@@ -1098,6 +1111,7 @@ Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public clone (from Ge
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public kind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public name (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public operator= (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
+Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public startAttempt (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public startRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GEvaluationCriterion: public ~GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithm: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmT<GEvolutionaryAlgorithm, GParentChildAlgorithm>
@@ -1106,6 +1120,8 @@ Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithm: public static varia
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithm: public static variable std::string_view oa_mnemonic = "ea"
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithm: public typedef GEvolutionaryAlgorithmSettings settings_type
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: base public Gem::Geneva::OptimizationAlgorithms::GParentChildSettings
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: protected keysWithoutRestarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: protected maxRestartsKey (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public amalgamation_probability (from Gem::Geneva::OptimizationAlgorithms::GParentChildSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public bool operator==(const GEvolutionaryAlgorithmSettings&) const =default
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1119,6 +1135,7 @@ Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public max_
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public max_population_size (from Gem::Geneva::OptimizationAlgorithms::GParentChildSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public max_restarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1126,9 +1143,11 @@ Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public n_ad
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public n_parents (from Gem::Geneva::OptimizationAlgorithms::GParentChildSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public n_record_best_individuals (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public on_unresolved (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GGrowingPopulationSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GParentChildSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public parent_choice (from Gem::Geneva::OptimizationAlgorithms::GParentChildSettings)
+Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public population_growth (from Gem::Geneva::OptimizationAlgorithms::GGrowingPopulationSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public population_size (from Gem::Geneva::OptimizationAlgorithms::GParentChildSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GEvolutionaryAlgorithmSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1150,6 +1169,8 @@ Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealing: public stat
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealing: public static variable std::string_view oa_mnemonic = "gsa"
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealing: public typedef GGeneralizedSimulatedAnnealingSettings settings_type
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: protected keysWithoutRestarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: protected maxRestartsKey (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public bool operator==(const GGeneralizedSimulatedAnnealingSettings&) const =default
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1160,6 +1181,7 @@ Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: pub
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public max_restarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GGeneralizedSimulatedAnnealingSettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1197,6 +1219,7 @@ Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: hook private pure-virtual s
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: hook private pure-virtual std::unique_ptr<GHaltCriterion> clone_() const =0
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: hook private virtual bool isOff_(GOptimizationAlgorithmBase const&) const
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: hook private virtual std::string missingAlgorithm_(GOptimizationAlgorithmBase const&) const
+Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: hook private virtual void startAttempt_()
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: hook private virtual void startRun_()
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: protected GHaltCriterion(GHaltCriterion const&)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: protected GHaltCriterion(GHaltCriterion&&) =default
@@ -1212,6 +1235,7 @@ Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public const std::string& n
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public std::optional<Halt> check(HaltContext const&)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public std::unique_ptr<GHaltCriterion> clone() const
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public virtual ~GHaltCriterion() =default
+Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public void startAttempt()
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterion: public void startRun()
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: base public Gem::Geneva::OptimizationAlgorithms::GHaltCriterion
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: hook private pure-virtual std::optional<Halt> checkAlgorithm_(algorithm_type const&, HaltContext const&) =0
@@ -1227,6 +1251,7 @@ Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public clone (from Gem::Ge
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public kind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public name (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public operator= (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
+Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public startAttempt (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public startRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GHaltCriterionT: public ~GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: base public Gem::Geneva::OptimizationAlgorithms::GActionCriterionT<GIterationCriterion>
@@ -1241,6 +1266,7 @@ Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public clone (from Gem
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public kind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public name (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public operator= (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
+Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public startAttempt (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public startRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GIterationCriterion: public ~GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GMonitorBase: base public Gem::Common::GReflectiveInterfaceBaseT<GMonitorBase, Gem::Common::GCommonInterfaceT<GMonitorBase>>
@@ -1294,6 +1320,8 @@ Gem::Geneva::OptimizationAlgorithms::GNelderMead: public static variable std::st
 Gem::Geneva::OptimizationAlgorithms::GNelderMead: public static variable std::string_view oa_mnemonic = "nm"
 Gem::Geneva::OptimizationAlgorithms::GNelderMead: public typedef GNelderMeadSettings settings_type
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: protected keysWithoutRestarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: protected maxRestartsKey (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public bool operator==(const GNelderMeadSettings&) const =default
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1304,6 +1332,7 @@ Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public emit_terminatio
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public max_restarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1337,10 +1366,14 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private pu
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual GStartIndividualsUsed startIndividualsUsed_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual bool iterationCanBeWorse_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual bool usesEveryCriterion_() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual double populationGrowth_() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::optional<std::uint64_t> attemptEvaluations_(double) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::optional<std::uint64_t> nextIterationEvaluations_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::size_t configuredPopulationSize_() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::string whyNoRestarts_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual std::uint32_t stallActionThreshold_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual void actOnStalls_()
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: hook private virtual void drawStart_(Genome::GGenome&) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected GCommonInterfaceT (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected GConfigurableI (from Gem::Common::GConfigurableI)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected GReflectiveInterfaceBaseT (from Gem::Common::GReflectiveInterfaceBaseT)
@@ -1351,8 +1384,10 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected Root 
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected addConfigurationOptions_ (from Gem::Common::GConfigurableI)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected bool endedEarly() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected bool haltMidIteration_(std::unique_ptr<GOptimizationAlgorithmBase>&, std::vector<std::unique_ptr<Genome::GGenome>>&)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected bool isRestart_() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected compare_ (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected const std::vector<std::unique_ptr<Genome::GGenome>>& population() const noexcept
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected double attemptGrowth_() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected load_ (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected load_ (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected operator= (from Gem::Common::GCommonInterfaceT)
@@ -1360,12 +1395,15 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected opera
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected operator= (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected postLoad_ (from Gem::Common::GReflectiveInterfaceBaseT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected static bool haltEnds_(const Gem::Courtier::GBatchOutcome&)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected static std::size_t grownSize_(std::size_t, double)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected static void drawFloatingPointStart_(Genome::GGenome&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected static void endEarly_(std::string)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected static void fillSlot_(std::unique_ptr<Genome::GGenome>&, const Genome::GGenome&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::optional<Halt> previousHalt_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::optional<std::chrono::duration<double>> runTimeLeft_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::size_t nGiven_() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::size_t requireFloatingPointGenome_(const std::string&) const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::uint32_t attemptIteration_() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::uint64_t spareEvaluations_(std::uint64_t) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::unique_ptr<GPersonalityTraits> makePersonalityTraits() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected std::vector<const Genome::GGenome*> evaluatedSources_(std::span<const std::unique_ptr<Genome::GGenome>>, const Gem::Courtier::GBatchOutcome&) const
@@ -1431,6 +1469,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public bool res
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public clone (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public compare (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public const std::optional<Halt>& lastHalt() const noexcept
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public const std::vector<Attempt>& attempts() const noexcept
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public fromFile (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public fromStream (from Gem::Common::GCommonInterfaceT)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public fromString (from Gem::Common::GCommonInterfaceT)
@@ -1481,6 +1520,8 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void sav
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public void setChainOffset(std::uint32_t)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public writeConfigFile (from Gem::Common::GConfigurableI)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: public ~GOptimizationAlgorithmBase() override=default
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: protected static auto keysWithoutRestarts()
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: protected static auto maxRestartsKey()
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: protected void check() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public bool operator==(const GOptimizationAlgorithmSettings&) const =default
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public static auto keys()
@@ -1499,6 +1540,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public vari
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::string checkpoint_base_name = "geneva.cp"
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint16_t n_adaption_threads = 0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t max_iterations = 1000
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t max_restarts = 0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t max_stall_iterations = 20
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t min_iterations = 0
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings: public variable std::uint32_t report_interval = 1
@@ -1509,6 +1551,8 @@ Gem::Geneva::OptimizationAlgorithms::GParameterScan: public static variable std:
 Gem::Geneva::OptimizationAlgorithms::GParameterScan: public static variable std::string_view oa_mnemonic = "ps"
 Gem::Geneva::OptimizationAlgorithms::GParameterScan: public typedef GParameterScanSettings settings_type
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: protected keysWithoutRestarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: protected maxRestartsKey (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public bool operator==(const GParameterScanSettings&) const =default
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1519,6 +1563,7 @@ Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public emit_termina
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public max_restarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1539,7 +1584,9 @@ Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable dou
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable std::size_t population_size = DEFAULT_POPULATION_SIZE
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public variable std::string parameter_options
 Gem::Geneva::OptimizationAlgorithms::GParameterScanSettings: public void check() const
-Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
+Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: base public Gem::Geneva::OptimizationAlgorithms::GGrowingPopulationSettings
+Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: protected keysWithoutRestarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: protected maxRestartsKey (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: protected void check() const
 Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public bool operator==(const GParentChildSettings&) const =default
 Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1551,13 +1598,16 @@ Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public emit_terminati
 Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public max_restarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public n_adaption_threads (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public n_record_best_individuals (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public on_unresolved (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GGrowingPopulationSettings)
 Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public population_growth (from Gem::Geneva::OptimizationAlgorithms::GGrowingPopulationSettings)
 Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GParentChildSettings: public static auto keys()
@@ -1582,6 +1632,7 @@ Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public clone (from Gem::
 Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public kind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public name (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public operator= (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
+Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public startAttempt (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public startRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GQualityCriterion: public ~GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GSearchDistributionAlgorithm::GEqualFunValues: base public Gem::Geneva::OptimizationAlgorithms::GActionCriterionT<GEqualFunValues, GHaltCriterionT<GSearchDistributionAlgorithm>>
@@ -1596,6 +1647,8 @@ Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy: public static var
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy: public static variable std::string_view oa_mnemonic = "sepcma"
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategy: public typedef GSepCmaEvolutionStrategySettings settings_type
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: base public Gem::Geneva::OptimizationAlgorithms::GSearchDistributionSettings
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: protected keysWithoutRestarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: protected maxRestartsKey (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public GSepCmaEvolutionStrategySettings()
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public bool operator==(const GSepCmaEvolutionStrategySettings&) const =default
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1609,14 +1662,17 @@ Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public la
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public max_restarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public n_adaption_threads (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public n_record_best_individuals (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public on_unresolved (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GGrowingPopulationSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GSearchDistributionSettings)
+Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public population_growth (from Gem::Geneva::OptimizationAlgorithms::GGrowingPopulationSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSepCmaEvolutionStrategySettings: public static auto keys()
@@ -1638,6 +1694,7 @@ Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public clone (from Gem::Ge
 Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public kind (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public name (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public operator= (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
+Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public startAttempt (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public startRun (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GStallCriterion: public ~GHaltCriterion (from Gem::Geneva::OptimizationAlgorithms::GHaltCriterion)
 Gem::Geneva::OptimizationAlgorithms::GStandaloneAdaptor: public GStandaloneAdaptor(const Genome::GGenome&, GAdaptionConfig)
@@ -1648,6 +1705,8 @@ Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011: public static variable st
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011: public static variable std::string_view oa_mnemonic = "spso2011"
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011: public typedef GStandardPSO2011Settings settings_type
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: protected keysWithoutRestarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: protected maxRestartsKey (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public bool operator==(const GStandardPSO2011Settings&) const =default
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1658,6 +1717,7 @@ Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public emit_termi
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public max_restarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GStandardPSO2011Settings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1679,7 +1739,9 @@ Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm: public static variable std
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm: public static variable std::string_view oa_algorithm_name = "Swarm Algorithm"
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm: public static variable std::string_view oa_mnemonic = "swarm"
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithm: public typedef GSwarmAlgorithmSettings settings_type
-Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: base public Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: base public Gem::Geneva::OptimizationAlgorithms::GGrowingPopulationSettings
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: protected keysWithoutRestarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: protected maxRestartsKey (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public bool operator==(const GSwarmAlgorithmSettings&) const =default
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public checkpoint_base_name (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public checkpoint_directory (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
@@ -1690,13 +1752,16 @@ Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public emit_termin
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public max_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public max_evaluations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public max_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public max_restarts (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public max_stall_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public min_duration (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public min_iterations (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public n_adaption_threads (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public n_record_best_individuals (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public on_unresolved (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GGrowingPopulationSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public operator== (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
+Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public population_growth (from Gem::Geneva::OptimizationAlgorithms::GGrowingPopulationSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public quality_threshold (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public report_interval (from Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmSettings)
 Gem::Geneva::OptimizationAlgorithms::GSwarmAlgorithmSettings: public static auto keys()
@@ -1726,12 +1791,14 @@ Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double max_s
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable double sigma = 0.1
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public variable std::uint32_t sigma_adaption_interval = DEFAULT_SIGMA_ADAPTION_INTERVAL
 Gem::Geneva::OptimizationAlgorithms::GaussSettings: public void check(std::string_view = "gauss()", double = GLOBAL_MIN_SIGMA) const
+Gem::Geneva::OptimizationAlgorithms::Halt: public bool operator==(const Halt&) const
 Gem::Geneva::OptimizationAlgorithms::Halt: public const std::string& why() const noexcept
 Gem::Geneva::OptimizationAlgorithms::Halt: public variable HaltAction action = HaltAction::END_ALGORITHM
 Gem::Geneva::OptimizationAlgorithms::Halt: public variable HaltKind kind = HaltKind::LIMIT
 Gem::Geneva::OptimizationAlgorithms::Halt: public variable std::shared_ptr<GHaltCriterion const> criterion
 Gem::Geneva::OptimizationAlgorithms::Halt: public variable std::string name
 Gem::Geneva::OptimizationAlgorithms::Halt: public variable std::string reason
+Gem::Geneva::OptimizationAlgorithms::HaltContext: public variable Attempt attempt
 Gem::Geneva::OptimizationAlgorithms::HaltContext: public variable GOptimizationAlgorithmBase const& algorithm
 Gem::Geneva::OptimizationAlgorithms::HaltContext: public variable RunStatus run
 Gem::Geneva::OptimizationAlgorithms::HaltContext: public variable std::chrono::duration<double> elapsed {}

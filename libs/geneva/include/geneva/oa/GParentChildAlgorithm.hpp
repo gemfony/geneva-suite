@@ -74,7 +74,7 @@ struct AdaptionRateCounts;
  * of the population and the number of its parents, its growth, and how children are made from
  * parents.
  */
-struct GParentChildSettings : GOptimizationAlgorithmSettings {
+struct GParentChildSettings : GGrowingPopulationSettings {
     /**
      * The likelihood for a child to be created by cross-over rather than by duplication (it may
      * be mutated nevertheless), in [0, 1]
@@ -104,7 +104,7 @@ struct GParentChildSettings : GOptimizationAlgorithmSettings {
         using Gem::Common::setting;
         using Gem::Common::settingGroup;
         return std::tuple_cat(
-            GOptimizationAlgorithmSettings::keys(),
+            GGrowingPopulationSettings::keys(),
             std::make_tuple(
                 setting(
                     "amalgamation_probability",
@@ -282,6 +282,15 @@ public:
     }
 
 protected:
+    /**
+     * @brief The number of parents the running attempt works with: that of the settings, grown with
+     * the population by the restarts
+     * @return The number
+     */
+    [[nodiscard]] std::size_t runParents_() const {
+        return grownSize_(this->settings().n_parents, this->attemptGrowth_());
+    }
+
     /***************************************************************************/
     // Virtual or overridden protected functions
 
@@ -448,7 +457,7 @@ private:
 
     /** @brief As many as the population holds @return They, and the key of its size */
     [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
-        return {.n = this->configuredPopulationSize(), .setting = "population.size"};
+        return {.n = settings().population_size, .setting = "population.size"};
     }
     /**
      * @brief The first child that is made from the parents: the one behind the parents, in the first
@@ -475,7 +484,7 @@ private:
     std::string getAlgorithmName_() const override = 0;
 
     /**
-     * @brief The nominal size of the population: the setting population_size
+     * @brief The nominal size of the population: the setting population_size, grown by the restarts
      * @return The nominal size
      */
     [[nodiscard]] std::size_t configuredPopulationSize_() const override;
@@ -491,6 +500,14 @@ private:
      * @return The exact number of evaluations the next iteration requests
      */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
+    /**
+     * @brief The evaluations of the first iteration of a new attempt
+     * @param growth The growth of its population
+     * @return The size of the population, all of which is drawn or made anew
+     */
+    [[nodiscard]] std::optional<std::uint64_t> attemptEvaluations_(double growth) const override {
+        return grownSize_(settings().population_size, growth);
+    }
 
     /**
      * @brief Adapts all children of this population in parallel, driven by the OA-owned adaption

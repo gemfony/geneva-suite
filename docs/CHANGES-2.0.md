@@ -1777,6 +1777,36 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `cmaes` and `sepcma` share the new base class `GSearchDistributionAlgorithm`. *Migration for `sepcma`:* none for
   programs and configuration files, whose keys keep their names (`mu` and `use_diagonal_cma` are written behind
   `submission` now); a checkpoint written before does not load.
+- **Restarts at a standstill** (since 2.0.0-beta3): an algorithm can begin a new attempt from a random start
+  inside the initialization ranges when a halt of the kind STANDSTILL would end it. Every algorithm that searches
+  does so, one of your own without code for it; only `ps` and `errors`, which work off a plan, and the meta-EA
+  refuse it.
+  *Settings,* a group `restarts` in the algorithm's file: `max_restarts` (0: none, the default), and for `cmaes`,
+  `sepcma`, `ea` and `swarm` `population_growth` (2: each attempt has twice the population of the one before, up to
+  1024 times the first; 1: it stays), after A. Auger and N. Hansen, "A Restart CMA Evolution Strategy With
+  Increasing Population Size", CEC 2005. The parents of `ea` grow in proportion, `swarm` gets more neighborhoods.
+  The others restart at the same size: a larger population did not help them in our measurements (`spso2011`, `acor`)
+  or consists of independent searches (`cgd`, `nm`, `gsa`).
+  *Limits:* all attempts share the limits of the algorithm and of the run, and one whose first iteration does not
+  fit is not begun; after a limit, a reached quality or a stop there is none. The best of all attempts is the
+  result, in the Pareto modes of `ea` the front of all; a standstill there is one of the first criterion, unless the
+  program registers a criterion of this kind. A run whose restarts can never happen, since no criterion of the kind
+  STANDSTILL is on, begins with a warning.
+  *Reading it:* `attempts()` of an algorithm returns for each attempt its halt, iterations, evaluations,
+  population size and best (`Attempt`, `geneva/oa/GHalt.hpp`); a halt criterion sees the running one in
+  `HaltContext::attempt`. `stallCounter()` counts within the attempt, `iteration()` and `nEvaluations()` through all.
+  A criterion of the kind STANDSTILL is set back for each attempt by its `startRun_()`, any other goes on
+  counting; `startAttempt_()` changes that.
+  *Checkpoints* hold the attempts: a resumed run goes on with the one it was written in, its stall counter and its
+  size, and `max_restarts` is that of the new job. One written before does not load.
+  *For algorithms of your own:* build what a run starts with in `initRunState_()`, which an attempt calls again; an
+  algorithm whose first iteration evaluates more than the others overrides `attemptEvaluations_()`, one that cannot
+  begin anew `whyNoRestarts_()`. One whose population grows derives its settings from `GGrowingPopulationSettings`
+  and sizes its population by `attemptGrowth_()`; one derived from `GParentChildAlgorithm` does so already, if it
+  reads `nParents()` and not the setting.
+  *Refused* with a message: restarts together with `population_growth.growth_rate` of `ea`.
+  `restart_threshold` of `nm` is another thing: it rebuilds the simplices around their best vertices within an
+  attempt.
 - **A run says why it ended** (since 2.0.0-beta2; source-breaking for algorithms of one's own):
   `GOptimizationAlgorithmBase::lastHalt()`, and `GOptimizer::lastHalt()` for the last algorithm of a chain, return
   a `Halt` (`geneva/oa/GHalt.hpp`): the name of the criterion (`max_duration`), its kind (`HaltKind`: STANDSTILL,
