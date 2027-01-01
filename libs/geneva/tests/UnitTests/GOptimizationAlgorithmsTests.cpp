@@ -2105,7 +2105,10 @@ TEST_CASE("a resumed run keeps the best-so-far record and the stall counter", "[
         const auto from = at + key.size() + 3;
         content.replace(from, content.find(end, from) - from, by);
     };
-    replace_value("best_known_primary_fitness_", '}', R"({"raw":"-1","transformed":"-1")");
+    // The stalls count against the best of the attempt, which is that of the run without restarts
+    for(const std::string record : {"best_known_primary_fitness_", "attempt_best_"}) {
+        replace_value(record, '}', R"({"raw":"-1","transformed":"-1")");
+    }
     replace_value("stall_counter_", ',', "7");
     {
         std::ofstream out(cp, std::ofstream::trunc);
