@@ -77,7 +77,7 @@ public:
     }
     /**
      * @brief What a halt of the criterion says about the search
-     * @return The kind; of allOf() that of its first part, of anyOf() that of the part it was
+     * @return The kind; of allOf() that of its first part, of anyOf() that of a part it was
      * reached by
      */
     [[nodiscard]] HaltKind kind() const noexcept {

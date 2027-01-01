@@ -34,6 +34,7 @@
  */
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
@@ -43,6 +44,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <numbers>
@@ -65,6 +67,8 @@
 #include "geneva/genome/GGenomeT.hpp"
 #include "geneva/oa/GCmaEvolutionStrategy.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
+#include "geneva/oa/GHalt.hpp"
+#include "geneva/oa/GHaltCriterion.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
 #include "hap/GRandomT.hpp"
 
@@ -165,6 +169,10 @@ struct GCmaEvolutionStrategyTestAccess {
         std::vector<double> path;
         std::vector<std::vector<double>> covariance;
     };
+    /** The updates of the matrix of @p cma since its last decomposition */
+    static std::size_t updatesSinceDecomposition(GCmaEvolutionStrategy const &cma) {
+        return cma.n_updates_;
+    }
     /** One update of @p cma from the samples @p drawn */
     static Updated
     update(GCmaEvolutionStrategy &cma, std::vector<std::vector<double>> const &drawn) {
@@ -382,6 +390,44 @@ protected:
     }
 };
 
+/** The same with 200 parameters */
+class GManyPlain : public Gem::Geneva::Genome::GGenomeT<GManyPlain> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "CmaManyPlain";
+
+    GManyPlain() {
+        Gem::Geneva::Genome::GGenomeBuilder b;
+        b.add<double>(200, Gem::Geneva::Genome::Bounds{-5., 5.}).init(1.);
+        this->setGenome(b.build());
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        return {1.};
+    }
+};
+
+/** Is never reached, and calls a function after each iteration */
+class GAfterEach final : public OA::GHaltCriterion {
+public:
+    explicit GAfterEach(std::function<void()> f)
+      : GHaltCriterion("after_each", OA::HaltKind::LIMIT)
+      , f_(std::move(f)) {
+    }
+
+private:
+    [[nodiscard]] std::optional<OA::Halt> check_(OA::HaltContext const & /*now*/) override {
+        f_();
+        return std::nullopt;
+    }
+    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
+        return std::make_unique<GAfterEach>(*this);
+    }
+
+    std::function<void()> f_;
+};
+
 /** Two parameters of which nothing is known but noise */
 class GPureNoise : public Gem::Geneva::Genome::GGenomeT<GPureNoise> {
 public:
@@ -573,15 +619,20 @@ TEST_CASE("the penalties of CMA-ES follow the spread of the values", "[geneva][c
     auto const cma = holding(POINTS_1249);
 
     SECTION("over three iterations") {
+        // The iterations are those of an attempt: one that begins later counts as the first one does
+        std::uint32_t const start = GENERATE(0, 100);
+        CAPTURE(start);
+        OA::GOptimizationAlgorithmBaseTestAccess::setAttemptStart(*cma, start);
         Access::prepare(*cma, {0.7, 0.}, 0.04);
+        OA::GOptimizationAlgorithmBaseTestAccess::setIteration(*cma, start);
         close(Access::penalties(*cma, drawn), {134.1773, 128.7085, 5.46875, 0.});
         close(Access::penaltyWeights(*cma), {4469.0464, 4375.});
         // The second iteration sets them anew, to twice the median of 2187.5 and 218.75
-        evaluate(*cma, 0.1, 1);
+        evaluate(*cma, 0.1, start + 1);
         Access::penalties(*cma, drawn);
         close(Access::penaltyWeights(*cma), {2457.9755, 2406.25});
         // The median is 218.75 now: weights above five times that fall by exp(-0.024330) = 0.9759637
-        evaluate(*cma, 1e-6, 2);
+        evaluate(*cma, 1e-6, start + 2);
         Access::penalties(*cma, drawn);
         close(Access::penaltyWeights(*cma), {2450.466, 2348.4126});
     }
@@ -873,6 +924,62 @@ TEST_CASE("CMA-ES solves a hard problem with its shipped settings", "[geneva][cm
 
 /******************************************************************************/
 
+TEST_CASE(
+    "CMA-ES counts the iterations of its equations in an attempt",
+    "[geneva][cmaes][restart]"
+) {
+    using Access = GCmaEvolutionStrategyTestAccess;
+    SECTION("the path of the rank-one update is stalled by the same rule in every attempt") {
+        // The threshold rises with the iterations; between its first and its last value the count decides
+        auto const path_after = [](double length, std::uint32_t iteration, std::uint32_t start) {
+            auto const cma = holding(POINTS_1249);
+            Access::prepare(*cma, {0., 0.}, 0.1);
+            Access::setPaths(*cma, {length, 0.}, {0., 0.});
+            OA::GOptimizationAlgorithmBaseTestAccess::setIteration(*cma, iteration);
+            OA::GOptimizationAlgorithmBaseTestAccess::setAttemptStart(*cma, start);
+            return Access::update(*cma, POINTS_1249).path;
+        };
+        int n_decided = 0;
+        for(int k = 0; k < 80; ++k) {
+            double const length = 0.1 * k;
+            CAPTURE(length);
+            CHECK(path_after(length, 1000, 1000) == path_after(length, 0, 0));
+            n_decided += path_after(length, 1000, 0) != path_after(length, 0, 0) ? 1 : 0;
+        }
+        CHECK(n_decided > 0);
+    }
+    SECTION("the histories of the values keep the last fifth of the attempt") {
+        // 120 + 30 n / lambda values are the least, more than a fifth of 400 iterations
+        auto const cma = quiet<OA::GCmaEvolutionStrategy>(10400);
+        cma->settings().min_iterations = 10399;
+        cma->push_back(GPlain().clone());
+        cma->optimize(10000); // the attempt begins with this iteration
+        auto const doc = boost::json::parse(cma->toString(Gem::Common::SerializationMode::JSON));
+        auto const *values = Gem::Geneva::Tests::findMember(doc, "best_values_");
+        REQUIRE(values != nullptr);
+        std::vector<double> numbers;
+        Gem::Geneva::Tests::collectNumbers(*values, numbers);
+        CHECK(numbers.size() > 50);
+        CHECK(numbers.size() < 300);
+    }
+    SECTION("the decomposition at the start of an attempt begins the count of the updates anew") {
+        // In so many dimensions a decomposition serves two updates
+        auto const cma = quiet<OA::GCmaEvolutionStrategy>(0);
+        cma->settings().max_stall_iterations = 2;
+        cma->settings().max_restarts = 1;
+        cma->settings().population_growth = 1.;
+        std::vector<std::size_t> counts;
+        cma->registerHaltCriterion(std::make_shared<GAfterEach>([&] {
+            counts.push_back(Access::updatesSinceDecomposition(*cma));
+        }));
+        cma->push_back(GManyPlain().clone());
+        cma->optimize();
+        CHECK(counts == std::vector<std::size_t>{1, 0, 1, 1, 0, 1});
+    }
+}
+
+/******************************************************************************/
+
 TEST_CASE("CMA-ES ends when it cannot go on and says why", "[geneva][cmaes]") {
     auto const end_of = [](Gem::Geneva::Genome::GGenome const &problem, std::string const &reason) {
         auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
@@ -942,6 +1049,11 @@ TEST_CASE("CMA-ES tells the reasons to end a search apart", "[geneva][cmaes]") {
     double const c = (1. - 1e-12) / 2.;
     std::vector<std::vector<double>> const narrow{{(1. + 1e-12) / 2., c}, {c, (1. + 1e-12) / 2.}};
     CHECK(end(1e-11, narrow, 0) == "no_effect_axis");
+    // The axis is that of the iteration within the attempt
+    OA::GOptimizationAlgorithmBaseTestAccess::setAttemptStart(*cma, 1);
+    CHECK(end(1e-11, narrow, 1) == "no_effect_axis");
+    CHECK(end(1e-11, narrow, 2) != "no_effect_axis");
+    OA::GOptimizationAlgorithmBaseTestAccess::setAttemptStart(*cma, 0);
     CHECK(end(1e-11, narrow, 1).empty());
     CHECK(end(0.3, {{1., 0.}, {0., 1e-15}}, 0) == "condition_cov");
 }

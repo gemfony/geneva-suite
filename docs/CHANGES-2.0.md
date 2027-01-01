@@ -1787,11 +1787,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   Increasing Population Size", CEC 2005. The parents of `ea` grow in proportion, `swarm` gets more neighborhoods.
   The others restart at the same size: a larger population did not help them in our measurements (`spso2011`, `acor`)
   or consists of independent searches (`cgd`, `nm`, `gsa`).
-  *Limits:* all attempts share the limits of the algorithm and of the run, and one whose first iteration does not
-  fit is not begun; after a limit, a reached quality or a stop there is none. The best of all attempts is the
-  result, in the Pareto modes of `ea` the front of all; a standstill there is one of the first criterion, unless the
-  program registers a criterion of this kind. A run whose restarts can never happen, since no criterion of the kind
-  STANDSTILL is on, begins with a warning.
+  *Limits:* all attempts share the limits of the algorithm and of the run, and one whose first iteration does not fit
+  is not begun; after a limit, a reached quality, a stop or a criterion with the action END_RUN there is none. The
+  best of all attempts is the result, in the Pareto modes of `ea` the front of all; a standstill there is one of the
+  first criterion, unless the program registers a criterion of this kind. A halt of `anyOf()` is of the kind of the
+  first reached part that states no standstill, so that a limit in it ends the run. A run whose restarts can never
+  happen, since no criterion of the kind STANDSTILL is on, begins with a warning.
   *Reading it:* `attempts()` of an algorithm returns for each attempt its halt, iterations, evaluations,
   population size and best (`Attempt`, `geneva/oa/GHalt.hpp`); a halt criterion sees the running one in
   `HaltContext::attempt`. `stallCounter()` counts within the attempt, `iteration()` and `nEvaluations()` through all.
@@ -1799,11 +1800,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   counting; `startAttempt_()` changes that.
   *Checkpoints* hold the attempts: a resumed run goes on with the one it was written in, its stall counter and its
   size, and `max_restarts` is that of the new job. One written before does not load.
-  *For algorithms of your own:* build what a run starts with in `initRunState_()`, which an attempt calls again; an
-  algorithm whose first iteration evaluates more than the others overrides `attemptEvaluations_()`, one that cannot
-  begin anew `whyNoRestarts_()`. One whose population grows derives its settings from `GGrowingPopulationSettings`
-  and sizes its population by `attemptGrowth_()`; one derived from `GParentChildAlgorithm` does so already, if it
-  reads `nParents()` and not the setting.
+  *For algorithms of your own:* an attempt begins with one individual, the new start. `adjustPopulation_()` brings the
+  population to its size, `initRunState_()` builds what a run starts with, and `init()` runs again, without a
+  `finalize()` between the attempts. An algorithm whose first iteration evaluates more than the others overrides
+  `attemptEvaluations_()`, one that cannot begin anew `whyNoRestarts_()`. One whose population grows derives its
+  settings from `GGrowingPopulationSettings` and sizes its population by `attemptGrowth_()`; one derived from
+  `GParentChildAlgorithm` does so already, if it reads `nParents()` and not the setting.
   *Refused* with a message: restarts together with `population_growth.growth_rate` of `ea`.
   `restart_threshold` of `nm` is another thing: it rebuilds the simplices around their best vertices within an
   attempt.

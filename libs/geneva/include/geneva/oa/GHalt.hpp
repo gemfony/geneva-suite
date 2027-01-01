@@ -219,8 +219,9 @@ struct HaltContext {
     GOptimizationAlgorithmBase const &algorithm; ///< The algorithm that runs
     std::chrono::duration<double> elapsed{}; ///< The time since its start, as max_duration counts
     /**
-     * The evaluations its next iteration requests at most, as max_evaluations looks ahead; not set
-     * for an algorithm that cannot say
+     * The evaluations its next iteration requests at most, as max_evaluations looks ahead: after a
+     * standstill that may lead to a restart, the first iteration of the new attempt. Not set for an
+     * algorithm that cannot say
      */
     std::optional<std::uint64_t> next_evaluations;
     Attempt attempt; ///< The running attempt of the algorithm

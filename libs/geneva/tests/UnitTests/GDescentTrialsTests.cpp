@@ -53,6 +53,7 @@
 #include <mutex>
 #include <set>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "common/GReflectiveInterfaceT.hpp"
@@ -248,6 +249,23 @@ std::unique_ptr<OA::GNelderMead> simplexOf(std::uint32_t iterations, bool with_n
 }
 
 } // namespace
+
+/******************************************************************************/
+
+TEST_CASE(
+    "CGD takes its periodic restarts from the iterations of the attempt",
+    "[oa][cgd][restart]"
+) {
+    // The direction begins anew with the gradient after as many iterations as there are parameters. An
+    // attempt that begins with a later iteration takes the same path
+    Descent const descent{.method = OA::DirectionRule::CONJUGATE_PR_PLUS, .central = false};
+    auto const run_from = [&descent](std::uint32_t offset) {
+        auto const cgd = descentOf(descent, offset + 12, false);
+        cgd->optimize(offset);
+        return std::tuple(cgd->iteration() - offset, n_evaluated, best_evaluated);
+    };
+    CHECK(run_from(1) == run_from(0));
+}
 
 /******************************************************************************/
 
