@@ -58,6 +58,7 @@
 #include "geneva/oa/GExternalPostOptimizer.hpp"
 
 #include "GSphereTestIndividual.hpp"
+#include "GStopCase.hpp"
 
 using namespace Gem::Geneva;
 using Catch::Matchers::ContainsSubstring;
@@ -368,6 +369,9 @@ TEST_CASE(
     "GExternalPostOptimizer: a program ended by a stop request leaves the individual as it was",
     "[.post-optimizer-stop]"
 ) {
+    if(not Gem::Tests::inProcessOfItsOwn("[.post-optimizer-stop]")) {
+        return;
+    }
     const GScratchDirectory dir("geneva-external-post-optimizer-stop");
     // The program asks for the stop itself, while it runs, and writes a best that must not be taken
     const GExternalPostOptimizer post(scriptSettings(

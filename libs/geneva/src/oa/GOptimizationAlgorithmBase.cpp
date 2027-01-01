@@ -1425,6 +1425,12 @@ Fitness GOptimizationAlgorithmBase::bestGlobalFitness() const {
 }
 
 /******************************************************************************/
+/** @brief Sets the best known fitness after the last iteration (see the header) */
+void GOptimizationAlgorithmBase::setBestGlobalFitness_(Fitness const &fitness) {
+    best_known_primary_fitness_ = fitness;
+}
+
+/******************************************************************************/
 /**
  * Retrieves the best value found in the current iteration
  *

@@ -83,8 +83,8 @@ struct GMetaBudget {
 /**
  * @brief What GMetaEvolutionaryAlgorithm and GMetaOptimizationMonitor ask of an umbrella-individual:
  * how many evaluations may run at once, how the cost of an evaluation grows with the meta-iteration,
- * and the values of the knobs it stands for. An umbrella that does not implement it is evaluated
- * without a limit and at a constant cost.
+ * the values of the knobs it stands for, and its rating after the search. An umbrella that does not
+ * implement it is evaluated without a limit and at a constant cost, and is not rated again.
  */
 class GMetaUmbrellaI { // NOLINT(cppcoreguidelines-special-member-functions)
 public:
@@ -98,6 +98,17 @@ public:
     [[nodiscard]] virtual double iterationCost(std::uint32_t meta_iteration) const = 0;
     /** @brief The knobs and their values, in a fixed order @return Name and value of each */
     [[nodiscard]] virtual std::vector<std::pair<std::string, double>> knobs() const = 0;
+    /**
+     * @brief How many times as many sub-runs as evaluate() finalRating() makes
+     * @return The factor; 0: the settings are not rated again after the search
+     */
+    [[nodiscard]] virtual std::size_t finalRatingFactor() const = 0;
+    /**
+     * @brief Rates the knobs' values after the search, with new sub-runs (finalRatingFactor()) that
+     * are reduced to a result as those of evaluate() are. Called for several umbrellas at once
+     * @return The raw results, as many as evaluate() returns
+     */
+    [[nodiscard]] virtual std::vector<double> finalRating() const = 0;
 };
 
 /******************************************************************************/
@@ -154,11 +165,40 @@ public:
  * meta-iteration, scaled by the rounds the orchestration pool needs for the candidates of either and
  * by the growth of GMetaUmbrellaI::iterationCost().
  *
+ * @par The final rating
+ * The best of many noisy ratings is too good, and the setting it belongs to is partly the luckiest
+ * one. So after the last meta-iteration every setting in the archive of the bests is rated with new
+ * sub-runs, GMetaUmbrellaI::finalRatingFactor() times as many as in the search (default 3, 0: off) and
+ * with the budget of the last meta-iteration. The archive then holds these ratings alone, one entry per
+ * setting, and is sorted by them: its best is the setting chosen. Its rating is again the best of
+ * several, so this setting is rated once more, independently, with as many sub-runs. That value is
+ * the one bestGlobalFitness() returns and the log gives; the archive's entry keeps the rating it was
+ * chosen by, and getBestGlobalIndividual() with it.
+ *
+ * The ratings count as evaluations, one each. They are left out, which the log says, in a PARETO
+ * sorting mode (it has no single best), after a stop, after an early end, and where they would exceed
+ * max_evaluations, max_duration or the limits of the whole run; with a time limit they are estimated
+ * from the last meta-iteration of this job, and left out if it made none. A rating that a stop request
+ * or an error cuts short changes nothing. The final checkpoint is written before: it holds the ratings of the
+ * search, and a run resumed from it is rated at its own end.
+ *
+ * That promising settings get more runs than others is published practice: racing goes on evaluating
+ * the configurations that survive (Birattari et al. 2002), SMAC compares with its incumbent on more and
+ * more runs (Hutter et al. 2011), and an evolution strategy evaluates solutions again to see how much
+ * noise changes their order (Hansen et al. 2009).
+ * - M. Birattari, T. Stuetzle, L. Paquete, K. Varrentrapp, "A Racing Algorithm for Configuring
+ *   Metaheuristics", GECCO 2002, pp. 11-18.
+ * - F. Hutter, H. H. Hoos, K. Leyton-Brown, "Sequential Model-Based Optimization for General Algorithm
+ *   Configuration", LION 5, LNCS 6683, pp. 507-523, 2011.
+ * - N. Hansen, A. S. P. Niederberger, L. Guzzella, P. Koumoutsakos, "A Method for Handling Uncertainty
+ *   in Evolutionary Optimization With an Application to Feedback Control of Combustion", IEEE
+ *   Transactions on Evolutionary Computation 13(1), pp. 180-197, 2009.
+ *
  * It derives from GEvolutionaryAlgorithm to reuse all of the evolutionary machinery (selection, adaption,
  * sorting, personality traits -- its individuals are evolved exactly like an EA's, hence the EA's
  * mnemonic "ea", which it inherits); it overrides only the per-generation evaluation seam
- * (evaluatePopulationRange_) and clone_(). It derives through GOptimizationAlgorithmT so that the name it
- * states is the one it reports.
+ * (evaluatePopulationRange_), the last offer to the archive (offerLastPopulation_) and clone_(). It
+ * derives through GOptimizationAlgorithmT so that the name it states is the one it reports.
  */
 class GMetaEvolutionaryAlgorithm // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GMetaEvolutionaryAlgorithm, GEvolutionaryAlgorithm> {
@@ -262,8 +302,30 @@ protected:
     [[nodiscard]] bool keepsStateBefore_() const override {
         return true;
     }
+    /** @brief Offers the last population as the EA does, then rates the archive anew (see the class) */
+    void offerLastPopulation_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
 
 private:
+    /// What the orchestration pool runs for an individual
+    using task_type = void (*)(Genome::GGenome &);
+    /**
+     * @brief Builds the orchestration pool on first use
+     * @param sample An individual, which may limit the evaluations at once; empty: no limit
+     */
+    void preparePool_(Genome::GGenome const *sample);
+    /**
+     * @brief Runs a task for each individual on the orchestration pool and waits for all of them
+     * @param individuals The individuals @param task The task, which processes one
+     * @return The message of the exception that ended each task; empty: none did
+     */
+    std::vector<std::string>
+    runOnPool_(std::vector<Genome::GGenome *> const &individuals, task_type task);
+    /** @brief The final rating of the settings in the archive (see the class) */
+    void rateAnew_(Genome::GGenomeFixedSizePriorityQueue &best_individuals);
+    /** @brief Rates individuals anew (GMetaUmbrellaI::finalRating()) */
+    bool rate_(std::vector<Genome::GGenome *> const &individuals);
+    /** @brief Why the final rating is left out; empty: it is not */
+    [[nodiscard]] std::string whyNotRated_(std::size_t n_settings, std::size_t factor) const;
     /**
      * @brief Evaluates the due candidates of a range on the orchestration pool and writes how each
      * evaluation went into the range's outcome; reports the failures. A stop request that left a

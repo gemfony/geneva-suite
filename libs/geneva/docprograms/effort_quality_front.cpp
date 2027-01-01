@@ -272,6 +272,7 @@ std::unique_ptr<Umbrella> startUmbrella(RunSize const &size, MetaOptimizationTar
     Individuals::GMetaOptimizerSettings const settings{
         .tuning_file = "config/tuning.json",
         .n_runs_per_candidate = size.sub_runs,
+        .final_rating_factor = 0, // evaluateAnew() rates the results, also those of a front
         .fitness_target = size.fitness_target,
         .mo_target = target,
         .sub_ea_config = "config/ea.json",

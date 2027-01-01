@@ -488,7 +488,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   read the file and at the start of every run.
   The meta-optimizer individual's own keys are `GMetaOptimizerSettings` (`metaSettings()`,
   `setMetaSettings()`, which also sets the number of results the target needs; members
-  `tuning_file`, `n_runs_per_candidate`, `fitness_target`, `mo_target`, `sub_ea_config`,
+  `tuning_file`, `n_runs_per_candidate`, `final_rating_factor`, `fitness_target`, `mo_target`, `sub_ea_config`,
   `sub_adaption_config`, `sub_individual_config`); its setters and getters are gone.
 - **The external-evaluation protocol was rewritten** (a breaking change for external
   evaluators; the bundled `evaluator.py` was rewritten to match). The exchange files of an
@@ -3028,6 +3028,18 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   configuration that fails early the best. `MC_MIN_SOLVER_BEST_FITNESS` takes both means over the sub-runs
   that did not end early. The best fitness of a sub-individual that is maximized enters negated: the search
   went for the worst one.
+- **The best settings of a meta-optimization are rated again after the search** (behaviour change): the
+  best of many noisy ratings is too good, and the setting it belongs to is partly the luckiest one.
+  `GMetaEvolutionaryAlgorithm` rates every setting in its archive of the bests with new sub-runs,
+  `final_rating_factor` (default 3; 0: off) times `n_runs_per_candidate`, orders the archive by these ratings
+  alone, and rates the best one once more; `bestGlobalFitness()` and the log give this last value, while the
+  individual of `getBestGlobalIndividual()` keeps the rating it was chosen by. The ratings count as
+  evaluations. They are left out, and the log says so, in a PARETO sorting mode, after a stop or an early end,
+  and where `max_evaluations`, `max_duration` or a limit of the whole run leaves no room. The final checkpoint
+  holds the ratings of the search. The key is in `GMetaOptimizerIndividual.json` and
+  `GMetaOptimizerProgramIndividual.json`; a checkpoint of a meta-run written before does not load.
+  *Migration*: an umbrella of one's own that implements `GMetaUmbrellaI` adds `finalRatingFactor()` (0: no
+  such rating) and `finalRating()`.
 - **The meta-optimizer's process mode**: `GMetaOptimizerProgramIndividual` (object library of the
   same name; example meta-optimizer with `--tune_program`) runs a finished program per
   sub-optimization with configuration files generated from a tuning description, and reads the

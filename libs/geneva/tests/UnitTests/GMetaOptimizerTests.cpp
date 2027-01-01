@@ -33,8 +33,8 @@
  * sub-run that a stop request cut short is not scored, and the process mode generates the
  * configuration of its runs, gives every candidate of a meta-iteration the same budget, runs one
  * program at a time and looks ahead at max_duration. A test that requests a stop is hidden
- * ([.meta-stop-...]) and runs in a process of its own (its CTest entry), as a stop request cannot be
- * cleared.
+ * ([.meta-stop-...]), has a CTest entry of its own and runs in a process of its own
+ * (GStopCase.hpp), as a stop request cannot be cleared.
  */
 
 #include <algorithm>
@@ -47,6 +47,7 @@
 #include <fstream>
 #include <functional>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -86,6 +87,7 @@
 #include "weft/testing/GDecimalCommaLocale.hpp"
 
 #include "GOptimizationAlgorithmBaseTestAccess.hpp"
+#include "GStopCase.hpp"
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GCapturedStream.hpp"
 
@@ -200,6 +202,12 @@ public:
     }
     [[nodiscard]] std::vector<std::pair<std::string, double>> knobs() const override {
         return {{"x", this->parameterValues<double>().at(0)}};
+    }
+    [[nodiscard]] std::size_t finalRatingFactor() const override {
+        return 0;
+    }
+    [[nodiscard]] std::vector<double> finalRating() const override {
+        return this->evaluate();
     }
 
 protected:
@@ -498,6 +506,35 @@ TEST_CASE("Meta-optimizer: MIN_SOLVER_CALLS is the solver calls per success", "[
     }
 }
 
+/******************************************************************************/
+
+TEST_CASE(
+    "Meta-optimizer: the final rating pools the calls of all its sub-runs",
+    "[geneva][meta]"
+) {
+    // One sub-run per candidate, three in the final rating: 6 + 16 + 16 calls for one success. The
+    // mean over three evaluations of one sub-run each would hold two worst values
+    using enum GScripted::Run;
+    using scripted_type = Individuals::GMetaOptimizerIndividualT<GScripted>;
+    Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-final-pooled");
+    auto const config = inProcessConfig(
+        dir.path(),
+        R"({ "max_iterations": { "value": 3 }, "max_stall_iterations": { "value": 0 } })"
+    );
+    auto doc = Gem::Common::parseJsonFile(config);
+    doc.as_object()["fitness_target"] = boost::json::object{{"value", 1.}};
+    Gem::Common::writeJsonFile(config, doc);
+    writeFile(dir.path() / "GFunctionIndividual.json", "{}");
+    Genome::GIndividualFactoryT<scripted_type> factory(config);
+    auto const umbrella = factory.get_as<scripted_type>();
+    CHECK(umbrella->finalRatingFactor() == 3); // the default
+    GScripted::play({MISSES, REACHES, MISSES});
+    CHECK(umbrella->finalRating() == std::vector<double>{38.});
+    GScripted::play({REACHES});
+    umbrella->process();
+    CHECK(umbrella->rawFitness(0) == 6.); // the search makes one sub-run as before
+}
+
 TEST_CASE(
     "Meta-optimizer: the two criteria leave a sub-run that ended early out",
     "[geneva][meta]"
@@ -616,6 +653,9 @@ TEST_CASE(
     "Meta-optimizer: a sub-run cut short by a stop request is not scored",
     "[.meta-stop-in-process]"
 ) {
+    if(not Gem::Tests::inProcessOfItsOwn("[.meta-stop-in-process]")) {
+        return;
+    }
     Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-stop");
     auto umbrella = inProcessUmbrella(dir.path(), R"({ "max_iterations": { "value": 50 } })");
     Gem::Common::installStopHandlers();
@@ -630,6 +670,9 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.meta-stop-meta-ea]") {
+    if(not Gem::Tests::inProcessOfItsOwn("[.meta-stop-meta-ea]")) {
+        return;
+    }
     Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-stop-second");
     Gem::Common::installStopHandlers();
     auto const meta = std::make_unique<OA::GMetaEvolutionaryAlgorithm>();
@@ -774,6 +817,30 @@ TEST_CASE("checkIndividual — GMetaOptimizerProgramIndividual", "[geneva][meta]
             return factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
         }}
     );
+}
+
+/******************************************************************************/
+
+TEST_CASE("Meta-optimizer process mode: the final rating makes more runs", "[geneva][meta]") {
+    Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-final-program");
+    auto factory = programFactory(
+        dir.path(),
+        BUDGET_AS_FITNESS,
+        LINEAR_KNOB,
+        1,
+        R"(, "n_runs_per_candidate": { "value": 2 }, "final_rating_factor": { "value": 2 })"
+    );
+    auto const umbrella = factory->get_as<Individuals::GMetaOptimizerProgramIndividual>();
+    CHECK(umbrella->finalRatingFactor() == 2);
+    umbrella->setAssignedIteration(2);
+    CHECK(umbrella->finalRating() == std::vector<double>{4.}); // the budget of iteration 2
+    std::string const log = Gem::Common::loadTextDataFromFile(dir.path() / "runs.log");
+    std::istringstream lines(log);
+    std::size_t starts = 0;
+    for(std::string line; std::getline(lines, line);) {
+        starts += line.starts_with("start") ? 1 : 0;
+    }
+    CHECK(starts == 4);
 }
 
 /******************************************************************************/
@@ -1029,7 +1096,14 @@ TEST_CASE(
     "[geneva][meta]"
 ) {
     Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-budget");
-    auto factory = programFactory(dir.path(), BUDGET_AS_FITNESS);
+    // The runs of the search alone, without those of the final rating
+    auto factory = programFactory(
+        dir.path(),
+        BUDGET_AS_FITNESS,
+        LINEAR_KNOB,
+        1,
+        R"(, "final_rating_factor": { "value": 0 })"
+    );
     auto const meta = programMetaEA(*factory);
     meta->settings().max_iterations = 3;
     meta->optimize();
@@ -1236,6 +1310,9 @@ TEST_CASE(
     "Meta-optimizer process mode: a run ended by a stop request is not scored",
     "[.meta-stop-program]"
 ) {
+    if(not Gem::Tests::inProcessOfItsOwn("[.meta-stop-program]")) {
+        return;
+    }
     Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-stop-program");
     // The program asks for the stop itself, while it runs; the umbrella ends it at once
     auto factory = programFactory(dir.path(), "kill -USR1 $PPID\nexec sleep 30\n");
@@ -1472,6 +1549,9 @@ TEST_CASE(
     "Meta-EA: an interrupted first meta-iteration is dropped without a checkpoint",
     "[.meta-stop-first]"
 ) {
+    if(not Gem::Tests::inProcessOfItsOwn("[.meta-stop-first]")) {
+        return;
+    }
     Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-stop-first");
     Gem::Common::installStopHandlers();
     g_stop_from = 0;
@@ -1506,6 +1586,9 @@ TEST_CASE(
     "GOptimizer: a run stopped before anything was evaluated ends without a result",
     "[.optimizer-stop-unevaluated]"
 ) {
+    if(not Gem::Tests::inProcessOfItsOwn("[.optimizer-stop-unevaluated]")) {
+        return;
+    }
     Gem::Common::installStopHandlers();
     auto const algorithm = std::make_shared<GStopsBeforeEvaluating>();
     algorithm->settings().population_size = 4;
