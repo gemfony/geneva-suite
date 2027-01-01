@@ -495,6 +495,11 @@ private:
      * @return The proposal of every chain, in the first iteration also the current points that are due
      */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
+    /** @brief The evaluations of the first iteration of an attempt @param growth 1 @return All points */
+    [[nodiscard]] std::optional<std::uint64_t>
+    attemptEvaluations_([[maybe_unused]] double growth) const override {
+        return settings_.n_chains * GSA_SLOTS_PER_CHAIN;
+    }
 
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;

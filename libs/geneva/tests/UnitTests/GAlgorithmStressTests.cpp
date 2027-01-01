@@ -931,7 +931,7 @@ randomSettings(engine_type &engine, std::string const &mnemonic, StressProblem c
         s.set("rho", real(0.01, 0.99));
         s.set("sigma", real(0.01, 0.99));
         s.set("initial_edge", magnitude(-6., 1.));
-        s.set("restart_threshold", uniformInt(engine, 0, 3));
+        s.set("rebuild_threshold", uniformInt(engine, 0, 3));
     }
     else if(mnemonic == "cgd") {
         s.set("n_starting_points", size(1, 3));

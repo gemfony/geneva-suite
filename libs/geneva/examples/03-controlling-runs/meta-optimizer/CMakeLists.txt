@@ -34,16 +34,15 @@ GEM_ADD_PROGRAM(GMetaOptimizer LIBRARY geneva
 # A meta-optimization is an optimization whose every EVALUATION is itself a full optimization run, so
 # its cost is the product of three budgets. The code defaults multiply out to a run of well over ten
 # minutes, which is a convergence-scale run, not a development one (Inv 22). config-overrides.json
-# therefore ships the demo with one sub-run per evaluation, a small child population and a short
-# sub-EA -- the whole meta loop is still exercised, in seconds instead of minutes. Unlike example
+# therefore ships the demo with one sub-run per evaluation and a short sub-EA -- the whole meta loop
+# is still exercised, in seconds instead of minutes. Unlike example
 # cuda-worker the budget belongs in the configuration rather than on the test's command line: none
-# of these three knobs is reachable from the command line (they are keys of the meta individual's
+# of these settings is reachable from the command line (they are keys of the meta individual's
 # file and of the sub-EA's, which comes from its own factory; the --ea... options reach only the
 # meta level, which is built from the configured EA), and a user who wants a convergence-scale
 # meta-optimization raises them in the config, which is what it is for.
 # The result is checked: one of 3 runs ends with a best result of at most 1e-2 (the best result of
-# the inner runs on a parabola with its minimum 0). On an idle host about one run in eight ends
-# above 1e-3, and under the load of a parallel ctest more; every run seen ended below 1e-2.
+# the inner runs on a parabola with its minimum 0). Each of 20 runs on a loaded host ended below 1e-9.
 GEM_ADD_BEST_OF_TEST(NAME GMetaOptimizer SIZE M ATTEMPTS 3 BEST_BELOW 1e-2
 	PROPERTIES FIXTURES_REQUIRED GMetaOptimizer_fresh FIXTURES_SETUP GMetaOptimizer_figure
 	COMMAND GMetaOptimizer)
@@ -64,20 +63,6 @@ GEM_REGISTER_TEST(GMetaOptimizerBestTitle LIBRARY geneva KIND example SIZE S
 # requires). The meta level is the program's default algorithm, built from the configured EA, so the
 # script passes no -a ("+ea"); the example's configuration keeps every sub-run short.
 # TIMEOUT 150: above the limits of the script, 60 s for each of the two jobs.
-# The in-process tuning description of the tests: a small population, so that a sub-run is cheap
-FILE ( GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/config/GMetaOptimizerInProcessTuning.json CONTENT "{
-  \"knobs\": [
-    { \"file\": \"GSubEvolutionaryAlgorithm.json\", \"key\": \"population/n_parents\", \"type\": \"int\",
-      \"lower\": 1, \"upper\": 3, \"init\": 1 },
-    { \"file\": \"GSubEvolutionaryAlgorithm.json\", \"key\": \"population/size\", \"type\": \"int\",
-      \"lower\": 6, \"upper\": 25, \"init\": 6 },
-    { \"file\": \"GSubEvolutionaryAlgorithm.json\", \"key\": \"amalgamation_probability\",
-      \"type\": \"double\", \"lower\": 0, \"upper\": 1, \"init\": 0 } ]
-}
-" )
-SET_PROPERTY ( GLOBAL APPEND PROPERTY GEM_GENERATED_CONFIG_PATHS
-	${CMAKE_CURRENT_BINARY_DIR}/config/GMetaOptimizerInProcessTuning.json )
-
 SET ( META_RESTART_WORKDIR ${CMAKE_CURRENT_BINARY_DIR}/checkpoint-restart )
 FILE ( MAKE_DIRECTORY ${META_RESTART_WORKDIR} )
 FOREACH ( _mode IN ITEMS limit USR1 )

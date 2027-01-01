@@ -77,7 +77,7 @@ public:
     }
     /**
      * @brief What a halt of the criterion says about the search
-     * @return The kind; of allOf() that of its first part, of anyOf() that of the part it was
+     * @return The kind; of allOf() that of its first part, of anyOf() that of a part it was
      * reached by
      */
     [[nodiscard]] HaltKind kind() const noexcept {
@@ -91,6 +91,12 @@ public:
      * the context go on
      */
     void startRun();
+
+    /**
+     * @brief Tells the criterion and its parts that the algorithm begins a new attempt from another
+     * start (the setting restarts.max_restarts), within the same run
+     */
+    void startAttempt();
 
     /**
      * @brief Asks the criterion
@@ -163,6 +169,16 @@ private:
     [[nodiscard]] virtual std::unique_ptr<GHaltCriterion> clone_() const = 0;
     /** @brief Sets back what the criterion keeps, at the start of a run (startRun()) */
     virtual void startRun_() { /* nothing */
+    }
+    /**
+     * @brief Sets back what belongs to one attempt (startAttempt()). By default a criterion of the
+     * kind STANDSTILL begins anew, as in startRun_(), since it speaks of the search of one attempt;
+     * any other goes on counting, since a limit holds for all attempts of a run together
+     */
+    virtual void startAttempt_() {
+        if(kind_ == HaltKind::STANDSTILL) {
+            this->startRun_();
+        }
     }
     /**
      * @brief Whether the criterion is switched off (a limit of 0) for the algorithm that would ask

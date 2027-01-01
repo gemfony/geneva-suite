@@ -150,6 +150,21 @@ private:
         return static_cast<const derived_type &>(*this).settings().submission;
     }
 
+    /**
+     * @brief The growth of the population with each restart: the setting population_growth, where the
+     * settings of derived_type have one
+     * @return It, else 1
+     */
+    [[nodiscard]] double populationGrowth_() const override {
+        auto const &settings = static_cast<const derived_type &>(*this).settings();
+        if constexpr(requires { settings.population_growth; }) {
+            return settings.population_growth;
+        }
+        else {
+            return 1.;
+        }
+    }
+
     /** @brief Checks the settings of the algorithm (the check() of derived_type's settings struct) */
     void checkSettings_() const override {
         static_cast<const derived_type &>(*this).settings().check();

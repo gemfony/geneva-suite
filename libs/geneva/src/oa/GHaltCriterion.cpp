@@ -77,6 +77,14 @@ void GHaltCriterion::startRun() {
     this->startRun_();
 }
 
+/** @brief Tells the criterion that a new attempt begins (see the header) */
+void GHaltCriterion::startAttempt() {
+    for(auto const &part : parts_) {
+        part->startAttempt();
+    }
+    this->startAttempt_();
+}
+
 /******************************************************************************/
 /** @brief Asks the criterion (see the header) */
 std::optional<Halt> GHaltCriterion::check(HaltContext const &now) {

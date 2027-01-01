@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -60,7 +61,7 @@ using Gem::Geneva::ActivityMode;
  * positive.
  */
 void GSearchDistributionSettings::check() const {
-    GOptimizationAlgorithmSettings::check();
+    GGrowingPopulationSettings::check();
     Gem::Common::checkThat(
         initial_sigma > 0.,
         "initial_sigma is ",
@@ -112,6 +113,26 @@ void GSearchDistributionAlgorithm::resetToOptimizationStart_() {
 
 /******************************************************************************/
 /**
+ * The number of offspring in an attempt: lambda of the settings or eq. 48 of the tutorial, grown.
+ */
+std::size_t GSearchDistributionAlgorithm::lambdaFor(double growth) const {
+    const auto n = static_cast<double>((std::max)(n_, std::size_t{1})); // 0 before the first run
+    return grownSize_(
+        settings().lambda != 0 ? settings().lambda
+                               : static_cast<std::size_t>(4 + std::floor(3. * std::log(n))),
+        growth
+    );
+}
+
+/******************************************************************************/
+/** @brief The offspring and the start of a new attempt (see the header) */
+std::optional<std::uint64_t>
+GSearchDistributionAlgorithm::attemptEvaluations_(double growth) const {
+    return lambdaFor(growth) + 1;
+}
+
+/******************************************************************************/
+/**
  * Derives lambda, mu, the recombination weights and all dimension-scaled strategy constants once the
  * dimension n_ is known, by table 1 of Hansen's tutorial (the equations named here); those of the
  * covariance matrix are left to the derived algorithm (setCovarianceRates_()).
@@ -120,8 +141,7 @@ void GSearchDistributionAlgorithm::setUpStrategyParameters() {
     const auto n = static_cast<double>(n_);
 
     // Eq. 48
-    lambda_ = settings().lambda != 0 ? settings().lambda
-                                     : static_cast<std::size_t>(4 + std::floor(3. * std::log(n)));
+    lambda_ = lambdaFor(attemptGrowth_());
 
     // The positive weights sum to 1 (eq. 53); mu_eff = 1 / sum(w_i^2) over them (eq. 8)
     weights_ = rawWeights_();
@@ -157,7 +177,9 @@ void GSearchDistributionAlgorithm::setUpStrategyParameters() {
  * the genome on assignment, or stands on the bound if the algorithm learns from the draws (sampleOffspring()).
  */
 void GSearchDistributionAlgorithm::adjustPopulation_() {
-    n_ = this->requireFloatingPointGenome_(this->algorithmName());
+    if(not this->isRestart_()) {
+        n_ = this->requireFloatingPointGenome_(this->algorithmName());
+    }
     setUpStrategyParameters();
 
     // Grow the population to lambda offspring, all clones of the prototype.
@@ -205,9 +227,73 @@ void GSearchDistributionAlgorithm::initRunState_() {
 
 /******************************************************************************/
 /**
+ * Coordinate j of a sample, m_j + sigma y_j. A search that crosses a large part of its type takes steps of
+ * that size: a sample beyond the type is held at its end.
+ *
+ * @param j The coordinate @param step Coordinate j of the step y = C^(1/2) z @return The coordinate
+ */
+double GSearchDistributionAlgorithm::sampleAt(std::size_t j, double step) const {
+    return std::clamp(m_[j] + (sigma_ * step), -farthest_[j], farthest_[j]);
+}
+
+/** @brief The sample m + sigma C^(1/2) z @param z A standard normal draw @return The sample */
+std::vector<double> GSearchDistributionAlgorithm::sampleOf(const std::vector<double> &z) const {
+    std::vector<double> x = spread_(z);
+    for(std::size_t j = 0; j < n_; ++j) {
+        x[j] = sampleAt(j, x[j]);
+    }
+    return x;
+}
+
+/**
+ * The first coordinate of a sample that lies beyond a bound. Coordinates without bounds are not asked for.
+ *
+ * @param coordinate Gives the coordinate of the sample at a position
+ * @param from The position to begin at; those before it come last
+ * @return Its position; nothing if the sample lies within all bounds
+ */
+template <std::invocable<std::size_t> coordinate_type>
+std::optional<std::size_t> GSearchDistributionAlgorithm::firstBeyond(
+    coordinate_type const &coordinate,
+    std::size_t from
+) const {
+    for(std::size_t i = 0; i < n_; ++i) {
+        const std::size_t j = (from + i) % n_;
+        if(std::isinf(limits_[j].upper)) {
+            continue;
+        }
+        const double value = coordinate(j);
+        if(value != withinBounds_(j, value)) {
+            return j;
+        }
+    }
+    return std::nullopt;
+}
+
+/**
+ * Draws a sample anew, as a whole, until it lies within the bounds, at most maxRedraws_() times (R. Biedrzycki,
+ * "Handling bound constraints in CMA-ES: An experimental study", Swarm and Evolutionary Computation 52,
+ * 100627, 2020). The first coordinate found beyond a bound decides, which spares the rest of the step.
+ *
+ * @param beyond The coordinate of the former sample that lies beyond a bound; it is looked at first
+ * @return The last sample drawn; it lies beyond a bound if all of them do
+ */
+std::vector<double> GSearchDistributionAlgorithm::drawAnew(std::size_t beyond) {
+    Gem::Hap::GNormalDistributionT<double> norm(0., 1.);
+    std::vector<double> z(n_);
+    std::optional<std::size_t> found = beyond;
+    for(std::size_t i = 0; i < maxRedraws_() && found; ++i) {
+        std::ranges::generate(z, [&] { return norm(gr_); });
+        found = firstBeyond([&](std::size_t j) { return sampleAt(j, spreadAt_(z, j)); }, *found);
+    }
+    return sampleOf(z);
+}
+
+/******************************************************************************/
+/**
  * Samples lambda offspring from the current distribution into the population, x_k = m + sigma C^(1/2) z_k
  * (eq. 38 to 40). With mirrored sampling every second one takes the draw of the one before it with the
- * opposite sign.
+ * opposite sign. An algorithm that learns from the draws draws a sample beyond a bound anew (drawAnew()).
  */
 void GSearchDistributionAlgorithm::sampleOffspring() {
     // The first iteration left the start individual behind the offspring
@@ -222,18 +308,19 @@ void GSearchDistributionAlgorithm::sampleOffspring() {
         for(double &z_i : z) {
             z_i = mirrors ? -z_i : norm(gr_);
         }
-        std::vector<double> x = spread_(z);
-        for(std::size_t i = 0; i < n_; ++i) {
-            // A search that crosses a large part of its type takes steps of that size: a sample
-            // beyond the type is held at its end
-            x[i] = std::clamp(m_[i] + (sigma_ * x[i]), -farthest_[i], farthest_[i]);
-        }
+        std::vector<double> x = sampleOf(z);
 
-        // An individual of an algorithm that learns from the draws stands at the bound its draw lies beyond
+        // From a draw beyond a bound the update would learn the value of another point, the one on the
+        // bound. It is drawn anew; if no draw lies inside, the individual stands at the bound
         if(learnsFromDraws_()) {
+            if(maxRedraws_() != 0) {
+                if(const auto beyond = firstBeyond([&x](std::size_t j) { return x[j]; })) {
+                    x = drawAnew(*beyond);
+                }
+            }
             drawn_[k] = x;
-            for(std::size_t i = 0; i < n_; ++i) {
-                x[i] = withinBounds_(i, x[i]);
+            for(std::size_t j = 0; j < n_; ++j) {
+                x[j] = withinBounds_(j, x[j]);
             }
         }
 
@@ -347,7 +434,7 @@ void GSearchDistributionAlgorithm::recordValues() {
     best_values_.push_back(values.empty() ? WORST : values.front());
     median_values_.push_back(values.empty() ? WORST : quantile_(values, 0.5));
     const std::size_t window =
-        std::clamp<std::size_t>(this->iteration() / 5, nStagnationValues(), 20000);
+        std::clamp<std::size_t>(this->attemptIteration_() / 5, nStagnationValues(), 20000);
     for(auto *const history : {&best_values_, &median_values_}) {
         if(history->size() > window) {
             history->erase(history->begin(), history->end() - static_cast<std::ptrdiff_t>(window));
@@ -423,7 +510,7 @@ bool GSearchDistributionAlgorithm::updatePaths(const std::vector<double> &y_w) {
     const double ps_norm = std::sqrt(ps_norm_sq);
 
     // The path of the rank-one update, eq. 45
-    const std::uint32_t gen = this->iteration() + 1;
+    const std::uint32_t gen = this->attemptIteration_() + 1;
     const double hsig_threshold =
         (1.4 + 2. / (static_cast<double>(n_) + 1.)) * chi_n_ *
         std::sqrt(1. - std::pow(1. - c_sigma_, 2. * static_cast<double>(gen)));

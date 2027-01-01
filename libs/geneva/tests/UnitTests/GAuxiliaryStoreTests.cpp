@@ -107,8 +107,10 @@ TEST_CASE(
     t.metaRecords<AuxGaussRecord>(KEY)[1].sigma = 0.1f;
     CHECK(s.metaRecords<AuxGaussRecord>(KEY)[1].sigma == 0.7f); // s unaffected
 
-    // clearScratch drops the blocks
+    // clearScratch drops the blocks and the count of the last adaption
+    s.setNAdaptions(3);
     s.clearScratch();
+    CHECK(s.nAdaptions() == 0);
     CHECK_FALSE(s.hasAux(KEY));
 }
 

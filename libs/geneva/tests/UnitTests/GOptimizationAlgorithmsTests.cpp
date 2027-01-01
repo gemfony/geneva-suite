@@ -2106,6 +2106,8 @@ TEST_CASE("a resumed run keeps the best-so-far record and the stall counter", "[
         content.replace(from, content.find(end, from) - from, by);
     };
     replace_value("best_known_primary_fitness_", '}', R"({"raw":"-1","transformed":"-1")");
+    // The stalls count against the best of the running attempt, here the only one
+    replace_value("attempt_best_", '}', R"({"raw":"-1","transformed":"-1")");
     replace_value("stall_counter_", ',', "7");
     {
         std::ofstream out(cp, std::ofstream::trunc);
@@ -4044,13 +4046,13 @@ TEST_CASE("Nelder-Mead optimizes a flat individual", "[flat][oa]") {
 
 /******************************************************************************/
 
-TEST_CASE("Nelder-Mead with oriented restart still converges", "[flat][oa]") {
-    // Enabling the oriented restart must not break convergence: on a unimodal sphere a
-    // restart re-explores around the best vertex and re-converges to the same optimum.
+TEST_CASE("Nelder-Mead that rebuilds its simplex still converges", "[flat][oa]") {
+    // Enabling the oriented rebuild must not break convergence: on a unimodal sphere a
+    // rebuild re-explores around the best vertex and re-converges to the same optimum.
     auto const pop = std::make_unique<OA::GNelderMead>();
     pop->settings().max_iterations = 300;
     pop->settings().report_interval = 100000;
-    pop->settings().restart_threshold = 5; // restart every 5 stalled iterations
+    pop->settings().rebuild_threshold = 5; // rebuild every 5 stalled iterations
     pop->push_back(GSphereOA().clone());
     pop->optimize();
 

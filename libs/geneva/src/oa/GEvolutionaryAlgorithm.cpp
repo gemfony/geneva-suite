@@ -419,7 +419,7 @@ void GType::selectBest_() {
     } break;
 
     case SortingMode::MU_COMMA_NU_KEEP_BEST_SINGLE: {
-        if(1 == settings_.n_parents || this->inFirstIteration()) {
+        if(1 == this->runParents_() || this->inFirstIteration()) {
             this->sortMuPlusNuMode();
         }
         else {
@@ -500,7 +500,9 @@ bool GType::iterationCanBeWorse_() const {
 void GType::init() {
     GParentChildAlgorithm::init();
 
-    if(this->usesEveryCriterion_() and not population().at(0)->hasMultipleFitnessCriteria()) {
+    // The warnings speak of the settings: once in a run
+    if(not this->isRestart_() and this->usesEveryCriterion_() and
+       not population().at(0)->hasMultipleFitnessCriteria()) {
         GEM_LOGGER
             << "A PARETO sorting mode was selected, but the individuals expose only a single"
             << '\n'
@@ -511,7 +513,8 @@ void GType::init() {
             << GEM_WARNING;
     }
 
-    if(this->globalStepWidth_() and settings_.stall_counter_threshold != 0) {
+    if(not this->isRestart_() and this->globalStepWidth_() and
+       settings_.stall_counter_threshold != 0) {
         GEM_LOGGER
             << "stall_counter_threshold is " << settings_.stall_counter_threshold
             << ", but it has no effect on the common step width of step_control "
@@ -827,7 +830,7 @@ void GType::sortMuPlusNuMode() {
     // Best first over parents and children; of a tied parent and child the child wins, because the
     // children are moved in front of the parents before the stable sort
     auto &population = this->population();
-    std::ranges::rotate(population, population.begin() + settings_.n_parents);
+    std::ranges::rotate(population, population.begin() + this->runParents_());
     std::ranges::stable_sort(population, GBestFirst{});
 }
 
@@ -837,15 +840,15 @@ void GType::sortMuCommaNuMode() {
     //! [algo-ea:comma-selection]
     // The children best first; tied children keep their order
     std::ranges::stable_sort(
-        population().begin() + settings_.n_parents,
+        population().begin() + this->runParents_(),
         population().end(),
         GBestFirst{}
     );
 
     std::swap_ranges(
         population().begin(),
-        population().begin() + settings_.n_parents,
-        population().begin() + settings_.n_parents
+        population().begin() + this->runParents_(),
+        population().begin() + this->runParents_()
     );
     //! [algo-ea:comma-selection]
 }
@@ -855,24 +858,24 @@ void GType::sortMuCommaNuMode() {
 void GType::sortMuCommaNuKeepBestMode() {
     // The children best first; tied children keep their order
     std::ranges::stable_sort(
-        population().begin() + settings_.n_parents,
+        population().begin() + this->runParents_(),
         population().end(),
         GBestFirst{}
     );
 
     // The best child replaces the best parent also when the two are equal
-    if(isBetterOrEqual(*population().at(settings_.n_parents), *population().front())) {
+    if(isBetterOrEqual(*population().at(this->runParents_()), *population().front())) {
         std::swap_ranges(
             population().begin(),
-            population().begin() + settings_.n_parents,
-            population().begin() + settings_.n_parents
+            population().begin() + this->runParents_(),
+            population().begin() + this->runParents_()
         );
     }
     else {
         std::swap_ranges(
             population().begin() + 1,
-            population().begin() + settings_.n_parents,
-            population().begin() + settings_.n_parents
+            population().begin() + this->runParents_(),
+            population().begin() + this->runParents_()
         );
     }
 }
@@ -881,7 +884,7 @@ void GType::sortMuCommaNuKeepBestMode() {
 
 void GType::selectParetoParents(bool include_parents) {
     const std::size_t sz = this->size();
-    const std::size_t start = include_parents ? static_cast<std::size_t>(0) : settings_.n_parents;
+    const std::size_t start = include_parents ? static_cast<std::size_t>(0) : this->runParents_();
 
     // Rank the eligible individuals (the whole population for mu+nu, only the children for mu,nu) by the
     // shared NSGA-II order: non-dominated front first, ties within a front broken by DECREASING crowding
@@ -904,7 +907,7 @@ void GType::selectParetoParents(bool include_parents) {
     }
     if(not include_parents) {
         std::ranges::move(
-            population() | std::views::take(settings_.n_parents),
+            population() | std::views::take(this->runParents_()),
             std::back_inserter(reordered)
         );
     }
@@ -915,7 +918,7 @@ void GType::selectParetoParents(bool include_parents) {
     // NSGA-II step already decided WHICH mu survive; this only orders that block.
     std::ranges::stable_sort(
         population().begin(),
-        population().begin() + settings_.n_parents,
+        population().begin() + this->runParents_(),
         GBestFirst{}
     );
 }
@@ -985,27 +988,27 @@ void GType::sortMetropolisMode() {
     // The children best first, so that the n_parents best stand right behind the parents; tied
     // children keep their order
     std::ranges::stable_sort(
-        population().begin() + settings_.n_parents,
+        population().begin() + this->runParents_(),
         population().end(),
         GBestFirst{}
     );
 
-    for(std::size_t i = 0; i < settings_.n_parents; ++i) {
+    for(std::size_t i = 0; i < this->runParents_(); ++i) {
         double const f_parent = minOnlyTransformedFitness(*population().at(i));
-        double const f_child = minOnlyTransformedFitness(*population().at(settings_.n_parents + i));
+        double const f_child = minOnlyTransformedFitness(*population().at(this->runParents_() + i));
         // A child at least as good is tested before the difference is formed, which for two equal
         // infinities would be NaN
         if(f_child <= f_parent or this->uniform_real_distribution_(this->gr_) <
                                       std::exp(-(f_child - f_parent) / metropolis_t_)) {
             // They change places: a replaced start parent still has to reach the archive
-            std::swap(population().at(i), population().at(settings_.n_parents + i));
+            std::swap(population().at(i), population().at(this->runParents_() + i));
         }
     }
 
     // A worse child may have replaced a parent
     std::ranges::stable_sort(
         population().begin(),
-        population().begin() + settings_.n_parents,
+        population().begin() + this->runParents_(),
         GBestFirst{}
     );
 

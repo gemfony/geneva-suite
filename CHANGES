@@ -6,6 +6,9 @@
   follow. For up to 200 parameters; beyond, or where the parameters are independent of each other,
   take sepcma. In a configuration file of sepcma, mu and use_diagonal_cma stand behind submission
   now; a checkpoint of sepcma written before does not load. Details: docs/CHANGES-2.0.md, section 7.
+- Every algorithm that searches can begin anew from a random start when it stands still (the setting
+  restarts.max_restarts), cmaes, sepcma, ea and swarm with a population that grows each time
+  (population_growth). Off by default. Details: docs/CHANGES-2.0.md, section 7.
 
 //------------------------------------------------------------------------------------------------------
 * Version 2.0.0-beta2 "Isla de los Faisanes" - December 29, 2026

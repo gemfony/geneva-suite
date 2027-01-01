@@ -1878,6 +1878,48 @@ TEMPLATE_TEST_CASE(
 
 /******************************************************************************/
 
+TEST_CASE(
+    "a restart that a halt breaks off begins anew when resumed",
+    "[oa][halt][resume][restart]"
+) {
+    // The halt finds the first samples of the second attempt out. Guards against a run without a
+    // final checkpoint, which would lose what happened since the last numbered one
+    Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-restart");
+    auto const configured = [] {
+        auto alg = quiet<OA::GSepCmaEvolutionStrategy>(0);
+        alg->settings().max_stall_iterations = 2;
+        alg->settings().max_restarts = 1;
+        return alg;
+    };
+    auto const alg = configured();
+    {
+        auto &registry = Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance();
+        registry.setConsumer(std::make_shared<GSilentConsumer>(3, scratch.path() / "stop"));
+        Gem::Common::GScopeExitT const clear([&registry] { registry.clear(); });
+        alg->settings().termination_file = scratch.path() / "stop";
+        alg->settings().checkpoint_interval = 1000;
+        alg->settings().checkpoint_directory = scratch.path() / "checkpoints";
+        CHECK(haltOf(*alg, GPlain()).name == "termination_file");
+    }
+    CHECK(alg->nEvaluations() == 32); // 19 of the first attempt, then 13 that were requested
+    auto const file = finalCheckpointIn(scratch.path() / "checkpoints");
+    REQUIRE_FALSE(file.empty());
+
+    auto const resumed = configured();
+    resumed->loadCheckpoint(file);
+    CHECK(resumed->iteration() == 2); // the last one of the first attempt
+    CHECK(resumed->nEvaluations() == 19);
+    resumed->optimize();
+    REQUIRE(resumed->attempts().size() == 2);
+    CHECK(resumed->attempts()[0].iterations == 3);
+    CHECK(resumed->attempts()[0].evaluations == 19);
+    CHECK(resumed->attempts()[1].number == 2);
+    CHECK(resumed->attempts()[1].iterations == 3);
+    CHECK(resumed->attempts()[1].population_size == 2 * resumed->attempts()[0].population_size);
+}
+
+/******************************************************************************/
+
 TEST_CASE("a final checkpoint of the name of the last one stays", "[oa][halt][resume]") {
     // An algorithm goes on from its own final checkpoint and finds nothing better: the new file has
     // the name of the last one. Guards against its removal as the file it replaces

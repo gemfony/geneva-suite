@@ -1405,6 +1405,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | key and member `velocity_range_percentage` of `swarm` | `velocity_range_fraction` | 0.15 is 15 % of a parameter's range |
   | key and member `n_informants` of `spso2011` | `n_informed` | the particles each particle informs; the number of its informants is random |
   | key and member `reannealing_steps` of `gsa` | `reannealing_threshold` | the steps without improvement after which a chain's cooling clock restarts |
+  | key and member `restart_threshold` of `nm` (since 2.0.0-beta3) | `rebuild_threshold` | the stalls after which the simplices are rebuilt around their best vertices; a restart is a new attempt (`max_restarts`) |
   | keys and members `step_size`, `gradient_method` of `cgd`; the type `GradientMethod` | `first_step`, `direction_rule`; `DirectionRule` | the first step of a descent; the rule of the search direction (the gradient itself: `central_differences`); `finite_step` keeps its name |
   | `GParameterScan::nScansPerformed()` | `nPointsEvaluated()` | counts the points in every mode; it was 0 but for a scan `s(N)` |
   | key and member `finite_step` of `errors` | `first_step` | the first step of the second differences; each parameter's step is then adapted |
@@ -1419,7 +1420,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The API is frozen for 2.0** (stage 2 of the API freeze, 2026-12-07). The names that the lists in
   `docs/api-surface/` record -- public classes and members, configuration keys and their values,
   command-line options, algorithm mnemonics, the build interface -- are a contract from here on: the
-  renames and removals of this section are the last before 2.0 (CODING-STYLE 4.4).
+  renames and removals of this section are the last before 2.0 (CODING-STYLE 4.4), but for
+  `restart_threshold` of `nm` in 2.0.0-beta3.
 - **Small API changes of courtier and common** (source-breaking where a program used them):
   `Gem::Courtier::WaitEnd` is `Gem::Common::WaitEnd` (`common/GWaitEnd.hpp`, with `cause()` and the
   sampler `GWaitEndSampler`); `GBaseConsumerT::nextLineInterval()` is gone (the intervals come from
@@ -1723,7 +1725,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   of an iteration is that of everything evaluated in it, not of the vertices only, which a trial joins an
   iteration later or never. `quality_threshold` ends a run up to several iterations earlier, and one that
   ends by `max_stall_iterations` may end earlier or later. The moves of the simplices are unchanged
-  without restarts (`restart_threshold` 0, the default); with a threshold above 0 the restarts come in
+  without rebuilds (`rebuild_threshold` 0, the default); with a threshold above 0 the rebuilds come in
   other iterations than before, since they wait for stalled iterations.
 - **What the conjugate gradient descent is for**: smooth functions. It can end earlier and at a worse
   point than in 2.0.0-beta1 on others, since it no longer jumps about with steps the size of the gradient:
@@ -1757,13 +1759,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`getParentCounter()`; `isParent()` stays). Checkpoints written before this change do not load.
 - **New algorithm `cmaes`** (since 2.0.0-beta2): `GCmaEvolutionStrategy`, the CMA evolution strategy with the
   full covariance matrix after N. Hansen, "The CMA Evolution Strategy: A Tutorial" (arXiv:1604.00772v2), with the
-  treatment of bounds of Hansen et al., IEEE TEC 13(1):180-197, 2009.
+  treatment of bounds of R. Biedrzycki, Swarm and Evolutionary Computation 52, 100627, 2020 (a sample beyond a
+  bound is drawn anew, at most `max_redraws` times, 100 by default), and where no draw lies inside that of Hansen
+  et al., IEEE TEC 13(1):180-197, 2009 (a penalty). With `max_redraws` 0 the penalty alone treats the bounds, which
+  needs far fewer evaluations for an optimum in a corner of the range.
   *Which of the two:* `cmaes` where the parameters depend on each other, up to 200 of them; it needs in the
   order of n^2 evaluations to learn their dependencies. `sepcma` where they do not, or for more. In a narrow
   valley askew to the parameters only `cmaes` gets on; early in a run, or with a few dozen iterations in all,
   `sepcma` is often ahead.
   *Settings:* `lambda` (0: 4 + floor(3 ln n); where evaluations run in parallel, at least as many as can run at
-  once), `initial_sigma`, and those of every algorithm. `max_iterations` and `max_stall_iterations` are 0 by
+  once), `initial_sigma`, `max_redraws`, and those of every algorithm. `max_iterations` and `max_stall_iterations` are 0 by
   default: the search learns for long without a better value, needs more
   iterations the more parameters there are, and ends by itself; `lastHalt()` says why. With expensive
   evaluations set `max_evaluations` or `max_duration`.
@@ -1777,6 +1782,38 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   `cmaes` and `sepcma` share the new base class `GSearchDistributionAlgorithm`. *Migration for `sepcma`:* none for
   programs and configuration files, whose keys keep their names (`mu` and `use_diagonal_cma` are written behind
   `submission` now); a checkpoint written before does not load.
+- **Restarts at a standstill** (since 2.0.0-beta3): an algorithm can begin a new attempt from a random start
+  inside the initialization ranges when a halt of the kind STANDSTILL would end it. Every algorithm that searches
+  does so, one of your own without code for it; only `ps` and `errors`, which work off a plan, and the meta-EA
+  refuse it.
+  *Settings,* a group `restarts` in the algorithm's file: `max_restarts` (0: none, the default), and for `cmaes`,
+  `sepcma`, `ea` and `swarm` `population_growth` (2: each attempt has twice the population of the one before, up to
+  1024 times the first; 1: it stays), after A. Auger and N. Hansen, "A Restart CMA Evolution Strategy With
+  Increasing Population Size", CEC 2005. The parents of `ea` grow in proportion, `swarm` gets more neighborhoods.
+  The others restart at the same size: a larger population did not help them in our measurements (`spso2011`, `acor`)
+  or consists of independent searches (`cgd`, `nm`, `gsa`).
+  *Limits:* all attempts share the limits of the algorithm and of the run, and one whose first iteration does not fit
+  is not begun; after a limit, a reached quality, a stop or a criterion with the action END_RUN there is none. The
+  best of all attempts is the result, in the Pareto modes of `ea` the front of all; a standstill there is one of the
+  first criterion, unless the program registers a criterion of this kind. A halt of `anyOf()` is of the kind of the
+  first reached part that states no standstill, so that a limit in it ends the run. A run whose restarts can never
+  happen, since no criterion of the kind STANDSTILL is on, begins with a warning.
+  *Reading it:* `attempts()` of an algorithm returns for each attempt its halt, iterations, evaluations,
+  population size and best (`Attempt`, `geneva/oa/GHalt.hpp`); a halt criterion sees the running one in
+  `HaltContext::attempt`. `stallCounter()` counts within the attempt, `iteration()` and `nEvaluations()` through all.
+  A criterion of the kind STANDSTILL is set back for each attempt by its `startRun_()`, any other goes on
+  counting; `startAttempt_()` changes that.
+  *Checkpoints* hold the attempts: a resumed run goes on with the one it was written in, its stall counter and its
+  size, and `max_restarts` is that of the new job. One written before does not load.
+  *For algorithms of your own:* an attempt begins with one individual, the new start. `adjustPopulation_()` brings the
+  population to its size, `initRunState_()` builds what a run starts with, and `init()` runs again, without a
+  `finalize()` between the attempts. An algorithm whose first iteration evaluates more than the others overrides
+  `attemptEvaluations_()`, one that cannot begin anew `whyNoRestarts_()`. One whose population grows derives its
+  settings from `GGrowingPopulationSettings` and sizes its population by `attemptGrowth_()`; one derived from
+  `GParentChildAlgorithm` does so already, if it reads `nParents()` and not the setting.
+  *Refused* with a message: restarts together with `population_growth.growth_rate` of `ea`.
+  `rebuild_threshold` of `nm` is another thing: it rebuilds the simplices around their best vertices within an
+  attempt.
 - **A run says why it ended** (since 2.0.0-beta2; source-breaking for algorithms of one's own):
   `GOptimizationAlgorithmBase::lastHalt()`, and `GOptimizer::lastHalt()` for the last algorithm of a chain, return
   a `Halt` (`geneva/oa/GHalt.hpp`): the name of the criterion (`max_duration`), its kind (`HaltKind`: STANDSTILL,
@@ -3055,11 +3092,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The in-process meta-optimizer reads the tuning description of the process mode** (a breaking
   change for its configuration and code). `GMetaOptimizerIndividualT` tunes the knobs of the
   description its key `tuning_file` names (default `config/GMetaOptimizerInProcessTuning.json`,
-  written with the sub-EA's parents, population size and cross-over likelihood when it is missing;
-  the part `knobs` only, parsed by the process mode's parser, `geneva/individuals/GMetaKnobs.hpp`).
+  written when it is missing with the sub-EA's parents, cross-over likelihood and `learning_rate_c` and
+  the start sigma of its adaption file; the part `knobs` only, parsed by the process mode's parser,
+  `geneva/individuals/GMetaKnobs.hpp`). The size of the population is none of the default knobs: with
+  sub-runs of equal length in iterations it stands for the number of evaluations, and the largest one
+  wins. To search it, add `population/size` as a knob and limit the sub-runs by `max_evaluations`.
   A knob is a key of the sub-EA's configuration file, set with the new
   `Gem::Common::setSettingValue()` (read back with `settingValue()`), or of its adaption file
-  (`sub_adaption_config`, read through the new `GAdaptionRules(json, origin)`). The eleven fixed knobs
+  (`sub_adaption_config`, default `config/GSubAdaption.json`, written with the library's start sigma
+  when it is missing, and read through the new `GAdaptionRules(json, origin)`; empty: the
+  configuration derived from the genome). The eleven fixed knobs
   and their keys (`init_n_children`, `sigma_range_lb`, ...), the derived ones (start percentages,
   ranges), `getNParents()` ... `getSigmaSigma()`, `addContent()`, `tunableSettings()`,
   `GMetaOptimizerIndividualFactoryT`, `registerIndividualFactory()`, the aliases `FACTORYTYPE`,

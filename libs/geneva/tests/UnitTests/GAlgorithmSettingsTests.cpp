@@ -48,6 +48,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -601,6 +602,10 @@ TEST_CASE("A key of an earlier version is refused with its name now", "[oa][sett
         R"("reannealing_steps": { "value": 4 })",
         "reannealing_threshold"
     );
+    formerKeyRefused<OA::GNelderMeadSettings>(
+        R"("restart_threshold": { "value": 4 })",
+        "rebuild_threshold"
+    );
     formerKeyRefused<OA::GConjugateGradientDescentSettings>(
         R"("step_size": { "value": 0.2 })",
         "first_step"
@@ -695,8 +700,8 @@ TEST_CASE(
 // their keys the run would take each value for the other, without a word.
 TEST_CASE("Each key of the algorithms' settings holds its member", "[oa][settings]") {
     using Gem::Common::Testing::checkSettingKeys;
-    {
-        using S = OA::GOptimizationAlgorithmSettings;
+    // The keys every algorithm has, and those a struct adds
+    auto const check_with_common = []<typename S>(std::type_identity<S>, auto const &...own) {
         checkSettingKeys<S>(
             std::pair("n_adaption_threads", &S::n_adaption_threads),
             std::pair("max_iterations", &S::max_iterations),
@@ -715,12 +720,26 @@ TEST_CASE("Each key of the algorithms' settings holds its member", "[oa][setting
             std::pair("max_duration", &S::max_duration),
             std::pair("min_duration", &S::min_duration),
             std::pair("emit_termination_reason", &S::emit_termination_reason),
-            std::pair("on_unresolved", &S::on_unresolved)
+            std::pair("on_unresolved", &S::on_unresolved),
+            own...
+        );
+    };
+    {
+        using S = OA::GOptimizationAlgorithmSettings;
+        check_with_common(
+            std::type_identity<S>{},
+            std::pair("restarts/max_restarts", &S::max_restarts)
+        );
+    }
+    {
+        using S = OA::GGrowingPopulationSettings;
+        checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
+            std::pair("restarts/population_growth", &S::population_growth)
         );
     }
     {
         using S = OA::GParentChildSettings;
-        checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
+        checkSettingKeys<S, OA::GGrowingPopulationSettings>(
             std::pair("amalgamation_probability", &S::amalgamation_probability),
             std::pair("population/size", &S::population_size),
             std::pair("population/n_parents", &S::n_parents),
@@ -765,8 +784,10 @@ TEST_CASE("Each key of the algorithms' settings holds its member", "[oa][setting
         );
     }
     {
-        using S = OA::GErrorEstimationSettings;
-        checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
+        using S =
+            OA::GErrorEstimationSettings; // which cannot begin anew, and has no group restarts
+        check_with_common(
+            std::type_identity<S>{},
             std::pair("mode", &S::mode),
             std::pair("error_definition", &S::error_definition),
             std::pair("first_step", &S::first_step),
@@ -803,13 +824,14 @@ TEST_CASE("Each key of the algorithms' settings holds its member", "[oa][setting
             std::pair("rho", &S::rho),
             std::pair("sigma", &S::sigma),
             std::pair("initial_edge", &S::initial_edge),
-            std::pair("restart_threshold", &S::restart_threshold),
+            std::pair("rebuild_threshold", &S::rebuild_threshold),
             std::pair("submission", &S::submission)
         );
     }
     {
-        using S = OA::GParameterScanSettings;
-        checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
+        using S = OA::GParameterScanSettings; // which cannot begin anew, and has no group restarts
+        check_with_common(
+            std::type_identity<S>{},
             std::pair("population/size", &S::population_size),
             std::pair("parameter_options", &S::parameter_options),
             std::pair("scan_mode", &S::scan_mode),
@@ -821,7 +843,7 @@ TEST_CASE("Each key of the algorithms' settings holds its member", "[oa][setting
     }
     {
         using S = OA::GSepCmaEvolutionStrategySettings;
-        checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
+        checkSettingKeys<S, OA::GGrowingPopulationSettings>(
             std::pair("lambda", &S::lambda),
             std::pair("initial_sigma", &S::initial_sigma),
             std::pair("submission", &S::submission),
@@ -831,10 +853,11 @@ TEST_CASE("Each key of the algorithms' settings holds its member", "[oa][setting
     }
     {
         using S = OA::GCmaEvolutionStrategySettings;
-        checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
+        checkSettingKeys<S, OA::GGrowingPopulationSettings>(
             std::pair("lambda", &S::lambda),
             std::pair("initial_sigma", &S::initial_sigma),
-            std::pair("submission", &S::submission)
+            std::pair("submission", &S::submission),
+            std::pair("max_redraws", &S::max_redraws)
         );
     }
     {
@@ -847,7 +870,7 @@ TEST_CASE("Each key of the algorithms' settings holds its member", "[oa][setting
     }
     {
         using S = OA::GSwarmAlgorithmSettings;
-        checkSettingKeys<S, OA::GOptimizationAlgorithmSettings>(
+        checkSettingKeys<S, OA::GGrowingPopulationSettings>(
             std::pair("neighborhoods/count", &S::n_neighborhoods),
             std::pair("neighborhoods/members", &S::n_neighborhood_members),
             std::pair("c_personal", &S::c_personal),

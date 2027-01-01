@@ -302,6 +302,12 @@ protected:
     [[nodiscard]] bool keepsStateBefore_() const override {
         return true;
     }
+    /** @brief The meta-EA does not begin anew yet @return Why */
+    [[nodiscard]] std::string whyNoRestarts_() const override {
+        return "each of its evaluations is a series of whole optimization runs, and its look-ahead "
+               "on "
+               "the time knows no attempts yet";
+    }
     /** @brief Offers the last population as the EA does, then rates the archive anew (see the class) */
     void offerLastPopulation_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
 

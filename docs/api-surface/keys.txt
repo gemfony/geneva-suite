@@ -18,6 +18,7 @@ GAntColonyOptimization.json: on_unresolved enum END_ALGORITHM|END_RUN
 GAntColonyOptimization.json: q number
 GAntColonyOptimization.json: quality_threshold null
 GAntColonyOptimization.json: report_interval integer
+GAntColonyOptimization.json: restarts.max_restarts integer
 GAntColonyOptimization.json: submission.keep_late_returns bool
 GAntColonyOptimization.json: submission.max_copies integer
 GAntColonyOptimization.json: submission.max_failed_retries integer
@@ -44,6 +45,7 @@ GCmaEvolutionStrategy.json: lambda integer
 GCmaEvolutionStrategy.json: max_duration string
 GCmaEvolutionStrategy.json: max_evaluations integer
 GCmaEvolutionStrategy.json: max_iterations integer
+GCmaEvolutionStrategy.json: max_redraws integer
 GCmaEvolutionStrategy.json: max_stall_iterations integer
 GCmaEvolutionStrategy.json: min_duration string
 GCmaEvolutionStrategy.json: min_iterations integer
@@ -52,6 +54,8 @@ GCmaEvolutionStrategy.json: n_record_best_individuals integer
 GCmaEvolutionStrategy.json: on_unresolved enum END_ALGORITHM|END_RUN
 GCmaEvolutionStrategy.json: quality_threshold null
 GCmaEvolutionStrategy.json: report_interval integer
+GCmaEvolutionStrategy.json: restarts.max_restarts integer
+GCmaEvolutionStrategy.json: restarts.population_growth number
 GCmaEvolutionStrategy.json: submission.keep_late_returns bool
 GCmaEvolutionStrategy.json: submission.max_copies integer
 GCmaEvolutionStrategy.json: submission.max_failed_retries integer
@@ -84,6 +88,7 @@ GConjugateGradientDescent.json: n_starting_points integer
 GConjugateGradientDescent.json: on_unresolved enum END_ALGORITHM|END_RUN
 GConjugateGradientDescent.json: quality_threshold null
 GConjugateGradientDescent.json: report_interval integer
+GConjugateGradientDescent.json: restarts.max_restarts integer
 GConjugateGradientDescent.json: submission.keep_late_returns bool
 GConjugateGradientDescent.json: submission.max_copies integer
 GConjugateGradientDescent.json: submission.max_failed_retries integer
@@ -156,6 +161,8 @@ GEvolutionaryAlgorithm.json: population_growth.max_population_size integer
 GEvolutionaryAlgorithm.json: quality_threshold null
 GEvolutionaryAlgorithm.json: recombine_sigma bool
 GEvolutionaryAlgorithm.json: report_interval integer
+GEvolutionaryAlgorithm.json: restarts.max_restarts integer
+GEvolutionaryAlgorithm.json: restarts.population_growth number
 GEvolutionaryAlgorithm.json: sorting_mode enum MU_PLUS_NU_SINGLE|MU_COMMA_NU_SINGLE|MU_COMMA_NU_KEEP_BEST_SINGLE|MU_PLUS_NU_PARETO|MU_COMMA_NU_PARETO|METROPOLIS_SINGLE
 GEvolutionaryAlgorithm.json: stall_counter_threshold integer
 GEvolutionaryAlgorithm.json: step_control enum SELF_ADAPT|SELF_ADAPT_SCALED|ONE_FIFTH|CSA
@@ -202,6 +209,7 @@ GGeneralizedSimulatedAnnealing.json: quality_threshold null
 GGeneralizedSimulatedAnnealing.json: qv number
 GGeneralizedSimulatedAnnealing.json: reannealing_threshold integer
 GGeneralizedSimulatedAnnealing.json: report_interval integer
+GGeneralizedSimulatedAnnealing.json: restarts.max_restarts integer
 GGeneralizedSimulatedAnnealing.json: submission.keep_late_returns bool
 GGeneralizedSimulatedAnnealing.json: submission.max_copies integer
 GGeneralizedSimulatedAnnealing.json: submission.max_failed_retries integer
@@ -252,8 +260,9 @@ GNelderMead.json: n_record_best_individuals integer
 GNelderMead.json: n_simplices integer
 GNelderMead.json: on_unresolved enum END_ALGORITHM|END_RUN
 GNelderMead.json: quality_threshold null
+GNelderMead.json: rebuild_threshold integer
 GNelderMead.json: report_interval integer
-GNelderMead.json: restart_threshold integer
+GNelderMead.json: restarts.max_restarts integer
 GNelderMead.json: rho number
 GNelderMead.json: sigma number
 GNelderMead.json: submission.keep_late_returns bool
@@ -333,6 +342,8 @@ GSepCmaEvolutionStrategy.json: n_record_best_individuals integer
 GSepCmaEvolutionStrategy.json: on_unresolved enum END_ALGORITHM|END_RUN
 GSepCmaEvolutionStrategy.json: quality_threshold null
 GSepCmaEvolutionStrategy.json: report_interval integer
+GSepCmaEvolutionStrategy.json: restarts.max_restarts integer
+GSepCmaEvolutionStrategy.json: restarts.population_growth number
 GSepCmaEvolutionStrategy.json: submission.keep_late_returns bool
 GSepCmaEvolutionStrategy.json: submission.max_copies integer
 GSepCmaEvolutionStrategy.json: submission.max_failed_retries integer
@@ -361,6 +372,7 @@ GStandardPSO2011.json: n_record_best_individuals integer
 GStandardPSO2011.json: on_unresolved enum END_ALGORITHM|END_RUN
 GStandardPSO2011.json: quality_threshold null
 GStandardPSO2011.json: report_interval integer
+GStandardPSO2011.json: restarts.max_restarts integer
 GStandardPSO2011.json: submission.keep_late_returns bool
 GStandardPSO2011.json: submission.max_copies integer
 GStandardPSO2011.json: submission.max_failed_retries integer
@@ -397,6 +409,8 @@ GSwarmAlgorithm.json: quality_threshold null
 GSwarmAlgorithm.json: random_fill_up bool
 GSwarmAlgorithm.json: report_interval integer
 GSwarmAlgorithm.json: repulsion_threshold integer
+GSwarmAlgorithm.json: restarts.max_restarts integer
+GSwarmAlgorithm.json: restarts.population_growth number
 GSwarmAlgorithm.json: submission.keep_late_returns bool
 GSwarmAlgorithm.json: submission.max_copies integer
 GSwarmAlgorithm.json: submission.max_failed_retries integer
