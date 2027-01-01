@@ -67,7 +67,8 @@ inline constexpr std::size_t NM_OUTSIDE_CONTRACT = 3; ///< outside contraction
 
 /******************************************************************************/
 /**
- * @brief The settings of Nelder-Mead: the base's, the simplices, their coefficients and restarts.
+ * @brief The settings of Nelder-Mead: the base's, the simplices, their coefficients and when they
+ * are rebuilt.
  */
 struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
     std::size_t n_simplices = 1; ///< The number of simultaneous simplices (> 0)
@@ -77,8 +78,8 @@ struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
     double sigma = 0.5;          ///< The shrink coefficient, in ]0,1[
     /// The relative size of the initial simplex, a fraction of each value range (> 0)
     double initial_edge = 0.1;
-    /// The stall count after which the simplices are restarted (0: never)
-    std::uint32_t restart_threshold = 0;
+    /// The stall count after which the simplices are rebuilt (0: never)
+    std::uint32_t rebuild_threshold = 0;
     /// How slow, missing and failed evaluations are treated (the all-values preset)
     Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
 
@@ -113,14 +114,15 @@ struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
                     "as a fraction of each parameter's value range"
                 ),
                 setting(
-                    "restart_threshold",
-                    &S::restart_threshold,
-                    "0: no restarts. The stall count after which the simplices are restarted\n"
-                    "(oriented, around the best vertex) to escape a degenerate collapse.\n"
+                    "rebuild_threshold",
+                    &S::rebuild_threshold,
+                    "0: never. The stall count after which the simplices are rebuilt around\n"
+                    "their best vertices, oriented downhill, to escape a degenerate collapse.\n"
                     "An iteration stalls when nothing it evaluates improves on the best known.\n"
                     "The search goes on where it is; max_restarts begins it anew from a random\n"
                     "start, after max_stall_iterations, which should be larger than this count"
-                ),
+                )
+                    .formerly("restart_threshold"),
                 Gem::Common::settingBlock("submission", &S::submission)
             )
         );
@@ -199,17 +201,17 @@ struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
  * \f]
  * i.e. \f$ n+1 \f$ vertices plus \f$ 4 \f$ speculative trial slots (block size \f$ n+5 \f$). In every
  * iteration all four candidates are proposed and submitted @e together with the vertices -- of which
- * only those a shrink or a restart moved are evaluated again --, and the
+ * only those a shrink or a rebuild moved are evaluated again --, and the
  * acceptance rules above are applied in the @e next iteration once their fitnesses are known. This costs
  * a one-iteration evaluation lag (the same approximation style as GConjugateGradientDescent's difference
  * quotients) but lets the method exploit the batch evaluation model and converge to a local
  * optimum without any gradient information. \f$ n_\text{simplices} \f$ such blocks run simultaneously
  * (analogous to the multiple starting points of the gradient descents). A simplex whose vertices were
- * moved by a shrink or a restart proposes its next trials only after they are evaluated, one iteration
+ * moved by a shrink or a rebuild proposes its next trials only after they are evaluated, one iteration
  * later, so that its trials are always built for its worst vertex.
  *
- * @par Oriented restart
- * An optional oriented restart (the setting restart_threshold) rebuilds every
+ * @par Oriented rebuild
+ * An optional step (the setting rebuild_threshold) rebuilds every
  * simplex around its best vertex, with the edges oriented down the local descent direction, after the run
  * has stalled for that many iterations. It escapes a degenerate simplex collapse (where the vertices
  * become near-coplanar and progress stops); at a genuine optimum it simply re-converges.
@@ -220,7 +222,7 @@ struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
  * quality_threshold. A trial counts also when it never becomes a vertex (an inside contraction, say,
  * that is better than the reflection the simplex takes), and an iteration counts as stalled when
  * nothing it evaluated improved on the best known. The moves of the simplices do not depend on this;
- * with a restart_threshold above 0 the restarts do, since they wait for stalled iterations.
+ * with a rebuild_threshold above 0 the rebuilds do, since they wait for stalled iterations.
  */
 class GNelderMead // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GNelderMead> {
@@ -333,7 +335,7 @@ private:
 
     /**
      * @brief The evaluations of the next iteration, an upper bound: every vertex and trial point
-     * (only the changed ones are evaluated -- the trials and the vertices a shrink or a restart moved)
+     * (only the changed ones are evaluated -- the trials and the vertices a shrink or a rebuild moved)
      * @return The population size
      */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
@@ -367,7 +369,7 @@ private:
      * @brief Rebuilds every simplex around its best vertex, oriented down the local descent
      *  direction. Used to escape a degenerate collapse once the run has stalled.
      */
-    void restartSimplices();
+    void rebuildSimplices();
     /**
      * @brief Shrinks simplex s by moving every non-best vertex towards the best vertex b.
      */

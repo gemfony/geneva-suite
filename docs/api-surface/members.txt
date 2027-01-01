@@ -1352,7 +1352,7 @@ Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable double
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable double rho = 0.5
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable double sigma = 0.5
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable std::size_t n_simplices = 1
-Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable std::uint32_t restart_threshold = 0
+Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public variable std::uint32_t rebuild_threshold = 0
 Gem::Geneva::OptimizationAlgorithms::GNelderMeadSettings: public void check() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: base public Gem::Common::GReflectiveInterfaceBaseT<GOptimizationAlgorithmBase, Gem::Common::GCommonInterfaceT<GOptimizationAlgorithmBase>>
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: base public Gem::Geneva::Interface::GOptimizerIT<GOptimizationAlgorithmBase>

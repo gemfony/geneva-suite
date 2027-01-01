@@ -54,7 +54,9 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <ranges>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -64,6 +66,7 @@
 #include <vector>
 
 #include "common/GCommonEnums.hpp"
+#include "common/GCommonHelperFunctions.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GHmsDuration.hpp"
 #include "common/GLogger.hpp"
@@ -72,6 +75,8 @@
 #include "common/GSettings.hpp"
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GScratchDirectory.hpp"
+#include "courtier/GBaseConsumerT.hpp"
+#include "courtier/GConsumerRegistry.hpp"
 #include "courtier/GSubmissionPolicy.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
@@ -106,8 +111,8 @@ using OA::HaltKind;
 namespace {
 
 /**
- * Two doubles and an integer, the same value everywhere: 1 for the first evaluations of a test, 2 for all
- * later ones. It keeps the points it evaluated.
+ * Two doubles and an integer, the same value everywhere: 1 for the first evaluations of a test, another one
+ * (2) for all later ones. It keeps the points it evaluated.
  */
 class GStandstill final : public Genome::GGenomeT<GStandstill> {
 public:
@@ -118,6 +123,7 @@ public:
     struct Script {
         std::mutex mutex;
         std::size_t n_good = 1'000'000; ///< The evaluations with the value 1
+        double later = 2.;              ///< The value of all behind them
         std::vector<std::pair<std::vector<double>, std::int32_t>> points; ///< Those evaluated
     };
     /** @brief The script of the running test @return It */
@@ -128,6 +134,7 @@ public:
     /** @brief Begins a test @param n_good The evaluations with the value 1 */
     static void begin(std::size_t n_good = 1'000'000) {
         script().n_good = n_good;
+        script().later = 2.;
         script().points.clear();
     }
 
@@ -146,7 +153,7 @@ protected:
             this->parameterValues<double>(),
             this->parameterValues<std::int32_t>().front()
         );
-        return {s.points.size() <= s.n_good ? 1. : 2.};
+        return {s.points.size() <= s.n_good ? 1. : s.later};
     }
 };
 
@@ -193,7 +200,10 @@ struct GDrawsSettings : OA::GOptimizationAlgorithmSettings {
     }
 };
 
-/** An algorithm of a user, which knows nothing of restarts: it draws 4 points in every iteration */
+/**
+ * An algorithm of a user, which knows nothing of restarts: it draws 4 points, and in later iterations so
+ * many of them anew as a test asks for
+ */
 class GDraws final : public OA::GOptimizationAlgorithmT<GDraws> {
     friend struct Gem::Common::GReflectiveInterfaceAccess;
 
@@ -217,10 +227,12 @@ public:
     }
 
     std::uint64_t first_announced = 4; ///< What it announces for the first iteration of an attempt
+    std::size_t n_later = 4;           ///< The points it draws in a later iteration
 
 private:
     Gem::Geneva::Fitness cycleLogic_() override {
-        for(auto &ind : this->population()) {
+        std::size_t const n_drawn = this->inFirstIteration() ? this->size() : n_later;
+        for(auto &ind : this->population() | std::views::take(n_drawn)) {
             ind->randomInit(Gem::Geneva::ActivityMode::ALL);
         }
         this->evaluatePopulation_();
@@ -236,7 +248,7 @@ private:
         return 4;
     }
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
-        return this->inFirstIteration() ? first_announced : 4;
+        return this->inFirstIteration() ? first_announced : n_later;
     }
 
     settings_type settings_;
@@ -276,19 +288,22 @@ private:
     }
 };
 
-/** Counts its calls, and is reached after a number of them */
+/** Counts its calls, and is reached at a number of them: once, or from then on */
 class GCountingCriterion final : public OA::GHaltCriterion {
 public:
-    GCountingCriterion(HaltKind kind, int limit)
+    GCountingCriterion(HaltKind kind, int limit, bool once = false)
       : GHaltCriterion("counting", kind)
-      , limit_(limit) {
+      , limit_(limit)
+      , once_(once) {
     }
 
     int calls = 0; ///< The calls since it began
 
 private:
     [[nodiscard]] std::optional<OA::Halt> check_(OA::HaltContext const & /*now*/) override {
-        return ++calls < limit_ ? std::nullopt : std::optional(endAlgorithm("it has counted"));
+        ++calls;
+        bool const is_reached = once_ ? calls == limit_ : calls >= limit_;
+        return is_reached ? std::optional(endAlgorithm("it has counted")) : std::nullopt;
     }
     [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
         return std::make_unique<GCountingCriterion>(*this);
@@ -298,6 +313,58 @@ private:
     }
 
     int limit_;
+    bool once_;
+};
+
+/**
+ * Evaluates whole submissions, and of the last one some items; it then touches a file and gives the others
+ * back without a result. It notes who submits and who is forgotten
+ */
+class GPartialConsumer final : public Gem::Courtier::GBaseConsumerT<Genome::GGenome> {
+public:
+    /** @brief Evaluates everything */
+    GPartialConsumer() = default;
+    /** @param n_whole The whole submissions @param n_last The items of the last one @param file The file */
+    GPartialConsumer(int n_whole, std::size_t n_last, std::filesystem::path file)
+      : n_whole_(n_whole)
+      , n_last_(n_last)
+      , file_(std::move(file)) {
+    }
+
+    void forgetSubmitter(Gem::Courtier::SUBMISSION_UUID_TYPE const &submitter) noexcept override {
+        forgotten.insert(submitter);
+    }
+
+    std::set<Gem::Courtier::SUBMISSION_UUID_TYPE> submitters; ///< Those that submitted
+    std::set<Gem::Courtier::SUBMISSION_UUID_TYPE> forgotten;  ///< Those that were forgotten
+
+private:
+    void dispatch_(
+        std::span<item_ptr> items,
+        Gem::Courtier::GSubmissionPolicy const &policy,
+        std::span<Gem::Courtier::GSlotReport> /*reports*/
+    ) override {
+        submitters.insert(policy.submitter);
+        bool const is_last = file_ && n_whole_-- <= 0;
+        std::size_t n_done = 0;
+        for(auto &item : items) {
+            if(item->is_due_for_processing() && (not is_last || n_done < n_last_)) {
+                item->process();
+                ++n_done;
+            }
+        }
+        if(is_last) {
+            Gem::Common::touchTime(*file_);
+            std::filesystem::last_write_time(
+                *file_,
+                std::filesystem::file_time_type::clock::now() + std::chrono::hours(1)
+            );
+        }
+    }
+
+    int n_whole_ = 0;
+    std::size_t n_last_ = 0;
+    std::optional<std::filesystem::path> file_; ///< Not set: every submission is whole
 };
 
 /** Is never reached, and hands what it sees to a function */
@@ -611,15 +678,42 @@ TEST_CASE("an algorithm of a user restarts without code of its own", "[oa][resta
         CHECK(attempts[2].evaluations == 8);
         CHECK(alg->nEvaluations() == 40);
     }
-    SECTION("one that does not say that its first iteration needs more is told so") {
+    SECTION("with a first iteration that evaluates the whole population, and the others a part") {
+        alg->n_later = 2; // 10 in an attempt, 4 of them in its first iteration
+        bool const fits = GENERATE(false, true);
+        alg->settings().max_evaluations = fits ? 14 : 13;
+        CHECK(attemptsOf(*alg).size() == (fits ? 2 : 1));
+        CHECK(alg->nEvaluations() == (fits ? 14 : 10));
+        // One that does not fit is not even laid out: a limit of the program would not take it back
+        CHECK(haltName(*alg) == (fits ? "max_evaluations" : "max_stall_iterations"));
+    }
+    SECTION(
+        "one whose first iteration needs more than it said ends by the limit, with its result"
+    ) {
         alg->first_announced = 30; // more than the first attempt leaves
-        CHECK_THROWS_WITH(attemptsOf(*alg), ContainsSubstring("attemptEvaluations_()"));
+        Gem::Geneva::GOptimizer go;
+        go.addAlgorithm(alg);
+        go.push_back(std::make_unique<GStandstill>());
+        SECTION("of the algorithm") {
+            go.optimize();
+            CHECK(haltName(*alg) == "max_evaluations");
+        }
+        SECTION("of the run") {
+            alg->settings().max_evaluations = 0;
+            go.setMaxRunEvaluations(40);
+            go.optimize();
+            CHECK(haltName(*alg) == "max_run_evaluations");
+        }
+        REQUIRE(alg->attempts().size() == 1);
+        CHECK(alg->attempts()[0].iterations == 4);
+        CHECK(alg->nEvaluations() == 16);
+        CHECK(go.getBestGlobalIndividual<GStandstill>()->rawFitness(0) == 1.);
     }
 }
 
 /******************************************************************************/
 
-TEST_CASE("the restart of the simplices of nm is another one", "[oa][restart]") {
+TEST_CASE("nm rebuilds its simplices within an attempt", "[oa][restart]") {
     // nm rebuilds its simplices around their best vertices within an attempt, after the stalls of this
     // attempt: here in the last iteration of each one, which then evaluates the two new vertices, each
     // a whole edge (1) beside the best one. Without it the simplex has shrunk on the plateau. The
@@ -628,7 +722,7 @@ TEST_CASE("the restart of the simplices of nm is another one", "[oa][restart]") 
         GStandstill::begin();
         auto const alg = restarting<OA::GNelderMead>(2);
         alg->settings().max_stall_iterations = 5;
-        alg->settings().restart_threshold = threshold;
+        alg->settings().rebuild_threshold = threshold;
         auto const attempts = attemptsOf(*alg);
         REQUIRE(attempts.size() == 3);
         std::vector<double> distances;
@@ -830,6 +924,127 @@ TEST_CASE("the attempts share the limits of the run", "[oa][goptimizer][restart]
         CHECK(alg->nEvaluations() == 25);
         CHECK(haltName(*alg) == "max_stall_iterations");
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "a criterion is asked once in an iteration and its limit is kept",
+    "[oa][halt][restart]"
+) {
+    // Every fourth iteration ends an attempt. A limit reached in the same iteration ends the run, also
+    // one that says so only once, or as a part of a combination behind the standstill
+    GStandstill::begin();
+    int const limit = GENERATE(4, 5, 8);
+    bool const once = GENERATE(false, true);
+    bool const as_part = GENERATE(false, true);
+    CAPTURE(limit, once, as_part);
+    auto const alg = restarting<OA::GSepCmaEvolutionStrategy>(20, 1.);
+    auto const counting = std::make_shared<GCountingCriterion>(HaltKind::LIMIT, limit, once);
+    if(as_part) {
+        alg->settings().max_stall_iterations = 0;
+        alg->registerHaltCriterion(
+            OA::anyOf(
+                {std::make_shared<OA::GStallCriterion>(3), counting},
+                HaltAction::END_ALGORITHM
+            )
+        );
+    }
+    else {
+        alg->registerHaltCriterion(counting);
+    }
+    attemptsOf(*alg);
+    CHECK(alg->iteration() == static_cast<std::uint32_t>(limit));
+    CHECK(counting->calls == limit);
+}
+
+/******************************************************************************/
+
+TEST_CASE("a limit registered before a standstill sees the next attempt", "[oa][halt][restart]") {
+    // 25 evaluations in the first attempt; the second one begins with 13
+    GStandstill::begin();
+    auto const alg = restarting<OA::GSepCmaEvolutionStrategy>(9);
+    alg->settings().max_stall_iterations = 0;
+    alg->registerHaltCriterion(
+        std::make_shared<OA::GEvaluationCriterion>(37, OA::HaltScope::ALGORITHM)
+    );
+    alg->registerHaltCriterion(std::make_shared<OA::GStallCriterion>(3));
+    CHECK(attemptsOf(*alg).size() == 1);
+    CHECK(alg->nEvaluations() == 25);
+}
+
+/******************************************************************************/
+
+TEST_CASE("every attempt is a submitter of its own", "[oa][restart]") {
+    // So that no late result of an attempt joins the next one
+    GStandstill::begin();
+    auto const consumer = std::make_shared<GPartialConsumer>();
+    auto &registry = Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance();
+    registry.setConsumer(consumer);
+    Gem::Common::GScopeExitT const clear([&registry] { registry.clear(); });
+    auto const alg = restarting<OA::GEvolutionaryAlgorithm>(2);
+    std::vector<std::size_t> n_forgotten; // at the end of each iteration
+    alg->registerHaltCriterion(
+        std::make_shared<GSeeingCriterion>([&](OA::HaltContext const & /*now*/) {
+            n_forgotten.push_back(consumer->forgotten.size());
+        })
+    );
+    CHECK(attemptsOf(*alg).size() == 3);
+    CHECK(consumer->submitters.size() == 3);
+    CHECK(consumer->forgotten == consumer->submitters);
+    REQUIRE(n_forgotten.size() == 12);
+    CHECK(n_forgotten[3] == 0);
+    CHECK(n_forgotten[4] == 1);
+    CHECK(n_forgotten[8] == 2);
+}
+
+/******************************************************************************/
+
+TEST_CASE("the archive takes the whole last population of an attempt", "[oa][restart]") {
+    // Within a run an ea offers its parents alone; the last children of an attempt count as those at the end
+    // of a run do
+    GStandstill::begin();
+    auto const alg = restarting<OA::GEvolutionaryAlgorithm>(1);
+    alg->settings().n_record_best_individuals = 0; // all of them
+    std::vector<std::size_t> n_points;
+    alg->registerHaltCriterion(
+        std::make_shared<GSeeingCriterion>([&n_points](OA::HaltContext const & /*now*/) {
+            n_points.push_back(GStandstill::script().points.size());
+        })
+    );
+    REQUIRE(attemptsOf(*alg).size() == 2);
+    std::set<std::vector<double>> archived;
+    for(auto const &ind : alg->getBestGlobalIndividuals<GStandstill>()) {
+        archived.insert(ind->parameterValues<double>());
+    }
+    auto const &points = GStandstill::script().points;
+    for(std::size_t k = n_points.at(2); k < n_points.at(3);
+        ++k) { // the last iteration of the first
+        CHECK(archived.contains(points.at(k).first));
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE(
+    "GOptimizer leaves nothing of the attempts for the next run",
+    "[oa][goptimizer][restart]"
+) {
+    GStandstill::begin();
+    auto const first = restarting<OA::GEvolutionaryAlgorithm>(1);
+    auto const second = restarting<OA::GEvolutionaryAlgorithm>(1);
+    Gem::Geneva::GOptimizer go;
+    go.addAlgorithm(first);
+    go.addAlgorithm(second);
+    go.push_back(std::make_unique<GStandstill>());
+    go.optimize();
+    CHECK(second->attempts().size() == 2);
+    CHECK(first->attempts().at(1).population_size == 20);
+    CHECK(first->configuredPopulationSize() == 10); // what GOptimizer fills the next run up to
+    first->registerHaltCriterion(std::make_shared<OA::GStallCriterion>(1, HaltAction::END_RUN));
+    go.optimize();
+    CHECK(first->attempts().size() == 1);
+    CHECK(second->attempts().empty()); // it did not run
 }
 
 /******************************************************************************/
@@ -1124,4 +1339,55 @@ TEMPLATE_TEST_CASE(
     if(stop != 4) {
         CHECK(attempts[0] == before[0]); // what the checkpoint holds of it
     }
+}
+
+/******************************************************************************/
+
+TEST_CASE("a checkpoint saved after a run goes on with its last attempt", "[oa][resume][restart]") {
+    // The list of a run that is over holds the last attempt as ended
+    GStandstill::begin();
+    Gem::Common::Testing::GScratchDirectory const scratch("geneva-restart-after");
+    auto const first = restarting<OA::GSepCmaEvolutionStrategy>(1);
+    first->settings().max_iterations = 6;
+    CHECK(attemptsOf(*first).size() == 2);
+    auto const file = scratch.path() / "checkpoint";
+    first->saveCheckpoint(file);
+    auto const resumed = restarting<OA::GSepCmaEvolutionStrategy>(1);
+    resumed->loadCheckpoint(file);
+    resumed->optimize();
+    REQUIRE(resumed->attempts().size() == 2);
+    CHECK(resumed->attempts()[0] == first->attempts()[0]);
+    CHECK(resumed->attempts()[1].number == 2);
+}
+
+/******************************************************************************/
+
+TEST_CASE("what a broken-off attempt evaluated counts for it", "[oa][resume][restart]") {
+    // nm needs every value: a halt that finds 3 of the 7 first points of the second attempt evaluated
+    // drops the iteration. One of them is better than all of the first attempt. With checkpoints the
+    // final one holds the state before the attempt
+    GStandstill::begin();
+    std::uint64_t const in_first = attemptsOf(*restarting<OA::GNelderMead>(0)).at(0).evaluations;
+    GStandstill::begin(in_first);
+    GStandstill::script().later = 0.5;
+    int const interval = GENERATE(0, 1000);
+    CAPTURE(interval);
+    Gem::Common::Testing::GScratchDirectory const scratch("geneva-restart-partial");
+    auto &registry = Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance();
+    registry.setConsumer(std::make_shared<GPartialConsumer>(4, 3, scratch.path() / "stop"));
+    Gem::Common::GScopeExitT const clear([&registry] { registry.clear(); });
+    auto const alg = restarting<OA::GNelderMead>(3);
+    alg->settings().termination_file = scratch.path() / "stop";
+    alg->settings().checkpoint_interval = interval;
+    alg->settings().checkpoint_directory = scratch.path() / "checkpoints";
+    auto const attempts = attemptsOf(*alg);
+    CHECK(alg->bestGlobalFitness().raw == 0.5);
+    REQUIRE(attempts.size() == 2);
+    CHECK(attempts[0].evaluations == in_first);
+    CHECK(attempts[0].best.raw == 1.);
+    CHECK(attempts[0].halt.value_or(OA::Halt{}).name == "max_stall_iterations");
+    CHECK(attempts[1].evaluations == 7);
+    CHECK(attempts[1].iterations == 0);
+    CHECK(attempts[1].best.raw == 0.5);
+    CHECK(attempts[1].halt.value_or(OA::Halt{}).name == "termination_file");
 }

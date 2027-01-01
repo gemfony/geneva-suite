@@ -54,6 +54,10 @@ struct GOptimizationAlgorithmBaseTestAccess {
     static void setIteration(GOptimizationAlgorithmBase &alg, std::uint32_t iteration) {
         alg.iteration_ = iteration;
     }
+    /** Lets the running attempt of @p alg begin with the iteration @p start */
+    static void setAttemptStart(GOptimizationAlgorithmBase &alg, std::uint32_t start) {
+        alg.attempt_start_iteration_ = start;
+    }
     static void setHalted(GOptimizationAlgorithmBase &alg, bool halted) {
         alg.halted_ = halted;
     }

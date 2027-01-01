@@ -333,16 +333,20 @@ std::optional<Halt> GAllOfCriterion::check_(HaltContext const &now) {
 }
 
 /**
- * @brief Asks every part; reached if one is
+ * @brief Asks every part; reached if one is. A standstill does not hide another end that is reached with
+ * it, since a restart may follow a standstill alone
  * @param now The run
- * @return The halt, of the kind of that one
+ * @return The halt, of the kind of the first part that is reached and states no standstill, if there is one
  */
 std::optional<Halt> GAnyOfCriterion::check_(HaltContext const &now) {
     auto const halts = haltsOf(this->parts(), now);
     if(halts.empty()) {
         return std::nullopt;
     }
-    this->setKind(halts.front().kind);
+    auto const other = std::ranges::find_if(halts, [](Halt const &halt) {
+        return halt.kind != HaltKind::STANDSTILL;
+    });
+    this->setKind(other == halts.end() ? HaltKind::STANDSTILL : other->kind);
     return this->endWithAction(joinedReasons(halts));
 }
 

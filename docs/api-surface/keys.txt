@@ -259,8 +259,8 @@ GNelderMead.json: n_record_best_individuals integer
 GNelderMead.json: n_simplices integer
 GNelderMead.json: on_unresolved enum END_ALGORITHM|END_RUN
 GNelderMead.json: quality_threshold null
+GNelderMead.json: rebuild_threshold integer
 GNelderMead.json: report_interval integer
-GNelderMead.json: restart_threshold integer
 GNelderMead.json: restarts.max_restarts integer
 GNelderMead.json: rho number
 GNelderMead.json: sigma number

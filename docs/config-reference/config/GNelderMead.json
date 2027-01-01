@@ -189,7 +189,8 @@
             "comment": [
                 "0: none. How often the algorithm begins anew from a random start when its",
                 "search stands still (max_stall_iterations, or a criterion of its own). There",
-                "is no restart after a limit, a reached quality or a stop. All attempts share",
+                "is no restart after a limit, a reached quality or a stop, nor after a",
+                "criterion that ends the whole run (END_RUN). All attempts share",
                 "max_iterations, max_evaluations and max_duration: set one of them, and as",
                 "many restarts (e.g. 9) as may fit; one that does not fit is not begun"
             ],
@@ -240,10 +241,10 @@
         "default": 1E-1,
         "value": 1E-1
     },
-    "restart_threshold": {
+    "rebuild_threshold": {
         "comment": [
-            "0: no restarts. The stall count after which the simplices are restarted",
-            "(oriented, around the best vertex) to escape a degenerate collapse.",
+            "0: never. The stall count after which the simplices are rebuilt around",
+            "their best vertices, oriented downhill, to escape a degenerate collapse.",
             "An iteration stalls when nothing it evaluates improves on the best known.",
             "The search goes on where it is; max_restarts begins it anew from a random",
             "start, after max_stall_iterations, which should be larger than this count"

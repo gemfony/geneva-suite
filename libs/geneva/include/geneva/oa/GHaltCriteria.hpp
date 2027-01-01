@@ -224,7 +224,7 @@ allOf(std::vector<std::shared_ptr<GHaltCriterion>> parts, HaltAction action);
  * use within a combination, or where the parts are to end the same thing: criteria registered one
  * by one are asked each for itself anyway. The name is made of theirs ("any_of(tol_x,
  * stagnation)"); why() joins the reasons of the parts that are reached, and the kind is that of the
- * first of them. Otherwise as allOf()
+ * first of them that states no standstill, if there is one. Otherwise as allOf()
  * @param parts The parts, at least one; each belongs to this combination alone @param action What
  * ends
  * @return The criterion

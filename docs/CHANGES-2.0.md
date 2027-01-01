@@ -1405,6 +1405,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   | key and member `velocity_range_percentage` of `swarm` | `velocity_range_fraction` | 0.15 is 15 % of a parameter's range |
   | key and member `n_informants` of `spso2011` | `n_informed` | the particles each particle informs; the number of its informants is random |
   | key and member `reannealing_steps` of `gsa` | `reannealing_threshold` | the steps without improvement after which a chain's cooling clock restarts |
+  | key and member `restart_threshold` of `nm` (since 2.0.0-beta3) | `rebuild_threshold` | the stalls after which the simplices are rebuilt around their best vertices; a restart is a new attempt (`max_restarts`) |
   | keys and members `step_size`, `gradient_method` of `cgd`; the type `GradientMethod` | `first_step`, `direction_rule`; `DirectionRule` | the first step of a descent; the rule of the search direction (the gradient itself: `central_differences`); `finite_step` keeps its name |
   | `GParameterScan::nScansPerformed()` | `nPointsEvaluated()` | counts the points in every mode; it was 0 but for a scan `s(N)` |
   | key and member `finite_step` of `errors` | `first_step` | the first step of the second differences; each parameter's step is then adapted |
@@ -1419,7 +1420,8 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The API is frozen for 2.0** (stage 2 of the API freeze, 2026-12-07). The names that the lists in
   `docs/api-surface/` record -- public classes and members, configuration keys and their values,
   command-line options, algorithm mnemonics, the build interface -- are a contract from here on: the
-  renames and removals of this section are the last before 2.0 (CODING-STYLE 4.4).
+  renames and removals of this section are the last before 2.0 (CODING-STYLE 4.4), but for
+  `restart_threshold` of `nm` in 2.0.0-beta3.
 - **Small API changes of courtier and common** (source-breaking where a program used them):
   `Gem::Courtier::WaitEnd` is `Gem::Common::WaitEnd` (`common/GWaitEnd.hpp`, with `cause()` and the
   sampler `GWaitEndSampler`); `GBaseConsumerT::nextLineInterval()` is gone (the intervals come from
@@ -1723,7 +1725,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   of an iteration is that of everything evaluated in it, not of the vertices only, which a trial joins an
   iteration later or never. `quality_threshold` ends a run up to several iterations earlier, and one that
   ends by `max_stall_iterations` may end earlier or later. The moves of the simplices are unchanged
-  without restarts (`restart_threshold` 0, the default); with a threshold above 0 the restarts come in
+  without rebuilds (`rebuild_threshold` 0, the default); with a threshold above 0 the rebuilds come in
   other iterations than before, since they wait for stalled iterations.
 - **What the conjugate gradient descent is for**: smooth functions. It can end earlier and at a worse
   point than in 2.0.0-beta1 on others, since it no longer jumps about with steps the size of the gradient:
@@ -1789,11 +1791,12 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   Increasing Population Size", CEC 2005. The parents of `ea` grow in proportion, `swarm` gets more neighborhoods.
   The others restart at the same size: a larger population did not help them in our measurements (`spso2011`, `acor`)
   or consists of independent searches (`cgd`, `nm`, `gsa`).
-  *Limits:* all attempts share the limits of the algorithm and of the run, and one whose first iteration does not
-  fit is not begun; after a limit, a reached quality or a stop there is none. The best of all attempts is the
-  result, in the Pareto modes of `ea` the front of all; a standstill there is one of the first criterion, unless the
-  program registers a criterion of this kind. A run whose restarts can never happen, since no criterion of the kind
-  STANDSTILL is on, begins with a warning.
+  *Limits:* all attempts share the limits of the algorithm and of the run, and one whose first iteration does not fit
+  is not begun; after a limit, a reached quality, a stop or a criterion with the action END_RUN there is none. The
+  best of all attempts is the result, in the Pareto modes of `ea` the front of all; a standstill there is one of the
+  first criterion, unless the program registers a criterion of this kind. A halt of `anyOf()` is of the kind of the
+  first reached part that states no standstill, so that a limit in it ends the run. A run whose restarts can never
+  happen, since no criterion of the kind STANDSTILL is on, begins with a warning.
   *Reading it:* `attempts()` of an algorithm returns for each attempt its halt, iterations, evaluations,
   population size and best (`Attempt`, `geneva/oa/GHalt.hpp`); a halt criterion sees the running one in
   `HaltContext::attempt`. `stallCounter()` counts within the attempt, `iteration()` and `nEvaluations()` through all.
@@ -1801,13 +1804,14 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   counting; `startAttempt_()` changes that.
   *Checkpoints* hold the attempts: a resumed run goes on with the one it was written in, its stall counter and its
   size, and `max_restarts` is that of the new job. One written before does not load.
-  *For algorithms of your own:* build what a run starts with in `initRunState_()`, which an attempt calls again; an
-  algorithm whose first iteration evaluates more than the others overrides `attemptEvaluations_()`, one that cannot
-  begin anew `whyNoRestarts_()`. One whose population grows derives its settings from `GGrowingPopulationSettings`
-  and sizes its population by `attemptGrowth_()`; one derived from `GParentChildAlgorithm` does so already, if it
-  reads `nParents()` and not the setting.
+  *For algorithms of your own:* an attempt begins with one individual, the new start. `adjustPopulation_()` brings the
+  population to its size, `initRunState_()` builds what a run starts with, and `init()` runs again, without a
+  `finalize()` between the attempts. An algorithm whose first iteration evaluates more than the others overrides
+  `attemptEvaluations_()`, one that cannot begin anew `whyNoRestarts_()`. One whose population grows derives its
+  settings from `GGrowingPopulationSettings` and sizes its population by `attemptGrowth_()`; one derived from
+  `GParentChildAlgorithm` does so already, if it reads `nParents()` and not the setting.
   *Refused* with a message: restarts together with `population_growth.growth_rate` of `ea`.
-  `restart_threshold` of `nm` is another thing: it rebuilds the simplices around their best vertices within an
+  `rebuild_threshold` of `nm` is another thing: it rebuilds the simplices around their best vertices within an
   attempt.
 - **A run says why it ended** (since 2.0.0-beta2; source-breaking for algorithms of one's own):
   `GOptimizationAlgorithmBase::lastHalt()`, and `GOptimizer::lastHalt()` for the last algorithm of a chain, return
