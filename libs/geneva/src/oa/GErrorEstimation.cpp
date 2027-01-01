@@ -230,9 +230,8 @@ std::optional<Halt> GErrorEstimation::GErrorsEstimated::checkAlgorithm_(
 
 /******************************************************************************/
 /**
- * @brief Refuses settings that do not fit: the base's, a finite step outside ]0, 1000], an error
- * definition or a maximal full dimension that is not positive, and a minimum of more than one
- * iteration or of a duration (the estimate is one iteration; more would repeat it).
+ * @brief Refuses settings that do not fit: the base's, a finite step outside ]0, 1000], and an error
+ * definition or a maximal full dimension that is not positive.
  */
 void GErrorEstimationSettings::check() const {
     GOptimizationAlgorithmSettings::check();
@@ -245,12 +244,6 @@ void GErrorEstimationSettings::check() const {
     );
     checkThat(error_definition > 0., "error_definition is ", error_definition, "; it must be > 0");
     checkThat(max_full_dimension > 0, "max_full_dimension is 0; it must be at least 1");
-    checkThat(
-        min_iterations <= 1 && min_duration.value.count() == 0,
-        "The error estimation makes its estimate in one iteration and ends; min_iterations (",
-        min_iterations,
-        ") must be at most 1 and min_duration 0"
-    );
     checkThat(
         ellipse_tolerance > 0.,
         "ellipse_tolerance is ",

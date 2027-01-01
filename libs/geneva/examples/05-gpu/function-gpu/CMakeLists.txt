@@ -67,7 +67,7 @@ IF ( GEM_CUDA_DEVICE_FOUND )
 		EXPECT "using the 'cuda' backend"
 		COMMAND GFunctionGPU -a "ea(adaption=GFunctionIndividual.json)")
 ELSE ()
-	MESSAGE ( STATUS "Example function-gpu (GFunctionGPU): no CUDA device found on this host (nvidia-smi -L) -- its "
+	MESSAGE ( STATUS "Example function-gpu (GFunctionGPU): no CUDA device found on this host -- its "
 		"end-to-end test is not registered" )
 ENDIF ()
 

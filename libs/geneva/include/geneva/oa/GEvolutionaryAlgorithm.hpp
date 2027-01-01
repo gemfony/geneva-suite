@@ -497,7 +497,12 @@ public:
     void
     extractCurrentParetoIndividuals(std::vector<std::unique_ptr<Genome::GGenome>> &pareto_inds);
 
-    /** @brief Requests INLINE evaluation (see GEvolutionaryAlgorithm). @param inln true to evaluate inline */
+    /**
+     * @brief Has the population evaluated in the calling thread instead of through the consumer. It is meant
+     * for an EA nested in the processing of an individual, as the post-optimizer's; the sub-runs of a
+     * meta-optimization do without it, since the meta-EA evaluates outside the consumer they submit to.
+     * @param inln true to evaluate inline
+     */
     void setInlineEvaluation(bool inln) {
         inline_evaluation_ = inln;
     }

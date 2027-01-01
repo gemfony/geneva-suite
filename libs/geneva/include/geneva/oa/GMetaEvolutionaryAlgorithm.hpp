@@ -140,17 +140,19 @@ public:
  * @par An interrupted meta-iteration is dropped
  * When a stop was requested (a batch system's warning, Gem::Common::stopRequested()) and an umbrella
  * of the iteration has no result -- its sub-run was cut short (throwSubRunInterrupted()) or not
- * started --, the whole meta-iteration is dropped: the population returns to its state before it, and
- * the run ends with the checkpoint of that state, numbered as the dropped iteration. A run resumed
- * from it draws the candidates anew. An interrupted first iteration has no evaluated state to keep:
- * the run ends with the population of its start, without a checkpoint, and a new run starts from
- * the beginning.
+ * started --, the meta-iteration is dropped as that of any algorithm (dropIteration_()): the run ends
+ * with the state before it, which its final checkpoint holds, and a run resumed from it makes the
+ * iteration again. It counts neither as an iteration nor as one without improvement. A candidate
+ * that was scored before the stop still joins the archive of the bests. An interrupted first
+ * iteration has no state before it: the run writes no checkpoint, and a new run starts from the
+ * beginning.
  *
  * @par Limits of a meta-run
  * At most n_orchestration_threads umbrellas (0: the hardware threads) are evaluated at once, and
  * no more than an umbrella's GMetaUmbrellaI::maxConcurrentEvaluations(). With max_duration set, a
  * meta-iteration that would end beyond it does not start: the estimate is the time of the last
- * meta-iteration, scaled by the growth of GMetaUmbrellaI::iterationCost().
+ * meta-iteration, scaled by the rounds the orchestration pool needs for the candidates of either and
+ * by the growth of GMetaUmbrellaI::iterationCost().
  *
  * It derives from GEvolutionaryAlgorithm to reuse all of the evolutionary machinery (selection, adaption,
  * sorting, personality traits -- its individuals are evolved exactly like an EA's, hence the EA's
@@ -233,8 +235,6 @@ protected:
 
     /** @brief Clears what the last run left: the times of its meta-iterations and its pool */
     void init() override;
-    /** @brief Gives the setting checkpoint.interval back after a dropped first iteration */
-    void finalize() override;
 
     /***************************************************************************/
     /**
@@ -254,20 +254,20 @@ protected:
     evaluatePopulationRange_(std::size_t start, std::size_t end) override;
 
     /**
-     * @brief One iteration of the EA; an interrupted one is dropped (see the class)
-     * @return The best fitness of the iteration, or of the restored population
+     * @brief One iteration of the EA, whose time is kept for the look-ahead
+     * @return The best fitness of the iteration
      */
     Fitness cycleLogic_() override;
-    /** @brief The EA's update of the global bests, skipped after a dropped first iteration */
-    void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
-    /** @brief The EA's update of the iteration's bests, skipped after a dropped first iteration */
-    void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue &best_individuals) override;
+    /** @brief An interrupted iteration is dropped (see the class) @return true */
+    [[nodiscard]] bool keepsStateBefore_() const override {
+        return true;
+    }
 
 private:
     /**
      * @brief Evaluates the due candidates of a range on the orchestration pool and writes how each
      * evaluation went into the range's outcome; reports the failures. A stop request that left a
-     * candidate without a result drops the iteration (cycleLogic_()).
+     * candidate without a result drops the iteration.
      * @param start The first population index of the range
      * @param outcome The outcome of the range, one slot per position
      */
@@ -280,19 +280,20 @@ private:
      * @return The time; not set without the limit
      */
     [[nodiscard]] std::optional<std::chrono::duration<double>> timeLeft_(HaltScope scope) const;
+    /**
+     * @brief The rounds in which the orchestration pool evaluates candidates, each at most as many as it
+     * has threads
+     * @param n_candidates Their number @return The rounds
+     */
+    [[nodiscard]] double poolRounds_(std::uint64_t n_candidates) const;
 
     /***************************************************************************/
     std::unique_ptr<Gem::Common::Concurrency::GThreadPool>
         orchestration_pool_; ///< transient: a run-time resource, built on first use
     /// transient: the time the meta-iterations of this job took (a resumed job measures its own)
     std::chrono::duration<double> job_time_{0.};
-    /// transient: the time of the last meta-iteration
-    std::chrono::duration<double> last_iteration_{0.};
-    /**
-     * transient: set if the first meta-iteration of this run was dropped, nothing of which was
-     * evaluated: the setting checkpoint.interval, which is 0 for the rest of the run
-     */
-    std::optional<std::int32_t> interval_before_drop_;
+    /// transient: the time of the last meta-iteration per round of the orchestration pool
+    std::chrono::duration<double> round_time_{0.};
     unsigned int n_orchestration_threads_ =
         0; ///< Orchestration-pool size (0: the hardware threads assigned to the process)
 };

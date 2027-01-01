@@ -305,6 +305,67 @@ TEST_CASE("GThreadPool survives repeated resize-under-load cycles", "[common][th
 }
 
 /******************************************************************************/
+/**
+ * A task may submit to its own pool while another thread is in wait() or setNThreads(): the call
+ * goes on waiting for the task and for what it submitted. Before, both waited for each other for
+ * ever. The caller therefore runs on a thread that is left behind, with the pool, if it hangs.
+ */
+TEST_CASE(
+    "GThreadPool takes what its own task submits during wait() and setNThreads()",
+    "[common][thread-pool]"
+) {
+    struct Shared {
+        GThreadPool pool{2};
+        std::atomic<bool> task_runs{false};
+        std::atomic<bool> calling{false};
+        std::atomic<bool> returned{false};
+        std::atomic<int> submitted_done{0}; ///< The tasks the task submitted that have run
+        std::atomic<int> done_at_return{0}; ///< ... when the call returned
+    };
+    const auto during = [](const std::function<void(GThreadPool &)> &call) {
+        auto const shared = std::make_shared<Shared>();
+        shared->pool.post([&s = *shared] {
+            s.task_runs = true;
+            (void)Gem::Common::Testing::eventually([&s] { return s.calling.load(); });
+            std::this_thread::sleep_for(50ms); // the call has begun to wait for this task
+            s.pool.post([&s] {
+                std::this_thread::sleep_for(20ms);
+                s.submitted_done.fetch_add(1);
+            });
+            (void)s.pool.async_schedule([&s] { s.submitted_done.fetch_add(1); });
+        });
+        REQUIRE(Gem::Common::Testing::eventually([&] { return shared->task_runs.load(); }));
+        std::thread caller([shared, call] {
+            shared->calling = true;
+            call(shared->pool);
+            shared->done_at_return = shared->submitted_done.load();
+            shared->returned = true;
+        });
+        if(not Gem::Common::Testing::eventually([&] { return shared->returned.load(); })) {
+            caller.detach();
+            FAIL("the call and the task that submits wait for each other");
+        }
+        caller.join();
+        CHECK(shared->done_at_return.load() == 2);
+        CHECK(shared->pool.async_schedule([] { return 5; }).get() == 5);
+        return shared->pool.nThreads();
+    };
+
+    SECTION("wait()") {
+        const unsigned int n = during([](GThreadPool &pool) { pool.wait(); });
+        CHECK(n == 2);
+    }
+    SECTION("setNThreads(), growing") {
+        const unsigned int n = during([](GThreadPool &pool) { pool.setNThreads(4); });
+        CHECK(n == 4);
+    }
+    SECTION("setNThreads(), shrinking") {
+        const unsigned int n = during([](GThreadPool &pool) { pool.setNThreads(1); });
+        CHECK(n == 1);
+    }
+}
+
+/******************************************************************************/
 // Clean shutdown: the destructor must drain pending work and join without hanging.
 
 TEST_CASE("GThreadPool clean shutdown with pending work (no hang)", "[common][thread-pool]") {

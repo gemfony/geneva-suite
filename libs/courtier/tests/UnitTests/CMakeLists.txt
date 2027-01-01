@@ -619,6 +619,9 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 	# A wrong role is refused with the layout and the remedy
 	gem_courtier_mpi_cascade_test(GCourtierMpiCascadeRequireRoleA 4 M zero require-role-a)
 	gem_courtier_mpi_cascade_test(GCourtierMpiCascadeRequireRoleB 3 M zero require-role-b)
+	# ... and does not leave members with a collective setUp() waiting: the job ends with the reason
+	gem_courtier_mpi_cascade_test(GCourtierMpiCascadeRefusedRoleCollective 3 M zero refused-role-collective
+		EXPECT "the lead's exception reached the program" "the consumer gave this process the role of the submitter")
 	# An idle member does not wait busily
 	gem_courtier_mpi_cascade_test(GCourtierMpiCascadeIdleMember 3 M zero idle-member)
 	# A configuration that is refused, or that rank 0 cannot provide: every rank throws, none hangs
@@ -630,11 +633,13 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 	# A lead whose role was not confirmed ends the job at its first round() or lead(), also when the
 	# round runs in a client's item processor, after it has released its members
 	gem_courtier_mpi_cascade_test(GCourtierMpiCascadeRoleNotConfirmed 3 M nonzero role-not-confirmed
-		EXPECT "member 1 left its rounds" "member 2 left its rounds" "round(): the role of a lead was not confirmed with requireRole()" "The job is ended (MPI_Abort)")
+		EXPECT "The group was released: its members have left serve()" "round(): the role of a lead was not confirmed with requireRole()" "The job is ended (MPI_Abort)"
+		REFUSE "left its rounds")
 	gem_courtier_mpi_cascade_test(GCourtierMpiCascadeRoleNotConfirmedLead 3 M nonzero role-not-confirmed-lead
 		EXPECT "member 1 left its rounds" "member 2 left its rounds" "lead(): the role of a lead was not confirmed with requireRole()" "The job is ended (MPI_Abort)")
 	gem_courtier_mpi_cascade_test(GCourtierMpiCascadeWebsocketNotConfirmed 3 M nonzero websocket-not-confirmed
-		EXPECT "member 1 left its rounds" "member 2 left its rounds" "round(): the role of a lead was not confirmed with requireRole()" "The job is ended (MPI_Abort)")
+		EXPECT "The group was released: its members have left serve()" "round(): the role of a lead was not confirmed with requireRole()" "The job is ended (MPI_Abort)"
+		REFUSE "left its rounds")
 	# A lead that never confirms its role and never uses the cascade ends the job in the destructor
 	gem_courtier_mpi_cascade_test(GCourtierMpiCascadeNeverUsed 3 M nonzero never-used
 		EXPECT "requireRole()" "The job is ended (MPI_Abort)")
@@ -712,7 +717,8 @@ IF(GEM_MPI_CONSUMER_ENABLED)
 	gem_courtier_mpi_cascade_test(GCourtierMpiCascadeMpiConsumer 7 M zero mpi-consumer)
 	# ... and a lead that never confirms its role ends the whole job at its first round
 	gem_courtier_mpi_cascade_test(GCourtierMpiCascadeMpiConsumerNotConfirmed 4 M nonzero mpi-consumer-not-confirmed
-		EXPECT "member 2 left its rounds" "member 3 left its rounds" "round(): the role of a lead was not confirmed with requireRole()" "The job is ended (MPI_Abort)")
+		EXPECT "The group was released: its members have left serve()" "round(): the role of a lead was not confirmed with requireRole()" "The job is ended (MPI_Abort)"
+		REFUSE "left its rounds")
 	# The time of an empty round: printed for a caption, not judged
 	gem_courtier_mpi_cascade_test(GCourtierMpiCascadeEmptyRound 3 M zero empty-round
 		EXPECT "empty round: median")

@@ -228,9 +228,14 @@ void writeConfiguration(RunSize const &size) {
         "config/ea.json",
         {{"max_stall_iterations", value(0)}, {"n_adaption_threads", value(1)}}
     );
+    // The least step width is given, a thousandth of the range, and no knob changes it: more calls gain
+    // nothing once the steps have reached it, so the front becomes flat. The manual shows this price
+    // of a coarse least step; the automatic one is far finer
     Gem::Common::writeJsonFile(
         "config/adaption.json",
-        {{"defaults", {{"double", {{"sigma", value(0.1)}, {"max_sigma", value(1.)}}}}}}
+        {{"defaults",
+          {{"double",
+            {{"sigma", value(0.1)}, {"min_sigma", value(0.001)}, {"max_sigma", value(1.)}}}}}}
     );
     const auto knob = [](std::string_view key, double lower, double upper, double init) {
         return boost::json::object{

@@ -126,7 +126,8 @@ struct GOptimizationAlgorithmSettings {
     /**
      * The minimum number of iterations (0: none). It comes first: until it is reached, only a stop
      * request and the termination file end the run; the maxima of iterations, evaluations and
-     * duration, the stall limit and the quality threshold wait for it
+     * duration, the stall limit and the quality threshold wait for it. An algorithm that has done
+     * all its work (HaltKind::WORK_DONE) ends before it
      */
     std::uint32_t min_iterations = 0;
     /// The maximum number of iterations without improvement, after which the run stops (0: none)
@@ -152,10 +153,11 @@ struct GOptimizationAlgorithmSettings {
     std::size_t n_record_best_individuals = DEFAULT_N_RECORD_BEST_INDIVIDUALS;
     /**
      * The number of iterations after which a checkpoint is written (-1: at every improvement, 0:
-     * never). With checkpoints on, an algorithm that needs every value or whose position advances
-     * past the items it hands out (a scan) copies itself before every iteration, so that a halt
-     * can drop the iteration and the final checkpoint holds the state before it: memory and time
-     * of one copy of the algorithm, its population included, per iteration
+     * never): after every iteration whose number is a multiple of it, iteration 0 included. With
+     * checkpoints on, an algorithm whose iteration a halt may drop (one that needs every value, a
+     * scan, the two CMA strategies) copies itself before every iteration, so that the final
+     * checkpoint holds the state before the dropped one: memory and time of one copy of the
+     * algorithm, its population included, per iteration
      */
     std::int32_t checkpoint_interval = 0;
     /// The directory of the checkpoint files, created when the first one is written
@@ -178,7 +180,9 @@ struct GOptimizationAlgorithmSettings {
     /**
      * The minimum duration of the run (0: none). It comes first: until it has passed, only a stop
      * request and the termination file end the run; the maxima of iterations, evaluations and
-     * duration, the stall limit and the quality threshold wait for it
+     * duration, the stall limit and the quality threshold wait for it. It starts anew in every job,
+     * so a run resumed at its limits goes on until it has passed. An algorithm that has done all its
+     * work (HaltKind::WORK_DONE) ends before it
      */
     Gem::Common::GHmsDuration min_duration{};
     /// Whether the reason for the end of a run is emitted
@@ -215,7 +219,8 @@ struct GOptimizationAlgorithmSettings {
                 "0: none. The minimum number of iterations. It comes first: until it is\n"
                 "reached, only a stop request and the termination file end the run; the\n"
                 "maxima of iterations, evaluations and duration, the stall limit and the\n"
-                "quality threshold wait for it"
+                "quality threshold wait for it. An algorithm that has done all its work (a\n"
+                "scan, the error estimation) ends before it"
             ),
             setting(
                 "max_stall_iterations",
@@ -263,10 +268,12 @@ struct GOptimizationAlgorithmSettings {
                     "interval",
                     &S::checkpoint_interval,
                     "-1: at every improvement, 0: never. The number of iterations after which\n"
-                    "a checkpoint is written. With checkpoints on, an algorithm that needs every\n"
-                    "value (gradient descent, Nelder-Mead) and the parameter scan copy themselves\n"
-                    "before every iteration, their population included, so that a halt drops the\n"
-                    "iteration and the final checkpoint holds the state before it"
+                    "a checkpoint is written: after every iteration whose number is a multiple of\n"
+                    "it, iteration 0 included. With checkpoints on, an algorithm that needs every\n"
+                    "value (gradient descent, Nelder-Mead), the parameter scan and the two CMA\n"
+                    "strategies copy themselves before every iteration, with their population, so\n"
+                    "that a halt drops the iteration and the final checkpoint holds the state\n"
+                    "before it"
                 ),
                 setting(
                     "directory",
@@ -311,7 +318,9 @@ struct GOptimizationAlgorithmSettings {
                 "hours:minutes:seconds. It comes first: until it has passed, only a stop\n"
                 "request and the termination file end the run; the maxima of iterations,\n"
                 "evaluations and duration, the stall limit and the quality threshold wait\n"
-                "for it"
+                "for it. It starts anew in every job, so a run resumed at its limits goes on\n"
+                "until it has passed. An algorithm that has done all its work (a scan, the\n"
+                "error estimation) ends before it"
             ),
             setting(
                 "emit_termination_reason",
@@ -779,8 +788,9 @@ public:
      * @brief Registers a halt criterion of the program (GHaltCriterion). It is asked in the thread
      * of optimize() after every iteration, and before the first one of a resumed run; what it gives
      * counts once min_iterations and min_duration have passed, or if another criterion ends the
-     * algorithm. The criteria of the settings and of the algorithm come first, then the registered
-     * ones in their order, then those of GOptimizer. The halt with the widest action counts, among
+     * algorithm (one of its own that says that all its work is done does not wait for them). The
+     * criteria of the settings and of the algorithm come first, then the registered ones in their
+     * order, then those of GOptimizer. The halt with the widest action counts, among
      * equal ones the first: END_RUN of a registered criterion is not hidden by a limit reached in
      * the same iteration. An exception of a criterion leaves optimize(), as one of a monitor does.
      *
@@ -1174,6 +1184,14 @@ protected:
         std::vector<std::unique_ptr<Genome::GGenome>> &broken_off
     );
 
+    /**
+     * @brief Drops the iteration, for a halt that broke off a submission the algorithm cannot go on
+     * with: the run halts with the state before it (keepsStateBefore_()), or without one with what
+     * was evaluated. Never returns
+     * @param outcome The outcome of the submission
+     */
+    [[noreturn]] void dropIteration_(const Gem::Courtier::GBatchOutcome &outcome);
+
     /** @brief Ends the run instead of the algorithm if on_unresolved says END_RUN */
     void endRunIfAsked_(const std::string &reason) const;
 
@@ -1242,6 +1260,18 @@ protected:
      */
     [[nodiscard]] virtual bool leavesGaps_() const {
         return false;
+    }
+
+    /**
+     * @brief Whether a halt within an iteration may drop it, so that the algorithm keeps a copy of
+     * itself before every iteration while it writes checkpoints: the final checkpoint then holds the
+     * state before the dropped one. Default: an algorithm that needs every value or leaves gaps.
+     * Also one that submits its whole population: if a halt finds everything still out, nothing
+     * evaluated is left with which the iteration could end.
+     * @return true if it keeps the state
+     */
+    [[nodiscard]] virtual bool keepsStateBefore_() const {
+        return this->needsEveryValue_() || this->leavesGaps_();
     }
 
     /**
@@ -1628,10 +1658,10 @@ private:
 
     /**
      * @brief The evaluations the next iteration announces; throws when a limit on evaluations is
-     * set that this algorithm cannot keep, or that leaves no room for the first iteration of the
-     * job.
+     * set that this algorithm cannot keep, or that leaves no room for the first iteration of a new
+     * run.
      */
-    [[nodiscard]] std::optional<std::uint64_t> announcedEvaluations_(bool first_of_job) const;
+    [[nodiscard]] std::optional<std::uint64_t> announcedEvaluations_() const;
 
     /***************************************************************************/
 

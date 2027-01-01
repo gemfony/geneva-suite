@@ -280,6 +280,11 @@ struct GCheckpointFile {
             }
         }
         ar &Gem::Weft::makeNvp("algorithm", algorithm);
+        // The algorithm is the last value of the file. Checked here, not by the caller, who does not
+        // know whether the algorithm was read; the JSON codec refuses a longer file by itself
+        if constexpr(requires { ar.requireExhausted(); }) {
+            ar.requireExhausted();
+        }
     }
 };
 
@@ -423,6 +428,7 @@ void GOptimizationAlgorithmBase::checkpoint(bool is_better) const {
 
         // Remove the last checkoint file if requested by the user
         if(this->settings().checkpoint_overwrite && not cp_last_.empty() &&
+           cp_last_ != output_file.string() &&
            std::filesystem::exists(std::filesystem::path(cp_last_))) {
             std::filesystem::remove(std::filesystem::path(cp_last_));
         }
@@ -810,10 +816,6 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     // ends the run (userHalt_(), waitEnd_())
     file_start_time_ = std::chrono::file_clock::now();
 
-    // With a limit on evaluations the first iteration must fit into it (the others are checked by
-    // settingsHalt_() before they start); throws if it does not, or if the algorithm cannot state
-    // its count
-    bool first_of_job = true;
     // A halt dropped an incomplete iteration that no state before it could replace
     bool iteration_dropped = false;
     // The population of an iteration a halt broke off, when the state before it took its place
@@ -826,26 +828,24 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
     //! [geneva.oa.cycle]
     while(not halted_) {
         // The evaluations this iteration may request, if a limit on evaluations is set
-        std::optional<std::uint64_t> const announced = announcedEvaluations_(first_of_job);
+        std::optional<std::uint64_t> const announced = announcedEvaluations_();
         std::uint64_t const evaluations_before = n_evaluations_;
         std::uint64_t const spare_before = spareEvaluations_(announced.value_or(0));
         spare_evaluations_ = spare_before; // for the repair of failed slots
-        first_of_job = false;
 
         // Let all individuals know the current iteration
         markIteration();
 
         // Update fitness values and the stall counter. An iteration whose submission left slots
         // the algorithm cannot go on without ends the algorithm here: it hands on what it has.
-        // An algorithm that needs every value, or whose position advances past the items it
-        // hands out (a scan, leavesGaps_()), and writes checkpoints keeps its state before the
-        // iteration: a halt criterion that ends the wait for its evaluations drops the iteration,
-        // and the final checkpoint holds that state, so that a resumed run evaluates its items. A
-        // population algorithm fills such slots and halts at the end of the iteration, so it needs
-        // no copy of itself.
+        // An algorithm whose iteration a halt may drop (keepsStateBefore_()) and that writes
+        // checkpoints keeps its state before the iteration: a halt criterion that ends the wait
+        // for its evaluations drops the iteration, and the final checkpoint holds that state, so
+        // that a resumed run evaluates its items. Any other algorithm fills such slots and halts
+        // at the end of the iteration, so it needs no copy of itself.
         std::unique_ptr<GOptimizationAlgorithmBase> before_iteration;
         if(this->settings().checkpoint_interval != 0 && this->afterFirstIteration() &&
-           (this->needsEveryValue_() || this->leavesGaps_())) {
+           this->keepsStateBefore_()) {
             before_iteration = this->clone<GOptimizationAlgorithmBase>();
         }
         std::optional<Fitness> iteration_best;
@@ -858,7 +858,8 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
                 iteration_dropped = this->haltMidIteration_(before_iteration, broken_off);
                 n_broken_off = n_requested - n_evaluations_;
                 n_evaluations_ = n_requested;
-                last_halt_ = this->withCriteria_(std::exchange(last_halt_, {}), haltContext_());
+                haltBecause_(withCriteria_(std::exchange(last_halt_, {}), haltContext_()));
+                halted_ = true;
                 break;
             }
             this->endRunIfAsked_(ends.reason);
@@ -1062,7 +1063,7 @@ void GOptimizationAlgorithmBase::acceptHandOver_() {
  * best, by the first criterion as always. The final checkpoint, if there is one, holds the state of
  * the last complete iteration, archive and best known fitness alike.
  *
- * @param broken_off The population of a dropped iteration, or empty; it is left as it was
+ * @param broken_off The population of a dropped iteration, or empty; its evaluated individuals stay
  */
 void GOptimizationAlgorithmBase::offerLastEvaluated_(
     std::vector<std::unique_ptr<Genome::GGenome>> &broken_off
@@ -1070,7 +1071,10 @@ void GOptimizationAlgorithmBase::offerLastEvaluated_(
     if(not evaluatedPositions(population_, 0, population_.size()).empty()) {
         offerLastPopulation_(best_global_individuals_pq_);
     }
-    if(not evaluatedPositions(broken_off, 0, broken_off.size()).empty()) {
+    std::erase_if(broken_off, [](auto const &ind) {
+        return not ind->is_processed() || ind->has_errors();
+    });
+    if(not broken_off.empty()) {
         population_.swap(broken_off);
         offerLastPopulation_(best_global_individuals_pq_);
         population_.swap(broken_off);
@@ -1825,8 +1829,7 @@ void GOptimizationAlgorithmBase::concludeSubmission_(const Gem::Courtier::GBatch
     // any other fills its open slots as always and halts at the end of the iteration.
     const bool halting = haltEnds_(outcome);
     if(halting && (this->needsEveryValue_() || this->leavesGaps_())) {
-        // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
-        throw GAlgorithmEndsEarly{.reason = outcome.describe(), .stopped = true};
+        this->dropIteration_(outcome);
     }
     if(this->leavesGaps_()) {
         // The algorithm takes the gaps out itself, also where they are the whole submission: its
@@ -1882,8 +1885,19 @@ void GOptimizationAlgorithmBase::concludeSubmission_(const Gem::Courtier::GBatch
 
 /******************************************************************************/
 /**
+ * Leaves the iteration at a halt (see the header): a signal to optimize(), which goes on with
+ * haltMidIteration_().
+ */
+void GOptimizationAlgorithmBase::dropIteration_(const Gem::Courtier::GBatchOutcome &outcome) {
+    this->noteOutcome_(outcome);
+    // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal to optimize(), see the type
+    throw GAlgorithmEndsEarly{.reason = outcome.describe(), .stopped = true};
+}
+
+/******************************************************************************/
+/**
  * The halt of an iteration whose wait a halt criterion ended. With the state before the iteration
- * (an algorithm that needs every value or leaves gaps, and writes checkpoints) the iteration is
+ * (an algorithm with keepsStateBefore_() that writes checkpoints) the iteration is
  * dropped and the run ends with that state, which the final checkpoint holds. Without it the run
  * ends with what was evaluated and the best known, and the incomplete iteration is not
  * checkpointed. Either way a halt, never an early end.
@@ -2506,16 +2520,15 @@ std::optional<std::uint64_t> GOptimizationAlgorithmBase::evaluationLimit_() cons
 /******************************************************************************/
 /**
  * The evaluations the next iteration announces (nextIterationEvaluations_()), checked against the
- * limit on evaluations. Before the first iteration of a job, which always runs, a limit that leaves
- * no room for it is an error; so is the setting max_evaluations of an algorithm that cannot state
- * its count.
+ * limit on evaluations. Before the first iteration of a new run, which always runs, a limit that
+ * leaves no room for it is an error; the others are checked by the halt criteria before they start,
+ * and those of a resumed run go on beyond the limit while its minima ask for it. An error is also
+ * the setting max_evaluations of an algorithm that cannot state its count.
  *
- * @param first_of_job Whether the next iteration is the first of this job
  * @return The evaluations the next iteration will request, or an upper bound of them; not set
  * without a limit, and under that of the whole run alone if the algorithm cannot state them
  */
-std::optional<std::uint64_t>
-GOptimizationAlgorithmBase::announcedEvaluations_(bool first_of_job) const {
+std::optional<std::uint64_t> GOptimizationAlgorithmBase::announcedEvaluations_() const {
     std::optional<std::uint64_t> const limit = this->evaluationLimit_();
     if(not limit) {
         return std::nullopt;
@@ -2531,8 +2544,7 @@ GOptimizationAlgorithmBase::announcedEvaluations_(bool first_of_job) const {
             << "). Set it to 0 for this algorithm." << '\n'
         );
     }
-    // n_evaluations_ may exceed the limit only if the limit was lowered for a resumed run
-    if(first_of_job && next && (n_evaluations_ > *limit || *next > *limit - n_evaluations_)) {
+    if(this->inFirstIteration() && next && *next > *limit) {
         std::string const which =
             own == *limit ? std::format(
                                 "max_evaluations {} of the algorithm {}",
@@ -2547,8 +2559,7 @@ GOptimizationAlgorithmBase::announcedEvaluations_(bool first_of_job) const {
         throw Gem::Common::GException(
             Gem::Common::GErrorStreamer()
             << "The limit " << which << " leaves no room" << '\n'
-            << "for the " << *next << " evaluations of its first iteration (" << n_evaluations_
-            << " used so far)." << '\n'
+            << "for the " << *next << " evaluations of its first iteration." << '\n'
         );
     }
     return next;
@@ -2699,15 +2710,16 @@ void GOptimizationAlgorithmBase::haltIfReached_() {
 /******************************************************************************/
 /**
  * Asks before the first iteration whether there is to be one. A run resumed from a checkpoint goes
- * on only while its halt criteria allow it: one resumed from the final checkpoint of a run that has
- * ended, under the limits it ended by, does no further iteration. Nor does a resumed algorithm, or
- * a later one of a chain, when the limits of the whole run leave it none, whatever its minima say.
+ * on only while its halt criteria allow it, by the rules of the end of an iteration: one resumed
+ * from the final checkpoint of a run that has ended, under the limits it ended by, does no further
+ * iteration. Nor does a later algorithm of a chain when the limits of the whole run leave it none,
+ * whatever its minima say.
  */
 void GOptimizationAlgorithmBase::haltBeforeStart_() {
     if(continues_run_) {
         haltIfReached_();
     }
-    if(not halted_ && chain_place_ && (continues_run_ || chain_place_->position > 0)) {
+    else if(chain_place_ && chain_place_->position > 0) {
         HaltContext const now = this->haltContext_();
         haltBecause_(this->runLimit_(now).or_else([&] { return this->runLookAhead_(now); }));
     }
@@ -2819,18 +2831,23 @@ HaltContext GOptimizationAlgorithmBase::haltContext_() const {
  * Asks the criteria of the algorithm, of the program and of the chain (see the header). They are
  * asked before the minima have passed as well, so that one with a counter misses no iteration; what
  * they give counts then only if the algorithm ends anyway, when there is no minimum left to keep.
+ * It does so when a criterion of its own says that all its work is done: there is nothing left that
+ * a minimum could ask for.
  */
 std::optional<Halt> GOptimizationAlgorithmBase::withCriteria_(
     std::optional<Halt> reached,
     HaltContext const &now
 ) const {
-    bool const may_end = reached || this->minimaPassed_();
+    bool const minima_passed = this->minimaPassed_();
     for(auto const &criterion : asked_criteria_) {
         if(reached && reached->action == HaltAction::END_RUN) {
             break; // nothing is wider, and the run is over for every criterion
         }
         std::optional<Halt> own = criterion->check(now);
-        if(own && may_end && (not reached || own->action > reached->action)) {
+        bool const work_done = own && own->kind == HaltKind::WORK_DONE &&
+                               std::ranges::contains(own_criteria_, criterion);
+        if(own && (minima_passed || reached || work_done) &&
+           (not reached || own->action > reached->action)) {
             own->criterion = criterion;
             reached = std::move(own);
         }

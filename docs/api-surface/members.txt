@@ -1378,6 +1378,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected varia
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected variable std::uniform_real_distribution<double> uniform_real_distribution_
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected variable std::unique_ptr<Gem::Common::Concurrency::GThreadPool> tp_ptr_
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual bool demandsUnchangedItems_() const
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual bool keepsStateBefore_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual bool leavesGaps_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual bool needsEveryValue_() const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void finalize()
@@ -1389,6 +1390,7 @@ Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtu
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void updateGlobalBestsPQ_(Genome::GGenomeFixedSizePriorityQueue&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected virtual void updateIterationBestsPQ_(Genome::GGenomeFixedSizePriorityQueue&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void countEvaluations_(std::uint64_t)
+Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void dropIteration_(const Gem::Courtier::GBatchOutcome&)
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void endRunIfAsked_(const std::string&) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void fillSlotKeepingScratch_(std::unique_ptr<Genome::GGenome>&, const Genome::GGenome&) const
 Gem::Geneva::OptimizationAlgorithms::GOptimizationAlgorithmBase: protected void keepEvaluatedIndividuals_()

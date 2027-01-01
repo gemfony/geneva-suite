@@ -68,9 +68,10 @@ namespace Gem::Courtier {
 
 namespace {
 
-/// The two commands a lead announces to its members, one MPI_INT on the status communicator
+/// The three commands a lead announces to its members, one MPI_INT on the status communicator
 constexpr int ROUND_STOP = 0;
 constexpr int ROUND_GO = 1;
+constexpr int GROUP_SET_UP = 2;
 
 /// The first number of rank 0's packed configuration (GMPICascade::packed_config_type)
 constexpr std::int64_t CONFIG_FAILED = 0;
@@ -277,11 +278,13 @@ const GMPICascadeConfig &GMPICascade::config() const noexcept {
 
 /******************************************************************************/
 /**
- * @brief On a member: calls @p member's setUp(), its serveRound() for every round its lead
- * announces, and its tearDown() after the stop; then waits in a barrier with the lead and the other
- * members (leaveTogether_()), so that it returns only when every member of the group has torn down
- * and the lead's release() returns with it. The stop is latched: a further call returns 0 at once
- * and calls nothing. An exception out of @p member's functions ends the MPI job.
+ * @brief On a member: calls @p member's setUp() at the first command of its lead (lead() or the
+ * first round), its serveRound() for every round its lead announces, and its tearDown() after the
+ * stop; then waits in a barrier with the lead and the other members (leaveTogether_()), so that it
+ * returns only when every member of the group has torn down and the lead's release() returns with
+ * it. If the stop is the first command, neither setUp() nor tearDown() is called: a lead that ends
+ * before it has used its group takes no part in them. The stop is latched: a further call returns 0
+ * at once and calls nothing. An exception out of @p member's functions ends the MPI job.
  *
  * @param member The member's half; outlives the cascade
  * @return 0, the exit code of the process
@@ -296,11 +299,20 @@ int GMPICascade::serve(GMPIGroupMemberI &member) {
     if(stop_received_) {
         return 0;
     }
-    this->guarded_("setUp()", [&] { member.setUp(group_); });
-    while(this->waitForRound_()) {
-        this->guarded_("serveRound()", [&] { member.serveRound(group_); });
+    bool set_up = false;
+    for(int command = this->waitForCommand_(); command != ROUND_STOP;
+        command = this->waitForCommand_()) {
+        if(not set_up) {
+            this->guarded_("setUp()", [&] { member.setUp(group_); });
+            set_up = true;
+        }
+        if(command == ROUND_GO) {
+            this->guarded_("serveRound()", [&] { member.serveRound(group_); });
+        }
     }
-    this->guarded_("tearDown()", [&] { member.tearDown(group_); });
+    if(set_up) {
+        this->guarded_("tearDown()", [&] { member.tearDown(group_); });
+    }
     this->leaveTogether_();
     served_ = true;
     return 0;
@@ -308,8 +320,8 @@ int GMPICascade::serve(GMPIGroupMemberI &member) {
 
 /******************************************************************************/
 /**
- * @brief On a lead: calls @p lifecycle's setUp() now, in step with the members' setUp(), and its
- * tearDown() at release(). Called once, before the first round(). Optional for a lead whose
+ * @brief On a lead: tells the members to set up, calls @p lifecycle's setUp() now, in step with
+ * the members' setUp(), and its tearDown() at release(). Called once, before the first round(). Optional for a lead whose
  * members' setUp() and tearDown() take no part in anything collective: such a lead is released
  * without a tearDown(); a lead whose members' lifecycle is collective must call it. An exception
  * out of setUp() ends the MPI job.
@@ -338,6 +350,7 @@ void GMPICascade::lead(GMPIGroupLifecycleI &lifecycle) {
         "lead() was called before; a group is set up once"
     );
     lifecycle_ = &lifecycle;
+    this->announce_(GROUP_SET_UP);
     this->guarded_("setUp()", [this] { lifecycle_->setUp(group_); });
     this->requireConfirmedRole_("lead()");
 }
@@ -730,7 +743,7 @@ void GMPICascade::announceRound_() {
  * @brief Broadcasts @p command from the lead to its members on the status communicator and waits
  * for the broadcast to complete, polled. An MPI error ends the job (broadcast_()).
  *
- * @param command ROUND_GO or ROUND_STOP
+ * @param command GROUP_SET_UP, ROUND_GO or ROUND_STOP
  */
 void GMPICascade::announce_(int command) {
     this->broadcast_(
@@ -833,9 +846,9 @@ void GMPICascade::mpiChecked_(int result, std::string_view call) const noexcept 
 /**
  * @brief On a member: waits, polled, for the lead's next command. An MPI error ends the job
  * (broadcast_()).
- * @return true for a round, false for the stop (which is latched)
+ * @return The command; the stop is latched
  */
-bool GMPICascade::waitForRound_() {
+int GMPICascade::waitForCommand_() {
     int command = ROUND_STOP;
     this->broadcast_(
         &command,
@@ -846,8 +859,8 @@ bool GMPICascade::waitForRound_() {
         config_.pause_max,
         "the wait for a command of the lead"
     );
-    stop_received_ = (command != ROUND_GO);
-    return not stop_received_;
+    stop_received_ = (command == ROUND_STOP);
+    return command;
 }
 
 /******************************************************************************/

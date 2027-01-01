@@ -35,6 +35,7 @@
  * its cases are in GFailedEvaluationExerciser.cpp.
  */
 
+#include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
@@ -49,6 +50,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -65,6 +67,8 @@
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GScratchDirectory.hpp"
 #include "common/testing/GTestSupport.hpp"
+#include "courtier/GBaseConsumerT.hpp"
+#include "courtier/GConsumerRegistry.hpp"
 #include "geneva/GOptimizationDescription.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
@@ -1497,8 +1501,12 @@ std::unique_ptr<Gem::Geneva::GOptimizer> resumedFrom(std::filesystem::path const
 }
 } // namespace
 
-TEST_CASE("a resumed run without room for an iteration ends in order", "[oa][goptimizer][halt]") {
-    // Guards against an exception instead of the result the checkpoint holds
+TEST_CASE(
+    "a resumed run keeps its minima beyond a limit on evaluations",
+    "[oa][goptimizer][halt]"
+) {
+    // As the run without a break does: it goes on until its minima have passed and ends with its
+    // result. Guards against an exception because the limit leaves its first iteration no room
     Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-resume-no-room");
     auto const started = quiet<OA::GSepCmaEvolutionStrategy>(3);
     started->settings().checkpoint_interval = 1000;
@@ -1506,12 +1514,21 @@ TEST_CASE("a resumed run without room for an iteration ends in order", "[oa][gop
     haltOf(*started);
     auto const go = resumedFrom(scratch.path());
     auto const resumed = quiet<OA::GSepCmaEvolutionStrategy>(0);
-    resumed->settings().min_iterations = 10;
+    std::uint32_t const at_least = GENERATE(0, 10);
+    std::uint64_t const limit = GENERATE(19, 22); // used up, or too few for the 6 of an iteration
+    bool const of_run = GENERATE(true, false);
+    resumed->settings().min_iterations = at_least;
     go->addAlgorithm(resumed);
-    go->setMaxRunEvaluations(GENERATE(19, 22)); // used up, or too few for the 6 of an iteration
+    if(of_run) {
+        go->setMaxRunEvaluations(limit);
+    }
+    else {
+        resumed->settings().max_evaluations = limit;
+    }
     REQUIRE_NOTHROW(go->optimize());
-    CHECK(nameOf(go->lastHalt()) == "max_run_evaluations");
-    CHECK(resumed->nEvaluations() == 19);
+    CHECK(nameOf(go->lastHalt()) == (of_run ? "max_run_evaluations" : "max_evaluations"));
+    CHECK(resumed->iteration() == (at_least == 0 ? 3 : 10));
+    CHECK(resumed->nEvaluations() == (at_least == 0 ? 19 : 19 + (7 * 6)));
     CHECK(go->getBestGlobalIndividual<GSphere>()->is_processed());
 }
 
@@ -1767,4 +1784,128 @@ TEST_CASE("a run that nothing ends begins with a warning", "[oa][goptimizer][hal
             }
         ) == 0
     );
+}
+
+/******************************************************************************/
+
+TEST_CASE("an algorithm that has done all its work ends before its minima", "[oa][halt]") {
+    // Guards against a scan that begins again behind its last point, and against a limit on
+    // evaluations that it then breaks
+    auto const scan = quiet<OA::GParameterScan>(0);
+    scan->settings().parameter_options = "d(0, -4., 4., 3)";
+    scan->settings().scan_mode = OA::ScanMode::GRID;
+    scan->settings().population_size = 3;
+    scan->settings().min_iterations = 5;
+    scan->settings().max_evaluations = GENERATE(0, 1000);
+    auto const halt = haltOf(*scan);
+    CHECK(halt.name == "scan_complete");
+    CHECK(halt.kind == HaltKind::WORK_DONE);
+    CHECK(scan->iteration() == 1);
+    CHECK(scan->nEvaluations() == 3);
+
+    auto const errors = quiet<OA::GErrorEstimation>(0);
+    errors->settings().min_iterations = 5;
+    CHECK(haltOf(*errors).name == "errors_estimated");
+    CHECK(errors->iteration() == 1);
+}
+
+/******************************************************************************/
+
+namespace {
+/** Evaluates a number of submissions; at the next one it touches a file and returns nothing */
+class GSilentConsumer final : public Gem::Courtier::GBaseConsumerT<Genome::GGenome> {
+public:
+    GSilentConsumer(int n_answered, std::filesystem::path file)
+      : n_answered_(n_answered)
+      , file_(std::move(file)) {
+    }
+
+private:
+    void dispatch_(
+        std::span<item_ptr> items,
+        Gem::Courtier::GSubmissionPolicy const & /*policy*/,
+        std::span<Gem::Courtier::GSlotReport> /*reports*/
+    ) override {
+        if(n_answered_-- <= 0) {
+            touchLater(file_);
+            return;
+        }
+        for(auto &item : items) {
+            if(item->is_due_for_processing()) {
+                item->process();
+            }
+        }
+    }
+
+    int n_answered_;
+    std::filesystem::path file_;
+};
+} // namespace
+
+TEMPLATE_TEST_CASE(
+    "a strategy that a halt finds with all its samples out writes its final checkpoint",
+    "[oa][halt][resume]",
+    OA::GCmaEvolutionStrategy,
+    OA::GSepCmaEvolutionStrategy
+) {
+    // Guards against the loss of the iterations since the last numbered checkpoint
+    Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-samples-out");
+    auto &registry = Gem::Courtier::GConsumerRegistryT<Genome::GGenome>::instance();
+    registry.setConsumer(std::make_shared<GSilentConsumer>(3, scratch.path() / "stop"));
+    Gem::Common::GScopeExitT const clear([&registry] { registry.clear(); });
+    auto const alg = quiet<TestType>(0);
+    alg->settings().termination_file = scratch.path() / "stop";
+    alg->settings().checkpoint_interval = 1000;
+    alg->settings().checkpoint_directory = scratch.path() / "checkpoints";
+    alg->settings().emit_termination_reason = true;
+    auto const log = std::make_shared<Gem::Common::Testing::GCapturedLog>();
+    GEM_LOGGER.addLogTarget(log);
+    Gem::Common::GScopeExitT const reset([] { GEM_LOGGER.resetLogTargets(); });
+    CHECK(haltOf(*alg).name == "termination_file");
+    // The log says why, as at the end of any other run
+    CHECK(log->messagesWith({"run because", "was modified after the start"}).size() == 1);
+    CHECK(alg->iteration() == 3);
+    CHECK(alg->nEvaluations() == 25); // the 6 of the dropped iteration were requested
+
+    auto const file = finalCheckpointIn(scratch.path() / "checkpoints");
+    REQUIRE_FALSE(file.empty());
+    auto const resumed = quiet<TestType>(0);
+    resumed->loadCheckpoint(file);
+    CHECK(resumed->iteration() == 2); // the last iteration that ran
+    CHECK(resumed->nEvaluations() == 19);
+    CHECK(resumed->sigma() == alg->sigma());
+}
+
+/******************************************************************************/
+
+TEST_CASE("a final checkpoint of the name of the last one stays", "[oa][halt][resume]") {
+    // An algorithm goes on from its own final checkpoint and finds nothing better: the new file has
+    // the name of the last one. Guards against its removal as the file it replaces
+    Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-same-name");
+    auto const alg = quiet<OA::GNelderMead>(3);
+    alg->settings().checkpoint_interval = 1000;
+    alg->settings().checkpoint_directory = scratch.path();
+    haltOf(*alg, GPlain());
+    auto const file = finalCheckpointIn(scratch.path());
+    REQUIRE_FALSE(file.empty());
+    alg->loadCheckpoint(file);
+    alg->settings().max_iterations = 5;
+    alg->optimize();
+    CHECK(alg->iteration() == 5);
+    CHECK(finalCheckpointIn(scratch.path()) == file);
+}
+
+/******************************************************************************/
+
+TEST_CASE("a descent that has ended does nothing more when it is resumed", "[oa][halt][resume]") {
+    Gem::Common::Testing::GScratchDirectory const scratch("geneva-halt-descent-ended");
+    auto const alg = quiet<OA::GConjugateGradientDescent>(0);
+    alg->settings().checkpoint_interval = 1000;
+    alg->settings().checkpoint_directory = scratch.path();
+    REQUIRE(haltOf(*alg, GPlain()).name == "no_descent");
+    auto const resumed = quiet<OA::GConjugateGradientDescent>(0);
+    resumed->loadCheckpoint(finalCheckpointIn(scratch.path()));
+    resumed->optimize();
+    CHECK(nameOf(resumed->lastHalt()) == "no_descent");
+    CHECK(resumed->iteration() == alg->iteration());
 }

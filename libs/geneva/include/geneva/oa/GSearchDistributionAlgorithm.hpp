@@ -324,6 +324,13 @@ private:
      * @return The lambda offspring, and in the first iteration of a run the start, if it is due
      */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
+    /**
+     * @brief The samples of an iteration are its whole submission: if a halt finds all of them still
+     * out, it drops the iteration @return true
+     */
+    [[nodiscard]] bool keepsStateBefore_() const override {
+        return true;
+    }
     /** @brief Samples lambda offspring from the current distribution into the population */
     void sampleOffspring();
     /** @brief The steps (x - m) / sigma of the offspring, best first, one for each weight */

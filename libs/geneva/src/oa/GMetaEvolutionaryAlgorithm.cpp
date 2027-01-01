@@ -52,12 +52,6 @@ GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GMetaEvolutionaryAl
 namespace Gem::Geneva::OptimizationAlgorithms {
 
 /******************************************************************************/
-namespace {
-/** @brief Thrown by evaluatePopulationRange_() and caught by cycleLogic_(): the iteration is dropped */
-struct GIterationInterrupted {};
-} // namespace
-
-/******************************************************************************/
 /**
  * Ends the evaluation of an umbrella-individual whose sub-run a stop request cut short.
  *
@@ -118,24 +112,11 @@ void GMetaEvolutionaryAlgorithm::init() {
     GEvolutionaryAlgorithm::init();
 
     job_time_ = {};
-    last_iteration_ = {};
-    interval_before_drop_.reset();
+    round_time_ = {};
     orchestration_pool_.reset();
 }
 
 /******************************************************************************/
-/**
- * After a dropped first iteration, which writes no checkpoint, the user's setting is put back.
- */
-void GMetaEvolutionaryAlgorithm::finalize() {
-    if(interval_before_drop_) {
-        this->settings().checkpoint_interval = *interval_before_drop_;
-    }
-    GEvolutionaryAlgorithm::finalize();
-}
-
-/******************************************************************************/
-
 Gem::Courtier::GBatchOutcome
 GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::size_t end) {
     // Build the orchestration pool on first use (transient run state; 0 threads means the hardware
@@ -221,8 +202,7 @@ void GMetaEvolutionaryAlgorithm::evaluateDue_(
                    << " candidates of meta-iteration " << this->iteration()
                    << " have no result, so the meta-iteration is dropped" << '\n'
                    << GEM_LOGGING;
-        // NOLINTNEXTLINE(bugprone-std-exception-baseclass): a signal no error handler may take
-        throw GIterationInterrupted{};
+        this->dropIteration_(outcome);
     }
     for(auto const &failure : failures) {
         if(not failure.empty()) {
@@ -235,78 +215,27 @@ void GMetaEvolutionaryAlgorithm::evaluateDue_(
 
 /******************************************************************************/
 /**
- * One iteration of the EA. The population is kept before it; when the evaluation reports an
- * interruption (evaluatePopulationRange_()), the population returns to the kept state and the
- * iteration reports its best, so that the base loop checkpoints the state before the iteration and
- * ends on the stop request. An interrupted first iteration leaves the unevaluated population of the
- * start: the run records no bests of it, writes no checkpoint (its interval becomes 0) and ends; a
- * new run starts from the beginning. The time of the iteration is kept for the look-ahead
- * (GDurationLookAhead).
+ * One iteration of the EA. Its time is kept for the look-ahead (GDurationLookAhead), divided by the
+ * rounds in which the pool evaluated its candidates.
  *
- * @return The best fitness of the iteration, of the restored population, or the worst case after
- * a dropped first iteration
+ * @return The best fitness of the iteration
  */
 Fitness GMetaEvolutionaryAlgorithm::cycleLogic_() {
     Gem::Common::GStopwatch const stopwatch;
-    std::vector<std::unique_ptr<Genome::GGenome>> before;
-    before.reserve(this->size());
-    for(auto const &ind : population()) {
-        before.push_back(ind->clone());
-    }
-
-    Fitness best;
-    try {
-        best = GEvolutionaryAlgorithm::cycleLogic_();
-    }
-    catch(GIterationInterrupted const &) {
-        this->clear();
-        for(auto &ind : before) {
-            this->push_back(std::move(ind));
-        }
-        if(this->afterFirstIteration()) {
-            best = population().at(0)->fitness();
-        }
-        else {
-            // Nothing is evaluated: no bests to record (updateGlobalBestsPQ_()), no checkpoint
-            GEM_LOGGER << "The first meta-iteration was interrupted by a stop request; nothing was "
-                       << "saved, and a new run starts from the beginning" << '\n'
-                       << GEM_LOGGING;
-            interval_before_drop_ = std::exchange(this->settings().checkpoint_interval, 0);
-            double const worst = population().at(0)->worstCase();
-            best = Fitness{.raw = worst, .transformed = worst};
-        }
-    }
-    last_iteration_ = stopwatch.elapsed();
-    job_time_ += last_iteration_;
+    std::uint64_t const evaluations_before = this->nEvaluations();
+    Fitness const best = GEvolutionaryAlgorithm::cycleLogic_();
+    std::chrono::duration<double> const elapsed = stopwatch.elapsed();
+    job_time_ += elapsed;
+    round_time_ = elapsed / std::max(poolRounds_(this->nEvaluations() - evaluations_before), 1.);
     return best;
 }
 
 /******************************************************************************/
-/**
- * The EA's update of the global bests; a dropped first iteration has none.
- *
- * @param best_individuals The global bests
- */
-void GMetaEvolutionaryAlgorithm::updateGlobalBestsPQ_(
-    Genome::GGenomeFixedSizePriorityQueue &best_individuals
-) {
-    if(not interval_before_drop_) {
-        GEvolutionaryAlgorithm::updateGlobalBestsPQ_(best_individuals);
-    }
-}
-
-/******************************************************************************/
-/**
- * The EA's update of the iteration's bests; a dropped first iteration has none.
- *
- * @param best_individuals The iteration's bests
- */
-void GMetaEvolutionaryAlgorithm::updateIterationBestsPQ_(
-    Genome::GGenomeFixedSizePriorityQueue &best_individuals
-) {
-    if(not interval_before_drop_) {
-        GEvolutionaryAlgorithm::updateIterationBestsPQ_(best_individuals);
-    }
+/** @brief The rounds in which the orchestration pool evaluates so many candidates (see the header) */
+double GMetaEvolutionaryAlgorithm::poolRounds_(std::uint64_t n_candidates) const {
+    return std::ceil(
+        static_cast<double>(n_candidates) / static_cast<double>(orchestration_pool_->nThreads())
+    );
 }
 
 /******************************************************************************/
@@ -335,26 +264,28 @@ bool GMetaEvolutionaryAlgorithm::GDurationLookAhead::isOff_(
 /******************************************************************************/
 /**
  * The look-ahead of a time limit: the run ends before a meta-iteration whose estimated end lies
- * beyond it. The estimate is the time of the last one, scaled
- * by the growth of the umbrellas' cost (GMetaUmbrellaI::iterationCost()). The base class ends the
- * run once the time has passed, as for every algorithm.
+ * beyond it. The estimate is the time a round of the pool took in the last one, times the rounds the
+ * next one needs (the first of a run evaluates the parents too, the later ones only the children) and
+ * the growth of the umbrellas' cost (GMetaUmbrellaI::iterationCost()). The base class ends the run once
+ * the time has passed, as for every algorithm.
  *
- * @param meta The algorithm @return The halt; not set if the next meta-iteration fits
+ * @param meta The algorithm @param now The state of the run @return The halt; not set if the next meta-iteration fits
  */
 std::optional<Halt> GMetaEvolutionaryAlgorithm::GDurationLookAhead::checkAlgorithm_(
     GMetaEvolutionaryAlgorithm const &meta,
-    HaltContext const & /*now*/
+    HaltContext const &now
 ) {
     auto const left = meta.timeLeft_(scope_);
     std::uint32_t const next = meta.iteration();
-    if(not left or meta.last_iteration_.count() <= 0. or next == 0 or meta.empty()) {
+    if(not left or meta.round_time_.count() <= 0. or next == 0 or meta.empty()) {
         return std::nullopt;
     }
     double growth = 1.;
     if(auto const *umbrella = dynamic_cast<GMetaUmbrellaI const *>(meta.population().at(0).get())) {
         growth = umbrella->iterationCost(next) / umbrella->iterationCost(next - 1);
     }
-    std::chrono::duration<double> const estimate = meta.last_iteration_ * growth;
+    std::chrono::duration<double> const estimate =
+        meta.round_time_ * meta.poolRounds_(now.next_evaluations.value()) * growth;
     if(estimate <= *left) {
         return std::nullopt;
     }

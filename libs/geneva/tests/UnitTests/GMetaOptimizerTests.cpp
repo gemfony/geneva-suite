@@ -630,12 +630,15 @@ TEST_CASE(
 /******************************************************************************/
 
 TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.meta-stop-meta-ea]") {
+    Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-stop-second");
     Gem::Common::installStopHandlers();
     auto const meta = std::make_unique<OA::GMetaEvolutionaryAlgorithm>();
     meta->settings().population_size = 4;
     meta->settings().n_parents = 2;
     meta->settings().max_iterations = 10;
     meta->settings().report_interval = 0;
+    meta->settings().checkpoint_interval = 1000;
+    meta->settings().checkpoint_directory = dir.path() / "checkpoints";
     meta->settings().sorting_mode = OA::SortingMode::MU_COMMA_NU_SINGLE;
     GStopInSecondIteration const src;
     meta->push_back(src.clone());
@@ -647,7 +650,15 @@ TEST_CASE("Meta-EA: an interrupted meta-iteration is dropped as a whole", "[.met
     // comma selection would make that one the best parent)
     REQUIRE_NOTHROW(meta->optimize());
     CHECK(Gem::Common::stopRequested());
-    CHECK(meta->iteration() == 2);
+    // Guards also against a dropped iteration that uses up one of max_iterations, or counts as one
+    // without improvement: a run resumed from the final checkpoint makes it again
+    CHECK(meta->iteration() == 1);
+    CHECK(meta->stallCounter() == 0);
+    auto const files = Fs::directory_iterator(dir.path() / "checkpoints");
+    auto const resumed = std::make_unique<OA::GMetaEvolutionaryAlgorithm>();
+    resumed->loadCheckpoint(files->path());
+    CHECK(files->path().filename().string().contains("-final-"));
+    CHECK(resumed->iteration() == 0); // the last one that ran
     REQUIRE(meta->size() == 4);
     for(auto const &ind : *meta) {
         CHECK(ind->is_processed());
@@ -1061,13 +1072,13 @@ TEST_CASE(
     );
     auto const meta = programMetaEA(*factory);
     meta->settings().max_iterations = 10;
-    meta->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::seconds(2)};
+    meta->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::milliseconds(2600)};
     meta->optimize();
 
-    // The first meta-iteration takes four runs of 0.2 s; the second would take about twice that
-    // again, which ends beyond 2 s by the look-ahead's estimate, so the run ends after the first.
-    // Without the look-ahead the second (0.8 s) and the third (1.6 s) would run.
-    CHECK(meta->iteration() == 1);
+    // The first meta-iteration takes four runs of 0.2 s, the second its two children's of 0.4 s. The
+    // third would take twice that, 1.6 s, and end at 3.2 s, so the run ends after the second. Without
+    // the growth of the budget the third would be expected to end at 2.4 s, and would run.
+    CHECK(meta->iteration() == 2);
     CHECK(meta->lastHalt().value_or(OA::Halt{}).name == "max_duration");
 }
 
@@ -1118,6 +1129,35 @@ TEST_CASE("Meta-EA: the time limit of the whole run is looked ahead as well", "[
     go.optimize();
     CHECK(meta->iteration() == 1);
     CHECK(go.lastHalt().value_or(OA::Halt{}).name == "max_run_duration");
+}
+
+TEST_CASE("Meta-EA: the look-ahead counts the candidates of the next iteration", "[geneva][meta]") {
+    // The first iteration rates the parents and the children, the later ones the children alone. Guards
+    // against a run that ends early although its next iteration fits, and one that is late because it
+    // counted candidates where all are evaluated at once
+    auto const meta = std::make_unique<OA::GMetaEvolutionaryAlgorithm>();
+    meta->settings().population_size = 4;
+    meta->settings().n_parents = 2;
+    meta->settings().max_iterations = 10;
+    meta->settings().max_stall_iterations = 0;
+    meta->settings().report_interval = 0;
+    std::uint32_t expected = 0;
+    std::chrono::milliseconds limit{0};
+    SECTION("one after the other: 0.4 s, 0.6 s; a third iteration would end at 0.8 s") {
+        meta->setNOrchestrationThreads(1);
+        limit = std::chrono::milliseconds(700);
+        expected = 2;
+    }
+    SECTION("all at once: 0.1 s; a second iteration takes as long as the first") {
+        meta->setNOrchestrationThreads(4);
+        limit = std::chrono::milliseconds(180);
+        expected = 1;
+    }
+    meta->settings().max_duration = Gem::Common::GHmsDuration{limit};
+    meta->push_back(std::make_unique<GSlowSphere>());
+    meta->optimize();
+    CHECK(meta->iteration() == expected);
+    CHECK(meta->lastHalt().value_or(OA::Halt{}).name == "max_duration");
 }
 
 namespace {
@@ -1176,6 +1216,7 @@ TEST_CASE("Meta-EA: a second run of the same object behaves as the first", "[gen
     meta.settings().max_duration = Gem::Common::GHmsDuration{std::chrono::seconds(2)};
     meta.setNOrchestrationThreads(1);
     meta.push_back(std::make_unique<GSlowSphere>());
+    GSlowSphere::most = 0; // whatever an earlier test case left
     for(int run = 1; run <= 3; ++run) {
         CAPTURE(run);
         meta.optimize();
@@ -1452,7 +1493,7 @@ TEST_CASE(
     // The run ends cleanly on the stop request, with the population of the start and no checkpoint
     REQUIRE_NOTHROW(meta->optimize());
     CHECK(Gem::Common::stopRequested());
-    CHECK(meta->iteration() == 1);
+    CHECK(meta->iteration() == 0);
     CHECK(meta->size() == 4);
     CHECK(not Fs::exists(dir.path() / "checkpoints"));
     CHECK(meta->settings().checkpoint_interval == 1); // the user's setting is left as it was

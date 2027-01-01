@@ -131,7 +131,9 @@ std::string archiveToString(
 /******************************************************************************/
 /**
  * Reads one named value from the text of an archive of the codec that @p mode names, as
- * archiveToString() writes it.
+ * archiveToString() writes it. In the binary codec @p text may go on behind the value, which is
+ * not looked at: the head of a frame relies on it, whose later releases append fields that an
+ * older reader ignores. archiveFromWholeString() refuses such a text.
  *
  * @tparam value_type The type of the value
  * @param name The name of the value in the archive (its root name; the binary codec reads no names)
@@ -163,6 +165,37 @@ void archiveFromString(
     }
     }
     Detail::refuseSerializationMode(mode);
+}
+
+/******************************************************************************/
+/**
+ * Reads one named value as archiveFromString() does, from a text that must hold nothing else: in
+ * both codecs a text that goes on behind the value is refused. This is the form for what is kept,
+ * such as a file or the string of an object.
+ *
+ * @tparam value_type The type of the value
+ * @param name The name of the value in the archive (its root name; the binary codec reads no names)
+ * @param value Receives the value
+ * @param text The text of the archive
+ * @param mode The codec (BINARY or JSON) the text was written in
+ * @throws GException for a serialization mode that is not one of the two
+ * @throws Gem::Weft::GWeftException (or another std::exception from the value's serialize()) if
+ *         the text cannot be decoded or goes on behind the value
+ */
+template <typename value_type>
+void archiveFromWholeString(
+    char const *name,
+    value_type &value,
+    std::string_view text,
+    SerializationMode mode
+) {
+    if(mode == SerializationMode::BINARY) {
+        Gem::Weft::GBinaryIArchive ia(text);
+        ia &Gem::Weft::makeNvp(name, value);
+        ia.requireExhausted();
+        return;
+    }
+    archiveFromString(name, value, text, mode); // JSON refuses it when it parses the text
 }
 
 /******************************************************************************/
@@ -206,7 +239,7 @@ void archiveToFile(
  * @throws GException for a serialization mode that is not one of the two, or if the file does
  *         not exist or cannot be read
  * @throws Gem::Weft::GWeftException (or another std::exception from the value's serialize()) if
- *         the content cannot be decoded
+ *         the content cannot be decoded or goes on behind the value
  */
 template <typename value_type>
 void archiveFromFile(
@@ -215,7 +248,7 @@ void archiveFromFile(
     value_type &value,
     SerializationMode mode
 ) {
-    archiveFromString(name, value, loadTextDataFromFile(path), mode);
+    archiveFromWholeString(name, value, loadTextDataFromFile(path), mode);
 }
 
 /******************************************************************************/
@@ -256,14 +289,14 @@ std::string objectToString(const T &object, const Gem::Common::SerializationMode
  * @return The restored object, owned by the caller (empty if the string is the archive of an empty
  *         pointer)
  * @throws Gem::Weft::GWeftException (or another std::exception from the object's serialize()) if
- *         the string cannot be decoded; the error reaches the caller unchanged, as with objectToString()
+ *         the string cannot be decoded or goes on behind the object; the error reaches the caller unchanged, as with objectToString()
  * @throws GException for a serialization mode that is not one of the two
  */
 template <typename T>
 std::unique_ptr<T>
 objectFromString(const std::string &gt_string, const Gem::Common::SerializationMode &ser_mod) {
     std::unique_ptr<T> object;
-    archiveFromString(Detail::OBJECT_STRING_TAG, object, gt_string, ser_mod);
+    archiveFromWholeString(Detail::OBJECT_STRING_TAG, object, gt_string, ser_mod);
     return object;
 }
 

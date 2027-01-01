@@ -26,7 +26,8 @@
             "0: none. The minimum number of iterations. It comes first: until it is",
             "reached, only a stop request and the termination file end the run; the",
             "maxima of iterations, evaluations and duration, the stall limit and the",
-            "quality threshold wait for it"
+            "quality threshold wait for it. An algorithm that has done all its work (a",
+            "scan, the error estimation) ends before it"
         ],
         "default": 0,
         "value": 0
@@ -86,10 +87,12 @@
         "interval": {
             "comment": [
                 "-1: at every improvement, 0: never. The number of iterations after which",
-                "a checkpoint is written. With checkpoints on, an algorithm that needs every",
-                "value (gradient descent, Nelder-Mead) and the parameter scan copy themselves",
-                "before every iteration, their population included, so that a halt drops the",
-                "iteration and the final checkpoint holds the state before it"
+                "a checkpoint is written: after every iteration whose number is a multiple of",
+                "it, iteration 0 included. With checkpoints on, an algorithm that needs every",
+                "value (gradient descent, Nelder-Mead), the parameter scan and the two CMA",
+                "strategies copy themselves before every iteration, with their population, so",
+                "that a halt drops the iteration and the final checkpoint holds the state",
+                "before it"
             ],
             "default": 0,
             "value": 0
@@ -151,7 +154,9 @@
             "hours:minutes:seconds. It comes first: until it has passed, only a stop",
             "request and the termination file end the run; the maxima of iterations,",
             "evaluations and duration, the stall limit and the quality threshold wait",
-            "for it"
+            "for it. It starts anew in every job, so a run resumed at its limits goes on",
+            "until it has passed. An algorithm that has done all its work (a scan, the",
+            "error estimation) ends before it"
         ],
         "default": "00:00:00",
         "value": "00:00:00"

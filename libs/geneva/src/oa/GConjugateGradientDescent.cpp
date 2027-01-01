@@ -211,12 +211,12 @@ void GConjugateGradientDescent::addConfigurationOptions_(Gem::Common::GParserBui
 Fitness GConjugateGradientDescent::cycleLogic_() {
     trials_.clear();
     trials_.setMaxSize(settings_.n_record_best_individuals);
-    at_end_ = false;
+    ended_at_first_step_ = 0.;
     try {
         if(afterFirstIteration()) {
             // Perform a conjugate-gradient step for every starting point. This
             // only makes sense once the difference quotients have been evaluated.
-            at_end_ = not this->updateParentIndividuals();
+            ended_at_first_step_ = this->updateParentIndividuals() ? 0. : settings_.first_step;
         }
 
         // Rebuild the difference-quotient children around the (stepped) parents
@@ -580,7 +580,7 @@ std::optional<Halt> GConjugateGradientDescent::GNoDescent::checkAlgorithm_(
     GConjugateGradientDescent const &cgd,
     HaltContext const & /*now*/
 ) {
-    if(not cgd.at_end_) {
+    if(cgd.ended_at_first_step_ != cgd.settings().first_step) {
         return std::nullopt;
     }
     return this->endWithAction(
@@ -1035,9 +1035,7 @@ void GConjugateGradientDescent::init() {
     // To be performed before any other action
     GOptimizationAlgorithmBase::init();
 
-    // Of an earlier run of this object. A resumed run asks GNoDescent before its first iteration
-    trials_.clear();
-    at_end_ = false;
+    trials_.clear(); // of an earlier run of this object
 
     checkThat(
         this->size() == this->configuredPopulationSize(),
@@ -1056,6 +1054,7 @@ void GConjugateGradientDescent::init() {
  */
 void GConjugateGradientDescent::initRunState_() {
     GOptimizationAlgorithmBase::initRunState_();
+    ended_at_first_step_ = 0.;
 
     const std::size_t children_per_sp =
         this->configuredPopulationSize() / settings_.n_starting_points - 1;

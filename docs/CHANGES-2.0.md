@@ -747,6 +747,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`mpiScatterWhile()`, `mpiGatherWhile()`, `MPICompletionStatus`, ...) is removed with them; its
   replacement is `courtier/mpi/GMPIPolledCalls.hpp` (`mpiScatter()`, `mpiGather()`,
   `waitPolled()`, `probePolled()`; `checkMPI()` throws if an MPI call failed).
+  A member's `setUp()` runs at the first command of its lead, `lead()` or the first round, no
+  longer when it enters `serve()`: a lead that ended before, for example because `requireRole()`
+  refused its role, left members with a collective `setUp()` waiting for ever, and the reason was
+  never printed. Then neither `setUp()` nor `tearDown()` is called now.
 - **A program that builds its consumer without the launcher passes the configuration struct of
   the consumer's family** to courtier's functions, with the location of the consumer modules:
   `Gem::Courtier::buildConsumer<GGenome>(GStdThreadConsumerConfig{.nThreads = 1},
@@ -1188,6 +1192,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   item fails with the reason. Likewise `GThreadGroup::join_all()` from a thread of the group
   and a `GCompletionLatch::count_down()` beyond the armed count throw `gem_exception` (they
   ended in a `std::system_error` and in a latch that never opened again).
+- **A task may submit to its own `GThreadPool` while another thread is in `wait()` or
+  `setNThreads()`.** The two waited for each other for ever; the call now waits for what the task
+  submits as well.
 - **`blocking_for_each()` waits for its running elements when `while_waiting` throws** and begins no
   further one; they went on working on the caller's items after the call had returned.
 - **The longest time limit waits**: `pop_wait(std::chrono::hours::max())`, and so `push_wait()`,
@@ -1860,7 +1867,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   iteration archive kept 10 whatever the key said, and a run resumed from a checkpoint had 10 as
   well. In code it is `settings().n_record_best_individuals`.
 - **The archives of best individuals hold each candidate once** (behaviour change):
-  `GGenomeFixedSizePriorityQueue` treats individuals with equal parameter values as one entry.
+  `GGenomeFixedSizePriorityQueue` treats individuals with equal parameter values and equal fitness as one entry.
   Under plus selection a surviving parent was recorded again in every iteration, so
   `getBestGlobalIndividuals()` could return the same individual several times (and GOptimizer's merge of a
   chain's archives, too). `GFixedSizePriorityQueueT` has a hook `isSameEntry()` for this, by default
@@ -1899,9 +1906,27 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **A Pareto mode with one criterion ends**: once more candidates tied for the best than the archive holds,
   `trimByHypervolume()` did not return.
 - **A finished parameter scan is not repeated when it is resumed** (behaviour change): a run resumed from the
-  final checkpoint of a grid scan made the whole scan again.
+  final checkpoint of a grid scan made the whole scan again. The same holds for a gradient descent that
+  has ended: it made one more, empty iteration.
+- **An algorithm that has done all its work ends, whatever its minima say** (behaviour change): a halt of the
+  kind WORK_DONE of a criterion of the algorithm's own does not wait for `min_iterations` and `min_duration`. A
+  finished parameter scan began again until they had passed, and with a limit on evaluations its run ended with
+  an exception. The error estimation accepts both settings now.
+- **A resumed run keeps its minima beyond a limit on evaluations** (behaviour change), as the run without a break
+  does: until `min_iterations` and `min_duration` have passed it goes on, beyond `max_evaluations` and
+  `max_run_evaluations` if need be. It ended with an exception ("leaves no room") or at once.
+- **`cmaes` and `sepcma` write their final checkpoint also when a halt finds all samples of the iteration still
+  out**: the iterations since the last numbered checkpoint were lost. Like the gradient descent, the simplex and
+  the scan they copy themselves before every iteration while checkpoints are on. An algorithm of one's own that
+  submits its whole population asks for the same with `keepsStateBefore_()`. The log gives the reason of a halt
+  within an iteration, too.
+- **A checkpoint whose name is that of the last one is kept**: an algorithm object that went on from its own final
+  checkpoint and found nothing better deleted the new file as the one it replaces.
 - **A second `optimize()` of one meta-EA object is a run of its own**: the look-ahead of `max_duration` counted
   the time of the runs before, and the number of orchestration threads stayed that of the first run.
+- **The look-ahead of `max_duration` of the meta-EA counts the candidates of the next meta-iteration** (behaviour
+  change): the first one evaluates the parents too, the later ones only the children, so after the first the
+  estimate was too long and a run could end one meta-iteration too early.
 - **`ONE_FIFTH` and `CSA` leave the step width of an iteration without a measurable child as it is** (behaviour
   change): with cross-over alone (`amalgamation_probability` 1) it shrank in every iteration.
 - **Settings that were corrected or ignored are refused** (behaviour change): a `lambda` of 1 to 3 and a `mu`
@@ -2396,13 +2421,17 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   format.** `toString()`, `toStream()` and `toFile()` of an object of the common interface write the
   text `objectToString()` writes for it, so `fromString()` reads a string of `objectToString()` and
   `objectFromString<>()` one of `toString()`. Both free functions refuse a serialization mode other
-  than `BINARY` and `JSON` with a `gem_exception` (an empty pointer was returned before). `fromString()`,
+  than `BINARY` and `JSON` with a `gem_exception` (an empty pointer was returned before). A string or a
+  file that goes on behind the object is refused in both modes, as is a checkpoint; `BINARY` read the
+  object and said nothing of the rest. `fromString()`,
   `fromStream()` and `fromFile()` refuse an archive that holds an empty pointer instead of an object with a
   `gem_exception`; they passed the empty pointer on to `load_()`.
 - **common: a named value as archive text, `archiveToString()` / `archiveFromString()`, and as a
   file, `archiveToFile()` / `archiveFromFile()`.** They write a value of any type the GArchive
   codecs know under the name given, in the codec the serialization mode names, and read it back;
-  the file is replaced as a whole. `objectToString()`, courtier's frames, geneva's checkpoints,
+  the file is replaced as a whole. `archiveFromFile()` refuses a file that goes on behind the value, and
+  `archiveFromWholeString()` such a text; `archiveFromString()` leaves the rest of a `BINARY` text
+  alone. `objectToString()`, courtier's frames, geneva's checkpoints,
   the wire blob of a genome layout and the training data of the neural-network individual are
   written with them; their bytes are unchanged. A serialization mode other than `BINARY` and
   `JSON` is refused with a `gem_exception` in both directions everywhere: a frame took it for
@@ -2985,8 +3014,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **A meta-run is checkpointed and resumed like any run**: `GMetaEvolutionaryAlgorithm(const
   GEvolutionaryAlgorithm &)` takes over the settings of a configured EA, and example meta-optimizer
   builds its meta level from `config/GEvolutionaryAlgorithm.json` and the `--ea...` options. A
-  meta-iteration that a stop request interrupts is dropped as a whole (the checkpoint holds the
-  state before it; after an interrupted first one the meta-EA writes none), and a sub-run cut
+  meta-iteration that a stop request interrupts is dropped (the checkpoint holds the state before it;
+  after an interrupted first one the meta-EA writes none): it uses up none of `max_iterations`, does not
+  raise the stall counter, and the resumed run makes it again. A sub-run cut
   short is not scored. The in-process umbrella's sub-EA stops
   as its own configuration file says; the key `iteration_threshold` of
   `GMetaOptimizerIndividual.json` (and `setIterationThreshold()` / `getIterationThreshold()`) is
