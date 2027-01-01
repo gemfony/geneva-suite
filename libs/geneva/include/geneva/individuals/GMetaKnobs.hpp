@@ -103,7 +103,7 @@ inline double tuningNumberOf(boost::json::object const &o, std::string_view name
         std::string(name),
         "\""
     );
-    return v->to_number<double>();
+    return o.at(name).to_number<double>();
 }
 
 /**
@@ -119,7 +119,7 @@ inline std::string tuningStringOf(boost::json::object const &o, std::string_view
         std::string(name),
         "\""
     );
-    return std::string(v->as_string());
+    return std::string(o.at(name).as_string());
 }
 
 /******************************************************************************/

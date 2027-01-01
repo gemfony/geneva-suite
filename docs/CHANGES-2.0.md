@@ -3055,11 +3055,16 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
 - **The in-process meta-optimizer reads the tuning description of the process mode** (a breaking
   change for its configuration and code). `GMetaOptimizerIndividualT` tunes the knobs of the
   description its key `tuning_file` names (default `config/GMetaOptimizerInProcessTuning.json`,
-  written with the sub-EA's parents, population size and cross-over likelihood when it is missing;
-  the part `knobs` only, parsed by the process mode's parser, `geneva/individuals/GMetaKnobs.hpp`).
+  written when it is missing with the sub-EA's parents, cross-over likelihood and `learning_rate_c` and
+  the start sigma of its adaption file; the part `knobs` only, parsed by the process mode's parser,
+  `geneva/individuals/GMetaKnobs.hpp`). The size of the population is none of the default knobs: with
+  sub-runs of equal length in iterations it stands for the number of evaluations, and the largest one
+  wins. To search it, add `population/size` as a knob and limit the sub-runs by `max_evaluations`.
   A knob is a key of the sub-EA's configuration file, set with the new
   `Gem::Common::setSettingValue()` (read back with `settingValue()`), or of its adaption file
-  (`sub_adaption_config`, read through the new `GAdaptionRules(json, origin)`). The eleven fixed knobs
+  (`sub_adaption_config`, default `config/GSubAdaption.json`, written with the library's start sigma
+  when it is missing, and read through the new `GAdaptionRules(json, origin)`; empty: the
+  configuration derived from the genome). The eleven fixed knobs
   and their keys (`init_n_children`, `sigma_range_lb`, ...), the derived ones (start percentages,
   ranges), `getNParents()` ... `getSigmaSigma()`, `addContent()`, `tunableSettings()`,
   `GMetaOptimizerIndividualFactoryT`, `registerIndividualFactory()`, the aliases `FACTORYTYPE`,

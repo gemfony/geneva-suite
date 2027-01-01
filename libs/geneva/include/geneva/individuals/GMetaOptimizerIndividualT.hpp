@@ -57,6 +57,7 @@
 #include "common/GChecks.hpp"
 #include "common/GCommonMathHelperFunctionsT.hpp"
 #include "common/GJsonIO.hpp"
+#include "common/GLogger.hpp"
 #include "common/GSettings.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/GTemplateClassName.hpp"
@@ -106,6 +107,8 @@ using Gem::Common::operator>>;
 
 inline constexpr std::string_view GMETAOPT_DEFAULT_SUB_EA_CONFIG =
     "./config/GSubEvolutionaryAlgorithm.json"; ///< The default configuration file for the (sub-)evolutionary algorithms
+inline constexpr std::string_view GMETAOPT_DEFAULT_SUB_ADAPTION_CONFIG =
+    "./config/GSubAdaption.json"; ///< The default adaption file of the (sub-)evolutionary algorithms
 /**
  * The configuration file of GMetaOptimizerIndividualT, relative to the working directory, for the
  * programs that do not name another one.
@@ -134,7 +137,7 @@ struct GMetaOptimizerSettings {
     /// Path and name of the configuration file of the (sub-)evolutionary algorithm
     std::string sub_ea_config = std::string(GMETAOPT_DEFAULT_SUB_EA_CONFIG);
     /// The adaption file of the sub-EA; empty: the configuration derived from the genome
-    std::string sub_adaption_config;
+    std::string sub_adaption_config = std::string(GMETAOPT_DEFAULT_SUB_ADAPTION_CONFIG);
     /// The configuration file of the tuned individual; empty: its default file
     std::string sub_individual_config;
 
@@ -186,8 +189,9 @@ struct GMetaOptimizerSettings {
             setting(
                 "sub_adaption_config",
                 &S::sub_adaption_config,
-                "The adaption file of the (sub-)evolutionary algorithm (empty: the configuration "
-                "derived from the genome)"
+                "The adaption file of the (sub-)evolutionary algorithm; written with the default\n"
+                "if it does not exist. Empty: the configuration derived from the genome, and no\n"
+                "knob can be a key of it"
             ),
             setting(
                 "sub_individual_config",
@@ -232,7 +236,17 @@ struct GMetaOptimizerSettings {
  * Gem::Common::setSettingValue(), or of its adaption file (sub_adaption_config), set in the file's
  * content before GAdaptionRules reads it; its "file" names one of the two by its file name. The
  * description may hold the part "knobs" only. A tuning file that does not exist is written with
- * the default: the sub-EA's number of parents, size of the population and cross-over likelihood.
+ * the default: the sub-EA's number of parents, cross-over likelihood (it acts from two parents on)
+ * and the constant of the rate at which its step widths adapt themselves (learning_rate_c), and the start
+ * step width (sigma) of its adaption file, which is written as well if it does not exist. With an empty
+ * sub_adaption_config the default leaves out the start step width.
+ *
+ * The size of the population is none of the default knobs. Sub-runs of equal length in iterations
+ * give a large population more evaluations, so that it wins whether it uses them well or not. With the
+ * size fixed (population/size of sub_ea_config) equal iterations are nearly equal evaluations. Who adds
+ * the size as a knob limits the sub-runs by max_evaluations instead of max_iterations; the best
+ * size then is the best one for that number of evaluations. Its lower bound must be at least twice
+ * the largest number of parents, which a comma selection needs.
  *
  * Its sub-optimizations run in this process. That is the mode for cheap problems: a sub-run of a
  * parabola with a few iterations takes milliseconds, while starting a Geneva program (its
@@ -702,42 +716,74 @@ private:
     }
 
     /**
-     * @brief The tuning description of a configuration: the content of its file; a file that does
-     * not exist is written with the default (the sub-EA's parents, population size and cross-over
-     * likelihood)
+     * @brief Writes a file that does not exist, with its directory, and says so in the log
+     * @param file The file (none if empty) @param content Its content
+     */
+    static void
+    writeIfMissing(const std::filesystem::path &file, const boost::json::object &content) {
+        if(file.empty() or std::filesystem::exists(file)) {
+            return;
+        }
+        if(file.has_parent_path()) {
+            std::filesystem::create_directories(file.parent_path());
+        }
+        Gem::Common::writeJsonFile(file, content);
+        GEM_LOGGER << "The file " << file.string()
+                   << " of the meta-optimizer did not exist; it was written with the default."
+                   << '\n'
+                   << GEM_LOGGING;
+    }
+
+    /**
+     * @brief The default tuning description (see the class)
+     * @param c The configuration, which names the files of the sub-EA
+     * @return The JSON object
+     */
+    static boost::json::object defaultTuning(const Config &c) {
+        std::string const ea_file = fileNameOf(c.sub_ea_config);
+        boost::json::array knobs;
+        const auto add = [&knobs](
+                             std::string_view file,
+                             std::string_view key,
+                             std::string_view type,
+                             std::string_view scale,
+                             std::array<double, 3> const &range // lower, upper, init
+                         ) {
+            knobs.push_back(
+                boost::json::object{
+                    {"file", file},
+                    {"key", key},
+                    {"type", type},
+                    {"scale", scale},
+                    {"lower", range[0]},
+                    {"upper", range[1]},
+                    {"init", range[2]}
+                }
+            );
+        };
+        add(ea_file, "population/n_parents", "int", "linear", {1., 5., 1.});
+        add(ea_file, "amalgamation_probability", "double", "linear", {0., 1., 0.});
+        add(ea_file, "learning_rate_c", "double", "log", {0.1, 10., 1.});
+        if(not c.sub_adaption_config.empty()) {
+            add(fileNameOf(c.sub_adaption_config),
+                "defaults/double/sigma",
+                "double",
+                "log",
+                {0.001, 0.5, OA::GaussSettings{}.sigma});
+        }
+        return {{"knobs", knobs}};
+    }
+
+    /**
+     * @brief The tuning description of a configuration: the content of its file. It and the adaption
+     * file of the sub-EA are written with their defaults if they do not exist.
      * @param c The configuration
      * @return The JSON text
      */
     static std::string tuningText(const Config &c) {
-        if(not std::filesystem::exists(c.tuning_file)) {
-            std::string const file = fileNameOf(c.sub_ea_config);
-            boost::json::array knobs;
-            const auto add = [&knobs, &file](
-                                 std::string_view key,
-                                 std::string_view type,
-                                 double lower,
-                                 double upper,
-                                 double init
-                             ) {
-                knobs.push_back(
-                    boost::json::object{
-                        {"file", file},
-                        {"key", key},
-                        {"type", type},
-                        {"lower", lower},
-                        {"upper", upper},
-                        {"init", init}
-                    }
-                );
-            };
-            add("population/n_parents", "int", 1., 5., 1.);
-            add("population/size", "int", 10., 255., 101.);
-            add("amalgamation_probability", "double", 0., 1., 0.);
-            if(c.tuning_file.has_parent_path()) {
-                std::filesystem::create_directories(c.tuning_file.parent_path());
-            }
-            Gem::Common::writeJsonFile(c.tuning_file, boost::json::object{{"knobs", knobs}});
-        }
+        boost::json::object const sigma{{"value", OA::GaussSettings{}.sigma}};
+        writeIfMissing(c.sub_adaption_config, {{"defaults", {{"double", {{"sigma", sigma}}}}}});
+        writeIfMissing(c.tuning_file, defaultTuning(c));
         return Gem::Common::loadTextDataFromFile(c.tuning_file);
     }
 
