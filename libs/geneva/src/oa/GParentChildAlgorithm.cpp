@@ -73,7 +73,7 @@ using Gem::Common::checkThat;
  * @brief Refuses settings that do not fit: the base's, and a cross-over likelihood outside [0, 1].
  */
 void GParentChildSettings::check() const {
-    GOptimizationAlgorithmSettings::check();
+    GGrowingPopulationSettings::check();
     checkThat(
         amalgamation_probability >= 0. && amalgamation_probability <= 1.,
         "amalgamation_probability is ",

@@ -235,6 +235,12 @@ struct GEvolutionaryAlgorithmSettings : GParentChildSettings {
  * whole population with different individuals, the first iteration thus evaluates them and nothing else;
  * if it makes the same one every time, the first iteration takes steps around it.
  *
+ * @par Standstill and restarts in the Pareto modes
+ * An iteration counts as stalled when the first criterion did not improve, whatever became of the others
+ * and the front. So max_stall_iterations, and with it a restart (max_restarts), speaks of the first
+ * criterion alone; a program that looks at the front registers a halt criterion of the kind STANDSTILL.
+ * The archive of the run keeps the non-dominated individuals of all attempts.
+ *
  * @par The archives of the bests in the Pareto modes
  * The iteration archive (getBestIterationIndividuals()) holds the current Pareto front of the
  * population. The global archive (getBestGlobalIndividuals()) holds the non-dominated individuals of
@@ -542,14 +548,6 @@ protected:
      * @return Whether an iteration can be worse than the best so far
      */
     [[nodiscard]] bool iterationCanBeWorse_() const override;
-    /**
-     * @brief The evaluations of the first iteration of a new attempt
-     * @param growth The growth of its population
-     * @return The size of the population, all of which is drawn or made anew
-     */
-    [[nodiscard]] std::optional<std::uint64_t> attemptEvaluations_(double growth) const override {
-        return grownSize_(settings_.population_size, growth);
-    }
     /** @brief How many individuals, from the first on, stand for an iteration in the archives */
     [[nodiscard]] std::size_t nReported_() const;
 

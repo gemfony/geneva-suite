@@ -34,6 +34,8 @@
  * the course of a run is known beforehand.
  */
 
+#include <boost/json.hpp>
+
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -42,10 +44,13 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -54,30 +59,43 @@
 #include <string_view>
 #include <thread>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
+#include "common/GCommonEnums.hpp"
 #include "common/GExceptions.hpp"
 #include "common/GHmsDuration.hpp"
 #include "common/GLogger.hpp"
 #include "common/GReflectiveInterfaceT.hpp"
 #include "common/GScopeExitT.hpp"
+#include "common/GSettings.hpp"
 #include "common/testing/GCapturedLog.hpp"
 #include "common/testing/GScratchDirectory.hpp"
+#include "courtier/GSubmissionPolicy.hpp"
 #include "geneva/GOptimizationEnums.hpp"
 #include "geneva/GOptimizer.hpp"
 #include "geneva/genome/GGenomeBuilder.hpp"
 #include "geneva/genome/GGenomeT.hpp"
+#include "geneva/oa/GAntColonyOptimization.hpp"
 #include "geneva/oa/GCmaEvolutionStrategy.hpp"
+#include "geneva/oa/GConjugateGradientDescent.hpp"
 #include "geneva/oa/GEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GFactoryStore.hpp"
+#include "geneva/oa/GGeneralizedSimulatedAnnealing.hpp"
 #include "geneva/oa/GHalt.hpp"
 #include "geneva/oa/GHaltCriteria.hpp"
 #include "geneva/oa/GHaltCriterion.hpp"
 #include "geneva/oa/GMetaEvolutionaryAlgorithm.hpp"
 #include "geneva/oa/GMonitorBase.hpp"
 #include "geneva/oa/GNelderMead.hpp"
+#include "geneva/oa/GOptimizationAlgorithmBase.hpp"
+#include "geneva/oa/GOptimizationAlgorithmT.hpp"
+#include "geneva/oa/GPopulationTools.hpp"
+#include "geneva/oa/GPositionPersonalityTraits.hpp"
 #include "geneva/oa/GSepCmaEvolutionStrategy.hpp"
+#include "geneva/oa/GStandardPSO2011.hpp"
+#include "geneva/oa/GSwarmAlgorithm.hpp"
 
 namespace Genome = Gem::Geneva::Genome;
 namespace OA = Gem::Geneva::OptimizationAlgorithms;
@@ -130,6 +148,98 @@ protected:
         );
         return {s.points.size() <= s.n_good ? 1. : 2.};
     }
+};
+
+/** Two criteria: (1, 2) for the first evaluations of a test (GStandstill::begin()), (2, 1) for the rest */
+class GTradeOff final : public Genome::GGenomeT<GTradeOff> {
+public:
+    static constexpr bool genome_only = true;
+    static constexpr std::string_view class_name = "RestartTestsTradeOff";
+
+    GTradeOff() {
+        Genome::GGenomeBuilder b;
+        b.add<double>(2, Genome::Bounds{-5., 5.});
+        this->setGenome(b.build());
+        this->setNumberOfResults(2);
+    }
+
+protected:
+    [[nodiscard]] std::vector<double> evaluate() const override {
+        auto &s = GStandstill::script();
+        std::scoped_lock const lock(s.mutex);
+        s.points.emplace_back(this->parameterValues<double>(), 0);
+        return s.points.size() <= s.n_good ? std::vector{1., 2.} : std::vector{2., 1.};
+    }
+};
+
+/** The settings of GDraws: nothing of its own but the submission */
+struct GDrawsSettings : OA::GOptimizationAlgorithmSettings {
+    Gem::Courtier::GSubmissionPolicy submission = Gem::Courtier::GSubmissionPolicy::allValues();
+
+    static auto keys() {
+        return std::tuple_cat(
+            OA::GOptimizationAlgorithmSettings::keys(),
+            std::make_tuple(Gem::Common::settingBlock("submission", &GDrawsSettings::submission))
+        );
+    }
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method): extends the base's check()
+    void check() const {
+        OA::GOptimizationAlgorithmSettings::check();
+    }
+    bool operator==(const GDrawsSettings &) const = default;
+    template <typename archive_type>
+    void serialize(archive_type &ar, unsigned int /* version */) {
+        Gem::Common::serializeSettings(ar, *this);
+    }
+};
+
+/** An algorithm of a user, which knows nothing of restarts: it draws 4 points in every iteration */
+class GDraws final : public OA::GOptimizationAlgorithmT<GDraws> {
+    friend struct Gem::Common::GReflectiveInterfaceAccess;
+
+    template <typename self_type>
+    auto localMembers_(this self_type &self) {
+        return std::make_tuple(Gem::Common::makeMember("settings_", self.settings_));
+    }
+
+public:
+    static constexpr std::string_view class_name = "RestartTestsDraws";
+    static constexpr std::string_view oa_algorithm_name = "Draws";
+    static constexpr std::string_view oa_mnemonic = "draws";
+    using personality_traits_type = OA::GPositionPersonalityTraits;
+    using settings_type = GDrawsSettings;
+
+    [[nodiscard]] settings_type &settings() override {
+        return settings_;
+    }
+    [[nodiscard]] const settings_type &settings() const override {
+        return settings_;
+    }
+
+    std::uint64_t first_announced = 4; ///< What it announces for the first iteration of an attempt
+
+private:
+    Gem::Geneva::Fitness cycleLogic_() override {
+        for(auto &ind : this->population()) {
+            ind->randomInit(Gem::Geneva::ActivityMode::ALL);
+        }
+        this->evaluatePopulation_();
+        return OA::bestFitness(this->population());
+    }
+    void evaluatePopulation_() override {
+        this->workOnPopulation(0, this->size());
+    }
+    void adjustPopulation_() override {
+        this->resizePopulation_(4, OA::SlotFill::CLONE);
+    }
+    [[nodiscard]] std::size_t configuredPopulationSize_() const override {
+        return 4;
+    }
+    [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override {
+        return this->inFirstIteration() ? first_announced : 4;
+    }
+
+    settings_type settings_;
 };
 
 /** Notes what a monitor sees in each iteration */
@@ -211,7 +321,8 @@ private:
 };
 
 /**
- * @brief An algorithm whose attempts end after 4 iterations on a plateau, the first and 3 stalls
+ * @brief An algorithm whose attempts end after 4 iterations on a plateau, the first and 3 stalls (a
+ * descent may find earlier that it has nothing left to try)
  * @param restarts The setting max_restarts @param growth The setting population_growth @return It
  */
 template <typename algorithm_type>
@@ -223,13 +334,26 @@ std::shared_ptr<algorithm_type> restarting(std::uint32_t restarts, double growth
     s.report_interval = 0;
     s.emit_termination_reason = false;
     s.max_restarts = restarts;
-    s.population_growth = growth;
-    if constexpr(std::derived_from<algorithm_type, OA::GEvolutionaryAlgorithm>) {
+    if constexpr(requires { s.population_growth; }) {
+        s.population_growth = growth;
+    }
+    if constexpr(requires { s.n_parents; }) {
         s.population_size = 10;
         s.n_parents = 3;
     }
-    else {
+    else if constexpr(requires { s.lambda; }) {
         s.lambda = 6; // and the start in the first iteration
+    }
+    else if constexpr(requires { s.n_neighborhoods; }) {
+        s.n_neighborhoods = 2;
+        s.n_neighborhood_members = 3;
+    }
+    else if constexpr(requires { s.swarm_size; }) {
+        s.swarm_size = 6;
+    }
+    else if constexpr(requires { s.archive_size; }) {
+        s.archive_size = 6;
+        s.n_ants = 2;
     }
     return alg;
 }
@@ -239,6 +363,96 @@ std::vector<OA::Attempt> attemptsOf(OA::GOptimizationAlgorithmBase &alg) {
     alg.push_back(std::make_unique<GStandstill>());
     alg.optimize();
     return alg.attempts();
+}
+
+/**
+ * @brief Notes the state of an algorithm where its first attempt is ready to begin, and where every
+ * later one is. It is no criterion of a standstill, and never reached
+ */
+class GStateAtStart final : public OA::GHaltCriterion {
+public:
+    explicit GStateAtStart(OA::GOptimizationAlgorithmBase const &alg)
+      : GHaltCriterion("state_at_start", HaltKind::LIMIT)
+      , alg_(&alg) {
+    }
+
+    std::vector<std::string> states; ///< In JSON, as a checkpoint holds it
+
+private:
+    [[nodiscard]] std::optional<OA::Halt> check_(OA::HaltContext const & /*now*/) override {
+        return std::nullopt;
+    }
+    [[nodiscard]] std::unique_ptr<GHaltCriterion> clone_() const override {
+        return std::make_unique<GStateAtStart>(*this);
+    }
+    void note() {
+        states.push_back(alg_->toString(Gem::Common::SerializationMode::JSON));
+    }
+    void startRun_() override {
+        note();
+    }
+    void startAttempt_() override {
+        note();
+    }
+
+    OA::GOptimizationAlgorithmBase const *alg_;
+};
+
+/**
+ * @brief Writes each value of a JSON document with its path, without what belongs to the run and with a
+ * mark in place of every random number
+ * @param v The value @param path Its path @param lines Takes the lines
+ */
+void listState(
+    boost::json::value const &v,
+    std::string const &path,
+    std::vector<std::string> &lines
+) {
+    static std::set<std::string_view> const OF_THE_RUN{
+        "iteration_",
+        "assigned_iteration_",
+        "submission_uuid_hi",
+        "submission_uuid_lo",
+        "start_iteration_",
+        "n_evaluations_",
+        "best_global_individuals_pq_",
+        "best_known_primary_fitness_",
+        "best_current_primary_fitness_",
+        "attempts_",
+        "attempt_number_",
+        "attempt_start_iteration_",
+        "attempt_start_evaluations_",
+        "halted_"
+    };
+    if(v.is_object()) {
+        for(auto const &[name, inner] : v.as_object()) {
+            if(not OF_THE_RUN.contains(std::string_view(name)) &&
+               not std::string_view(name).ends_with("processing_time_")) {
+                listState(inner, path + "/" + std::string(name), lines);
+            }
+        }
+    }
+    else if(v.is_array()) {
+        for(auto const &inner : v.as_array()) {
+            listState(inner, path + "/", lines);
+        }
+    }
+    else {
+        // A double stands as a string, the values of the parameters in lists
+        bool const is_random = path.contains("/velocities_") || path.contains("/m_") ||
+                               (path.contains("/population_") && path.ends_with('/'));
+        lines.push_back(path + " = " + (is_random ? "random" : boost::json::serialize(v)));
+    }
+}
+
+/** @brief Loads the final checkpoint in a directory @param alg Takes it @param dir The directory */
+void loadFinal(OA::GOptimizationAlgorithmBase &alg, std::filesystem::path const &dir) {
+    for(auto const &entry : std::filesystem::directory_iterator(dir)) {
+        if(entry.path().filename().string().contains("-final-")) {
+            alg.loadCheckpoint(entry.path());
+        }
+    }
+    REQUIRE(alg.resumedFromCheckpoint());
 }
 
 /** @brief The name of the halt of the last run @param alg An algorithm @return It */
@@ -290,6 +504,186 @@ TEMPLATE_TEST_CASE(
         alg->resetToOptimizationStart();
         CHECK(alg->attempts().empty());
     }
+}
+
+/******************************************************************************/
+
+TEMPLATE_TEST_CASE(
+    "every algorithm that searches begins anew and grows if its individuals learn",
+    "[oa][restart]",
+    OA::GSwarmAlgorithm,
+    OA::GStandardPSO2011,
+    OA::GAntColonyOptimization,
+    OA::GConjugateGradientDescent,
+    OA::GNelderMead,
+    OA::GGeneralizedSimulatedAnnealing
+) {
+    GStandstill::begin();
+    auto const alg = restarting<TestType>(2);
+    constexpr bool GROWS = std::derived_from<
+        std::remove_cvref_t<decltype(alg->settings())>,
+        OA::GGrowingPopulationSettings>;
+    auto const attempts = attemptsOf(*alg);
+    REQUIRE(attempts.size() == 3);
+    std::uint32_t iterations = 0;
+    std::uint64_t evaluations = 0;
+    for(std::size_t k = 0; k < attempts.size(); ++k) {
+        CAPTURE(k);
+        OA::Attempt const &a = attempts[k];
+        CHECK(a.iterations <= 4);
+        CHECK(a.iterations > 0);
+        CHECK(a.population_size == (GROWS ? 6U << k : attempts[0].population_size));
+        CHECK(a.halt.value_or(OA::Halt{}).kind == HaltKind::STANDSTILL);
+        iterations += a.iterations;
+        evaluations += a.evaluations;
+    }
+    CHECK(alg->iteration() == iterations);
+    CHECK(alg->nEvaluations() == evaluations);
+    CHECK(GStandstill::script().points.size() == evaluations);
+
+    // A limit lets the second attempt begin if its first iteration fits, and not with one less. (The
+    // gradient descent states no more than an upper bound)
+    if constexpr(not std::same_as<TestType, OA::GConjugateGradientDescent>) {
+        std::uint64_t const needed = attempts[0].evaluations + attempts[1].population_size;
+        bool const fits = GENERATE(false, true);
+        CAPTURE(fits);
+        auto const limited = restarting<TestType>(2);
+        limited->settings().max_evaluations = fits ? needed : needed - 1;
+        CHECK(attemptsOf(*limited).size() == (fits ? 2 : 1));
+        CHECK(limited->nEvaluations() == (fits ? needed : attempts[0].evaluations));
+    }
+}
+
+/******************************************************************************/
+
+TEMPLATE_TEST_CASE(
+    "an attempt begins with the state of a new run",
+    "[oa][restart]",
+    OA::GCmaEvolutionStrategy,
+    OA::GSepCmaEvolutionStrategy,
+    OA::GEvolutionaryAlgorithm,
+    OA::GSwarmAlgorithm,
+    OA::GStandardPSO2011,
+    OA::GAntColonyOptimization,
+    OA::GConjugateGradientDescent,
+    OA::GNelderMead,
+    OA::GGeneralizedSimulatedAnnealing
+) {
+    // Nothing of the attempt before is left in the members, in the population or in what an
+    // algorithm notes in its individuals
+    GStandstill::begin();
+    auto const alg = restarting<TestType>(1, 1.);
+    if constexpr(std::same_as<TestType, OA::GEvolutionaryAlgorithm>) {
+        alg->settings().sorting_mode =
+            GENERATE(OA::SortingMode::MU_PLUS_NU_SINGLE, OA::SortingMode::METROPOLIS_SINGLE);
+        alg->settings().step_control =
+            GENERATE(OA::StepControl::SELF_ADAPT_SCALED, OA::StepControl::CSA);
+    }
+    auto const at_start = std::make_shared<GStateAtStart>(*alg);
+    alg->registerHaltCriterion(at_start);
+    REQUIRE(attemptsOf(*alg).size() == 2);
+    REQUIRE(at_start->states.size() == 2);
+    std::vector<std::vector<std::string>> lines(2);
+    for(std::size_t k = 0; k < 2; ++k) {
+        listState(boost::json::parse(at_start->states[k]), "", lines[k]);
+    }
+    CHECK(lines[0].size() > 50);
+    std::vector<std::string> only_first;
+    std::vector<std::string> only_second;
+    std::ranges::for_each(lines, [](auto &l) { std::ranges::sort(l); });
+    std::ranges::set_difference(lines[0], lines[1], std::back_inserter(only_first));
+    std::ranges::set_difference(lines[1], lines[0], std::back_inserter(only_second));
+    CAPTURE(only_first, only_second);
+    CHECK(only_first.empty());
+    CHECK(only_second.empty());
+}
+
+/******************************************************************************/
+
+TEST_CASE("an algorithm of a user restarts without code of its own", "[oa][restart]") {
+    GStandstill::begin();
+    auto const alg = restarting<GDraws>(9);
+    alg->settings().max_evaluations = 40; // 16 in an attempt
+    SECTION("within the limits") {
+        auto const attempts = attemptsOf(*alg);
+        REQUIRE(attempts.size() == 3);
+        CHECK(attempts[1].evaluations == 16);
+        CHECK(attempts[2].evaluations == 8);
+        CHECK(alg->nEvaluations() == 40);
+    }
+    SECTION("one that does not say that its first iteration needs more is told so") {
+        alg->first_announced = 30; // more than the first attempt leaves
+        CHECK_THROWS_WITH(attemptsOf(*alg), ContainsSubstring("attemptEvaluations_()"));
+    }
+}
+
+/******************************************************************************/
+
+TEST_CASE("the restart of the simplices of nm is another one", "[oa][restart]") {
+    // nm rebuilds its simplices around their best vertices within an attempt, after the stalls of this
+    // attempt: here in the last iteration of each one, which then evaluates the two new vertices, each
+    // a whole edge (1) beside the best one. Without it the simplex has shrunk on the plateau. The
+    // points of one iteration are evaluated in any order
+    auto const last_distances = [](std::uint32_t threshold) {
+        GStandstill::begin();
+        auto const alg = restarting<OA::GNelderMead>(2);
+        alg->settings().max_stall_iterations = 5;
+        alg->settings().restart_threshold = threshold;
+        auto const attempts = attemptsOf(*alg);
+        REQUIRE(attempts.size() == 3);
+        std::vector<double> distances;
+        std::uint64_t n_evaluated = 0;
+        for(auto const &a : attempts) {
+            CHECK(a.iterations == 6);
+            n_evaluated += a.evaluations;
+            auto const &x = GStandstill::script().points.at(n_evaluated - 2).first;
+            auto const &y = GStandstill::script().points.at(n_evaluated - 1).first;
+            distances.push_back((std::max)(std::abs(x[0] - y[0]), std::abs(x[1] - y[1])));
+        }
+        return distances;
+    };
+    CHECK(std::ranges::all_of(last_distances(4), [](double d) { return d > 0.99; }));
+    CHECK(std::ranges::all_of(last_distances(0), [](double d) { return d < 0.9; }));
+}
+
+/******************************************************************************/
+
+TEST_CASE("the front of a Pareto mode is that of all attempts", "[oa][pareto][restart]") {
+    // A standstill is one of the first criterion, here in every iteration but the first of an
+    // attempt. The second attempt finds only what the first criterion calls worse
+    GStandstill::begin();
+    auto const alg = restarting<OA::GEvolutionaryAlgorithm>(1);
+    alg->settings().sorting_mode =
+        GENERATE(OA::SortingMode::MU_PLUS_NU_PARETO, OA::SortingMode::MU_COMMA_NU_PARETO);
+    alg->registerHaltCriterion(std::make_shared<GSeeingCriterion>([](OA::HaltContext const &now) {
+        if(now.algorithm.iteration() == 4) { // the end of the first attempt
+            GStandstill::script().n_good = GStandstill::script().points.size();
+        }
+    }));
+    alg->push_back(std::make_unique<GTradeOff>());
+    alg->optimize();
+    REQUIRE(alg->attempts().size() == 2);
+    CHECK(alg->attempts()[0].best.raw == 1.);
+    CHECK(alg->attempts()[1].best.raw == 2.);
+    std::set<double> first_values;
+    for(auto const &ind : alg->getBestGlobalIndividuals<Genome::GGenome>()) {
+        first_values.insert(ind->rawFitness(0));
+    }
+    CHECK(first_values == std::set<double>{1., 2.});
+}
+
+/******************************************************************************/
+
+TEST_CASE("the growth ends at 1024 times the first population", "[oa][restart]") {
+    // Without an end a run that no limit holds would double its population until the memory is full
+    GStandstill::begin();
+    auto const alg = restarting<OA::GSepCmaEvolutionStrategy>(3, 40.);
+    alg->settings().lambda = 4;
+    auto const attempts = attemptsOf(*alg);
+    REQUIRE(attempts.size() == 4);
+    CHECK(attempts[1].population_size == 160);
+    CHECK(attempts[2].population_size == 4096);
+    CHECK(attempts[3].population_size == 4096);
 }
 
 /******************************************************************************/
@@ -603,47 +997,88 @@ TEST_CASE("the log has one line for a restart", "[oa][restart]") {
 
 /******************************************************************************/
 
-TEST_CASE("restarts are refused where they are not supported", "[oa][restart]") {
-    auto const alg = restarting<OA::GSepCmaEvolutionStrategy>(1);
-    SECTION("by the algorithms that cannot begin anew") {
-        std::set<std::string> accepting;
+TEST_CASE("restarts are refused where there is nothing to begin anew", "[oa][restart]") {
+    SECTION("by the algorithms that work off a plan, and by the meta-EA") {
+        std::set<std::string> refusing;
         for(auto const &provider : Gem::Geneva::oaFactoryStore()->values()) {
             auto const made = provider->provide();
             made->settings().max_restarts = 1;
             try {
                 made->checkSettings();
-                accepting.insert(made->algorithmMnemonic());
             }
             catch(Gem::Common::GException const &e) {
-                CHECK_THAT(e.what(), ContainsSubstring("cannot be restarted"));
+                refusing.insert(made->algorithmMnemonic());
+                CHECK_THAT(e.what(), ContainsSubstring("cannot begin anew, because"));
             }
         }
-        CHECK(accepting == std::set<std::string>{"cmaes", "ea", "sepcma"});
+        CHECK(refusing == std::set<std::string>{"errors", "ps"});
         OA::GMetaEvolutionaryAlgorithm meta;
         meta.settings().max_restarts = 1;
-        CHECK_THROWS_WITH(meta.checkSettings(), ContainsSubstring("cannot be restarted"));
-    }
-    SECTION("with checkpoints") {
-        alg->settings().checkpoint_interval = 1;
-        CHECK_THROWS_WITH(attemptsOf(*alg), ContainsSubstring("does not hold the attempts"));
-    }
-    SECTION("in a resumed run") {
-        Gem::Common::Testing::GScratchDirectory const scratch("geneva-restart-resume");
-        auto const writes = restarting<OA::GSepCmaEvolutionStrategy>(0);
-        writes->push_back(std::make_unique<GStandstill>());
-        writes->optimize();
-        auto const file = scratch.path() / "checkpoint";
-        writes->saveCheckpoint(file);
-        alg->loadCheckpoint(file);
-        CHECK(alg->settings().max_restarts == 1); // the wish of this job
-        CHECK_THROWS_WITH(alg->optimize(), ContainsSubstring("resumed from a checkpoint"));
+        CHECK_THROWS_WITH(meta.checkSettings(), ContainsSubstring("cannot begin anew"));
     }
     SECTION("with a population that shrinks or grows by itself") {
+        auto const alg = restarting<OA::GSepCmaEvolutionStrategy>(1);
         alg->settings().population_growth = 0.5;
         CHECK_THROWS_WITH(alg->checkSettings(), ContainsSubstring("it must be at least 1"));
         auto const ea = restarting<OA::GEvolutionaryAlgorithm>(1);
         ea->settings().growth_rate = 2;
         ea->settings().max_population_size = 30;
         CHECK_THROWS_WITH(ea->checkSettings(), ContainsSubstring("grows within an attempt"));
+    }
+}
+
+/******************************************************************************/
+
+TEMPLATE_TEST_CASE(
+    "a resumed run goes on with its attempt",
+    "[oa][resume][restart]",
+    OA::GCmaEvolutionStrategy,
+    OA::GSepCmaEvolutionStrategy,
+    OA::GEvolutionaryAlgorithm,
+    OA::GSwarmAlgorithm,
+    OA::GStandardPSO2011,
+    OA::GAntColonyOptimization,
+    OA::GNelderMead,
+    OA::GGeneralizedSimulatedAnnealing
+) {
+    // The limit ends the run in the second attempt, after 1 or 2 of its 4 iterations, or where the
+    // first one stands still; the resumed one makes the attempts the run would have made without it
+    std::uint32_t const stop = GENERATE(4, 5, 6);
+    CAPTURE(stop);
+    GStandstill::begin();
+    Gem::Common::Testing::GScratchDirectory const scratch("geneva-restart-resume");
+    auto const first = restarting<TestType>(2);
+    first->settings().max_iterations = stop;
+    first->settings().checkpoint_interval = 1000;
+    first->settings().checkpoint_directory = scratch.path();
+    auto const before = attemptsOf(*first);
+    REQUIRE(before.size() == (stop == 4 ? 1U : 2U));
+
+    auto const resumed = restarting<TestType>(2);
+    loadFinal(*resumed, scratch.path());
+    if(GENERATE(true, false)) {
+        resumed->optimize();
+        CHECK(resumed->iteration() == 12);
+    }
+    else { // counted from 0 again: the attempt goes on all the same
+        resumed->optimize(0);
+        CHECK(resumed->iteration() == 12 - stop);
+    }
+    auto const &attempts = resumed->attempts();
+    REQUIRE(attempts.size() == 3);
+    std::uint64_t evaluations = 0;
+    for(std::size_t k = 0; k < attempts.size(); ++k) {
+        CAPTURE(k);
+        CHECK(attempts[k].number == k + 1);
+        CHECK(attempts[k].iterations == 4);
+        CHECK(attempts[k].halt.value_or(OA::Halt{}).name == "max_stall_iterations");
+        if constexpr(requires { resumed->settings().population_growth; }) {
+            CHECK(attempts[k].population_size == before[0].population_size << k);
+        }
+        evaluations += attempts[k].evaluations;
+    }
+    CHECK(resumed->nEvaluations() == evaluations);
+    if(stop != 4) {
+        CHECK(attempts[0] == before[0]); // what the checkpoint holds of it
     }
 }

@@ -54,7 +54,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * @brief The settings of the swarm algorithm: the base's, the neighborhoods, the factors of the
  * velocity update and the repulsion.
  */
-struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
+struct GSwarmAlgorithmSettings : GGrowingPopulationSettings {
     std::size_t n_neighborhoods = DEFAULT_N_NEIGHBORHOODS; ///< The number of neighborhoods (>= 1)
     /// The number of individuals in each neighborhood (>= 2)
     std::size_t n_neighborhood_members = 10;
@@ -89,7 +89,7 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
         using Gem::Common::settingGroup;
         return std::tuple_cat(
             Gem::Common::addToComment(
-                GOptimizationAlgorithmSettings::keys(),
+                GGrowingPopulationSettings::keys(),
                 "max_stall_iterations",
                 "50 is enough, whatever the number of parameters"
             ),
@@ -180,7 +180,8 @@ struct GSwarmAlgorithmSettings : GOptimizationAlgorithmSettings {
  * through the parameter space pulled towards the best positions found so far.
  *
  * @details
- * The swarm is partitioned into a constant number of @e neighborhoods whose member counts may vary (so
+ * The swarm is partitioned into @e neighborhoods, as many through a whole attempt (the setting
+ * population_growth adds some with each restart), whose member counts may vary (so
  * late arrivals under networked execution can still join later iterations). Each particle \f$ i \f$ keeps
  * a velocity \f$ \mathbf{v}_i \f$ (a per-slot POD block in its OA scratch) and is attracted towards
  * three reference points: its own best-ever position \f$ \mathbf{p}_i \f$ (personal best), the best
@@ -317,11 +318,11 @@ public:
         requires std::derived_from<individual_type, Genome::GGenome>
     std::unique_ptr<individual_type> getBestNeighborhoodIndividual(std::size_t neighborhood) {
         Gem::Common::checkThat(
-            neighborhood < settings_.n_neighborhoods,
+            neighborhood < neighborhood_bests_cnt_.size(),
             "no neighborhood ",
             neighborhood,
             " among ",
-            settings_.n_neighborhoods
+            neighborhood_bests_cnt_.size()
         );
 
         // clone<>() deep-copies and checks the conversion internally (throws on a type mismatch)
@@ -341,6 +342,8 @@ protected:
 
     /** @brief Does some preparatory work before the optimization starts */
     void init() override;
+    /** @brief Builds the run state of a new run or attempt: no bests yet */
+    void initRunState_() override;
 
     /**
      * @brief Updates the best individuals found.
@@ -453,6 +456,10 @@ private:
      * evaluated
      */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
+    /** @brief The evaluations of the first iteration of an attempt @param growth Its growth @return They */
+    [[nodiscard]] std::optional<std::uint64_t> attemptEvaluations_(double growth) const override {
+        return grownSize_(settings_.n_neighborhoods, growth) * settings_.n_neighborhood_members;
+    }
 
     /** @brief Resizes the population to the desired level and does some error checks */
     void adjustPopulation_() override;
@@ -461,12 +468,17 @@ private:
     /** @brief The start individuals a new run uses @return Their number and the key that sets it */
     [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
         return {
-            .n = this->configuredPopulationSize(),
+            .n = settings_.n_neighborhoods * settings_.n_neighborhood_members,
             .setting = "neighborhoods.count and neighborhoods.members"
         };
     }
 
     /***************************************************************************/
+
+    /** @brief The neighborhoods of the running attempt: the setting, grown @return Their number */
+    [[nodiscard]] std::size_t runNeighborhoods_() const {
+        return grownSize_(settings_.n_neighborhoods, this->attemptGrowth_());
+    }
 
     /** @brief Small helper function that helps to fill up a neighborhood, if there is just one entry in it */
     void fillUpNeighborhood1();

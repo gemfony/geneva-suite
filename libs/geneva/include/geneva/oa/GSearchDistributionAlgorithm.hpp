@@ -58,7 +58,7 @@ namespace Gem::Geneva::OptimizationAlgorithms {
  * @brief The settings of every algorithm that samples from an adapted normal distribution: the base's,
  * the number of offspring, the initial step size and the submission
  */
-struct GSearchDistributionSettings : GOptimizationAlgorithmSettings {
+struct GSearchDistributionSettings : GGrowingPopulationSettings {
     /// The number of offspring per generation, at least 4 (0: the textbook default 4 + floor(3 ln n))
     std::size_t lambda = 0;
     double initial_sigma = 0.3; ///< The initial global step size, a fraction of the range (> 0)
@@ -77,7 +77,7 @@ struct GSearchDistributionSettings : GOptimizationAlgorithmSettings {
         using S = GSearchDistributionSettings;
         using Gem::Common::setting;
         return std::tuple_cat(
-            GOptimizationAlgorithmSettings::keys(),
+            GGrowingPopulationSettings::keys(),
             std::make_tuple(
                 setting(
                     "lambda",
@@ -340,7 +340,9 @@ private:
      */
     [[nodiscard]] std::optional<std::uint64_t> attemptEvaluations_(double growth) const override;
     /** @brief Draws the floating-point parameters of a new start @param start It */
-    void drawStart_(Genome::GGenome &start) const override;
+    void drawStart_(Genome::GGenome &start) const override {
+        drawFloatingPointStart_(start);
+    }
     /** @brief Samples lambda offspring from the current distribution into the population */
     void sampleOffspring();
     /** @brief The steps (x - m) / sigma of the offspring, best first, one for each weight */

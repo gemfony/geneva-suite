@@ -19,7 +19,6 @@ GAntColonyOptimization.json: q number
 GAntColonyOptimization.json: quality_threshold null
 GAntColonyOptimization.json: report_interval integer
 GAntColonyOptimization.json: restarts.max_restarts integer
-GAntColonyOptimization.json: restarts.population_growth number
 GAntColonyOptimization.json: submission.keep_late_returns bool
 GAntColonyOptimization.json: submission.max_copies integer
 GAntColonyOptimization.json: submission.max_failed_retries integer
@@ -89,7 +88,6 @@ GConjugateGradientDescent.json: on_unresolved enum END_ALGORITHM|END_RUN
 GConjugateGradientDescent.json: quality_threshold null
 GConjugateGradientDescent.json: report_interval integer
 GConjugateGradientDescent.json: restarts.max_restarts integer
-GConjugateGradientDescent.json: restarts.population_growth number
 GConjugateGradientDescent.json: submission.keep_late_returns bool
 GConjugateGradientDescent.json: submission.max_copies integer
 GConjugateGradientDescent.json: submission.max_failed_retries integer
@@ -125,8 +123,6 @@ GErrorEstimation.json: n_record_best_individuals integer
 GErrorEstimation.json: on_unresolved enum END_ALGORITHM|END_RUN
 GErrorEstimation.json: quality_threshold null
 GErrorEstimation.json: report_interval integer
-GErrorEstimation.json: restarts.max_restarts integer
-GErrorEstimation.json: restarts.population_growth number
 GErrorEstimation.json: result_file string
 GErrorEstimation.json: submission.keep_late_returns bool
 GErrorEstimation.json: submission.max_copies integer
@@ -213,7 +209,6 @@ GGeneralizedSimulatedAnnealing.json: qv number
 GGeneralizedSimulatedAnnealing.json: reannealing_threshold integer
 GGeneralizedSimulatedAnnealing.json: report_interval integer
 GGeneralizedSimulatedAnnealing.json: restarts.max_restarts integer
-GGeneralizedSimulatedAnnealing.json: restarts.population_growth number
 GGeneralizedSimulatedAnnealing.json: submission.keep_late_returns bool
 GGeneralizedSimulatedAnnealing.json: submission.max_copies integer
 GGeneralizedSimulatedAnnealing.json: submission.max_failed_retries integer
@@ -267,7 +262,6 @@ GNelderMead.json: quality_threshold null
 GNelderMead.json: report_interval integer
 GNelderMead.json: restart_threshold integer
 GNelderMead.json: restarts.max_restarts integer
-GNelderMead.json: restarts.population_growth number
 GNelderMead.json: rho number
 GNelderMead.json: sigma number
 GNelderMead.json: submission.keep_late_returns bool
@@ -308,8 +302,6 @@ GParameterScan.json: parameter_options string
 GParameterScan.json: population.size integer
 GParameterScan.json: quality_threshold null
 GParameterScan.json: report_interval integer
-GParameterScan.json: restarts.max_restarts integer
-GParameterScan.json: restarts.population_growth number
 GParameterScan.json: scan_flip_probability number
 GParameterScan.json: scan_mode enum RANDOM|GRID|AROUND_START
 GParameterScan.json: scan_sigma number
@@ -380,7 +372,6 @@ GStandardPSO2011.json: on_unresolved enum END_ALGORITHM|END_RUN
 GStandardPSO2011.json: quality_threshold null
 GStandardPSO2011.json: report_interval integer
 GStandardPSO2011.json: restarts.max_restarts integer
-GStandardPSO2011.json: restarts.population_growth number
 GStandardPSO2011.json: submission.keep_late_returns bool
 GStandardPSO2011.json: submission.max_copies integer
 GStandardPSO2011.json: submission.max_failed_retries integer

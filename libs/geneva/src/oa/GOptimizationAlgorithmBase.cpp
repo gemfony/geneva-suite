@@ -206,19 +206,17 @@ void GOptimizationAlgorithmSettings::check() const {
         dir.string(),
         "\"; it must be a directory, but the path exists and is none"
     );
+}
+
+/******************************************************************************/
+/** @brief Refuses settings that do not fit: the base's and a population that shrinks */
+void GGrowingPopulationSettings::check() const {
+    GOptimizationAlgorithmSettings::check();
     checkThat(
         std::isfinite(population_growth) && population_growth >= 1.,
         "restarts.population_growth is ",
         population_growth,
         "; it must be at least 1 (1: the population stays as large as it is)"
-    );
-    checkThat(
-        max_restarts == 0 || checkpoint_interval == 0,
-        "restarts.max_restarts is ",
-        max_restarts,
-        " and checkpoint.interval ",
-        checkpoint_interval,
-        ", but a checkpoint does not hold the attempts of a run yet. Set one of the two to 0"
     );
 }
 
@@ -229,16 +227,19 @@ void GOptimizationAlgorithmSettings::check() const {
  */
 void GOptimizationAlgorithmBase::checkSettings() const {
     this->checkSettings_();
-    Gem::Common::checkThat(
-        this->settings().max_restarts == 0 || this->attemptEvaluations_(1.).has_value(),
-        "restarts.max_restarts is ",
-        this->settings().max_restarts,
-        ", but the algorithm ",
-        this->algorithmName(),
-        " cannot be restarted: it does not say how its population grows and what the first "
-        "iteration of a new attempt evaluates (attemptEvaluations_()). Of the algorithms of "
-        "Geneva cmaes, sepcma and ea do. Set it to 0 for this algorithm"
-    );
+    if(this->settings().max_restarts != 0) {
+        std::string const why_not = this->whyNoRestarts_();
+        Gem::Common::checkThat(
+            why_not.empty(),
+            "restarts.max_restarts is ",
+            this->settings().max_restarts,
+            ", but the algorithm ",
+            this->algorithmMnemonic(),
+            " cannot begin anew, because ",
+            why_not,
+            ". Set it to 0 for this algorithm"
+        );
+    }
 }
 
 /******************************************************************************/
@@ -690,7 +691,7 @@ void GOptimizationAlgorithmBase::resetToOptimizationStart_() {
 
     stall_counter_ = 0; // Counts the number of iterations without improvement
     n_evaluations_ = 0; // The evaluations of the run
-    attempts_.clear();
+    this->beginFirstAttempt_(0);
 
     halted_ = true; // Also means: No optimization is currently running
     resumed_from_checkpoint_ =
@@ -713,20 +714,22 @@ void GOptimizationAlgorithmBase::resetToOptimizationStart_() {
 GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t offset) {
     // A setting changed through settings() since the last check is checked now
     this->checkSettings();
-    Gem::Common::checkThat(
-        not resumed_from_checkpoint_ || this->settings().max_restarts == 0,
-        "restarts.max_restarts is ",
-        this->settings().max_restarts,
-        ", but the run is resumed from a checkpoint, which does not hold the attempts of a run "
-        "yet. Set it to 0"
-    );
 
     // What is known about the end of a run is that of an earlier one until now: a monitor at INIT sees none
     early_end_.reset();
     last_halt_.reset();
     evaluated_anything_ = false;
     halted_within_.reset();
-    attempts_.clear();
+    if(resumed_from_checkpoint_) {
+        // The attempt the checkpoint was written in goes on, and its iterations with it, whatever
+        // number this job counts from (the difference may be negative: the arithmetic is modular).
+        // A checkpoint saved after a run lists the last attempt as ended
+        attempts_.resize((std::min)(attempts_.size(), std::size_t{attempt_number_} - 1));
+        attempt_start_iteration_ += offset - (iteration_ + 1);
+    }
+    else {
+        this->beginFirstAttempt_(offset);
+    }
 
     // The archives hold as many individuals as the settings say
     best_global_individuals_pq_.setMaxSize(this->settings().n_record_best_individuals);
@@ -812,13 +815,11 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
         best_known_primary_fitness_ = Fitness{.raw = worst_case, .transformed = worst_case};
         best_current_primary_fitness_ = Fitness{.raw = worst_case, .transformed = worst_case};
 
+        attempt_best_ = best_known_primary_fitness_;
+
         stall_counter_ = 0;
         n_evaluations_ = 0;
     }
-    // The first attempt begins with the run; a resumed run is one attempt from its iteration 0 on
-    attempt_start_iteration_ = resumed_from_checkpoint_ ? 0 : offset;
-    attempt_start_evaluations_ = 0;
-    attempt_best_ = best_known_primary_fitness_;
 
     // A run is a submitter of its own: the consumer keeps return times and late returns per run
     submitter_ = Gem::Courtier::Detail::mintSubmissionUuid();
@@ -830,7 +831,7 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
             consumer->forgetSubmitter(submitter_);
         }
         asked_criteria_.clear();
-        attempt_growth_ = 1.; // the sizes are those of the settings again
+        before_attempt_.reset();
     });
 
     // Give derived classes the opportunity to perform any other necessary preparatory work.
@@ -880,8 +881,10 @@ GOptimizationAlgorithmBase &GOptimizationAlgorithmBase::optimize(std::uint32_t o
         // checkpoints keeps its state before the iteration: a halt criterion that ends the wait
         // for its evaluations drops the iteration, and the final checkpoint holds that state, so
         // that a resumed run evaluates its items. Any other algorithm fills such slots and halts
-        // at the end of the iteration, so it needs no copy of itself.
-        std::unique_ptr<GOptimizationAlgorithmBase> before_iteration;
+        // at the end of the iteration, so it needs no copy of itself. Before the first iteration of
+        // a restart the population is not evaluated: the state is that of the end of the attempt
+        // before, from which a resumed run begins the attempt anew.
+        std::unique_ptr<GOptimizationAlgorithmBase> before_iteration = std::move(before_attempt_);
         if(this->settings().checkpoint_interval != 0 && this->afterFirstIteration() &&
            this->keepsStateBefore_()) {
             before_iteration = this->clone<GOptimizationAlgorithmBase>();
@@ -1166,7 +1169,8 @@ void GOptimizationAlgorithmBase::chooseProgressLine_() {
                    (ind->postProcessor() != nullptr && ind->mayBePostProcessed()) ||
                    (ind->is_processed() && differs(ind->fitness()));
         });
-    shows_iteration_best_ = this->iterationCanBeWorse_() || this->settings().max_restarts != 0;
+    shows_iteration_best_ =
+        this->iterationCanBeWorse_() || this->settings().max_restarts != 0 || attempt_number_ > 1;
 }
 
 /******************************************************************************/
@@ -2618,6 +2622,16 @@ std::optional<std::uint64_t> GOptimizationAlgorithmBase::announcedEvaluations_()
             << "for the " << *next << " evaluations of its first iteration." << '\n'
         );
     }
+    Gem::Common::checkThat(
+        attempt_number_ == 1 || not this->inFirstIteration() || not next ||
+            n_evaluations_ + *next <= *limit,
+        "The algorithm ",
+        this->algorithmMnemonic(),
+        " needs ",
+        next.value_or(0),
+        " evaluations for the first iteration of a restart, more than attemptEvaluations_() said "
+        "before it, so that the limit on evaluations cannot be kept"
+    );
     return next;
 }
 
@@ -2767,6 +2781,16 @@ void GOptimizationAlgorithmBase::haltIfReached_() {
 }
 
 /******************************************************************************/
+namespace {
+/**
+ * The most a population grows by restarts, as a multiple of the first one: 2^10, one doubling more than
+ * the 9 restarts usual for IPOP. Without it a run without a limit would double its population
+ * until the memory is full; later attempts keep this size
+ */
+constexpr double MOST_GROWTH = 1024.;
+} // namespace
+
+/******************************************************************************/
 /**
  * Begins a new attempt when the search stands still (see the header). Another end that has been
  * reached in the same iteration, or a limit the attempt cannot keep, lets the run end as it does
@@ -2775,10 +2799,10 @@ void GOptimizationAlgorithmBase::haltIfReached_() {
 bool GOptimizationAlgorithmBase::restartAfter_(Halt const &halt) {
     const auto &s = this->settings();
     if(halt.kind != HaltKind::STANDSTILL || halt.action != HaltAction::END_ALGORITHM ||
-       attempts_.size() >= s.max_restarts) {
+       attempt_number_ > s.max_restarts) {
         return false;
     }
-    double const growth = attempt_growth_ * s.population_growth;
+    double const growth = (std::min)(attempt_growth_ * this->populationGrowth_(), MOST_GROWTH);
     if(std::optional<Halt> const against = this->againstRestart_(growth)) {
         if(s.emit_termination_reason) {
             GEM_LOGGER << "The algorithm " << this->algorithmMnemonic()
@@ -2786,6 +2810,9 @@ bool GOptimizationAlgorithmBase::restartAfter_(Halt const &halt) {
                        << GEM_LOGGING;
         }
         return false;
+    }
+    if(s.checkpoint_interval != 0 && this->keepsStateBefore_()) {
+        before_attempt_ = this->clone<GOptimizationAlgorithmBase>();
     }
     attempts_.push_back(this->attempt_(halt));
     this->beginAttempt_(growth);
@@ -2830,12 +2857,21 @@ std::optional<Halt> GOptimizationAlgorithmBase::againstRestart_(double growth) {
 }
 
 /******************************************************************************/
+/** @brief Sets the record of the attempts to the first one of a new run (see the header) */
+void GOptimizationAlgorithmBase::beginFirstAttempt_(std::uint32_t iteration) {
+    attempts_.clear();
+    attempt_number_ = 1;
+    attempt_start_iteration_ = iteration;
+    attempt_start_evaluations_ = 0;
+    attempt_best_ = Fitness{};
+    attempt_growth_ = 1.;
+}
+
+/******************************************************************************/
 /**
  * Begins an attempt: a random start, a population of the grown size and a new state of the algorithm, as
  * at the start of a run. What belongs to the run goes on: the archive of the bests, the counts of
  * iterations and evaluations, the clocks, the monitors and the limits.
- *
- * @param growth The growth of the population
  */
 void GOptimizationAlgorithmBase::beginAttempt_(double growth) {
     // As at the end of a run, the archive is offered the whole last population
@@ -2848,8 +2884,10 @@ void GOptimizationAlgorithmBase::beginAttempt_(double growth) {
     }
     submitter_ = Gem::Courtier::Detail::mintSubmissionUuid();
 
+    ++attempt_number_;
     attempt_start_iteration_ = iteration_;
     attempt_start_evaluations_ = n_evaluations_;
+    continues_run_ = false; // in a resumed job as well, the attempt has a first iteration
     attempt_growth_ = growth;
     double const worst_case = population_.at(0)->worstCase();
     attempt_best_ = Fitness{.raw = worst_case, .transformed = worst_case};
@@ -2857,7 +2895,8 @@ void GOptimizationAlgorithmBase::beginAttempt_(double growth) {
 
     population_.resize(1);
     Genome::GGenome &start = *population_.front();
-    prepareForHandOver(start); // without what the algorithm noted in it
+    prepareForHandOver(start);     // without what the algorithm noted in it
+    start.set_processing_status(); // and without its results
     drawStart_(start);
     start.mark_as_due_for_processing();
     n_given_ = 0;
@@ -2880,10 +2919,21 @@ void GOptimizationAlgorithmBase::drawStart_(Genome::GGenome &start) const {
 }
 
 /******************************************************************************/
+/** @brief Draws the floating-point parameters of a start alone (see the header) */
+void GOptimizationAlgorithmBase::drawFloatingPointStart_(Genome::GGenome &start) {
+    auto const drawn = start.clone();
+    drawn->randomInit(ActivityMode::ADAPTED);
+    start.setInternalFpValues(
+        drawn->internalFpValues(ActivityMode::ADAPTED),
+        ActivityMode::ADAPTED
+    );
+}
+
+/******************************************************************************/
 /** @brief The running attempt so far (see the header) */
 Attempt GOptimizationAlgorithmBase::attempt_(std::optional<Halt> halt) const {
     return Attempt{
-        .number = static_cast<std::uint32_t>(attempts_.size()) + 1,
+        .number = attempt_number_,
         .iterations = this->attemptIteration_(),
         .evaluations = n_evaluations_ - attempt_start_evaluations_,
         .population_size = this->configuredPopulationSize(),

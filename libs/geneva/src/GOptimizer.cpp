@@ -925,7 +925,9 @@ void GOptimizer::forgetLastEnds_() {
         alg_ptr->last_halt_.reset();
         alg_ptr->early_end_.reset();
         alg_ptr->halted_within_.reset();
-        alg_ptr->attempts_.clear();
+        if(not alg_ptr->resumedFromCheckpoint()) { // else they are a part of this run
+            alg_ptr->attempts_.clear();
+        }
     }
 }
 
@@ -999,6 +1001,7 @@ void GOptimizer::runAlgorithmChain(std::uint32_t first_algorithm_offset) {
             alg_ptr->chain_place_.reset();
             alg_ptr->setChainOffset(0);
             alg_ptr->chain_evaluations_ = 0;
+            alg_ptr->attempt_growth_ = 1.; // the next run asks for the size of the settings
         });
 
         place.position = static_cast<std::size_t>(alg_index);

@@ -119,7 +119,7 @@ struct GErrorEstimationSettings : GOptimizationAlgorithmSettings {
         using Gem::Common::setting;
         return std::tuple_cat(
             Gem::Common::addToComment(
-                GOptimizationAlgorithmSettings::keys(),
+                GOptimizationAlgorithmSettings::keysWithoutRestarts(),
                 "max_stall_iterations",
                 "The limit has no effect here: the estimate is made in one iteration"
             ),
@@ -364,6 +364,10 @@ private:
      * whose profiles are not bounded) @return The number, or nothing
      */
     [[nodiscard]] std::optional<std::uint64_t> nextIterationEvaluations_() const override;
+    /** @brief The error estimation cannot begin anew @return Why */
+    [[nodiscard]] std::string whyNoRestarts_() const override {
+        return "it examines the individual it was given and searches nothing";
+    }
     /** @brief Checks the genome and sets the configured population size to the size given */
     void adjustPopulation_() override;
 

@@ -117,7 +117,9 @@ struct GNelderMeadSettings : GOptimizationAlgorithmSettings {
                     &S::restart_threshold,
                     "0: no restarts. The stall count after which the simplices are restarted\n"
                     "(oriented, around the best vertex) to escape a degenerate collapse.\n"
-                    "An iteration stalls when nothing it evaluates improves on the best known"
+                    "An iteration stalls when nothing it evaluates improves on the best known.\n"
+                    "The search goes on where it is; max_restarts begins it anew from a random\n"
+                    "start, after max_stall_iterations, which should be larger than this count"
                 ),
                 Gem::Common::settingBlock("submission", &S::submission)
             )
@@ -339,6 +341,10 @@ private:
     }
     /** @brief Determines the sizes of the population and does some error checks */
     void adjustPopulation_() override;
+    /** @brief Draws the floating-point parameters of a new start @param start It */
+    void drawStart_(Genome::GGenome &start) const override {
+        drawFloatingPointStart_(start);
+    }
     /** @brief One start individual for each @return Their number and the key that sets it */
     [[nodiscard]] GStartIndividualsUsed startIndividualsUsed_() const override {
         return {.n = settings_.n_simplices, .setting = "n_simplices"};

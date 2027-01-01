@@ -39,6 +39,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <ostream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -46,6 +47,7 @@
 // Geneva headers go here
 #include "common/GCommonEnums.hpp"
 #include "geneva/interface/GRateableI.hpp" // Fitness
+#include "weft/GArchive.hpp"
 
 namespace Gem::Geneva::OptimizationAlgorithms {
 
@@ -122,7 +124,28 @@ struct Halt {
     [[nodiscard]] const std::string &why() const noexcept {
         return reason;
     }
+    /**
+     * @brief Compares what two halts say; the criterion, an object of the running job, does not count
+     * @param other The other one @return Whether they say the same
+     */
+    bool operator==(const Halt &other) const {
+        return action == other.action && kind == other.kind && name == other.name &&
+               reason == other.reason;
+    }
 };
+
+/**
+ * @brief Writes a halt to an archive, or reads it from one (found by argument-dependent lookup),
+ * without the criterion, which is an object of the job that ran: a halt that was read has none
+ * @param ar The archive @param halt The halt
+ */
+template <typename archive_type>
+void gem_archive_serialize(archive_type &ar, Halt &halt) {
+    ar &Gem::Weft::makeNvp("action", halt.action);
+    ar &Gem::Weft::makeNvp("kind", halt.kind);
+    ar &Gem::Weft::makeNvp("name", halt.name);
+    ar &Gem::Weft::makeNvp("reason", halt.reason);
+}
 
 /******************************************************************************/
 /**
@@ -159,7 +182,32 @@ struct Attempt {
     std::size_t population_size = 0; ///< The nominal size of its population
     Fitness best;                    ///< The best fitness it found itself
     std::optional<Halt> halt;        ///< Why it ended; not set while it runs and after an early end
+
+    /** @brief Compares two attempts @return Whether all their figures are equal */
+    bool operator==(const Attempt &) const = default;
 };
+
+/**
+ * @brief Writes an attempt as "attempt 2 (12 iterations)", for the report of a comparison
+ * @param stream The stream @param a The attempt @return The stream
+ */
+inline std::ostream &operator<<(std::ostream &stream, const Attempt &a) {
+    return stream << "attempt " << a.number << " (" << a.iterations << " iterations)";
+}
+
+/**
+ * @brief Writes an attempt to an archive, or reads it from one (found by argument-dependent lookup)
+ * @param ar The archive @param a The attempt
+ */
+template <typename archive_type>
+void gem_archive_serialize(archive_type &ar, Attempt &a) {
+    ar &Gem::Weft::makeNvp("number", a.number);
+    ar &Gem::Weft::makeNvp("iterations", a.iterations);
+    ar &Gem::Weft::makeNvp("evaluations", a.evaluations);
+    ar &Gem::Weft::makeNvp("population_size", a.population_size);
+    ar &Gem::Weft::makeNvp("best", a.best);
+    ar &Gem::Weft::makeNvp("halt", a.halt);
+}
 
 /******************************************************************************/
 /**

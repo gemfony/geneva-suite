@@ -60,7 +60,7 @@ using Gem::Geneva::ActivityMode;
  * positive.
  */
 void GSearchDistributionSettings::check() const {
-    GOptimizationAlgorithmSettings::check();
+    GGrowingPopulationSettings::check();
     Gem::Common::checkThat(
         initial_sigma > 0.,
         "initial_sigma is ",
@@ -128,20 +128,6 @@ std::size_t GSearchDistributionAlgorithm::lambdaFor(double growth) const {
 std::optional<std::uint64_t>
 GSearchDistributionAlgorithm::attemptEvaluations_(double growth) const {
     return lambdaFor(growth) + 1;
-}
-
-/******************************************************************************/
-/**
- * Draws the start of a new attempt: the floating-point parameters. The others stay as they are, as in
- * the search itself.
- */
-void GSearchDistributionAlgorithm::drawStart_(Genome::GGenome &start) const {
-    auto const drawn = start.clone();
-    drawn->randomInit(ActivityMode::ADAPTED);
-    start.setInternalFpValues(
-        drawn->internalFpValues(ActivityMode::ADAPTED),
-        ActivityMode::ADAPTED
-    );
 }
 
 /******************************************************************************/
