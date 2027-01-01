@@ -163,11 +163,26 @@ struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
  * was positive definite.
  *
  * @par Bounds
- * A sample beyond a bound is evaluated at the point of the range closest to it, on the bound, but the update takes
- * it as it was drawn, so that the samples stay those of the distribution. In the ranking alone a penalty is added
- * to its value, \f$\frac{1}{n}\sum_i\gamma_i\,(x_i^{\mathrm{feas}}-x_i)^2\f$ (Hansen et al. 2009, eq. 12). The
- * weights \f$\gamma_i\f$ are 0 until the mean leaves the range; they then follow the spread of the values
- * (addendum of 2011). The mean may lie beyond a bound.
+ * A sample with a coordinate beyond a bound is drawn anew as a whole, \f$\mathbf{z}_k\f$ included, at most 100
+ * times (Biedrzycki 2020). The samples are then those of the distribution within the bounds, and the update takes
+ * no step whose value belongs to another point. Coordinates without bounds are not asked.
+ *
+ * If the last draw lies outside as well, its individual is evaluated at the point of the range closest to it, on
+ * the bound, but the update takes the draw as it is. In the ranking alone a penalty is added to its value,
+ * \f$\frac{1}{n}\sum_i\gamma_i\,(x_i^{\mathrm{feas}}-x_i)^2\f$ (Hansen et al. 2009, eq. 12). The weights
+ * \f$\gamma_i\f$ are 0 until the mean leaves the range; they then follow the spread of the values (addendum of
+ * 2011). The mean may lie beyond a bound. Biedrzycki's study moves such a draw to the bound without a penalty; the
+ * penalty is a deviation of this class.
+ *
+ * Whether a draw inside is found depends on the number of parameters, since the share of such draws is about the
+ * product of the shares of the coordinates. In the first ten iterations, with the shipped initial width, 100 new
+ * draws suffice for nearly every sample of 10 parameters and for hardly any of 40. Later they suffice as soon as the
+ * distribution has become narrow beside the range. New draws that do not help cost time, no evaluations: about a
+ * microsecond for each parameter and sample.
+ *
+ * An optimum in a corner of the range is the price: few draws lie inside there, and the steps have to shrink
+ * first. On a slope in 10 parameters the search takes two to three times the evaluations it takes with the penalty
+ * alone, with 500 offspring about eleven times.
  *
  * Where many parameters end on their bounds and do not depend on each other, sepcma needs far fewer evaluations.
  *
@@ -184,7 +199,9 @@ struct GCmaEvolutionStrategySettings : GSearchDistributionSettings {
  * - N. Hansen, "The CMA Evolution Strategy: A Tutorial", arXiv:1604.00772v2, 2023.
  * - N. Hansen, A. S. P. Niederberger, L. Guzzella, P. Koumoutsakos, "A Method for Handling Uncertainty in
  *   Evolutionary Optimization with an Application to Feedback Control of Combustion", IEEE Transactions on
- *   Evolutionary Computation 13(1):180-197, 2009, with the author's errata and addenda of 2011 (the bounds).
+ *   Evolutionary Computation 13(1):180-197, 2009, with the author's errata and addenda of 2011 (the penalty).
+ * - R. Biedrzycki, "Handling bound constraints in CMA-ES: An experimental study", Swarm and Evolutionary
+ *   Computation 52, 100627, 2020 (drawing anew).
  */
 class GCmaEvolutionStrategy // NOLINT(cppcoreguidelines-special-member-functions)
   : public GOptimizationAlgorithmT<GCmaEvolutionStrategy, GSearchDistributionAlgorithm> {
@@ -278,6 +295,8 @@ private:
     void setCovarianceRates_() override;
     /** @brief The step B D z @return The step */
     [[nodiscard]] std::vector<double> spread_(const std::vector<double> &z) const override;
+    /** @brief Coordinate j of B D z @return The coordinate, by n operations instead of n^2 */
+    [[nodiscard]] double spreadAt_(const std::vector<double> &z, std::size_t j) const override;
     /** @brief B D^-1 B^T y @return A vector as long as the draw the step comes from */
     [[nodiscard]] std::vector<double> whiten_(const std::vector<double> &y) const override;
     /** @brief The penalties of the samples beyond a bound; adapts their weights first */
