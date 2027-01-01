@@ -40,6 +40,14 @@
 
 namespace Gem::Common::Concurrency {
 
+namespace {
+// The pool whose worker THIS thread is (nullptr on any other thread), set at the start of the
+// worker loop. It lets nested work see that it runs on a pool worker, and a pool refuse a call
+// from its own workers that waits for its own tasks.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): a per-thread state, set by each worker
+thread_local GThreadPool const *t_worker_pool = nullptr;
+} // namespace
+
 /******************************************************************************/
 /**
  * @brief Initialisation with a number of threads.
@@ -91,14 +99,19 @@ void GThreadPool::start_workers(unsigned int n) {
  *
  * Bumps the in-flight counter and enqueues the (already type-erased) task while holding the
  * shared submission lock, so submissions run concurrently with each other but not while
- * wait()/setNThreads() drains the pool. On a closed queue the speculative increment is undone.
+ * wait()/setNThreads() drains the pool. A task of this pool submits without the lock: the drain
+ * waits for the task itself, so the lock would never be free, and setNThreads() replaces the queue
+ * only after it has joined every worker. On a closed queue the speculative increment is undone.
  *
  * @param task The type-erased work item to be executed by a worker thread (taken by value/moved)
  * @return true if the task was enqueued; false if the queue was closed (pool shutting down),
  *         in which case the in-flight counter is left unchanged
  */
 bool GThreadPool::enqueue(GMoveOnlyFunctionT<void()> task) {
-    std::shared_lock<std::shared_mutex> const sub_lck(submission_mutex_);
+    std::shared_lock<std::shared_mutex> sub_lck(submission_mutex_, std::defer_lock);
+    if(t_worker_pool != this) {
+        sub_lck.lock();
+    }
     {
         std::scoped_lock<std::mutex> const cnt_lck(counter_mutex_);
         ++tasks_in_flight_;
@@ -106,7 +119,7 @@ bool GThreadPool::enqueue(GMoveOnlyFunctionT<void()> task) {
     std::exception_ptr failure;
     try {
         // task_queue_ is engaged from construction on; setNThreads() re-emplaces it under the
-        // exclusive submission lock this function holds shared, so the deref cannot race a gap.
+        // exclusive submission lock, with no worker running, so the deref cannot race a gap.
         // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
         if(task_queue_->push(std::move(task))) {
             return true;
@@ -129,21 +142,6 @@ bool GThreadPool::enqueue(GMoveOnlyFunctionT<void()> task) {
 }
 
 /******************************************************************************/
-/**
- * @brief The worker body (documented below at GThreadPool::worker_loop).
- *
- * pop() blocks at ~0 CPU on an empty queue, drains remaining tasks after close(), and
- * returns std::nullopt once the queue is closed and empty -- which is how a worker leaves
- * the loop and terminates.
- */
-namespace {
-// The pool whose worker THIS thread is (nullptr on any other thread), set at the start of the
-// worker loop. It lets nested work see that it runs on a pool worker, and a pool refuse a call
-// from its own workers that waits for its own tasks.
-// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): a per-thread state, set by each worker
-thread_local GThreadPool const *t_worker_pool = nullptr;
-} // namespace
-
 /**
  * @brief Reports whether the calling thread is a worker of some GThreadPool (of any pool).
  *
@@ -208,8 +206,8 @@ void GThreadPool::worker_loop(const std::stop_token &st) {
 /**
  * @brief Blocks (under counter_mutex_) until no tasks are in flight.
  *
- * The caller must already hold submission_mutex_ exclusively, so no new tasks can be added
- * while this drains the pool.
+ * The caller must already hold submission_mutex_ exclusively, so only the pool's own tasks can
+ * add new ones while this drains the pool; those are waited for as well.
  */
 void GThreadPool::drain() {
     std::unique_lock<std::mutex> cnt_lck(counter_mutex_);
@@ -220,8 +218,8 @@ void GThreadPool::drain() {
 /**
  * @brief Blocks until all submitted tasks have been processed.
  *
- * Blocks new submissions for the duration. Refused from a task of this pool (it would wait for
- * itself).
+ * Blocks new submissions for the duration, except those of the pool's own tasks, which it waits
+ * for as well. Refused from a task of this pool (it would wait for itself).
  */
 void GThreadPool::wait() {
     this->refuseFromOwnWorker("wait()");
@@ -245,9 +243,9 @@ unsigned int GThreadPool::nThreads() const {
 /**
  * @brief Sets the number of worker threads, draining and reconfiguring the pool.
  *
- * Blocks new submissions and lets the pool run empty first. Growing simply adds workers to
- * the same queue; shrinking recreates the queue (its close() is terminal) and restarts the
- * worker set. Refused from a task of this pool (it would wait for itself).
+ * Blocks new submissions as wait() does and lets the pool run empty first. Growing simply adds
+ * workers to the same queue; shrinking recreates the queue (its close() is terminal) and restarts
+ * the worker set. Refused from a task of this pool (it would wait for itself).
  *
  * @param n_threads The desired number of worker threads (0: getNHardwareThreads())
  */

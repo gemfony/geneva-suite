@@ -134,12 +134,21 @@ bool GGenomeFixedSizePriorityQueue::isSameEntry(
     const std::unique_ptr<GGenome> &kept,
     const std::unique_ptr<GGenome> &item
 ) const {
-    GGenome const &k = *kept;
-    GGenome const &i = *item;
-    return std::ranges::equal(k.internalDoubleValues(), i.internalDoubleValues()) &&
-           std::ranges::equal(k.internalFloatValues(), i.internalFloatValues()) &&
-           std::ranges::equal(k.internalInt32Values(), i.internalInt32Values()) &&
-           std::ranges::equal(k.internalBoolValues(), i.internalBoolValues());
+    return samePoint(*kept, *item);
+}
+
+/******************************************************************************/
+/**
+ * Whether two individuals have equal parameter values, whatever their fitness.
+ *
+ * @param a An individual @param b Another one
+ * @return true if they have
+ */
+bool GGenomeFixedSizePriorityQueue::samePoint(const GGenome &a, const GGenome &b) {
+    return std::ranges::equal(a.internalDoubleValues(), b.internalDoubleValues()) &&
+           std::ranges::equal(a.internalFloatValues(), b.internalFloatValues()) &&
+           std::ranges::equal(a.internalInt32Values(), b.internalInt32Values()) &&
+           std::ranges::equal(a.internalBoolValues(), b.internalBoolValues());
 }
 
 /******************************************************************************/

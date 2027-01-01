@@ -488,7 +488,7 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   read the file and at the start of every run.
   The meta-optimizer individual's own keys are `GMetaOptimizerSettings` (`metaSettings()`,
   `setMetaSettings()`, which also sets the number of results the target needs; members
-  `tuning_file`, `n_runs_per_candidate`, `fitness_target`, `mo_target`, `sub_ea_config`,
+  `tuning_file`, `n_runs_per_candidate`, `final_rating_factor`, `fitness_target`, `mo_target`, `sub_ea_config`,
   `sub_adaption_config`, `sub_individual_config`); its setters and getters are gone.
 - **The external-evaluation protocol was rewritten** (a breaking change for external
   evaluators; the bundled `evaluator.py` was rewritten to match). The exchange files of an
@@ -747,6 +747,10 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   (`mpiScatterWhile()`, `mpiGatherWhile()`, `MPICompletionStatus`, ...) is removed with them; its
   replacement is `courtier/mpi/GMPIPolledCalls.hpp` (`mpiScatter()`, `mpiGather()`,
   `waitPolled()`, `probePolled()`; `checkMPI()` throws if an MPI call failed).
+  A member's `setUp()` runs at the first command of its lead, `lead()` or the first round, no
+  longer when it enters `serve()`: a lead that ended before, for example because `requireRole()`
+  refused its role, left members with a collective `setUp()` waiting for ever, and the reason was
+  never printed. Then neither `setUp()` nor `tearDown()` is called now.
 - **A program that builds its consumer without the launcher passes the configuration struct of
   the consumer's family** to courtier's functions, with the location of the consumer modules:
   `Gem::Courtier::buildConsumer<GGenome>(GStdThreadConsumerConfig{.nThreads = 1},
@@ -1188,6 +1192,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   item fails with the reason. Likewise `GThreadGroup::join_all()` from a thread of the group
   and a `GCompletionLatch::count_down()` beyond the armed count throw `gem_exception` (they
   ended in a `std::system_error` and in a latch that never opened again).
+- **A task may submit to its own `GThreadPool` while another thread is in `wait()` or
+  `setNThreads()`.** The two waited for each other for ever; the call now waits for what the task
+  submits as well.
 - **`blocking_for_each()` waits for its running elements when `while_waiting` throws** and begins no
   further one; they went on working on the caller's items after the call had returned.
 - **The longest time limit waits**: `pop_wait(std::chrono::hours::max())`, and so `push_wait()`,
@@ -1932,6 +1939,9 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   checkpoint and found nothing better deleted the new file as the one it replaces.
 - **A second `optimize()` of one meta-EA object is a run of its own**: the look-ahead of `max_duration` counted
   the time of the runs before, and the number of orchestration threads stayed that of the first run.
+- **The look-ahead of `max_duration` of the meta-EA counts the candidates of the next meta-iteration** (behaviour
+  change): the first one evaluates the parents too, the later ones only the children, so after the first the
+  estimate was too long and a run could end one meta-iteration too early.
 - **`ONE_FIFTH` and `CSA` leave the step width of an iteration without a measurable child as it is** (behaviour
   change): with cross-over alone (`amalgamation_probability` 1) it shrank in every iteration.
 - **Settings that were corrected or ignored are refused** (behaviour change): a `lambda` of 1 to 3 and a `mu`
@@ -2426,13 +2436,17 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   format.** `toString()`, `toStream()` and `toFile()` of an object of the common interface write the
   text `objectToString()` writes for it, so `fromString()` reads a string of `objectToString()` and
   `objectFromString<>()` one of `toString()`. Both free functions refuse a serialization mode other
-  than `BINARY` and `JSON` with a `gem_exception` (an empty pointer was returned before). `fromString()`,
+  than `BINARY` and `JSON` with a `gem_exception` (an empty pointer was returned before). A string or a
+  file that goes on behind the object is refused in both modes, as is a checkpoint; `BINARY` read the
+  object and said nothing of the rest. `fromString()`,
   `fromStream()` and `fromFile()` refuse an archive that holds an empty pointer instead of an object with a
   `gem_exception`; they passed the empty pointer on to `load_()`.
 - **common: a named value as archive text, `archiveToString()` / `archiveFromString()`, and as a
   file, `archiveToFile()` / `archiveFromFile()`.** They write a value of any type the GArchive
   codecs know under the name given, in the codec the serialization mode names, and read it back;
-  the file is replaced as a whole. `objectToString()`, courtier's frames, geneva's checkpoints,
+  the file is replaced as a whole. `archiveFromFile()` refuses a file that goes on behind the value, and
+  `archiveFromWholeString()` such a text; `archiveFromString()` leaves the rest of a `BINARY` text
+  alone. `objectToString()`, courtier's frames, geneva's checkpoints,
   the wire blob of a genome layout and the training data of the neural-network individual are
   written with them; their bytes are unchanged. A serialization mode other than `BINARY` and
   `JSON` is refused with a `gem_exception` in both directions everywhere: a frame took it for
@@ -3029,6 +3043,18 @@ are in `CHANGES` and `INSTALL`; this file is the practical upgrade guide.
   configuration that fails early the best. `MC_MIN_SOLVER_BEST_FITNESS` takes both means over the sub-runs
   that did not end early. The best fitness of a sub-individual that is maximized enters negated: the search
   went for the worst one.
+- **The best settings of a meta-optimization are rated again after the search** (behaviour change): the
+  best of many noisy ratings is too good, and the setting it belongs to is partly the luckiest one.
+  `GMetaEvolutionaryAlgorithm` rates every setting in its archive of the bests with new sub-runs,
+  `final_rating_factor` (default 3; 0: off) times `n_runs_per_candidate`, orders the archive by these ratings
+  alone, and rates the best one once more; `bestGlobalFitness()` and the log give this last value, while the
+  individual of `getBestGlobalIndividual()` keeps the rating it was chosen by. The ratings count as
+  evaluations. They are left out, and the log says so, in a PARETO sorting mode, after a stop or an early end,
+  and where `max_evaluations`, `max_duration` or a limit of the whole run leaves no room. The final checkpoint
+  holds the ratings of the search. The key is in `GMetaOptimizerIndividual.json` and
+  `GMetaOptimizerProgramIndividual.json`; a checkpoint of a meta-run written before does not load.
+  *Migration*: an umbrella of one's own that implements `GMetaUmbrellaI` adds `finalRatingFactor()` (0: no
+  such rating) and `finalRating()`.
 - **The meta-optimizer's process mode**: `GMetaOptimizerProgramIndividual` (object library of the
   same name; example meta-optimizer with `--tune_program`) runs a finished program per
   sub-optimization with configuration files generated from a tuning description, and reads the

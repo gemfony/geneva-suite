@@ -79,7 +79,7 @@ enum class MetaOptimizationTarget : Gem::Common::ENUMBASETYPE {
     BEST_FITNESS = 0,
     MIN_SOLVER_CALLS = 1,
     MC_MIN_SOLVER_BEST_FITNESS =
-        2 // Multi-criterion optimization with least number of solver calls and best average fitness as targets
+        2 // Two criteria: the mean best fitness, then the mean number of solver calls
 };
 
 /**
@@ -125,6 +125,8 @@ struct GMetaOptimizerSettings {
     std::filesystem::path tuning_file = "./config/GMetaOptimizerInProcessTuning.json";
     /// The number of sub-optimizations per evaluation (> 0)
     std::size_t n_runs_per_candidate = 10;
+    /// The factor of the sub-optimizations in the rating after the search (0: no such rating)
+    std::size_t final_rating_factor = 3;
     /// The fitness a sub-optimization has to reach, where it stops (the target MIN_SOLVER_CALLS)
     double fitness_target = 0.001;
     /// The target of the meta-optimization; MC_MIN_SOLVER_BEST_FITNESS has two results
@@ -158,6 +160,7 @@ struct GMetaOptimizerSettings {
                 "says meta_optimization_target"
             )
                 .formerly("n_runs_per_optimization"),
+            setting("final_rating_factor", &S::final_rating_factor, FINAL_RATING_FACTOR_HELP),
             setting(
                 "fitness_target",
                 &S::fitness_target,
@@ -366,6 +369,24 @@ public:
         return 1.;
     }
 
+    /** @brief The factor of the sub-optimizations in finalRating() @return final_rating_factor */
+    [[nodiscard]] std::size_t finalRatingFactor() const override {
+        return meta_settings_.final_rating_factor;
+    }
+
+    /**
+     * Rates the knobs' values as evaluate() does, with final_rating_factor times the
+     * sub-optimizations, which are all reduced together: the target MIN_SOLVER_CALLS divides the calls
+     * of all of them by the number of all that reached the fitness.
+     *
+     * @return The raw result vector (size == numberOfResults())
+     */
+    [[nodiscard]] std::vector<double> finalRating() const override {
+        return this->resultOf_(
+            meta_settings_.n_runs_per_candidate * meta_settings_.final_rating_factor
+        );
+    }
+
     /**
      * The knobs and their values, for GMetaOptimizationMonitor.
      *
@@ -441,6 +462,17 @@ protected:
      * @return The raw result vector (size == numberOfResults())
      */
     [[nodiscard]] std::vector<double> evaluate() const override {
+        return this->resultOf_(meta_settings_.n_runs_per_candidate);
+    }
+
+private:
+    /***************************************************************************/
+    /**
+     * @brief Runs sub-optimizations with the values of the knobs and reduces them to the
+     * meta-fitness
+     * @param n_runs Their number @return The raw result vector
+     */
+    [[nodiscard]] std::vector<double> resultOf_(std::size_t n_runs) const {
         // A setting changed through metaSettings() is checked now; a target changed there has not
         // set the number of results
         meta_settings_.check();
@@ -492,15 +524,13 @@ protected:
                 : Genome::GIndividualFactoryT<ind_type>(meta_settings_.sub_individual_config);
 
         std::vector<SubRun> sub_runs;
-        for(std::size_t opt = 0; opt < meta_settings_.n_runs_per_candidate; opt++) {
-            std::cout << "Starting measurement " << opt + 1 << " / "
-                      << meta_settings_.n_runs_per_candidate << '\n';
+        for(std::size_t opt = 0; opt < n_runs; opt++) {
+            std::cout << "Starting measurement " << opt + 1 << " / " << n_runs << '\n';
             sub_runs.push_back(runOneSubOptimization(ea, individuals, ea_keys, rules));
         }
         return assembleEvaluationResult(sub_runs);
     }
 
-private:
     /***************************************************************************/
     /** @brief What evaluate() keeps of a sub-optimization (assembleEvaluationResult() reduces them) */
     struct SubRun {

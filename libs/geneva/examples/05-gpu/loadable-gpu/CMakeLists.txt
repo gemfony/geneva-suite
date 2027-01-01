@@ -92,7 +92,7 @@ IF(GEM_CUDA_DEVICE_FOUND)
 		COMMAND GGPUParaboloidOptimizer --module $<TARGET_FILE:GGPUParaboloid> --consumer batch
 			-a "ea(adaption=GGPUParaboloidAdaption.json)")
 ELSE()
-	MESSAGE(STATUS "Example loadable-gpu: no CUDA device found on this host (nvidia-smi -L) -- its GPU test "
+	MESSAGE(STATUS "Example loadable-gpu: no CUDA device found on this host -- its GPU test "
 		"GLoadableGPU_GPU is not registered")
 ENDIF()
 

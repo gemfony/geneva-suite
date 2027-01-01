@@ -304,6 +304,11 @@ struct GCheckpointFile {
             }
         }
         ar &Gem::Weft::makeNvp("algorithm", algorithm);
+        // The algorithm is the last value of the file. Checked here, not by the caller, who does not
+        // know whether the algorithm was read; the JSON codec refuses a longer file by itself
+        if constexpr(requires { ar.requireExhausted(); }) {
+            ar.requireExhausted();
+        }
     }
 };
 
@@ -1460,6 +1465,12 @@ Fitness GOptimizationAlgorithmBase::bestGlobalFitness() const {
     // source of truth -- and throw on an empty queue (e.g. for a checkpoint file name written
     // before the first iteration completes).
     return best_known_primary_fitness_;
+}
+
+/******************************************************************************/
+/** @brief Sets the best known fitness after the last iteration (see the header) */
+void GOptimizationAlgorithmBase::setBestGlobalFitness_(Fitness const &fitness) {
+    best_known_primary_fitness_ = fitness;
 }
 
 /******************************************************************************/

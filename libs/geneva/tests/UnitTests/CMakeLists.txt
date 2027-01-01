@@ -91,6 +91,7 @@ GEM_ADD_PROGRAM(GenevaStandardTests LIBRARY geneva INSTALL tests/geneva/UnitTest
 		GSettingDescriptionsTests.cpp
 		GExternalEvaluatorIndividualTests.cpp
 		GExternalPostOptimizerTests.cpp
+		GMetaFinalRatingTests.cpp
 		GMetaOptimizerTests.cpp
 		GSelfRegistrationTests.cpp
 		GIndividualKitTests.cpp
@@ -236,11 +237,12 @@ FOREACH(_i RANGE ${_last_shard_index})
 	LIST(APPEND GENEVA_STANDARD_TEST_SPECS "${_shard_spec}")
 ENDFOREACH()
 
-# The cases that request a stop, each in a process of its own: a stop request cannot be cleared, so a
-# shard that ran one would stop every later case. Their tags begin with a dot, so no shard selects them.
+# The cases that request a stop, each in a process of its own (GStopCase.hpp): a stop request cannot be
+# cleared, so a process that ran one would stop every later case. Their tags begin with a dot, so no
+# shard selects them.
 # An interrupted candidate is reported once, by the meta-EA, not by the pool it ran on.
 FOREACH(_stop_case IN ITEMS meta-stop-in-process meta-stop-meta-ea meta-stop-program
-		meta-stop-first optimizer-stop-unevaluated post-optimizer-stop)
+		meta-stop-first meta-stop-rating optimizer-stop-unevaluated post-optimizer-stop)
 	GEM_REGISTER_TEST(GenevaStandardTests-${_stop_case} LIBRARY geneva SIZE S
 		PROPERTIES FAIL_REGULAR_EXPRESSION "fire-and-forget task ended with an error"
 		COMMAND GenevaStandardTests "[.${_stop_case}]")

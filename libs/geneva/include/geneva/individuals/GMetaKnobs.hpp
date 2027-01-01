@@ -64,6 +64,15 @@
 namespace Gem::Geneva::Individuals {
 
 /******************************************************************************/
+/// What the key final_rating_factor of either umbrella-individual says in its configuration file
+inline constexpr const char *FINAL_RATING_FACTOR_HELP =
+    "After the search the best settings are rated again, with this many times\n"
+    "n_runs_per_candidate new runs each; they are ordered by these ratings alone, and the\n"
+    "best one is rated once more, for the value that is reported (0: no such rating).\n"
+    "Left out in a PARETO sorting mode, after a stop, and where a limit on time or\n"
+    "evaluations leaves no room for it";
+
+/******************************************************************************/
 /** @brief A knob of a tuning description: a key of a configuration file the meta-optimization searches */
 struct GMetaKnob {
     std::string file;       ///< the configuration file

@@ -271,6 +271,21 @@ public:
         return pos_ == data_.size();
     }
 
+    /**
+     * @brief Refuses a stream that goes on behind what was read: for a reader whose value is all the
+     * stream may hold (the JSON codec refuses such a text when it parses it).
+     */
+    void requireExhausted() const {
+        if(not exhausted()) {
+            throw GWeftException(
+                GWeftErrorStreamer()
+                << "In GBinaryIArchive: " << data_.size() - pos_
+                << " byte(s) follow the value in a " << data_.size() << "-byte stream (cursor at "
+                << pos_ << "). Malformed archive, or an archive of another type." << '\n'
+            );
+        }
+    }
+
     // --- primitive hooks (called by GIArchiveT) ---------------------------
 
     /** @brief Reads a single 0/1 byte into @p b. @param b The value to fill. */

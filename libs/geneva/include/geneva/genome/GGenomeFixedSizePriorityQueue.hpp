@@ -108,6 +108,11 @@ public:
     ~GGenomeFixedSizePriorityQueue() override = default;
 
     /**
+     * @brief Whether two individuals have equal parameter values, and so are one point
+     */
+    [[nodiscard]] static bool samePoint(const GGenome &a, const GGenome &b);
+
+    /**
      * @brief The position of the first item with the dirty flag set, if there is one
      */
     [[nodiscard]] std::optional<std::size_t> firstDirtyPosition() const;

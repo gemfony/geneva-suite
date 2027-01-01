@@ -261,6 +261,12 @@ void checkSameStreamAsElementByElement(const std::vector<T> &values) {
     ia & back;
     CHECK(back == values);
     CHECK(ia.exhausted());
+    CHECK_NOTHROW(ia.requireExhausted());
+
+    const std::string longer = bytes + "x";
+    GBinaryIArchive ia_longer(longer);
+    ia_longer & back;
+    CHECK_THROWS_AS(ia_longer.requireExhausted(), Gem::Weft::GWeftException);
 }
 } // namespace
 

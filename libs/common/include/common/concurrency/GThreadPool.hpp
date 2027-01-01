@@ -94,8 +94,9 @@ namespace Gem::Common::Concurrency {
  * This class is neither copyable nor movable (it owns threads, a queue, mutexes
  * and condition variables). wait(), setNThreads(), blocking_for_each() and for_each_or_rethrow()
  * called from a task of the same pool are refused with GException: they wait for tasks only its workers can
- * run, and could deadlock (from a task of another pool they run). A task must not submit
- * further work while another thread is inside wait(), which would deadlock as well.
+ * run, and could deadlock (from a task of another pool they run). A task may submit further work
+ * to its own pool at any time; a wait() or setNThreads() that is waiting then waits for that
+ * work, too.
  */
 class GThreadPool final {
 public:
@@ -193,8 +194,8 @@ public:
             }
         };
 
-        // Submitters take a SHARED lock; wait()/setNThreads() take it exclusively,
-        // so submissions run concurrently except while the pool is being drained.
+        // Submitters take a SHARED lock (a task of this pool takes none); wait()/setNThreads()
+        // take it exclusively, so submissions run concurrently except while the pool is drained.
         if(not enqueue(GMoveOnlyFunctionT<void()>(std::move(task)))) {
             // The queue is closed (pool shutting down): surface the failure through
             // the future rather than losing it silently.
@@ -444,8 +445,8 @@ private:
     /**
      * @brief Common submission path for async_schedule()/post(). Increments the
      * in-flight counter and enqueues the (already type-erased) task under a shared
-     * submission lock. Returns false if the queue was closed (pool shutting down),
-     * having left the counter unchanged.
+     * submission lock, which a task of this pool does without. Returns false if the
+     * queue was closed (pool shutting down), having left the counter unchanged.
      */
     bool enqueue(GMoveOnlyFunctionT<void()> task);
 
@@ -476,8 +477,9 @@ private:
     std::size_t tasks_in_flight_ = 0;  ///< Submitted-but-not-yet-completed tasks
 
     /**
-     * Submitters hold this shared; wait()/setNThreads() hold it exclusively, so
-     * the pool can be quiesced (no new submissions) while it drains.
+     * Submitters hold this shared, except the pool's own tasks, which hold nothing;
+     * wait()/setNThreads() hold it exclusively, so the pool can be quiesced (no new submissions
+     * from outside) while it drains.
      */
     mutable std::shared_mutex submission_mutex_;
 

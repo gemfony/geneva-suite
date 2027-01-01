@@ -448,6 +448,7 @@ TEST_CASE("Each key of the individuals' settings holds its member", "[geneva][se
         checkSettingKeys<S>(
             std::pair("tuning_file", &S::tuning_file),
             std::pair("n_runs_per_candidate", &S::n_runs_per_candidate),
+            std::pair("final_rating_factor", &S::final_rating_factor),
             std::pair("fitness_target", &S::fitness_target),
             std::pair("meta_optimization_target", &S::mo_target),
             std::pair("sub_ea_config", &S::sub_ea_config),
@@ -460,6 +461,7 @@ TEST_CASE("Each key of the individuals' settings holds its member", "[geneva][se
         checkSettingKeys<S>(
             std::pair("tuning_file", &S::tuning_file),
             std::pair("n_runs_per_candidate", &S::n_runs_per_candidate),
+            std::pair("final_rating_factor", &S::final_rating_factor),
             std::pair("max_concurrent_runs", &S::max_concurrent_runs),
             std::pair("sub_run_startup_allowance", &S::sub_run_startup_allowance),
             std::pair("sub_run_time_per_iteration", &S::sub_run_time_per_iteration),
