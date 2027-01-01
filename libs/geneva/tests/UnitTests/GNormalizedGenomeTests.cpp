@@ -285,6 +285,23 @@ TEST_CASE("normalized-genome: reflecting fold contract", "[normalized-genome]") 
         CHECK(foldConstrainedFP<double>(f, -10., 10.) == f);
     }
 
+    // Every finite value folds, also one more than 2^63 widths of the range away
+    const auto folds_into_range = []<typename T>(T x) {
+        for(const T value : {x, -x}) {
+            const T f = foldConstrainedFP<T>(value, T(-0.5), T(0.5));
+            CHECK(f >= T(-0.5));
+            CHECK(f < T(0.5));
+        }
+    };
+    for(double const x : {9.3e18, 1.e19, 1.e22, std::numeric_limits<double>::max()}) {
+        folds_into_range(x);
+    }
+    folds_into_range(std::numeric_limits<float>::max());
+    CHECK_THROWS_AS(
+        foldConstrainedFP<double>(std::numeric_limits<double>::infinity(), -0.5, 0.5),
+        Gem::Common::GException
+    );
+
     // Closed integer range, also idempotent.
     for(std::int32_t const x : {-100, -11, 11, 250}) {
         const auto f = foldConstrainedInt<std::int32_t>(x, -10, 10);
