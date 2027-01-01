@@ -1157,22 +1157,23 @@ TEST_CASE(
     "[geneva][meta]"
 ) {
     Gem::Common::GRunDirectory const dir(Fs::temp_directory_path(), "geneva-meta-look-ahead");
-    // A run of budget b takes b/10 s: 0.2 s in the first meta-iteration, twice that in the second
+    // A run of budget b takes b/5 s: 0.4 s in the first meta-iteration, twice that in the second
     auto factory = programFactory(
         dir.path(),
-        "sleep 0.$(sed -n 's/.*\"value\": *\\([0-9]*\\).*/\\1/p' config/B.json)\n" +
+        "s=0.$(sed -n 's/.*\"value\": *\\([0-9]*\\).*/\\1/p' config/B.json); sleep $s; sleep $s\n" +
             std::string(BUDGET_AS_FITNESS),
         LINEAR_KNOB,
         2
     );
     auto const meta = programMetaEA(*factory);
     meta->settings().max_iterations = 10;
-    meta->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::milliseconds(2600)};
+    meta->settings().max_duration = Gem::Common::GHmsDuration{std::chrono::milliseconds(6000)};
     meta->optimize();
 
-    // The first meta-iteration takes four runs of 0.2 s, the second its two children's of 0.4 s. The
-    // third would take twice that, 1.6 s, and end at 3.2 s, so the run ends after the second. Without
-    // the growth of the budget the third would be expected to end at 2.4 s, and would run.
+    // The first meta-iteration takes four runs of 0.4 s, the second its two children's of 0.8 s. The
+    // third would take twice that, 3.2 s, and end at 6.4 s, so the run ends after the second. Without
+    // the growth of the budget the third would be expected to end at 4.8 s, and would run. The start of
+    // a program adds to each run; the second meta-iteration begins as long as the first took at most 3 s.
     CHECK(meta->iteration() == 2);
     CHECK(meta->lastHalt().value_or(OA::Halt{}).name == "max_duration");
 }
