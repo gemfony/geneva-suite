@@ -25,6 +25,12 @@ The target individual may be minimized or maximized. The meta-optimization alway
 fitness of an individual that is maximized enters negated. Of a target individual with several criteria
 only the first one counts.
 
+The best of many noisy ratings is too good. So after the search the settings in the archive of the bests are
+rated again, with final_rating_factor (default 3, 0: off) times n_runs_per_candidate new sub-runs each; the
+archive is ordered by these ratings alone, and the best setting is rated once more, for the value the program
+prints. Both umbrella-individuals have the key. A run limited in time (max_duration) or in evaluations keeps
+the values of the search if the limit leaves no room for the rating; the log says so.
+
 NOTE that GMetaOptimizerIndividualT only covers the parameters of evolutionary algorithms. The process mode
 below reaches every setting of a program.
 

@@ -34,6 +34,8 @@
 #include <algorithm>
 #include <cmath>
 #include <exception>
+#include <format>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -45,7 +47,9 @@
 #include "common/GLogger.hpp"
 #include "common/GStopRequest.hpp"
 #include "common/GStopwatch.hpp"
+#include "geneva/GenevaHelperFunctions.hpp" // minOnlyTransformedFitness()
 #include "geneva/genome/GGenome.hpp"
+#include "geneva/genome/GGenomeFixedSizePriorityQueue.hpp"
 
 GEM_REGISTER_ARCHIVABLE(Gem::Geneva::OptimizationAlgorithms::GMetaEvolutionaryAlgorithm) // NOLINT
 
@@ -117,23 +121,57 @@ void GMetaEvolutionaryAlgorithm::init() {
 }
 
 /******************************************************************************/
+/**
+ * Builds the orchestration pool on first use (transient run state; 0 threads means the hardware
+ * threads assigned to the process). It is this meta-EA's OWN pool -- separate from the process-wide
+ * work consumer the umbrella-individuals' sub-optimizations submit to --, which is what keeps the two
+ * tiers deadlock-free. An umbrella may limit the evaluations at once (GMetaUmbrellaI).
+ */
+void GMetaEvolutionaryAlgorithm::preparePool_(Genome::GGenome const *sample) {
+    if(orchestration_pool_) {
+        return;
+    }
+    unsigned int n_threads = n_orchestration_threads_;
+    auto const *umbrella = dynamic_cast<GMetaUmbrellaI const *>(sample);
+    if(umbrella != nullptr and umbrella->maxConcurrentEvaluations() > 0) {
+        auto const cap = static_cast<unsigned int>(umbrella->maxConcurrentEvaluations());
+        n_threads = n_threads == 0 ? cap : std::min(n_threads, cap);
+    }
+    orchestration_pool_ = std::make_unique<Gem::Common::Concurrency::GThreadPool>(n_threads);
+}
+
+/******************************************************************************/
+/**
+ * Runs a task for each individual on the orchestration pool (see the header).
+ */
+std::vector<std::string> GMetaEvolutionaryAlgorithm::runOnPool_(
+    std::vector<Genome::GGenome *> const &individuals,
+    task_type task
+) {
+    //! [meta.orchestrationpool]
+    // The task runs an umbrella-individual's process() (as a consumer does). process() records a
+    // failure in the item's status (EXCEPTION_CAUGHT) and throws; the message is kept in a slot of
+    // its own, so that the failures are reported once, by the caller.
+    std::vector<std::string> failures(individuals.size());
+    for(std::size_t k = 0; k < individuals.size(); ++k) {
+        orchestration_pool_->post([ind = individuals[k], failure = &failures[k], task] {
+            try {
+                task(*ind);
+            }
+            catch(std::exception const &e) {
+                *failure = e.what();
+            }
+        });
+    }
+    orchestration_pool_->wait();
+    //! [meta.orchestrationpool]
+    return failures;
+}
+
+/******************************************************************************/
 Gem::Courtier::GBatchOutcome
 GMetaEvolutionaryAlgorithm::evaluatePopulationRange_(std::size_t start, std::size_t end) {
-    // Build the orchestration pool on first use (transient run state; 0 threads means the hardware
-    // threads assigned to the process). It is this meta-EA's OWN pool -- separate from the process-wide work consumer the
-    // umbrella-individuals' sub-optimizations submit to -- which is what keeps the two tiers deadlock-free.
-    // An umbrella may limit the evaluations at once (GMetaUmbrellaI).
-    if(not orchestration_pool_) {
-        unsigned int n_threads = n_orchestration_threads_;
-        auto const *umbrella =
-            start < end ? dynamic_cast<GMetaUmbrellaI const *>(population().at(start).get())
-                        : nullptr;
-        if(umbrella != nullptr and umbrella->maxConcurrentEvaluations() > 0) {
-            auto const cap = static_cast<unsigned int>(umbrella->maxConcurrentEvaluations());
-            n_threads = n_threads == 0 ? cap : std::min(n_threads, cap);
-        }
-        orchestration_pool_ = std::make_unique<Gem::Common::Concurrency::GThreadPool>(n_threads);
-    }
+    this->preparePool_(start < end ? population().at(start).get() : nullptr);
 
     // A local evaluation never stays outstanding: a slot is not due, evaluated, or (entered below)
     // carries a caught error
@@ -158,40 +196,26 @@ void GMetaEvolutionaryAlgorithm::evaluateDue_(
     std::size_t start,
     Gem::Courtier::GBatchOutcome &outcome
 ) {
-    //! [meta.orchestrationpool]
-    // Run the process() of each umbrella-individual that is due (as a consumer does) on the
-    // orchestration pool. process() records a failure in the item's status (EXCEPTION_CAUGHT) and
-    // throws; the task keeps the message in a slot of its own, so that the failures are reported
-    // once, below.
-    std::vector<std::size_t> evaluated;
-    std::vector<std::string> failures(outcome.slots.size());
+    std::vector<std::size_t> due;
+    std::vector<Genome::GGenome *> individuals;
     for(std::size_t k = 0; k < outcome.slots.size(); ++k) {
-        auto *ind = &(*population().at(start + k));
-        if(not ind->is_due_for_processing()) {
-            continue;
+        auto *ind = population().at(start + k).get();
+        if(ind->is_due_for_processing()) {
+            due.push_back(k);
+            individuals.push_back(ind);
         }
-        evaluated.push_back(k);
-        auto *failure = &failures[k];
-        orchestration_pool_->post([ind, failure] {
-            try {
-                ind->process();
-            }
-            catch(std::exception const &e) {
-                *failure = e.what();
-            }
-        });
     }
-    orchestration_pool_->wait();
-    //! [meta.orchestrationpool]
+    auto const failures =
+        this->runOnPool_(individuals, [](Genome::GGenome &ind) { ind.process(); });
 
     std::size_t n_failed = 0;
-    for(std::size_t const k : evaluated) {
-        Gem::Courtier::GSlotOutcome &slot = outcome.slots[k];
+    for(std::size_t i = 0; i < due.size(); ++i) {
+        Gem::Courtier::GSlotOutcome &slot = outcome.slots[due[i]];
         slot.state = Gem::Courtier::SlotState::EVALUATED;
-        if(population().at(start + k)->has_errors()) {
+        if(individuals[i]->has_errors()) {
             ++n_failed;
             slot.state = Gem::Courtier::SlotState::ERROR_REPORTED;
-            slot.attempts.push_back(Gem::Courtier::GAttempt{.message = failures[k]});
+            slot.attempts.push_back(Gem::Courtier::GAttempt{.message = failures[i]});
         }
     }
 
@@ -236,6 +260,155 @@ double GMetaEvolutionaryAlgorithm::poolRounds_(std::uint64_t n_candidates) const
     return std::ceil(
         static_cast<double>(n_candidates) / static_cast<double>(orchestration_pool_->nThreads())
     );
+}
+
+/******************************************************************************/
+/**
+ * Offers the last population to the archive, as the EA does, and rates the archive anew: in this
+ * order, as an old rating offered afterwards would displace the new ones.
+ *
+ * @param best_individuals The global archive
+ */
+void GMetaEvolutionaryAlgorithm::offerLastPopulation_(
+    Genome::GGenomeFixedSizePriorityQueue &best_individuals
+) {
+    GEvolutionaryAlgorithm::offerLastPopulation_(best_individuals);
+    this->rateAnew_(best_individuals);
+}
+
+/******************************************************************************/
+/**
+ * The final rating (see the class). It works on copies, and the archive takes them only when every
+ * setting has its rating and the best one its second, so that one cut short leaves the archive as it
+ * was.
+ *
+ * @param best_individuals The global archive
+ */
+void GMetaEvolutionaryAlgorithm::rateAnew_(
+    Genome::GGenomeFixedSizePriorityQueue &best_individuals
+) {
+    auto const *umbrella = dynamic_cast<GMetaUmbrellaI const *>(&best_individuals.best());
+    std::size_t const factor = umbrella != nullptr ? umbrella->finalRatingFactor() : 0;
+    if(factor == 0) {
+        return;
+    }
+
+    // Each setting once: the archive holds one that was found again with every rating it got
+    std::vector<std::unique_ptr<Genome::GGenome>> settings;
+    std::vector<Genome::GGenome *> to_rate;
+    for(Genome::GGenome const &ind : best_individuals) {
+        if(std::ranges::none_of(settings, [&ind](auto const &other) {
+               return Genome::GGenomeFixedSizePriorityQueue::samePoint(*other, ind);
+           })) {
+            settings.push_back(ind.clone<Genome::GGenome>());
+            to_rate.push_back(settings.back().get());
+        }
+    }
+
+    if(std::string const reason = this->whyNotRated_(settings.size(), factor); not reason.empty()) {
+        GEM_LOGGER << "The best settings of the meta-optimization are not rated again: " << reason
+                   << ". Their values are those of the search, the best of many and so too good"
+                   << '\n'
+                   << GEM_LOGGING;
+        return;
+    }
+    if(not this->rate_(to_rate)) {
+        return;
+    }
+    auto const winner = std::ranges::min_element(settings, {}, [](auto const &ind) {
+        return minOnlyTransformedFitness(*ind);
+    });
+    auto const once_more = (*winner)->clone<Genome::GGenome>();
+    if(not this->rate_({once_more.get()})) {
+        return;
+    }
+
+    GEM_LOGGER << "The " << settings.size() << " best settings of the meta-optimization were rated "
+               << "again, with " << factor << " times the sub-runs. The best one has the value "
+               << once_more->rawFitness(0) << " in an independent rating ("
+               << (*winner)->rawFitness(0)
+               << " in the one it was chosen by; the best of the search had "
+               << best_individuals.best().rawFitness(0) << ")" << '\n'
+               << GEM_LOGGING;
+    constexpr bool REPLACE = true;
+    best_individuals.add(std::move(settings), REPLACE);
+    this->setBestGlobalFitness_(once_more->fitness());
+}
+
+/******************************************************************************/
+/**
+ * Rates individuals anew on the orchestration pool, with the budget of the last meta-iteration, and
+ * says so if one has no rating.
+ *
+ * @param individuals The individuals @return Whether each of them has a rating
+ */
+bool GMetaEvolutionaryAlgorithm::rate_(std::vector<Genome::GGenome *> const &individuals) {
+    this->preparePool_(individuals.front());
+    for(auto *ind : individuals) {
+        ind->setAssignedIteration(std::max(this->iteration(), 1U) - 1U);
+        ind->mark_as_due_for_processing();
+    }
+    this->countEvaluations_(individuals.size());
+    auto const failures = this->runOnPool_(individuals, [](Genome::GGenome &ind) {
+        ind.process([](Genome::GGenome const &umbrella) {
+            return dynamic_cast<GMetaUmbrellaI const &>(umbrella).finalRating();
+        });
+    });
+    auto const failed = std::ranges::find_if(individuals, &Genome::GGenome::has_errors);
+    if(failed == individuals.end()) {
+        return true;
+    }
+    GEM_LOGGER << "The final rating of the best settings was cut short, so their values are those "
+               << "of the search:" << '\n'
+               << failures[static_cast<std::size_t>(failed - individuals.begin())]
+               << (Gem::Common::stopRequested() ? GEM_LOGGING : GEM_WARNING);
+    return false;
+}
+
+/******************************************************************************/
+/**
+ * Why the final rating is left out (see the class). Its time is estimated as that of a meta-iteration
+ * is (GDurationLookAhead): the rounds of the pool for the settings and one for the best of them, each
+ * with factor times the sub-runs of the last meta-iteration.
+ *
+ * @param n_settings The settings to be rated @param factor The factor of their sub-runs
+ * @return The reason; empty: it is not
+ */
+std::string
+GMetaEvolutionaryAlgorithm::whyNotRated_(std::size_t n_settings, std::size_t factor) const {
+    if(this->usesEveryCriterion_()) {
+        return "a PARETO sorting mode has no single best";
+    }
+    if(Gem::Common::stopRequested() or
+       this->lastHalt().value_or(Halt{}).kind == HaltKind::STOPPED) {
+        return "the run was stopped";
+    }
+    if(this->endedEarly()) {
+        return "the run ended early";
+    }
+    if(this->spareEvaluations_(0) < n_settings + 1) {
+        return "the limit on evaluations leaves no room for it";
+    }
+    for(auto const scope : {HaltScope::ALGORITHM, HaltScope::RUN}) {
+        auto const left = this->timeLeft_(scope);
+        if(not left) {
+            continue;
+        }
+        if(round_time_.count() <= 0.) {
+            return "a time limit is set, and no meta-iteration of this job says how long it takes";
+        }
+        std::chrono::duration<double> const estimate =
+            round_time_ * (this->poolRounds_(n_settings) + 1.) * static_cast<double>(factor);
+        if(estimate > *left) {
+            return std::format(
+                "it would take about {:g} s, and {:g} s are left {}",
+                estimate.count(),
+                (std::max)(left->count(), 0.),
+                scope == HaltScope::RUN ? "for the whole run" : "of the maximum duration"
+            );
+        }
+    }
+    return {};
 }
 
 /******************************************************************************/

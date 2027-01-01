@@ -114,7 +114,9 @@ int optimizeProgram(GOptimizer &go) {
         return 0;
     }
     auto const best = go.getBestGlobalIndividual<Individuals::GMetaOptimizerProgramIndividual>();
-    std::cout << "Best result was " << best->rawFitness(0) << ", with" << '\n' << best->print();
+    // The value of the final rating (final_rating_factor), not the one the setting was chosen by
+    std::cout << "Best result was " << meta_ea->bestGlobalFitness().raw << ", with" << '\n'
+              << best->print();
     return 0;
 }
 
@@ -177,8 +179,11 @@ int optimize(GOptimizer &go) {
     //! [meta.example-main#3]
     // clang-format on
 
-    // Do something with the best result. Here we simply print the result to std-out.
-    std::cout << "Best Result was:" << '\n' << *best_individual_ptr << '\n';
+    // Do something with the best result. Here we simply print the result to std-out, with the value of
+    // the final rating (final_rating_factor), not the one the setting was chosen by.
+    std::cout << "Best Result was:" << '\n'
+              << "Fitness = " << meta_ea->bestGlobalFitness().raw << '\n'
+              << best_individual_ptr->print(false) << '\n';
 
     //---------------------------------------------------------------------------
     return 0;

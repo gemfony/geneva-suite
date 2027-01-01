@@ -856,6 +856,8 @@ public:
     /**
      * @brief Retrieve the best value found in the entire optimization run so far: of the complete
      * iterations, and after a run that ended within an iteration also of what that one evaluated.
+     * An algorithm that rates its best anew at the end of its run (GMetaEvolutionaryAlgorithm)
+     * returns the new value from then on.
      */
     [[nodiscard]] Fitness bestGlobalFitness() const;
     /**
@@ -1354,6 +1356,16 @@ protected:
      */
     [[nodiscard]] std::optional<std::chrono::duration<double>> runTimeLeft_() const;
 
+    /** @brief The evaluations the limit leaves an iteration beside those it announced */
+    [[nodiscard]] std::uint64_t spareEvaluations_(std::uint64_t announced) const;
+
+    /**
+     * @brief Sets what bestGlobalFitness() returns, for an algorithm that rates its best anew after
+     * its last iteration (offerLastPopulation_()): the new value counts, also if it is worse
+     * @param fitness The fitness
+     */
+    void setBestGlobalFitness_(Fitness const &fitness);
+
     /**
      * @brief The halt of the algorithm that ran before this one in the chain, for an algorithm
      * whose search depends on how the last one ended: after a standstill it begins from another
@@ -1485,9 +1497,6 @@ private:
 
     /** @brief Warns if the algorithm uses the first of several criteria alone (usesEveryCriterion_()) */
     void warnOfIgnoredCriteria_() const;
-
-    /** @brief The evaluations the limit leaves an iteration beside those it announced */
-    [[nodiscard]] std::uint64_t spareEvaluations_(std::uint64_t announced) const;
 
     /** @brief The repair of a submission through the consumer, within the limit on evaluations */
     void repairWithinLimit_(
